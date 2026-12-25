@@ -1,0 +1,24 @@
+{
+  "name": "panner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "check": "node scripts/check.mjs",
+    "prove": "node scripts/prove.mjs",
+    "test": "vitest run --reporter=verbose"
+  },
+  "devDependencies": {
+    "@types/maxmsp": "^1.0.16",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "knip": "^6.58.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}
