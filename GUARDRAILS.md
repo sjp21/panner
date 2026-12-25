@@ -108,7 +108,7 @@ Set by the user on 2026-12-25.
 2. **Next:** the skeleton, above. The user is having several agents build it separately, each on its own branch from `main`, to test whether these documents are enough.
 3. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`, read by `studies/live_curves.py`. Then the state table in `DESIGN.md` as a discriminated union, tested with `fast-check` on random orders of play, edit and solo. Read "Open for `core`" in `GAPS.md` first.
 4. **A real chorus** from the user, once `core` can read it.
-5. **The Post FX test device.** It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
+5. **The Post FX test device.** Read "Open for the Post FX test device" in `GAPS.md` first. It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
 6. **`view`,** once the user has picked a look.
 
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
