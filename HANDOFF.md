@@ -5,7 +5,9 @@ Updated 2026-12-25. Read this, then `DESIGN.md` (product decisions), `INVARIANTS
 ## Goal
 A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right) by frequency (bottom to top), so the user can see what is where and find the best place for a new part among about 100 tracks.
 
-The next step is **guardrails, before any product code**. The user approved this on 2026-12-25. They want checks that force agents to verify their work, because agents without full context tend to make the smallest change and leave slop.
+**The order changed later on 2026-12-25.** The user wants data from Live and an agreed interface first, then guardrails, then product code. The next step is theirs: run `LIVE_CHECKLIST.md` (on the `guardrails` branch, with `INTERFACE.md`). TypeScript is recommended but not approved. The "Next steps" below come after that.
+
+The guardrails still come before any product code. They want checks that force agents to verify their work, because agents without full context tend to make the smallest change and leave slop.
 
 ## Current progress
 - Design decisions are settled in `DESIGN.md`, with open questions listed there.
