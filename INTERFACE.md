@@ -30,7 +30,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 |---|---|---|
 | What makes sound? | Tracks and returns | Shown in Live: both can be picked at Post FX |
 | What is a group? | It is listened to after its effects, but only to learn what those effects do, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | Shown in Live, and measured within 0.001 dB |
-| Effects on a group? | The group's sound is compared with what its tracks added up to **at the time**, with the sliders as they were then. The difference is applied to each track, up to 12 dB, and only where it has real sound. The rest is the group's own sound | Simulated: `GAPS.md` |
+| Effects on a group? | The group's sound is compared with what its tracks added up to **at the time**, with the sliders as they were then. The difference is applied to each track: cuts in full, boosts up to 12 dB and only where the group's tracks together have real sound. The rest is the group's own sound | Simulated: `GAPS.md` |
 | Where does a track have to go? | To the Master, directly or through groups. Any other track is named, not drawn, so nothing counts twice | None of the user's sets has one |
 | Where is a wide sound drawn? | The part where left and right agree goes by their balance. The part where they do not is spread across the width | Simulated: `GAPS.md` |
 | Where does the tool live? | In its own floating window. In Live's device panel it could only be seen while its own track was selected | Shown in Live: `LIVE_CHECKLIST.md`, spike problem 1 |

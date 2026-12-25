@@ -38,12 +38,12 @@ How they work:
 19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay.
 20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the slider has been still for one second. A slider moved by its automation is not a drag. While a fader moves, zero dB holds still too, but the track keeps its color. On and off update zero dB at once.
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
-22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside, only where they have real sound and never by more than 12 dB. What is left over, such as new frequencies from saturation, is drawn as the group's own sound. Confirmed in Live: a group can be heard after its effects and before its fader.
+22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means within 40 dB of the loudest row of the group's tracks added together. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound. Confirmed in Live: a group can be heard after its effects and before its fader.
 23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
 24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread across the width.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
 
-26. **The tool only reads.** In the first version it never changes the set: the user pans in Live and the tool follows. No undo steps, no automation touched.
+26. **The tool only reads.** It never changes the set: the user pans in Live and the tool follows. This is permanent, not only for the first version. No undo steps, no automation touched.
 27. **What is selected:** a track or return shows its own outline, a group shows its tracks combined, and the Master or the tool's own track keeps the previous selection.
 28. **TypeScript,** in three parts: `live`, `core` and `view`. See "Where each part runs".
 
@@ -179,7 +179,6 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 
 ## Open questions
 - **Which look.** The mockup offers three on the same data: Heatmap (blue to rose to cream, color means loudness), Sounds (each track a shape in its Live color, brighter when louder), Columns (meter-like). Sounds would change decision 2, since color would mean the track. Known weak points: supporting tracks blend together in Heatmap and Columns; in Sounds, unrelated tracks can share a color, wide quiet tracks make vague dark patches, and drawing is slower; at phone width the names cover much of the picture.
-- **Later than the first version:** dragging a pan inside the tool. Max's `live.remote~` can move a control without changing the value saved in the set and without undo steps, but it disables that control's automation while in use ([Max 8 reference](https://docs.cycling74.com/legacy/max8/refpages/live.remote~)). Then one normal write on release. Unproven in Live: that the write makes exactly one undo step, that the handover does not click, and what happens on a track with pan automation.
 - Final color cutoffs, on a real set.
 - Where the outline is drawn. The mockup uses 22 dB below the track's own loudest spot.
 - Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.

@@ -38,7 +38,7 @@ Script: `studies/group_effects.py`.
 - It costs one more input per group. Indie 1 needs 57 inputs for what plays, 81 for everything.
 - It does not follow a group effect that changes stereo width.
 - **Saturation needs a limit.** Found by the design session and reproduced here. A saturator creates frequencies the tracks never had, so the comparison there divides by almost nothing: 73 to 82 dB of false boost in the test. A bass would appear in places it never was, as loud as 13 dB below the peak. This matters: 23 of 37 playing tracks in Indie 2 go through a saturated group, 18 of 42 in the EDM set, and 4 of 42 in Indie 1.
-- **So:** apply the difference only where the tracks have real sound, never boost by more than 12 dB, and draw what is left over as the group's own sound, like a return. In the test, tracks plus leftovers then matched the real total within 0.01 dB, nothing false was loud enough to be drawn, and the EQ results above did not get worse. One made-up sound; the 12 dB limit is a first guess.
+- **So:** always apply cuts in full, boost only where the tracks have real sound and never by more than 12 dB, and draw what is left over as the group's own sound, like a return. In the test, tracks plus leftovers then matched the real total within 0.01 dB, nothing false was loud enough to be drawn, and the EQ results above did not get worse. One made-up sound; the 12 dB limit is a first guess.
 - This needs a known-answer test: a bass through a saturated group.
 - Confirmed in Live: a group can be heard after its effects and before its fader.
 
@@ -88,7 +88,7 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 Set files and audio are private. Record only counts and measurements, and never commit them.
 
 ## Open for `core`
-Found by a review on 2026-12-25. None of it affects the skeleton. Do not guess the first five; ask the user.
+Found by a review on 2026-12-25. None of it affects the skeleton. Except for 6, do not guess; ask the user.
 
 1. **A track moves into or out of a group.** Its sound then goes through different effects, but no document says what the picture does. Suggestion: treat it as an edit in every bar, so the track is listed until replayed.
 2. **Where the outline is drawn.** Suggestion: start with the mockup's 22 dB below the track's own loudest spot, and judge it on a real chorus.
@@ -96,6 +96,14 @@ Found by a review on 2026-12-25. None of it affects the skeleton. Do not guess t
 4. **LUFS.** Nothing that is measured carries it. It could perhaps be worked out from the 60 rows if their energy is tied to full scale. That is a **guess**; nobody has tried it.
 5. **Turning on a track that was never heard.** By the rule in `DESIGN.md` the line says "Changed since you played it", though nothing changed. Is that wording fine?
 6. **Between two of the 101 places,** a dry sound goes to the nearest one, so a tone at 31L lights only 31L. Halves go away from the center, as Live's own display does (30.5L shows as 31L).
+7. **Moving a group's or a return's pan.** The walkthrough only says what happens for a track: its color drops out and its outline stays. Suggestion: the same for a return, and for a group with everything in it.
+8. **A group inside a group.** The inner group's own sound, such as frequencies its saturation adds, reaches the outer group too. Does it count as real sound when the outer group turns something up? By rule 20 in `INVARIANTS.md` only tracks count, but `groupEffect` in `INTERFACE.md` cannot tell the two apart.
+9. **Where a group's own sound sits, left to right.** Its amount at each frequency is settled, its position is not. Suggestion: spread it the way the group itself was heard at that frequency.
+
+## Open for the Post FX test device
+Ask the user; do not guess.
+
+- **Who chooses the device's inputs?** The tool never changes the set, so it cannot pick them itself unless its own inputs are made an exception. By hand that is about 80 inputs in a big set, with up to two menus each.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
