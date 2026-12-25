@@ -6,7 +6,7 @@ Source of truth for this project. Updated 2026-12-25. If a chat summary disagree
 The user mixes in Ableton **Live 11 Suite**, often with about 100 tracks. To choose a pan position they have to scroll through every track to see what else is there. They want one view that shows what is happening across the stereo field, and helps them find the best place for a new part.
 
 How they work:
-- Pan is always set with the pan slider in Arrangement View. Range is 50L to C to 50R, whole numbers.
+- Pan is always set with the pan slider in Arrangement View. Range is 50L to C to 50R. Live shows whole numbers but keeps finer steps: a slider showing 31L was really at 30.5L. Use the exact value for math, and Live's rounded number on screen.
 - They leave about 8 units between full-range sounds.
 - They check pan when first recording a track and throughout the project.
 - Sets are not well organized. Many tracks keep default names ("76 Audio"). Groups are nested. Some pan and volume is automated.
@@ -30,7 +30,7 @@ How they work:
 11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
 12. **It must look good and read at a glance.** Feedback on the first one-view mockup (2026-12-25): the green, gold and red look ugly, and the view does not give an intuitive picture of what is going on in the song. The look is open again; the loudness scale and pan by frequency layout are not.
 13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
-14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Not yet tested in Live.
+14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. **Not settled in Live:** a return's meter stays active during a solo, but it is not known whether it carries only the soloed track. Test: solo a track whose sends are all at -inf. If the return goes quiet, this works. If not, this decision needs another method.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
 16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
 
@@ -97,8 +97,13 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 - Analyzing only the master fails: doubles at 35L and 35R read as center.
 
 ## Getting audio out of Live 11
-1. **Post FX listener (test first).** One or a few Max for Live devices tap other tracks at Post FX. Live 11's manual confirms the tap is after devices and before the mixer. Current docs allow 64 channels, so 32 stereo tracks per device; about four devices could cover 100 tracks without switching. Check that limit on Live 11.
-   Unproven: CPU load, and clicks or undo entries if a device switches between tracks.
+1. **Post FX listener (chosen; it works in the user's set).** One or a few Max for Live devices tap other tracks at Post FX. Live 11's manual confirms the tap is after devices and before the mixer. Current docs allow 64 channels, so 32 stereo tracks per device; about four devices could cover 100 tracks without switching. Check that limit on Live 11.
+   Tested by the user on 2026-12-25 in a copy of a real set (79 tracks, 3 returns), with an existing 16-input device:
+   - One device heard 16 sources at once, returns included. CPU was 51-53% with or without it. **The cost of analyzing the sound is not tested yet**, nor is 32 tracks per device.
+   - Switching an input clicks during playback and adds undo steps. **So inputs are set once and never switched.**
+   - A track that is off sends nothing. That silence must not be recorded as heard.
+   - Inputs survive saving and reopening the set.
+   - **Pan curve measured:** with `a = (pan + 50) / 100 * 90 degrees`, left gain is `1.414 * cos(a)` and right gain is `1.414 * sin(a)`. No change at center, +3 dB at the far side. Two separate analyses of the export agree within 0.001 dB. Split Stereo Pan and group panning are not tested.
 2. **Senders (fallback).** A small device on each track sends band levels to the main one. Proven pattern, more upkeep.
 3. **Link Audio (later).** One stream per track, but needs Live 12.4 or later. Not needed now.
 
@@ -127,7 +132,7 @@ Reverb on returns is heard by listening to the returns themselves (decision 14).
 
 ## Order of work
 1. Updated mockup, with made-up data. Done; the user still has to pick a look.
-2. Two tests in Live, run by the user with existing tools: `LIVE_CHECKLIST.md` on the `guardrails` branch. The user wants this data, and an agreed interface, before any guardrails or code.
+2. Two tests in Live. Done, except the solo follow-up in decision 14. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch. Next is agreeing `INTERFACE.md` there. The user wants this data, and an agreed interface, before any guardrails or code.
 3. Guardrails.
-4. Small Post FX test device, run by the user in a copy of a real set: CPU, clicks, undo.
-5. First working version with whichever capture method passes.
+4. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
+5. First working version.

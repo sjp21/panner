@@ -5,7 +5,7 @@ Updated 2026-12-25. Read this, then `DESIGN.md` (product decisions), `INVARIANTS
 ## Goal
 A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right) by frequency (bottom to top), so the user can see what is where and find the best place for a new part among about 100 tracks.
 
-**The order changed later on 2026-12-25.** The user wants data from Live and an agreed interface first, then guardrails, then product code. The next step is theirs: run `LIVE_CHECKLIST.md` (on the `guardrails` branch, with `INTERFACE.md`). TypeScript is recommended but not approved. The "Next steps" below come after that.
+**The order changed later on 2026-12-25.** The user wants data from Live and an agreed interface first, then guardrails, then product code. The Live tests are done (`LIVE_CHECKLIST.md` on the `guardrails` branch), except one follow-up about solo and returns. Next, the user agrees `INTERFACE.md` on the same branch. TypeScript is recommended but not approved. The "Next steps" below come after that.
 
 The guardrails still come before any product code. They want checks that force agents to verify their work, because agents without full context tend to make the smallest change and leave slop.
 
@@ -33,7 +33,8 @@ The guardrails still come before any product code. They want checks that force a
 
 ## Known limits
 - Agents cannot run Live or Max in the cloud. Anything about CPU, clicks, undo or real tracks needs the user to run it.
-- Unproven: how many tracks one Max for Live device can tap at Post FX in Live 11 (current docs allow 64 channels), its CPU cost, and whether switching sources clicks or adds undo steps.
+- Proven in Live: one device can listen to 16 sources at Post FX with no visible CPU cost. Switching sources clicks and adds undo steps, so never switch.
+- Unproven: the CPU cost of analysis, more than 16 sources per device, and whether a solo isolates one track's reverb on a return.
 - Live 11 runs Max 8. Check what JavaScript its `js` object and Node for Max support before choosing tools.
 
 ## Next steps
