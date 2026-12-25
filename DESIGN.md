@@ -50,9 +50,9 @@ Every track and return has one of three states in every bar: **not heard**, **he
 | Turned on or off, soloed, renamed or reordered | Same | Same | Same |
 | Deleted, or the set closes | Gone | Gone | Gone |
 
-**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps, the source is on, nothing is soloed, and neither it nor a track feeding it is edited. If a track feeding a return moves during the take, the take counts but keeps its note.
+**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and neither it nor a track feeding it is edited. If a track feeding a return moves during the take, the take counts but keeps its note.
 
-**An edit** covers the bars the clip touches, before and after the change, plus one more for ring-out. Adding or removing a device covers every bar. An edit to a track counts as an edit to the returns it feeds.
+**An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change, plus one more for ring-out. Adding or removing a device covers every bar. An edit to a track counts as an edit to the returns it feeds.
 
 **One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
 
@@ -161,7 +161,7 @@ Reverb on returns is heard by listening to the returns themselves (decision 14).
 ## Order of work
 1. Updated mockup, with made-up data. Done; the user still has to pick a look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch.
-3. A throwaway spike in Live (`spikes/lom/`) shows what Live really reports. Then correct the design.
+3. A throwaway spike in Live showed what Live really reports. Done. Results: `LIVE_CHECKLIST.md`. The design is being corrected from it.
 4. The user signs off `WALKTHROUGHS.md`, then the skeleton with boundary checks. Details: `GUARDRAILS.md`.
 5. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
 6. First working version.

@@ -1,6 +1,6 @@
 # Spike: what does Live actually report?
 
-Status: **not run yet.** Throwaway. Delete this folder once the answers are in `LIVE_CHECKLIST.md`. Nothing here becomes product code.
+Status: **run on 2026-12-25.** Results are in `LIVE_CHECKLIST.md`. Throwaway: delete this folder once the untested items there are settled. Nothing here becomes product code.
 
 The device only reads. It never changes the set. It logs **TOLD** when Live announces a change, and **FOUND** when a change was only noticed by looking, about twice a second.
 
@@ -43,8 +43,8 @@ These are not in Max 8's reference, so the spike cannot answer them:
 - Where time signatures change along the song. Only the current one can be read.
 - Edits to automation lines.
 
-## Rehearsed, not proven
-The script was run against a fake Live, which caught two faults. It has never run in Max. The device file is packed the same way as Cycling '74's own, but it has never been opened in Live.
+## How it was tested
+The script was first run against a fake Live, which caught two faults. It then loaded and ran in Live 11.3.43 without errors.
 
 ## Rebuilding
 `python3 build.py`

@@ -34,6 +34,14 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | What makes sound? | Tracks and returns | Shown in Live: both can be picked at Post FX |
 | What is a group? | Not a sound of its own, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | Groups can be picked too, but we leave them out. **Guess:** group panning is untested |
 | Effects on a group? | Not heard. The tool says so by name instead of hiding it | Known limit |
+| Where does the tool live? | In its own floating window. In Live's device panel it could only be seen while its own track was selected | Shown in Live: `LIVE_CHECKLIST.md`, spike problem 1 |
+| Which track is "selected"? | The last one selected in Live that is not the tool's own track. Groups and the Master have no outline | Shown in Live: Live reports all of these |
+| What counts as an edit? | A value that really changed. Live often repeats values that did not | Shown in Live |
+| A fade? | Live only hints at it, by repeating a clip's edges with no change. That counts as an edit to the clip. Dragging an edge and putting it back would also count | One run only |
+| Knobs inside devices? | Adding, removing and switching devices is always watched. Knobs are added gradually in the background, so opening a big set does not freeze Live | **Guess:** needs a test in a big set |
+| Where does the song end? | At the end of the last clip, not at Live's song length | Shown in Live |
+| When has a bar played in full? | Live says it is playing, the position never jumps, and it comes within a tenth of a second of the bar's end | Shown in Live for the loop's end; other jumps are untested |
+| When has a pan drag ended? | When the slider has been still for one second | Longest pause seen was 442 ms |
 | You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | State table in `DESIGN.md`, then property-based tests |
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
 | Pan or volume is automated? | Listening notes where they were at the time, and math uses that | **Guess:** movement inside one bar will blur |
@@ -106,8 +114,9 @@ export type FromLive =
   | { readonly kind: 'sources'; readonly list: readonly Source[] }
   | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
-  | { readonly kind: 'selected'; readonly source: SourceId | 'none' }
-  | { readonly kind: 'song'; readonly end: Beat; readonly beatsPerBar: number }
+  | { readonly kind: 'selected'; readonly source: SourceId | 'none' }        // never the tool's own track
+  | { readonly kind: 'song'; readonly end: Beat;                             // end of the last clip
+      readonly beatsPerBar: number }
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
   | { readonly kind: 'locators'; readonly list: readonly Locator[] }         // empty means none exist
 

@@ -1,9 +1,9 @@
 # Walkthroughs
 
-Status: **draft, waiting for the user's sign-off.** No code until then. Each one says what you do and what the tool should do. Tell me where one is wrong.
+Status: **draft, corrected after the spike in Live, waiting for the user's sign-off.** No code until then. Each one says what you do and what the tool should do. Tell me where one is wrong.
 
 ## 1. Opening a set
-You open a song. The picture is empty and says nothing has been heard yet. The section choices are **Whole song**, **Loop**, and one per locator. Whole song is chosen.
+You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song**, **Loop**, and one per locator. Whole song is chosen, and it ends where the last clip ends.
 
 ## 2. Hearing a section
 You choose Loop (bars 29-36) and press play. The picture moves with the music. Each bar counts once it has played all the way through. You stop, and the picture becomes the average of those 8 bars.
@@ -17,6 +17,7 @@ You move the guitar to 35R. It moves in the picture at once, with no replay. Its
 You trim a vocal clip in bar 31. The vocal turns gray in bars 31 and 32, and so do the returns it feeds. Bar 32 is included because the sound can ring on. Everything else stays. You replay those bars and the gray goes away.
 - If you edit while bar 31 is playing, that take is thrown away.
 - Adding or removing a device grays the whole track, in every bar.
+- A new fade counts as an edit too. Live only hints at fades, so dragging a clip's edge and putting it back may also gray it.
 
 ## 5. Seeing one track with its reverb
 You select the vocal. The outline shows the vocal alone and says "reverb on Return A not included". You solo it and play the loop once. The outline now includes its reverb. The main picture does not change, during the solo or after.
@@ -25,7 +26,7 @@ You select the vocal. The outline shows the vocal alone and says "reverb on Retu
 You turn the synth off. It leaves the picture at once. The return keeps the synth's reverb until you replay, and hovering says so. You turn the synth back on and it returns, with no replay needed for bars it was already heard in.
 
 ## 7. Hover and click
-Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The same track is selected here and in Live.
+Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The selected track is the one selected in Live. If you select the tool's own track, the previous one stays.
 
 ## 8. Choosing a section
 - **Locators:** a section runs from one locator to the next. The last runs to the end of the song. Anything before the first is "Start". Rename or move a locator in Live and the choice updates.
@@ -52,7 +53,7 @@ Suggested, as one rule: **while you move a track's pan, its color drops out and 
 
 Not suggested: leaving out the selected track all the time. Live normally has a track selected, so the picture would nearly always be missing one.
 
-For a pan moved in Live itself, the tool may only see values changing, not when you let go. It would wait until the slider has been still for a moment. **Guess:** the spike will show what Live reports.
+For a pan moved in Live itself, the tool may only see values changing, not when you let go. The spike confirmed this. It would wait until the slider has been still for one second.
 
 - An edit also grays the bar after it, for ring-out. Very long reverbs will ring further than that.
 - Turning a track off, or changing its send, treats the return like a pan move: a note on hover, not gray.

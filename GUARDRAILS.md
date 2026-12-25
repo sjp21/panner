@@ -48,7 +48,7 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 
 ## Order
 Set by the user on 2026-12-25, and flipped the same day so that real output from Live comes first.
-1. **Spike.** `spikes/lom/`: a throwaway device, run by the user in Live, that logs what Live reports. Its README lists what the design assumes, written before the run.
+1. **Spike.** Done. `spikes/lom/`: a throwaway device, run by the user in Live, that logs what Live reports. Results are in `LIVE_CHECKLIST.md`. Kept until the untested items there are settled, then deleted.
 2. **Correct the design** from what the spike shows: `INTERFACE.md`, the state table in `DESIGN.md`, and `WALKTHROUGHS.md`. Look for holes again.
 3. **Sign-off** by the user on `WALKTHROUGHS.md`.
 4. **Skeleton:** `live`, `core` and `view`, with a boundary check that fails the build if `core` imports from `live` or `view`.

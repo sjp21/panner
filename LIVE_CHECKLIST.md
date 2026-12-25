@@ -104,3 +104,39 @@ Export: `live-tests/pan-result.flac`, a lossless copy of the user's 24-bit, 48 k
 The tool must read the exact value from Live, not the number on screen. "50L" at 49.5L still lets the right side through at -39 dB.
 
 Not tested: Split Stereo Pan, and panning a whole group.
+
+## Spike: what Live reports
+Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test set. Device: `spikes/lom/`. The 14 assumptions were written down before the run. No errors. The user clicked around between steps, which did not affect the results and exposed the first problem below.
+
+| # | Assumption | Result |
+|---|---|---|
+| 1 | Told when a locator is added, removed, renamed or moved | **Yes.** A move is reported during the drag |
+| 2 | A locator keeps its identity | **Yes,** through rename, move, and delete then undo |
+| 3 | Loop brace works with Loop off | **Yes,** both reading it and being told it moved |
+| 4 | Told which track is selected | **Yes,** for tracks, groups, returns and the Master. See the problem below |
+| 5 | One send per return, in order, and told when it changes | **Yes** |
+| 6 | Groups have sends too | **Yes** |
+| 7 | Exact pan can be read | **Yes.** Dragging stopped at 8.25L. Typing 31 gave exactly 31 |
+| 8 | Told when a pan drag ends | **No,** as expected. The longest pause between updates in any slow drag was 442 ms |
+| 9 | Told when a clip moves or is trimmed | **Yes, in effect.** A moved clip is replaced by a new one with a new ID. A left trim is announced through `start_marker`, not `start_time` |
+| 10 | Told when a fade is added | **Only a hint.** Live repeats `loop_start` and `loop_end` with no change in value: 63 times in under a second |
+| 11 | Told when a device is added, switched off or tweaked | **Yes,** for Live's Reverb. Other makers' plugins are untested |
+| 12 | Told about track on/off and solo | **Yes,** including which tracks a solo silences |
+| 13 | Told when a track joins or leaves a group | **Not directly,** but the track list was announced each time, so the group can be read again then |
+| 14 | Playback position is frequent enough | **Yes.** About 65 times a second, never more than 54 ms apart while playing. The jump at the loop's end showed clearly |
+
+### Problems it exposed
+1. **Using the tool selects the tool's own track.** To see a device in Live's device panel, its track must be selected. All 19 times the user pressed a button, Live's selected track was the tool's own.
+2. **Live often repeats a value that has not changed.** Moving a track out of its group repeated almost everything about it. A repeat must not count as an edit.
+3. **Watching every knob does not scale.** Each thing watched took about 1.6 to 2.6 ms to set up. An 80-track set with several devices per track could mean thousands of knobs, so roughly 20 seconds or more. **Estimate, not measured.**
+4. **Live's song length is not the end of the music.** It said 232 beats before the set had any clips, and never changed. The last clip ended at beat 80.
+5. **Playback stops reporting just before the end.** The last position before the loop jumped back was 143.98, not 144.
+6. **Names with spaces arrive in quotes** when announced, but not when read.
+7. **The position also moves while stopped,** when the user clicks around. It only means playback while Live says it is playing.
+
+### Not tested
+- Jumping to another spot during playback
+- Pan or volume automation
+- Moving a clip to another track
+- Plugins from other makers
+- A large set
