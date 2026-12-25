@@ -3,7 +3,7 @@
 Status: **draft, corrected after the spike in Live, waiting for the user's sign-off.** No code until then. Each one says what you do and what the tool should do. Tell me where one is wrong.
 
 ## 1. Opening a set
-You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song**, **Loop**, and one per locator. Whole song is chosen, and it ends where the last clip ends.
+You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.
 
 ## 2. Hearing a section
 You choose Loop (bars 29-36) and press play. The picture moves with the music. Each bar counts once it has played all the way through. You stop, and the picture becomes the average of those 8 bars. A line in a fixed place says "Played just now".
@@ -33,16 +33,19 @@ You turn the synth off. It leaves the picture at once. The return keeps the synt
 Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The selected track is the one selected in Live. If you select the tool's own track, the previous one stays.
 
 ## 8. Choosing a section
-- **Locators:** a section runs from one locator to the next. The last runs to the end of the song. Anything before the first is "Start". Rename or move a locator in Live and the choice updates.
-- **No locators:** the locator choices are grayed out, with a hint to add some. Whole song is used.
-- **You delete the locator you were using:** the tool goes back to Whole song.
-- **Loop:** follows the loop brace, even when looping is switched off in Live.
+There are two choices: **Whole song** and **Loop**.
+- **Loop** follows the loop brace, even when looping is switched off in Live.
+- **Whole song** ends where the last clip ends.
 - **Edges that are not on a bar line** snap to the nearest bar. A section is never shorter than one bar.
 
 ## 9. Placing a new part
-You record a part, choose Chorus, and play it once. You select the new track and move its pan while watching what else is around it (see "While you move a pan"). You let go and the picture includes it again. Its reverb is only right after you replay.
+You record a part, put the loop around the chorus, choose Loop, and play it once. You select the new track and move its pan while watching what else is around it (see "While you move a pan"). You let go and the picture includes it again. Its reverb is only right after you replay.
 
-## 10. Closing the set
+## 10. A group with effects
+Your drums go through a group with EQ and saturation. Each drum track is drawn as it sounds after that EQ. The extra frequencies the saturation adds are drawn as "Drums (group)", an item of its own, and can appear among the three loudest at a spot.
+- Changing the group's effects is like changing any plugin: replay to update.
+
+## 11. Closing the set
 You close and reopen it. Everything is empty again, as in walkthrough 1.
 
 ## While you move a pan
@@ -57,7 +60,10 @@ Signed off by the user on 2026-12-25. While you move a track's pan, its color dr
 - After you move a track, turn it off or change its send, its reverb on a return stays as it was until you replay. The tool does not say so.
 - The picture shows the mix before the Master's own effects.
 - Songs that change time signature partway are not supported at first. The bar numbers could be wrong.
-- Split Stereo Pan and effects on groups are named, not drawn.
+- Tracks that use Split Stereo Pan, or go anywhere but the Master or a group, are named, not drawn.
+- Layered copies of the same sound on tracks that do not share a group can really be 3 dB louder than shown, or cancel.
+- A group effect that changes stereo width is not followed.
+- A downbeat kick leaks a little into the bar before it.
 
 ## Example worked by hand
 This becomes the first test for the math, so the answers are written down before the math exists. The song has two bars. Energy is in made-up units.

@@ -29,15 +29,17 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Question | Suggested answer | Sure? |
 |---|---|---|
 | What makes sound? | Tracks and returns | Shown in Live: both can be picked at Post FX |
-| What is a group? | Not a sound of its own, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | Groups can be picked too, but we leave them out. **Guess:** group panning is untested |
-| Effects on a group? | Not heard. The tool says so by name instead of hiding it | Known limit |
+| What is a group? | It is listened to after its effects, but only to learn what those effects do, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | **Guess:** hearing groups and group panning are in the combined pass |
+| Effects on a group? | The group's sound is compared with what its tracks added up to **at the time**, with the sliders as they were then. The difference is applied to each track, up to 12 dB, and only where it has real sound. The rest is the group's own sound | Simulated: `GAPS.md` |
+| Where does a track have to go? | To the Master, directly or through groups. Any other track is named, not drawn, so nothing counts twice | None of the user's sets has one |
+| Where is a wide sound drawn? | The part where left and right agree goes by their balance. The part where they do not is spread across the width | Simulated: `GAPS.md` |
 | Where does the tool live? | In its own floating window. In Live's device panel it could only be seen while its own track was selected | Shown in Live: `LIVE_CHECKLIST.md`, spike problem 1 |
 | Which track is "selected"? | The last one selected in Live that is not the tool's own track. Groups and the Master have no outline | Shown in Live: Live reports all of these |
 | What counts as an edit? | A value that really changed. Live often repeats values that did not | Shown in Live |
 | A fade? | Live only hints at it, by repeating a clip's edges with no change. That counts as an edit to the clip. Dragging an edge and putting it back would also count | One run only |
 | Knobs inside devices? | Not watched in the first version; replay after a change. One line for the whole picture says how old it is, such as "played 20 min ago". It goes by the oldest sound in the picture, and never splits by track or by spot | Decided by the user: all or nothing |
 | Devices added or removed? | Watched. It takes one watcher per track | Shown in Live |
-| When are clips watched? | From the moment they first play. Before that nothing has been heard, so nothing can be out of date. This avoids 2-4 seconds of setup when a big set opens | That time is an **estimate** |
+| Which clips are watched? | Each track says when clips are added, moved or removed. Trims, gain and fades are watched only on the clicked clip, because one set has almost 5,000 clips | **Guess:** in the combined pass |
 | Where does the song end? | At the end of the last clip, not at Live's song length | Shown in Live |
 | When has a bar played in full? | Live says it is playing, the position never jumps, and it comes within a tenth of a second of the bar's end | Shown in Live for the loop's end; other jumps are untested |
 | When has a pan drag ended? | When the slider has been still for one second | Longest pause seen was 442 ms |
@@ -45,7 +47,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
 | Pan or volume is automated? | Listening notes where they were at the time, and math uses that | **Guess:** movement inside one bar will blur |
 | A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
-| Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 sources need 3 devices of 32, or 5 of 16 | 16 shown in Live; 32 is a **guess** |
+| Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 tracks, groups and returns need 3 devices of 32, or 5 to 6 of 16 | 16 shown in Live; 32 is a **guess** |
 | A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Suggested |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
 | How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.9 pan units | One simulated sound only |
@@ -74,7 +76,7 @@ export type Beat = Unit<number, 'beat'>              // from the start of the so
 
 // Names. Labels are for showing only.
 export type SourceId = Unit<string, 'source'>        // a track or a return
-export type GroupId = Unit<string, 'group'>          // cannot be measured
+export type GroupId = Unit<string, 'group'>          // heard only to learn its effects
 export type Edit = Unit<number, 'edit'>              // goes up each time a source is edited
 export type Moment = Unit<number, 'moment'>          // clock time, for "played 20 min ago"
 export type Pass = Unit<number, 'pass'>              // goes up each time playback starts or jumps
@@ -98,9 +100,6 @@ export type Source = {
   readonly feeds: readonly SourceId[]                // returns it reaches, by its own sends or its groups'
 }
 
-export type LocatorId = Unit<string, 'locator'>      // the label can change; this cannot
-export type Locator = { readonly id: LocatorId; readonly label: string; readonly at: Beat }
-
 // Handoff 1: listening to math. Checked on arrival; anything malformed is refused.
 export type FromLive =
   | { readonly kind: 'measured'; readonly source: SourceId; readonly edit: Edit
@@ -108,7 +107,10 @@ export type FromLive =
       readonly sound: RawSound
       readonly mixers: readonly Mixer[]                          // as they were then: its own, then its groups
       readonly soloed: readonly SourceId[] }                     // empty in normal playback
-  | { readonly kind: 'edited'; readonly source: SourceId; readonly edit: Edit
+  | { readonly kind: 'group measured'; readonly group: GroupId; readonly edit: Edit
+      readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat
+      readonly sound: RawSound }                                 // after its effects, before its fader
+  | { readonly kind: 'edited'; readonly source: SourceId | GroupId; readonly edit: Edit
       readonly bars: readonly Bar[] | 'all' }
   | { readonly kind: 'mixer moved'; readonly of: SourceId | GroupId; readonly mixer: Mixer }
   | { readonly kind: 'sources'; readonly list: readonly Source[] }
@@ -118,7 +120,6 @@ export type FromLive =
   | { readonly kind: 'song'; readonly end: Beat;                             // end of the last clip
       readonly beatsPerBar: number }
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
-  | { readonly kind: 'locators'; readonly list: readonly Locator[] }         // empty means none exist
 
 // Only finishBar can make one, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
@@ -142,21 +143,25 @@ export type BarState =
   | { readonly state: 'heard'; readonly bar: WholeBar; readonly at: Moment }
   | { readonly state: 'edited since heard'; readonly bar: WholeBar; readonly at: Moment }
 
-// Its own mixer first, then each group it sits in.
-export declare function applyMixers(s: RawSound, m: readonly Mixer[], c: PanCurve): PlacedSound
+// What a group's effects did in one bar. boost is never above 12 dB, and 0 dB or less where the tracks had no real sound.
+declare const wholeGroup: unique symbol
+export type WholeGroupBar = { readonly sound: RawSound; readonly [wholeGroup]: true }
+export type GroupEffect = { boost(row: Row): Gain; readonly own: RawSound }
+export declare function groupEffect(heard: WholeGroupBar, inside: readonly PlacedSound[]): GroupEffect
+
+// Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
+export type Through = { readonly effect: GroupEffect; readonly mixer: Mixer }
+export declare function applyMixers(s: RawSound, own: Mixer, groups: readonly Through[], c: PanCurve): PlacedSound
 export declare function mix(all: readonly PlacedSound[]): PlacedSound
 
 // Which bars to show. Always whole bars, and at least one.
 export type Section =
   | { readonly kind: 'whole song' }
   | { readonly kind: 'loop' }
-  | { readonly kind: 'start' }                       // before the first locator
-  | { readonly kind: 'locator'; readonly id: LocatorId }
 export type Choice = { readonly section: Section; readonly label: string; readonly from: Bar; readonly to: Bar }
 export type Choices = {
-  readonly chosen: Choice                            // back to whole song if its locator is deleted
+  readonly chosen: Choice
   readonly wholeSong: Choice; readonly loop: Choice
-  readonly locators: readonly Choice[] | 'none in this set'
 }
 
 // Handoff 2: math to picture. Drawing and hover both call at().
@@ -170,7 +175,7 @@ export type Outline = {
 }
 export type Details = {
   readonly spot: Spot
-  readonly loudest: readonly { readonly source: SourceId; readonly level: SongDb }[] // three at most
+  readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] // three at most
 }
 export type TrackDetails = {
   readonly outline: Outline
@@ -184,13 +189,13 @@ export interface Picture {
   at(place: Place, row: Row): Spot
   details(place: Place, row: Row): Details           // on click
   track(id: SourceId): TrackDetails | 'not heard'    // the selected track
-  readonly changed: readonly SourceId[]              // the highlighted line; empty means no line
+  readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
-  readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'group effects' }[]
+  readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
 }
 ```
 
-Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 19 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, choosing a section by a name that can change, and measuring a group.
+Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 19 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and measuring a group.
 
 Types cannot stop wrong math, or a cast that lies. Those need the tests, Live, and a lint rule that allows casts only where values are first checked.
 
@@ -209,7 +214,10 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 13 Keep it simple | One new control: the section choice |
 | 15 Full bars only | `WholeBar`, `finishBar` |
 | 16 Nothing remembered | No type for saving |
-| 17 Sections from Live | `Section`, `Choices`, `'locators'`, `'loop brace'` |
+| 17 Sections | `Section`, `Choices`, `'loop brace'` |
+| 18, 19, 20, 25 Window, knobs, dragging, clicked clip | Behavior of `live` and `view`; nothing to pass between parts |
+| 21, 22 Counting once, group effects | `cannotShow`, `GroupEffect`, `Through` |
+| 23, 24 Two windows, wide sounds | Inside listening; `RawSound` is the same either way |
 
 ## What this changes in `INVARIANTS.md`
 Fader gain and the blank-picture problem are already fixed there. Still to do, once this draft is agreed:

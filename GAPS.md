@@ -20,7 +20,7 @@ Four Live 11.3.43 set files were read for counts only: two indie pop songs, one 
 **None of the sets use** Split Stereo Pan, Pre sends, time signature or tempo changes, the crossfader, frozen tracks, or tracks sent into other tracks. So those limits cost nothing here. The rule against counting twice is simple: draw only what reaches the Master directly or through groups, and name anything else.
 
 ## Proposed fixes, tested in simulation
-None is agreed yet.
+The user agreed to all of them on 2026-12-25. Fix 1 and fix 4 still depend on the combined pass in Live.
 
 ### 1. Hear what groups do (new, and the most important)
 The design said effects on groups are not heard. In these sets that is 74%, 78% and 93% of the playing tracks, mostly EQ and compression. The picture would be wrong for most of the mix.
@@ -73,8 +73,8 @@ For each moment and frequency, check how well left and right agree. The part tha
 ### 4. Clips: watch only the one being edited
 Watching every clip would take an estimated 8-13 seconds to set up in the EDM set. To edit a clip you click it first, and Live has a "detail clip" that can be watched. **Guess:** needs the combined pass.
 
-### 5. Locators: consider leaving them out of the first version
-None of the sets has one. Whole song and Loop would cover how the user works today.
+### 5. Locators: left out of the first version
+None of the sets has one. Whole song and Loop cover how the user works today.
 
 ## What would settle the rest
 | # | From the user | Answers |

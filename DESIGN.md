@@ -33,13 +33,17 @@ How they work:
 14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Confirmed in Live on 2026-12-25: with a track soloed and its sends off, the reverb return went quiet. Tested with post-fader sends only.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
 16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
-17. **Sections come from Live.** The choices are Whole song, Loop, and one per locator. With no locators, those are grayed out and Whole song is used. Loop follows the loop brace even when looping is off. Whole song ends where the last clip ends.
+17. **Sections are Whole song and Loop.** Locators are left out of the first version: none of the user's sets has one. Loop follows the loop brace even when looping is off. Whole song ends where the last clip ends.
 18. **The tool has its own floating window.** It stays open and ignores its own track, so "selected track" means the last other track selected in Live.
 19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay.
 20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the move ends.
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
+22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside, only where they have real sound and never by more than 12 dB. What is left over, such as new frequencies from saturation, is drawn as the group's own sound. Depends on the combined pass in Live.
+23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
+24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread across the width.
+25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Depends on the combined pass.
 
-Decisions 14 to 21, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
+Decisions 14 to 25, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
 
 ## What counts as heard
 Every track and return has one of three states in every bar: **not heard**, **heard**, or **edited since heard**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it. **Draft until the user signs off the walkthroughs.**
@@ -141,7 +145,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 2. **Senders (fallback).** A small device on each track sends band levels to the main one. Proven pattern, more upkeep.
 3. **Link Audio (later).** One stream per track, but needs Live 12.4 or later. Not needed now.
 
-Reverb on returns is heard by listening to the returns themselves (decision 14). Effects on groups are not heard, because they happen after each track's tap. Group pan and group volume also shift a track's result.
+Reverb on returns is heard by listening to the returns themselves (decision 14). Effects on groups happen after each track's tap, so groups are listened to as well (decision 22). Group pan and group volume also shift a track's result.
 
 ## Helping choose a spot
 - 8 units apart gives roughly 6 dB of relief from masking, with a ceiling near 8 dB (MixViz formula, from speech tests). 4 units gives about 4 dB.

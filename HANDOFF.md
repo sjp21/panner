@@ -38,7 +38,7 @@ The guardrails still come before any product code. They want checks that force a
 - Live 11 runs Max 8. Check what JavaScript its `js` object and Node for Max support before choosing tools.
 
 ## Next steps
-1. The spike has run; results are in `LIVE_CHECKLIST.md`. One short follow-up run is left. Then delete `spikes/lom/`. Settle `GAPS.md` before `core`; the low end is the most important.
+1. The spike has run; results are in `LIVE_CHECKLIST.md`. The combined pass in `spikes/lom/README.md` is next, run by the user. Record it in `LIVE_CHECKLIST.md`, then delete `spikes/lom/`. The fixes in `GAPS.md` are agreed; two depend on that pass.
 2. Follow the order in `GUARDRAILS.md`. No skeleton until the design is corrected and the user has signed off `WALKTHROUGHS.md`.
 3. Along with the skeleton: one check command, a hook that runs it before an agent can finish, GitHub CI, a short `CLAUDE.md`, and a draft `FEATURES.md` for the user to correct.
 4. Once the user has picked a look, move the mockup to `mockup/`.
