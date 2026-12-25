@@ -88,7 +88,7 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 Set files and audio are private. Record only counts and measurements, and never commit them.
 
 ## Open for `core`
-Found by a review on 2026-12-25. None of it affects the skeleton. Do not guess the first five; ask the user.
+Found by a review on 2026-12-25. None of it affects the skeleton. Do not guess 1 to 5 or 7; ask the user.
 
 1. **A track moves into or out of a group.** Its sound then goes through different effects, but no document says what the picture does. Suggestion: treat it as an edit in every bar, so the track is listed until replayed.
 2. **Where the outline is drawn.** Suggestion: start with the mockup's 22 dB below the track's own loudest spot, and judge it on a real chorus.
@@ -96,6 +96,12 @@ Found by a review on 2026-12-25. None of it affects the skeleton. Do not guess t
 4. **LUFS.** Nothing that is measured carries it. It could perhaps be worked out from the 60 rows if their energy is tied to full scale. That is a **guess**; nobody has tried it.
 5. **Turning on a track that was never heard.** By the rule in `DESIGN.md` the line says "Changed since you played it", though nothing changed. Is that wording fine?
 6. **Between two of the 101 places,** a dry sound goes to the nearest one, so a tone at 31L lights only 31L. Halves go away from the center, as Live's own display does (30.5L shows as 31L).
+7. **Moving a group's or a return's pan.** The walkthrough only says what happens for a track: its color drops out and its outline stays. Suggestion: the same for a return, and for a group with everything in it.
+
+## Open for the Post FX test device
+Ask the user; do not guess.
+
+- **Who chooses the device's inputs?** The tool never changes the set, so it cannot pick them itself unless its own inputs are made an exception. By hand that is about 80 menus, once per set.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
