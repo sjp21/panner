@@ -15,12 +15,12 @@ Status: **draft for the user to correct.** No code yet. Plain words first, types
 5. **Returns are not grayed out when a track feeding them moves.** Hover says so instead.
 
 ## Reverb on returns
-A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. The user agreed to both answers; returns can be listened to (checklist B), but whether a solo isolates one track's reverb is still a **guess** (checklist H follow-up).
+A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. The user agreed to both answers. Live allows them: returns can be listened to, and a solo leaves only that track in the return (checklist B and H).
 
 **How wide is this track?** `DESIGN.md` decisions 7 and 10 promise an outline that includes reverb. With reverb on a return, the outline would show only the dry track.
 - To see a track with its reverb, solo it and play the section once. Whatever the returns play is then that track's reverb. The tool keeps it for the outline. Until then the outline shows the track alone and says "reverb on Return A not included".
 - No new controls: it uses Live's own solo. Live's Solo in Place option must be on, or the returns go silent too.
-- A return measured during a solo must **never** replace the normal one, or the picture would lose everyone else's reverb.
+- During a solo, the tool records **only** that reverb. A return measured then must never replace the normal one, or the picture would lose everyone else's reverb.
 - If a return has a compressor or saturation, a solo will not sound exactly like the full mix.
 
 **Moving one track changes the return a little.** Strictly, the return's sound is now out of date. But a return covers most of the picture, so graying it out would gray nearly everything after every pan move.
@@ -39,7 +39,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Pan or volume is automated? | Listening notes where they were at the time, and math uses that | **Guess:** movement inside one bar will blur |
 | A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 sources need 3 devices of 32, or 5 of 16 | 16 shown in Live; 32 is a **guess** |
-| A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb | Shown in Live: other tracks can still be heard during a solo |
+| A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Suggested |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
 | How exact is position? | 33 steps saved per track, 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.6 pan units | One simulated sound only |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
@@ -107,7 +107,7 @@ export type WholeBar = {
   readonly sound: RawSound; readonly mixers: readonly Mixer[]; readonly [whole]: true
 }
 type Measured = Extract<FromLive, { kind: 'measured' }>
-// Refuses any part measured while the source was off.
+// Refuses any part measured while the source was off, or while anything was soloed.
 export declare function finishBar(parts: readonly Measured[]): WholeBar | 'incomplete'
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never

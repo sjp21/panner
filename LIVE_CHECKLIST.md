@@ -1,6 +1,6 @@
 # Live checklist
 
-Status: **run on 2026-12-25; one follow-up left.** Results are at the bottom. No code of ours was involved.
+Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. No code of ours was involved.
 
 **Always work in a copy of your set** (File > Save Live Set As).
 
@@ -81,10 +81,12 @@ Run by the user on 2026-12-25, on a Mac, in a copy of a real set with 79 tracks 
 | E | **Clicks** when an input is switched during playback | Never switch while playing |
 | F | **Yes**, undo steps back to the previous input | Switching also fills up undo. Set inputs once and leave them |
 | G | Meter stops when the track is off | An off track cannot be measured. Its silence must not be recorded as real |
-| H | Solo does not change the meters. The return's meter stays active | Other tracks can still be measured during a solo. **Not settled:** whether the return then carries only the soloed track |
+| H | Solo does not change the meters. The return's meter stays active | See the follow-up |
 | I | All inputs still right after reopening | Live remembers them |
 
-**Follow-up for H:** solo a track whose sends are all at -inf and watch the reverb return's meter. If it goes quiet, solo can teach the tool a track's reverb. If it keeps moving, it cannot.
+**Follow-up for H:** the user soloed a track whose sends are all at -inf, and the reverb return **went quiet**. So during a solo the return carries only the soloed track, and solo can teach the tool a track's reverb. Tested with post-fader sends only.
+
+In the screenshot, 8 of the other 15 meters were moving. The rest may simply not have been playing at that spot. To be safe, the tool records nothing else during a solo.
 
 Not recorded: Live version, sample rate and buffer size during Test 1.
 
