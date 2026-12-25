@@ -34,7 +34,10 @@ The design said effects on groups are not heard. In these sets that is 74%, 78% 
 
 - It also corrects layered copies, if they are in the same group.
 - It costs one more input per group. Indie 1 needs 57 inputs for what plays, 81 for everything.
-- It does not follow a group effect that changes stereo width, or new frequencies added by saturation (0.6% of the energy in the test).
+- It does not follow a group effect that changes stereo width.
+- **Saturation needs a limit.** Found by the design session and reproduced here. A saturator creates frequencies the tracks never had, so the comparison there divides by almost nothing: 73 to 82 dB of false boost in the test. A bass would appear in places it never was, as loud as 13 dB below the peak. This matters: 23 of 37 playing tracks in Indie 2 go through a saturated group, 18 of 42 in the EDM set, and 4 of 42 in Indie 1.
+- **So:** apply the difference only where the tracks have real sound, never boost by more than 12 dB, and draw what is left over as the group's own sound, like a return. In the test, tracks plus leftovers then matched the real total within 0.01 dB, nothing false was loud enough to be drawn, and the EQ results above did not get worse. One made-up sound; the 12 dB limit is a first guess.
+- This needs a known-answer test: a bass through a saturated group.
 - It needs checklist item 3 in `spikes/lom/README.md`.
 
 ### 2. The low end: two windows
