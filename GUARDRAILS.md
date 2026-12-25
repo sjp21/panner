@@ -48,7 +48,7 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 
 ## Order
 Set by the user on 2026-12-25, and flipped the same day so that real output from Live comes first.
-1. **Spike.** Done. `spikes/lom/`: a throwaway device, run by the user in Live, that logs what Live reports. Results are in `LIVE_CHECKLIST.md`. Kept until the untested items there are settled, then deleted.
+1. **Spike.** Done. `spikes/lom/`: a throwaway device, run by the user in Live, that logs what Live reports. Results are in `LIVE_CHECKLIST.md`. One short follow-up is left: jumping during playback, pan automation, and moving a clip to another track. Then it is deleted. Plugins from other makers and CPU in a big set wait until `core` exists.
 2. **Correct the design** from what the spike shows: `INTERFACE.md`, the state table in `DESIGN.md`, and `WALKTHROUGHS.md`. Look for holes again.
 3. **Sign-off** by the user on `WALKTHROUGHS.md`.
 4. **Skeleton:** `live`, `core` and `view`, with a boundary check that fails the build if `core` imports from `live` or `view`.
@@ -56,7 +56,7 @@ Set by the user on 2026-12-25, and flipped the same day so that real output from
    - Imports are not the only way across. `core` also gets its own TypeScript settings with no browser or Max types, so using Max's `LiveAPI` or the browser's `document` there fails too.
    - Prove each check by breaking it on purpose.
 5. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Then the state table as a discriminated union, tested with `fast-check` on random orders of play, edit and solo.
-6. The Post FX test device. The CPU cost of analysis is still unproven. **Suggested, not agreed:** test it before the skeleton, for the same reason as the spike.
+6. The Post FX test device. The CPU cost of analysis is still unproven. The user decided to test it once `core` exists.
 
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 

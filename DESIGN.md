@@ -33,9 +33,11 @@ How they work:
 14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Confirmed in Live on 2026-12-25: with a track soloed and its sends off, the reverb return went quiet. Tested with post-fader sends only.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
 16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
-17. **Sections come from Live.** The choices are Whole song, Loop, and one per locator. With no locators, those are grayed out and Whole song is used. Loop follows the loop brace even when looping is off.
+17. **Sections come from Live.** The choices are Whole song, Loop, and one per locator. With no locators, those are grayed out and Whole song is used. Loop follows the loop brace even when looping is off. Whole song ends where the last clip ends.
+18. **The tool has its own floating window.** It stays open and ignores its own track, so "selected track" means the last other track selected in Live.
+19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay.
 
-Decisions 14 to 17, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
+Decisions 14 to 19, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
 
 ## What counts as heard
 Every track and return has one of three states in every bar: **not heard**, **heard** or **changed**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it. **Draft until the user signs off the walkthroughs.**
@@ -52,7 +54,7 @@ Every track and return has one of three states in every bar: **not heard**, **he
 
 **A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and neither it nor a track feeding it is edited. If a track feeding a return moves during the take, the take counts but keeps its note.
 
-**An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change, plus one more for ring-out. Adding or removing a device covers every bar. An edit to a track counts as an edit to the returns it feeds.
+**An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change, plus one more for ring-out. Adding or removing a device covers every bar. Switching a device off, or turning its knobs, is not noticed. An edit to a track counts as an edit to the returns it feeds.
 
 **One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
 
@@ -60,7 +62,7 @@ Every track and return has one of three states in every bar: **not heard**, **he
 |---|---|---|
 | The bar plays all the way through with only this track soloed | Learned | Learned, new data |
 | Anything else is soloed too, or the solo starts or ends partway through the bar | Same | Same |
-| The track is edited, its send changes, or the return's devices change | Same | Not learned |
+| The track is edited, its send changes, or a device is added to or removed from the return | Same | Not learned |
 | The track's pan or fader moves | Same | Learned, with a "learned before" note |
 | Deleted, or the set closes | Gone | Gone |
 
@@ -120,7 +122,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 - Keep, while the set is open, each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Proposed format and evidence: `INVARIANTS.md`.
 - A section has to be played once before its data exists. Every playback refreshes it.
 - Pan and fader changes apply at once, by math, because the audio is captured before the mixer.
-- Live can report clip changes and added devices. Tweaks inside Serum or Kontakt can be missed.
+- Live can report clip changes and added devices. Changes inside any device are not watched (decision 19).
 - Position and spread are estimated from left/right level per time-frequency cell. In simulation a dry source at 35R read 35R, and with moderate reverb 80% of its energy spanned about 17R to 41R.
 - Analyzing only the master fails: doubles at 35L and 35R read as center.
 

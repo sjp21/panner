@@ -17,6 +17,7 @@ You move the guitar to 35R. It moves in the picture at once, with no replay. Its
 You trim a vocal clip in bar 31. The vocal turns gray in bars 31 and 32, and so do the returns it feeds. Bar 32 is included because the sound can ring on. Everything else stays. You replay those bars and the gray goes away.
 - If you edit while bar 31 is playing, that take is thrown away.
 - Adding or removing a device grays the whole track, in every bar.
+- Turning a plugin's knobs, or switching a device off, is not noticed. Replay to update. Hover says how long ago a spot was heard.
 - A new fade counts as an edit too. Live only hints at fades, so dragging a clip's edge and putting it back may also gray it.
 
 ## 5. Seeing one track with its reverb
@@ -61,7 +62,7 @@ For a pan moved in Live itself, the tool may only see values changing, not when 
 - A track's average uses only the bars it was heard in.
 
 ## Known limits
-- Tweaks inside a plugin such as Serum may not be noticed.
+- Changes inside any device or plugin are not noticed until you replay.
 - Songs that change time signature partway are not supported at first. The bar numbers could be wrong.
 - Split Stereo Pan and effects on groups are named, not drawn.
 

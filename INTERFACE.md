@@ -26,7 +26,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 **Moving one track changes the return a little.** Strictly, the return's sound is now out of date. But a return covers most of the picture, so graying it out would gray nearly everything after every pan move.
 - Do not gray it. Hover says "Return A was heard before you moved this track". This is an exception to `DESIGN.md` decision 8.
 - In a one-off simulation with 12 tracks feeding one reverb, moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
-- Editing a clip, or changing the return's own devices, still grays things out as usual.
+- Editing a clip, or adding or removing a device on the return, still grays things out as usual.
 
 ## The rest, in plain words
 | Question | Suggested answer | Sure? |
@@ -38,7 +38,9 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Which track is "selected"? | The last one selected in Live that is not the tool's own track. Groups and the Master have no outline | Shown in Live: Live reports all of these |
 | What counts as an edit? | A value that really changed. Live often repeats values that did not | Shown in Live |
 | A fade? | Live only hints at it, by repeating a clip's edges with no change. That counts as an edit to the clip. Dragging an edge and putting it back would also count | One run only |
-| Knobs inside devices? | Adding, removing and switching devices is always watched. Knobs are added gradually in the background, so opening a big set does not freeze Live | **Guess:** needs a test in a big set |
+| Knobs inside devices? | Not watched in the first version; replay after a change. Suggested: hover says when a spot was last heard, such as "heard 20 min ago", so the tool never claims to be more up to date than it is | Decided by the user, except the hover text |
+| Devices added or removed? | Watched. It takes one watcher per track | Shown in Live |
+| When are clips watched? | From the moment they first play. Before that nothing has been heard, so nothing can be out of date. This avoids 2-4 seconds of setup when a big set opens | That time is an **estimate** |
 | Where does the song end? | At the end of the last clip, not at Live's song length | Shown in Live |
 | When has a bar played in full? | Live says it is playing, the position never jumps, and it comes within a tenth of a second of the bar's end | Shown in Live for the loop's end; other jumps are untested |
 | When has a pan drag ended? | When the slider has been still for one second | Longest pause seen was 442 ms |
