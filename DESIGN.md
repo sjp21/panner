@@ -23,13 +23,18 @@ How they work:
 4. **No vague verdicts.** "Crowded", "some overlap" and "has room" are gone. They came from placeholder math.
 5. **Hover anywhere** for exact information, in a small popover.
 6. **One track at a time.** No linked left/right doubles and no mirroring.
-7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread.
-8. **Stale data is visible.** Anything added or changed but not yet heard is grayed out, and hovering says to replay the section.
+7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread. The user's reverb is mostly on returns, so a return is drawn as a sound of its own (see 14).
+8. **Stale data is visible.** Anything added or changed but not yet heard is grayed out, and hovering says to replay the section. Exception: a return is not grayed out when a track feeding it moves. Hover says the return was heard before the move.
 9. **Time:** while playing, show the current moment. When stopped, show the average of the selected section.
-10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only.
+10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only. Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
 11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
 12. **It must look good and read at a glance.** Feedback on the first one-view mockup (2026-12-25): the green, gold and red look ugly, and the view does not give an intuitive picture of what is going on in the song. The look is open again; the loudness scale and pan by frequency layout are not.
 13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
+14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Not yet tested in Live.
+15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
+16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
+
+Decisions 14 to 16, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` on the `guardrails` branch.
 
 ## Bands
 Blend of Sound on Sound and iZotope. Sources disagree on the edges.
@@ -84,7 +89,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 - The nearby list covers 4 pan units either side.
 
 ## Data in the real tool
-- Save each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Proposed format and evidence: `INVARIANTS.md`.
+- Keep, while the set is open, each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Proposed format and evidence: `INVARIANTS.md`.
 - A section has to be played once before its data exists. Every playback refreshes it.
 - Pan and fader changes apply at once, by math, because the audio is captured before the mixer.
 - Live can report clip changes and added devices. Tweaks inside Serum or Kontakt can be missed.
@@ -97,7 +102,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 2. **Senders (fallback).** A small device on each track sends band levels to the main one. Proven pattern, more upkeep.
 3. **Link Audio (later).** One stream per track, but needs Live 12.4 or later. Not needed now.
 
-Reverb on returns and groups needs separate handling, because it happens after each track's tap. Group pan and group volume also shift a track's result.
+Reverb on returns is heard by listening to the returns themselves (decision 14). Effects on groups are not heard, because they happen after each track's tap. Group pan and group volume also shift a track's result.
 
 ## Helping choose a spot
 - 8 units apart gives roughly 6 dB of relief from masking, with a ceiling near 8 dB (MixViz formula, from speech tests). 4 units gives about 4 dB.
@@ -121,6 +126,8 @@ Reverb on returns and groups needs separate handling, because it happens after e
 - Name.
 
 ## Order of work
-1. Updated mockup, with made-up data.
-2. Small Post FX test device, run by the user in a copy of a real set: CPU, clicks, undo.
-3. First working version with whichever capture method passes.
+1. Updated mockup, with made-up data. Done; the user still has to pick a look.
+2. Two tests in Live, run by the user with existing tools: `LIVE_CHECKLIST.md` on the `guardrails` branch. The user wants this data, and an agreed interface, before any guardrails or code.
+3. Guardrails.
+4. Small Post FX test device, run by the user in a copy of a real set: CPU, clicks, undo.
+5. First working version with whichever capture method passes.
