@@ -16,8 +16,9 @@ Uses Audio Matrix, from Cycling '74's free [Audio Routes](https://maxforlive.com
 2. Add a new audio track and drop **Audio Matrix** on it. Click **Open** to see its inputs.
 3. For the first input, pick one of your tracks. In the second menu, look for **Post FX**.
    - **A. Is Post FX there?**
-   - **B. Does the first menu also list your groups? Your returns?**
-4. Set all 16 inputs to 16 different tracks, Post FX. Leave the grid empty, so the device stays silent.
+   - **B. Does the first menu also list your returns? Your groups?** Returns matter most, because that is where your reverb is.
+   - If returns are listed, use one of the 16 inputs for your main reverb return, Post FX.
+4. Set the other inputs to different tracks, Post FX. Leave the grid empty, so the device stays silent.
 5. Play the same section.
    - **C. Do all 16 input meters move?**
    - **D. What does the CPU meter say now?**
@@ -27,8 +28,10 @@ Uses Audio Matrix, from Cycling '74's free [Audio Routes](https://maxforlive.com
    - **F. Did those switches add Undo steps?**
 8. Turn one of the 16 tracks off (its number button).
    - **G. Does its input meter keep moving?**
-9. Save, close and reopen the copy.
-   - **H. Are all 16 inputs still on the right tracks?**
+9. Turn it back on. Right-click a Solo button and check that Solo in Place is on. Then solo one track that feeds the reverb return.
+   - **H. Do the other tracks' input meters keep moving? Does the return's?**
+10. Unsolo. Save, close and reopen the copy.
+   - **I. Are all 16 inputs still on the right tracks?**
 
 If you have the patience, add a second Audio Matrix with 16 more tracks and note the CPU again.
 
@@ -48,9 +51,10 @@ Uses [`live-tests/pan-test.wav`](live-tests/pan-test.wav): 4 seconds, a low tone
 | A or C is no | Use a small device on each track instead |
 | D is a big jump | Same. Listening alone is already too heavy, before any analysis |
 | E or F is yes | Never switch sources while playing. Use enough devices to cover every track |
-| B | Decides whether we can hear reverb returns and group effects |
+| B | If returns are missing, each return needs a small device of its own. If groups are missing, that is fine |
 | G | Decides whether a track that is off still gets measured |
-| H is no | The tool must set up its inputs again each time a set opens |
+| H | Decides whether soloing a track can teach the tool its reverb, and whether solo disturbs the rest |
+| I is no | The tool must set up its inputs again each time a set opens |
 | Test 2 | Gives the real pan curve, and real audio to test our math against |
 
 ## What we expect
