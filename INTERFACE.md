@@ -12,7 +12,7 @@ Status: **draft for the user to correct.** No code yet. What it should feel like
 2. **Nothing is remembered after closing the set.** Play the song through once after reopening. Live gives each track an ID, but [does not save it](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), and the tool cannot know what changed while it was away.
 3. **The user's reverb is mostly on returns.** See the next section.
 4. **Solo teaches the tool a track's reverb.**
-5. **Returns are not grayed out when a track feeding them moves.** Hover says so instead.
+5. **Out of date is all or nothing.** Two fixed lines, no graying: what changed, and how long ago it was played.
 
 ## Reverb on returns
 A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. The user agreed to both answers. Live allows them: returns can be listened to, and a solo leaves only that track in the return (checklist B and H).
@@ -23,10 +23,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 - During a solo, the tool records **only** that reverb. A return measured then must never replace the normal one, or the picture would lose everyone else's reverb.
 - If a return has a compressor or saturation, a solo will not sound exactly like the full mix.
 
-**Moving one track changes the return a little.** Strictly, the return's sound is now out of date. But a return covers most of the picture, so graying it out would gray nearly everything after every pan move.
-- Do not gray it. Hover says "Return A was heard before you moved this track". This is an exception to `DESIGN.md` decision 8.
-- In a one-off simulation with 12 tracks feeding one reverb, moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
-- Editing a clip, or adding or removing a device on the return, still grays things out as usual.
+**Moving one track changes the return a little.** The return catches up at the next replay, and the tool does not say so. In a one-off simulation with 12 tracks feeding one reverb, moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
 
 ## The rest, in plain words
 | Question | Suggested answer | Sure? |
@@ -54,7 +51,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.9 pan units | One simulated sound only |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
 
-**When only some tracks are up to date:** a spot is marked "changed" if a changed track is part of it. A track not heard at all has no place to mark, so the picture lists it: "3 tracks not heard yet in this section".
+**When something is out of date:** the picture itself does not change. One highlighted line names the tracks. See `DESIGN.md`, "What counts as heard".
 
 ## Types
 ```ts
@@ -79,6 +76,7 @@ export type Beat = Unit<number, 'beat'>              // from the start of the so
 export type SourceId = Unit<string, 'source'>        // a track or a return
 export type GroupId = Unit<string, 'group'>          // cannot be measured
 export type Edit = Unit<number, 'edit'>              // goes up each time a source is edited
+export type Moment = Unit<number, 'moment'>          // clock time, for "played 20 min ago"
 export type Pass = Unit<number, 'pass'>              // goes up each time playback starts or jumps
 
 // Sound before and after the mixer are different types, so pan cannot be applied twice.
@@ -141,8 +139,8 @@ export declare function finishSoloBar(parts: readonly Measured[]): SoloReverb | 
 
 export type BarState =
   | { readonly state: 'not heard' }
-  | { readonly state: 'heard'; readonly bar: WholeBar; readonly movedSince: readonly SourceId[] }
-  | { readonly state: 'changed'; readonly old: WholeBar }
+  | { readonly state: 'heard'; readonly bar: WholeBar; readonly at: Moment }
+  | { readonly state: 'edited since heard'; readonly bar: WholeBar; readonly at: Moment }
 
 // Its own mixer first, then each group it sits in.
 export declare function applyMixers(s: RawSound, m: readonly Mixer[], c: PanCurve): PlacedSound
@@ -166,7 +164,6 @@ export type Spot =
   | { readonly state: 'nothing heard yet' }
   | { readonly state: 'silent' }
   | { readonly state: 'heard'; readonly level: SongDb }
-  | { readonly state: 'changed'; readonly level: SongDb; readonly because: readonly SourceId[] }
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
   readonly reverbMissing: readonly SourceId[]        // returns it feeds, not yet heard in solo
@@ -187,8 +184,8 @@ export interface Picture {
   at(place: Place, row: Row): Spot
   details(place: Place, row: Row): Details           // on click
   track(id: SourceId): TrackDetails | 'not heard'    // the selected track
-  readonly olderReturns: readonly SourceId[]         // heard before a track feeding them moved
-  readonly notHeard: readonly SourceId[]             // listed, because they have no place to mark
+  readonly changed: readonly SourceId[]              // the highlighted line; empty means no line
+  readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'group effects' }[]
 }
 ```
@@ -207,7 +204,7 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 5, 11 Hover, then click | `at`, then `details` |
 | 6 One track at a time | `track` takes one track |
 | 7, 10, 14 Width, outline, reverb by solo | `TrackDetails`, `SoloReverb`, `reverbMissing` |
-| 8 Out of date is visible | `BarState`, `Spot`, `movedSince`, `olderReturns` |
+| 8 Out of date is visible | `BarState`, `Picture.changed`, `Picture.oldest` |
 | 9 Now or average | `Picture.shows` |
 | 13 Keep it simple | One new control: the section choice |
 | 15 Full bars only | `WholeBar`, `finishBar` |
@@ -220,7 +217,6 @@ Fader gain and the blank-picture problem are already fixed there. Still to do, o
 - "Heard" means a whole bar.
 - Remove saving to disk from the first version. `DESIGN.md` also still says "save"; it now means "keep while the set is open".
 - Add a rule: soloing never changes the normal picture.
-- `DESIGN.md` decision 8 needs the exception for returns, and decisions 7 and 10 need the solo step.
 
 ## Decide later
 - Whether dragging in the tool moves Live's pan at once. One route in Max [skips undo and turns off that slider's automation](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), so a drag could not be undone with Live's undo.

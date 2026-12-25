@@ -9,7 +9,7 @@ Based on Lauren Tan's idea that enforcement should be ranked by how hard it is t
 - `live`: the only code that talks to Live and Max.
 - `view`: draws what `core` returns. The picture and the hover label read the same data.
 - Separate types for pan, hertz, decibels and linear energy, so they cannot be mixed. Adding decibels as if they were energy is the likely silent bug here.
-- A cell is heard, not heard yet, or stale. Never a bare number that could mean silence or missing data.
+- A bar is heard, not heard, or edited since heard. Never a bare number that could mean silence or missing data.
 
 ## 2. Lint rules
 - Block imports that cross the boundaries above.
@@ -49,7 +49,7 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 ## Order
 Set by the user on 2026-12-25, and flipped the same day so that real output from Live comes first.
 1. **Spike.** Done. `spikes/lom/`: a throwaway device, run by the user in Live, that logs what Live reports. Results are in `LIVE_CHECKLIST.md`. One short follow-up is left: jumping during playback, pan automation, and moving a clip to another track. Then it is deleted. Plugins from other makers and CPU in a big set wait until `core` exists.
-2. **Correct the design** from what the spike shows: `INTERFACE.md`, the state table in `DESIGN.md`, and `WALKTHROUGHS.md`. Look for holes again.
+2. **Correct the design** from what the spike shows, and settle the gaps in `GAPS.md`: `INTERFACE.md`, the state table in `DESIGN.md`, and `WALKTHROUGHS.md`. Look for holes again.
 3. **Sign-off** by the user on `WALKTHROUGHS.md`.
 4. **Skeleton:** `live`, `core` and `view`, with a boundary check that fails the build if `core` imports from `live` or `view`.
    - Use `dependency-cruiser`, because it follows the real imports however the path is written.

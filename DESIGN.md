@@ -24,7 +24,7 @@ How they work:
 5. **Hover anywhere** for exact information, in a small popover.
 6. **One track at a time.** No linked left/right doubles and no mirroring.
 7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread. The user's reverb is mostly on returns, so a return is drawn as a sound of its own (see 14).
-8. **Stale data is visible.** Anything added or changed but not yet heard is grayed out, and hovering says to replay the section. Exception: a return is not grayed out when a track feeding it moves. Hover says the return was heard before the move.
+8. **Out-of-date data is announced, all or nothing.** One highlighted line names what was added or changed since it was played, such as "Changed since you played it: vocal, synth. Replay to update." A second fixed line says "Played 20 min ago". No spot or track is grayed out. The picture is not dimmed, because brightness means loudness. (Replaces graying, 2026-12-25.)
 9. **Time:** while playing, show the current moment. When stopped, show the average of the selected section.
 10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only. Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
 11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
@@ -40,21 +40,24 @@ How they work:
 Decisions 14 to 19, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
 
 ## What counts as heard
-Every track and return has one of three states in every bar: **not heard**, **heard** or **changed**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it. **Draft until the user signs off the walkthroughs.**
+Every track and return has one of three states in every bar: **not heard**, **heard**, or **edited since heard**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it. **Draft until the user signs off the walkthroughs.**
 
-| What happens | Not heard | Heard | Changed |
+| What happens | Not heard | Heard | Edited since heard |
 |---|---|---|---|
 | The bar plays all the way through, and the take is good | Heard | Heard, new data | Heard, new data |
 | Only part of the bar plays, or the take is not good | Same | Same | Same |
-| The track is edited in this bar | Same | Changed | Changed |
-| Its own pan or fader moves | Same | Same, math updates it | Same, math updates it |
-| Returns only: a track feeding it moves, turns on or off, or changes its send | Same | Heard, with a "heard before" note | Same |
+| The track is edited in this bar | Same | Edited since heard | Same |
+| Its pan or fader moves | Same | Same, math updates it | Same, math updates it |
 | Turned on or off, soloed, renamed or reordered | Same | Same | Same |
 | Deleted, or the set closes | Gone | Gone | Gone |
 
-**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and neither it nor a track feeding it is edited. If a track feeding a return moves during the take, the take counts but keeps its note.
+**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and the source is not edited.
 
-**An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change, plus one more for ring-out. Adding or removing a device covers every bar. Switching a device off, or turning its knobs, is not noticed. An edit to a track counts as an edit to the returns it feeds.
+**An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change. Adding or removing a device covers every bar. Switching a device off, or turning its knobs, is not noticed.
+
+**The "changed" line** lists every track or return that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together.
+
+**The "played" line** goes by the oldest bar in the picture.
 
 **One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
 
@@ -63,7 +66,7 @@ Every track and return has one of three states in every bar: **not heard**, **he
 | The bar plays all the way through with only this track soloed | Learned | Learned, new data |
 | Anything else is soloed too, or the solo starts or ends partway through the bar | Same | Same |
 | The track is edited, its send changes, or a device is added to or removed from the return | Same | Not learned |
-| The track's pan or fader moves | Same | Learned, with a "learned before" note |
+| The track's pan or fader moves | Same | Same |
 | Deleted, or the set closes | Gone | Gone |
 
 ## Bands
@@ -99,7 +102,7 @@ Cutoffs are our proposal, not published values. Tune them on a real set. The fir
 These colors are being reconsidered (decision 12). Interpolate in OKLCH between these anchors `[dB, L, C, h]`:
 `[-42,.215,.004,200] [-30,.25,.02,165] [-16.5,.43,.075,152] [-13.5,.46,.085,112] [-7,.585,.115,86] [-5,.60,.135,55] [0,.68,.185,28]`
 
-The view keeps its dark background in light and dark themes. Stale must never look like silence: stale is gray stripes, silence is plain dark.
+The view keeps its dark background in light and dark themes. "Nothing heard yet" must never look like silence.
 
 ## Popover
 Hover: what is there and how loud. Click: everything below.
@@ -107,7 +110,6 @@ Hover: what is there and how loud. Click: everything below.
 - This spot: pan, frequency, band, dB
 - The three loudest tracks here
 - Selected track: how wide it spreads, and short-term LUFS (3-second average)
-- Freshness: up to date, or "Replay this section"
 
 Left out on purpose: true peak, integrated LUFS, loudness range.
 

@@ -5,7 +5,7 @@ Status: **draft for the user to correct.** Things that must always be true, and 
 ## The rules
 | # | Always true | Enforced by |
 |---|---|---|
-| 1 | "Not heard", "changed since heard" and "silent" are three different things. | Types |
+| 1 | "Not heard", "edited since heard" and "silent" are three different things. | Types |
 | 2 | Loudness is added as energy, never as decibels. | Types |
 | 3 | The pan slider's setting and the place a sound is heard are different things. | Types |
 | 4 | Pan and fader are applied exactly once. | Types |
