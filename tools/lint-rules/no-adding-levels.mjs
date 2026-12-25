@@ -1,4 +1,5 @@
 import { ESLintUtils } from '@typescript-eslint/utils'
+import ts from 'typescript'
 
 const levels = new Set(['song dB', 'LUFS', 'gain'])
 
@@ -36,9 +37,10 @@ export const noAddingLevels = ESLintUtils.RuleCreator.withoutDocs({
      * @param {import('@typescript-eslint/utils').TSESTree.BinaryExpression | import('@typescript-eslint/utils').TSESTree.AssignmentExpression} node
      */
     function refuse(node) {
-      const unit =
-        levelOf(checker, services.getTypeAtLocation(node.left)) ??
-        levelOf(checker, services.getTypeAtLocation(node.right))
+      const sides = [services.getTypeAtLocation(node.left), services.getTypeAtLocation(node.right)]
+      // level + ' dB' makes text, not a sum.
+      if (sides.some((type) => type.flags & ts.TypeFlags.StringLike)) return
+      const unit = sides.map((type) => levelOf(checker, type)).find((name) => name !== undefined)
       if (unit !== undefined) context.report({ node, messageId: 'added', data: { unit } })
     }
 

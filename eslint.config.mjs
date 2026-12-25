@@ -28,6 +28,14 @@ const promises = [
   },
 ]
 
+const switchedOff = 'A test that is switched off cannot fail. Fix the code, or delete the test if it is wrong. Use test.todo, with a name only, for a test nobody has written yet.'
+const skippers = ['skip', 'skipIf', 'runIf', 'fails'].map((property) => ({ property, message: switchedOff }))
+const skippedTests = [
+  { selector: 'CallExpression > ObjectExpression > Property:matches([key.name=/^(skip|todo|fails)$/], [key.value=/^(skip|todo|fails)$/])', message: switchedOff },
+  // A test.todo with a body never runs it.
+  { selector: 'CallExpression[callee.property.name="todo"][arguments.length>1]', message: switchedOff },
+]
+
 const browser = ['document', 'window'].map((name) => ({
   name,
   message: 'Only view may use the browser. Move this to src/view. Do not add the browser types here.',
@@ -66,6 +74,13 @@ export default tseslint.config(
       // These would let Max's or the browser's names into core without a tsconfig change.
       '@typescript-eslint/triple-slash-reference': ['error', { lib: 'never', path: 'never', types: 'never' }],
       'no-restricted-syntax': ['error', ...casts, ...promises],
+    },
+  },
+  {
+    files: ['tests/**'],
+    rules: {
+      'no-restricted-properties': ['error', ...skippers],
+      'no-restricted-syntax': ['error', ...casts, ...promises, ...skippedTests],
     },
   },
   { files: ['src/core/make.ts'], rules: { 'no-restricted-syntax': ['error', ...promises] } },

@@ -4,7 +4,7 @@ A pan and frequency view for Ableton Live 11: see what is happening across the s
 
 Status: the design is agreed and tested against Live. The skeleton and its guardrails are built, but no product code exists yet. The next step is `core`, in `GUARDRAILS.md`, "Order".
 
-With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes.
+With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes. GitHub runs it too, whenever a guardrail changes.
 
 | File | What it holds |
 |---|---|
