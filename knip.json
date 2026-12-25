@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/core/types.ts",
+    "src/live/index.ts",
+    "src/view/index.ts",
+    "tests/**/*.ts",
+    "scripts/*.mjs",
+    "eslint.config.js",
+    "eslint-plugin-panner.js",
+    "vitest.config.mjs"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.mjs",
+    "*.js",
+    "*.mjs"
+  ],
+  "ignoreDependencies": []
+}
