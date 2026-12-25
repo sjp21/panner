@@ -1,6 +1,6 @@
 # Guardrails plan
 
-Status: **proposed, not built.** Set this up before any product code. `DESIGN.md` holds the product decisions.
+Status: **plan agreed, not built.** Building starts after the user signs off `WALKTHROUGHS.md`. In TypeScript. Set this up before any product code. `DESIGN.md` holds the product decisions.
 
 Based on Lauren Tan's idea that enforcement should be ranked by how hard it is to ignore: architecture first, prose last.
 
@@ -47,9 +47,21 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 - Do keep a comment for a real quirk of Live or Max that the code must respect, with a link or a test that proves it.
 
 ## Order
-1. Choose the language and tools. Live 11 runs Max 8, which limits what JavaScript can run inside a device. This decides the linter and test runner, so settle it first.
-2. Folder boundaries, types, the check command, hook and CI, proven by making each one fail on purpose.
-3. Known-answer tests, then `core`.
-4. The Post FX test device.
+Set by the user on 2026-12-25.
+1. **Sign-off** on `WALKTHROUGHS.md`, including the state table in `DESIGN.md`.
+2. **Skeleton:** `live`, `core` and `view`, with a boundary check that fails the build if `core` imports from `live` or `view`.
+   - Use `dependency-cruiser`, because it follows the real imports however the path is written.
+   - Imports are not the only way across. `core` also gets its own TypeScript settings with no browser or Max types, so using Max's `LiveAPI` or the browser's `document` there fails too.
+   - Prove each check by breaking it on purpose.
+3. **Spike in `live`,** before `view` is built out. A minimal device, run by the user in Live, that prints what it sees:
+   - `cue_points`: added, removed, renamed and moved
+   - the loop brace, with the loop switch on and off
+   - the selected track
+   - which returns each track feeds, including through its groups
+   - Suggested addition: clip edits, track on/off and solo. The whole state table depends on noticing these.
+4. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Then the state table as a discriminated union, tested with `fast-check` on random orders of play, edit and solo.
+5. The Post FX test device.
+
+No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 
 Not yet: scheduled agents, auto-merge or agent teams. Get one agent reliable first.

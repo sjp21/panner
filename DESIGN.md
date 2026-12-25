@@ -33,8 +33,36 @@ How they work:
 14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Confirmed in Live on 2026-12-25: with a track soloed and its sends off, the reverb return went quiet. Tested with post-fader sends only.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
 16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
+17. **Sections come from Live.** The choices are Whole song, Loop, and one per locator. With no locators, those are grayed out and Whole song is used. Loop follows the loop brace even when looping is off.
 
-Decisions 14 to 16, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` on the `guardrails` branch.
+Decisions 14 to 17, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
+
+## What counts as heard
+Every track and return has one of three states in every bar: **not heard**, **heard** or **changed**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it. **Draft until the user signs off the walkthroughs.**
+
+| What happens | Not heard | Heard | Changed |
+|---|---|---|---|
+| The bar plays all the way through, and the take is good | Heard | Heard, new data | Heard, new data |
+| Only part of the bar plays, or the take is not good | Same | Same | Same |
+| The track is edited in this bar | Same | Changed | Changed |
+| Its own pan or fader moves | Same | Same, math updates it | Same, math updates it |
+| Returns only: a track feeding it moves, turns on or off, or changes its send | Same | Heard, with a "heard before" note | Same |
+| Turned on or off, soloed, renamed or reordered | Same | Same | Same |
+| Deleted, or the set closes | Gone | Gone | Gone |
+
+**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps, the source is on, nothing is soloed, and neither it nor a track feeding it is edited. If a track feeding a return moves during the take, the take counts but keeps its note.
+
+**An edit** covers the bars the clip touches, before and after the change, plus one more for ring-out. Adding or removing a device covers every bar. An edit to a track counts as an edit to the returns it feeds.
+
+**One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
+
+| What happens | Not learned | Learned |
+|---|---|---|
+| The bar plays all the way through with only this track soloed | Learned | Learned, new data |
+| Anything else is soloed too, or the solo starts or ends partway through the bar | Same | Same |
+| The track is edited, its send changes, or the return's devices change | Same | Not learned |
+| The track's pan or fader moves | Same | Learned, with a "learned before" note |
+| Deleted, or the set closes | Gone | Gone |
 
 ## Bands
 Blend of Sound on Sound and iZotope. Sources disagree on the edges.
@@ -132,7 +160,8 @@ Reverb on returns is heard by listening to the returns themselves (decision 14).
 
 ## Order of work
 1. Updated mockup, with made-up data. Done; the user still has to pick a look.
-2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch. Next is agreeing `INTERFACE.md` there. The user wants this data, and an agreed interface, before any guardrails or code.
-3. Guardrails.
-4. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
-5. First working version.
+2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch.
+3. The user signs off `WALKTHROUGHS.md`. No code before that.
+4. Skeleton with boundary checks, then a small spike in Live. Details: `GUARDRAILS.md`.
+5. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
+6. First working version.

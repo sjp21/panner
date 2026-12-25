@@ -1,6 +1,6 @@
 # The handoffs between listening, math and picture
 
-Status: **draft for the user to correct.** No code yet. Plain words first, types underneath. Updated with the results in [`LIVE_CHECKLIST.md`](LIVE_CHECKLIST.md). Anything still marked **guess** has not been shown in Live. Builds on `INVARIANTS.md`, which is also a draft.
+Status: **draft for the user to correct.** No code yet. What it should feel like to use is in `WALKTHROUGHS.md`; what counts as heard is in `DESIGN.md`. Plain words first, types underneath. Updated with the results in [`LIVE_CHECKLIST.md`](LIVE_CHECKLIST.md). Anything still marked **guess** has not been shown in Live. Builds on `INVARIANTS.md`, which is also a draft.
 
 ## The idea
 1. **Listening** says: "This track, this stretch of time, before its fader and pan: this much energy at each frequency and position." It also reports what changes in Live.
@@ -34,14 +34,14 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | What makes sound? | Tracks and returns | Shown in Live: both can be picked at Post FX |
 | What is a group? | Not a sound of its own, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | Groups can be picked too, but we leave them out. **Guess:** group panning is untested |
 | Effects on a group? | Not heard. The tool says so by name instead of hiding it | Known limit |
-| You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | To be proven with a small TLA+ model |
+| You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | State table in `DESIGN.md`, then property-based tests |
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
 | Pan or volume is automated? | Listening notes where they were at the time, and math uses that | **Guess:** movement inside one bar will blur |
 | A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 sources need 3 devices of 32, or 5 of 16 | 16 shown in Live; 32 is a **guess** |
 | A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Suggested |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
-| How exact is position? | 33 steps saved per track, 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.6 pan units | One simulated sound only |
+| How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.9 pan units | One simulated sound only |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
 
 **When only some tracks are up to date:** a spot is marked "changed" if a changed track is part of it. A track not heard at all has no place to mark, so the picture lists it: "3 tracks not heard yet in this section".
@@ -55,10 +55,11 @@ type Unit<T, Name extends string> = T & { readonly [unit]: Name }
 export type Energy = Unit<number, 'energy'>          // adds up; never below 0
 export type Gain = Unit<number, 'gain'>              // multiplies energy; is not energy
 export type SongDb = Unit<number, 'song dB'>         // 0 is the song's loudest spot; never added
+export type Lufs = Unit<number, 'LUFS'>
 
 // Positions
 export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included
-export type PanStep = Unit<number, 'pan step'>       // one of 33, before pan is applied
+export type PanStep = Unit<number, 'pan step'>       // one of 33, from 50L to 50R, before pan is applied
 export type Place = Unit<number, 'place'>            // one of 101, where it is heard
 export type Row = Unit<number, 'row'>                // one of 60 frequency rows
 export type Bar = Unit<number, 'bar'>
@@ -86,7 +87,11 @@ export type Source = {
   readonly label: string
   readonly kind: 'track' | 'return'
   readonly groups: readonly GroupId[]                // innermost first
+  readonly feeds: readonly SourceId[]                // returns it reaches, by its own sends or its groups'
 }
+
+export type LocatorId = Unit<string, 'locator'>      // the label can change; this cannot
+export type Locator = { readonly id: LocatorId; readonly label: string; readonly at: Beat }
 
 // Handoff 1: listening to math. Checked on arrival; anything malformed is refused.
 export type FromLive =
@@ -99,7 +104,12 @@ export type FromLive =
       readonly bars: readonly Bar[] | 'all' }
   | { readonly kind: 'mixer moved'; readonly of: SourceId | GroupId; readonly mixer: Mixer }
   | { readonly kind: 'sources'; readonly list: readonly Source[] }
+  | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
+  | { readonly kind: 'selected'; readonly source: SourceId | 'none' }
+  | { readonly kind: 'song'; readonly end: Beat; readonly beatsPerBar: number }
+  | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
+  | { readonly kind: 'locators'; readonly list: readonly Locator[] }         // empty means none exist
 
 // Only finishBar can make one, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
@@ -120,12 +130,25 @@ export declare function finishSoloBar(parts: readonly Measured[]): SoloReverb | 
 
 export type BarState =
   | { readonly state: 'not heard' }
-  | { readonly state: 'heard'; readonly bar: WholeBar }
+  | { readonly state: 'heard'; readonly bar: WholeBar; readonly movedSince: readonly SourceId[] }
   | { readonly state: 'changed'; readonly old: WholeBar }
 
 // Its own mixer first, then each group it sits in.
 export declare function applyMixers(s: RawSound, m: readonly Mixer[], c: PanCurve): PlacedSound
 export declare function mix(all: readonly PlacedSound[]): PlacedSound
+
+// Which bars to show. Always whole bars, and at least one.
+export type Section =
+  | { readonly kind: 'whole song' }
+  | { readonly kind: 'loop' }
+  | { readonly kind: 'start' }                       // before the first locator
+  | { readonly kind: 'locator'; readonly id: LocatorId }
+export type Choice = { readonly section: Section; readonly label: string; readonly from: Bar; readonly to: Bar }
+export type Choices = {
+  readonly chosen: Choice                            // back to whole song if its locator is deleted
+  readonly wholeSong: Choice; readonly loop: Choice
+  readonly locators: readonly Choice[] | 'none in this set'
+}
 
 // Handoff 2: math to picture. Drawing and hover both call at().
 export type Spot =
@@ -134,21 +157,51 @@ export type Spot =
   | { readonly state: 'heard'; readonly level: SongDb }
   | { readonly state: 'changed'; readonly level: SongDb; readonly because: readonly SourceId[] }
 export type Outline = {
-  readonly sound: PlacedSound
+  readonly at: (place: Place, row: Row) => 'inside' | 'outside'
   readonly reverbMissing: readonly SourceId[]        // returns it feeds, not yet heard in solo
 }
+export type Details = {
+  readonly spot: Spot
+  readonly loudest: readonly { readonly source: SourceId; readonly level: SongDb }[] // three at most
+}
+export type TrackDetails = {
+  readonly outline: Outline
+  readonly spread: { readonly from: Place; readonly to: Place }                      // middle 80% of its energy
+  readonly loudness: Lufs
+}
 export interface Picture {
+  readonly shows:
+    | { readonly kind: 'right now' }                 // while playing
+    | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   at(place: Place, row: Row): Spot
-  outline(track: SourceId): Outline | 'not heard'
+  details(place: Place, row: Row): Details           // on click
+  track(id: SourceId): TrackDetails | 'not heard'    // the selected track
   readonly olderReturns: readonly SourceId[]         // heard before a track feeding them moved
   readonly notHeard: readonly SourceId[]             // listed, because they have no place to mark
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'group effects' }[]
 }
 ```
 
-Checked with TypeScript 5.9 in strict mode: correct use compiles, and 14 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, and measuring a group.
+Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 19 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, choosing a section by a name that can change, and measuring a group.
 
 Types cannot stop wrong math, or a cast that lies. Those need the tests, Live, and a lint rule that allows casts only where values are first checked.
+
+## Where each decision lives
+Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.
+
+| Decision | Home |
+|---|---|
+| 1, 4 No categories or verdicts | Nothing in the types can carry one |
+| 2, 3, 12 The view and its look | `Picture.at` gives place, row and level. The look is up to `view` |
+| 5, 11 Hover, then click | `at`, then `details` |
+| 6 One track at a time | `track` takes one track |
+| 7, 10, 14 Width, outline, reverb by solo | `TrackDetails`, `SoloReverb`, `reverbMissing` |
+| 8 Out of date is visible | `BarState`, `Spot`, `movedSince`, `olderReturns` |
+| 9 Now or average | `Picture.shows` |
+| 13 Keep it simple | One new control: the section choice |
+| 15 Full bars only | `WholeBar`, `finishBar` |
+| 16 Nothing remembered | No type for saving |
+| 17 Sections from Live | `Section`, `Choices`, `'locators'`, `'loop brace'` |
 
 ## What this changes in `INVARIANTS.md`
 Fader gain and the blank-picture problem are already fixed there. Still to do, once this draft is agreed:

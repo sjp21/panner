@@ -38,12 +38,10 @@ The guardrails still come before any product code. They want checks that force a
 - Live 11 runs Max 8. Check what JavaScript its `js` object and Node for Max support before choosing tools.
 
 ## Next steps
-1. Research and recommend the language and tools for `core`, `live` and `view`, given Max 8. Agree this with the user before building on it: it decides the linter, test runner and layout.
-2. Build the skeleton from `GUARDRAILS.md`: boundaries, types, one check command, a hook that runs it before an agent can finish, and GitHub CI.
-3. Prove each guardrail by breaking it on purpose and showing that the check fails with a useful message.
-4. Write a short `CLAUDE.md`, and draft `FEATURES.md` in the user's words for them to correct.
-5. Write the known-answer tests. Then stop and show the user before starting `core` or the Post FX test device.
-6. Once the redesign has landed and the user has picked a look, move the mockup to `mockup/`.
+1. The user signs off `WALKTHROUGHS.md`. No code before that.
+2. Follow the order in `GUARDRAILS.md`: skeleton with boundary checks, a spike in Live, then `core`.
+3. Along with the skeleton: one check command, a hook that runs it before an agent can finish, GitHub CI, a short `CLAUDE.md`, and a draft `FEATURES.md` for the user to correct.
+4. Once the user has picked a look, move the mockup to `mockup/`.
 
 ## Working with this user
 - A musician who thinks in mixing terms. Explain technical choices in plain words.
