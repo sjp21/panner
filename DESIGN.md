@@ -78,12 +78,13 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 
 ## How the mockup interprets this
 - Popover dB is relative to the song's loudest spot, like the color key.
-- Spread is the middle 80% of a track's energy at each frequency. The outline shows it, narrower where the track is quieter.
+- The outline sits 22 dB below the selected track's own loudest spot. That is a drawing choice, not a prediction of what can be heard under the other tracks. It is dashed when the track is not playing in that section.
+- The spread in the details panel is the middle 80% of the track's energy.
 - LUFS is the section average when stopped, and the last 3 seconds while playing.
 - The nearby list covers 4 pan units either side.
 
 ## Data in the real tool
-- Save each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Settle the exact format, and that it can be re-panned by math, when `core` is designed.
+- Save each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Proposed format and evidence: `INVARIANTS.md`.
 - A section has to be played once before its data exists. Every playback refreshes it.
 - Pan and fader changes apply at once, by math, because the audio is captured before the mixer.
 - Live can report clip changes and added devices. Tweaks inside Serum or Kontakt can be missed.
@@ -109,6 +110,8 @@ Reverb on returns and groups needs separate handling, because it happens after e
 3. Sound on Sound's sweep test: sweep a new part left to right and leave it where it sounds loudest. The tool should point to the same places.
 
 ## Open questions
+- **Which look.** The mockup offers three on the same data: Heatmap (blue to rose to cream, color means loudness), Sounds (each track a shape in its Live color, brighter when louder), Columns (meter-like). Sounds would change decision 2, since color would mean the track. Known weak points: supporting tracks blend together in Heatmap and Columns; in Sounds, unrelated tracks can share a color, wide quiet tracks make vague dark patches, and drawing is slower; at phone width the names cover much of the picture.
+- When dragging in the tool changes the real pan in Live: right away, or only after confirming.
 - Final color cutoffs, on a real set.
 - Whether the picture should leave out the selected track. The rebuilt mockup includes it, so its own sound follows it and every position looks busier. Leaving it out would show only what it competes with.
 - Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.

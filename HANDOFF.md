@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-25. Read this, then `DESIGN.md` (product decisions) and `GUARDRAILS.md` (the plan for this next step).
+Updated 2026-12-25. Read this, then `DESIGN.md` (product decisions), `INVARIANTS.md` (draft rules and types) and `GUARDRAILS.md` (the plan for this next step).
 
 ## Goal
 A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right) by frequency (bottom to top), so the user can see what is where and find the best place for a new part among about 100 tracks.
@@ -10,7 +10,7 @@ The next step is **guardrails, before any product code**. The user approved this
 ## Current progress
 - Design decisions are settled in `DESIGN.md`, with open questions listed there.
 - `index.html` is a clickable mockup with made-up tracks. Nothing connects to Live.
-- The mockup is being redesigned in the original design session: a simpler outline, hover for the basics and click for details, and three looks to compare. The user found the last version's colors ugly and not intuitive. **Leave `index.html` alone until that lands on `main`.**
+- The redesigned mockup is on `main`, with three looks to compare. The user has not picked one yet. **Leave `index.html` alone until they do.**
 - `studies/` has two small numeric checks (Python with numpy) that support the scaling and reverb-spread decisions.
 - `GUARDRAILS.md` is a proposal. No checks, hooks, CI, `CLAUDE.md` or `FEATURES.md` exist yet.
 
