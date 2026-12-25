@@ -17,7 +17,7 @@ You move the guitar to 35R. It moves in the picture at once, with no replay. Its
 You trim a vocal clip in bar 31. The vocal turns gray in bars 31 and 32, and so do the returns it feeds. Bar 32 is included because the sound can ring on. Everything else stays. You replay those bars and the gray goes away.
 - If you edit while bar 31 is playing, that take is thrown away.
 - Adding or removing a device grays the whole track, in every bar.
-- Turning a plugin's knobs, or switching a device off, is not noticed. Replay to update. Hover says how long ago a spot was heard.
+- Turning a plugin's knobs, or switching a device off, is not noticed. Replay to update. One line for the whole picture says how long ago it was played.
 - A new fade counts as an edit too. Live only hints at fades, so dragging a clip's edge and putting it back may also gray it.
 
 ## 5. Seeing one track with its reverb

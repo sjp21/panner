@@ -38,7 +38,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Which track is "selected"? | The last one selected in Live that is not the tool's own track. Groups and the Master have no outline | Shown in Live: Live reports all of these |
 | What counts as an edit? | A value that really changed. Live often repeats values that did not | Shown in Live |
 | A fade? | Live only hints at it, by repeating a clip's edges with no change. That counts as an edit to the clip. Dragging an edge and putting it back would also count | One run only |
-| Knobs inside devices? | Not watched in the first version; replay after a change. Suggested: hover says when a spot was last heard, such as "heard 20 min ago", so the tool never claims to be more up to date than it is | Decided by the user, except the hover text |
+| Knobs inside devices? | Not watched in the first version; replay after a change. One line for the whole picture says how old it is, such as "played 20 min ago". It goes by the oldest sound in the picture, and never splits by track or by spot | Decided by the user: all or nothing |
 | Devices added or removed? | Watched. It takes one watcher per track | Shown in Live |
 | When are clips watched? | From the moment they first play. Before that nothing has been heard, so nothing can be out of date. This avoids 2-4 seconds of setup when a big set opens | That time is an **estimate** |
 | Where does the song end? | At the end of the last clip, not at Live's song length | Shown in Live |
