@@ -40,19 +40,13 @@ Hover shows what is there and how loud. Click adds the three loudest tracks at t
 - **Edges that are not on a bar line** snap to the nearest bar. A section is never shorter than one bar.
 
 ## 9. Placing a new part
-You record a part, choose Chorus, and play it once. You select the new track and move its pan while watching what else is around it (see "Please decide" below). You let go and the picture includes it again. Its reverb is only right after you replay.
+You record a part, choose Chorus, and play it once. You select the new track and move its pan while watching what else is around it (see "While you move a pan"). You let go and the picture includes it again. Its reverb is only right after you replay.
 
 ## 10. Closing the set
 You close and reopen it. Everything is empty again, as in walkthrough 1.
 
-## Please decide: what happens while you move a pan?
-Two problems, both found by the design session. If the track you are moving stays in the picture, every place you try looks busier because of the track itself. And if it lands on another loud track, that spot can become the new loudest, so everything else gets darker while you drag.
-
-Suggested, as one rule: **while you move a track's pan, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still.** When you let go, the track comes back and zero dB updates once.
-
-Not suggested: leaving out the selected track all the time. Live normally has a track selected, so the picture would nearly always be missing one.
-
-For a pan moved in Live itself, the tool may only see values changing, not when you let go. The spike confirmed this. It would wait until the slider has been still for one second.
+## While you move a pan
+Signed off by the user on 2026-12-25. While you move a track's pan, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. If you move the pan in Live itself, the tool waits until the slider has been still for one second.
 
 ## Choices I made that you can overrule
 - Zero dB is the loudest spot in any single bar heard so far. It can move as more of the song plays, so colors may shift a little the first time through.

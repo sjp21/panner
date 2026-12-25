@@ -5,23 +5,14 @@ autowatch = 0; inlets = 1; outlets = 2; // 0: instruction text, 1: status text
 var LOOK_MS = 400, QUIET_MS = 700, MAX_TRACKS = 12;
 var STEPS = [
   "Touch nothing for 3 seconds",
-  "Add two locators",
-  "Rename the first locator to Chorus",
-  "Drag the second locator somewhere else",
-  "Delete the second locator, then undo",
-  "Switch Loop off. Move the loop brace, then resize it. Switch Loop on",
-  "Click each once: track One, the group, a return, the Master",
-  "Raise Send A on track One. Then raise Send A on the group",
-  "Drag track One's pan slowly. Hold still 2 seconds before letting go",
-  "Click track One's pan, type 31L, press Enter",
-  "Drag the clip on track One to a later bar",
-  "Drag the clip's right edge in, then its left edge in",
-  "Change the clip's gain. Then add a fade to it",
-  "Split the clip in two. Then undo",
-  "Add a Reverb to track One. Turn one of its knobs. Switch it off",
-  "Turn track One off and on. Then solo it and unsolo it",
-  "Drag track One out of the group. Then rename it",
-  "Play the loop round twice. Click elsewhere while it plays. Stop",
+  "Click the clip on track 1. Then click the clip on track 2",
+  "Drag the right edge of track 2's clip in a little",
+  "Shift-click the clips on tracks 3 and 4 so both are selected. Drag one right edge in",
+  "Drag track 5's clip down onto track 4",
+  "Add a locator near bar 5 and one near bar 11",
+  "Press play. Double-click the later locator, then the earlier one. Stop",
+  "On track 1, draw a volume line and a pan line that move. Play through them",
+  "Play again. While it plays, drag track 1's pan by hand. Stop",
   "Click Save log"
 ];
 
@@ -119,12 +110,6 @@ function lookAtTrack(id, kind) {
     for (i = 0; i < list.length; i++) follow(list[i], base + ".clip" + list[i],
       ["end_time", "start_marker", "end_marker", "loop_start", "loop_end", "looping", "warping", "gain", "muted", "pitch_coarse"], ["start_time"]);
   }
-  list = ids(api.get("devices"));
-  for (i = 0; i < list.length; i++) {
-    dev = follow(list[i], base + ".device" + list[i], ["is_active"], ["class_name"]);
-    ps = ids(dev.api.get("parameters")); // every knob, up to 40
-    for (j = 0; j < ps.length && j < 40; j++) follow(ps[j], base + ".device" + list[i] + ".knob" + j, ["value"], []);
-  }
 }
 
 function lookAround() {
@@ -132,7 +117,7 @@ function lookAround() {
   if (burst && now() - burst.last > QUIET_MS) flush();
   for (id in objs) objs[id].seen = false;
   follow(String(song.id), "song", ["cue_points", "tracks", "return_tracks", "loop", "loop_start", "loop_length", "is_playing", "signature_numerator", "signature_denominator", "song_length"], []);
-  follow(String(view.id), "view", ["selected_track"], []);
+  follow(String(view.id), "view", ["selected_track", "detail_clip"], []);
   list = ids(song.get("cue_points"));
   for (i = 0; i < list.length; i++) follow(list[i], "locator" + list[i], ["name", "time"], []);
   list = ids(song.get("tracks"));

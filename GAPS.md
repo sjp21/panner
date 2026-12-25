@@ -1,41 +1,87 @@
 # What we do not know yet
 
-Written 2026-12-25, before any product code. Each gap says what would settle it. Remove a row once it is settled, and put the answer where it belongs.
+Updated 2026-12-25, before any product code. Each gap says what would settle it. Remove a row once it is settled, and put the answer where it belongs.
 
-## Holes found by checking
-| Gap | What was checked | What it means |
-|---|---|---|
-| **The low end is finer than the measurement** | A 1/6-octave row at 50 Hz is about 6 Hz wide. A common analysis window (4096 samples, 85 ms) sees steps of 11.7 Hz, so 14 of the 60 rows, everything below about 100 Hz, are narrower than one step. Seven rows get nothing at all. A 341 ms window leaves only 2 rows too narrow | One window size cannot serve both bass and drums. See "Proposed fix for the low end". **Must be decided before `core`** |
-| **Loudness does not always add up** | Two unrelated parts add as the design assumes. The same sample layered twice is really 3 dB louder than we would show. If one copy is flipped, the real sound cancels and we would show it as loud | Rule 2 in `INVARIANTS.md` is only true for unrelated sounds. Real tracks will show how much this matters |
-| **Some wide sounds look narrow** | Position comes from left and right level only. A sound with one side flipped sounds very wide, but reads as dead center with no width | A known limit, or a second measurement of how alike left and right are |
-| **The fader's number is not decibels** | Live reports 0.85 for 0 dB. Cycling '74's device carries a 101-step table: 0.7 is -6 dB, 0.6 is -10, 0.4 is -18 | We need the real curve, measured like the pan curve was |
-| **Tracks sent to other tracks would count twice** | If a track's output goes to another track instead of the Master or its group, both would be heard | Only draw what reaches the Master directly or through groups |
+## What the user's sets show
+Four Live 11.3.43 set files were read for counts only: two indie pop songs, one EDM track, and a stems session that is left out here because it is not a normal mix. "Playing" means switched on, with clips.
 
-### Proposed fix for the low end
-Keep the 60 rows. Use a long window (341 ms) below roughly 250 Hz and a short one (85 ms) above. Suggested by the design session, which confirmed the gap separately in `studies/low_rows.py`. Not decided yet.
-
-| Checked in simulation | Result |
-|---|---|
-| Steady bass tones | With the long window, 97% of a 60 Hz tone lands in its own row, against 39% with the short one. Below about 50 Hz, some still spills into the next rows |
-| Do levels match where the windows meet? | On average, yes. Single rows differ by up to 0.6 dB, because so few steps fit in a row there |
-| A kick on beat 1 | Its total level is right, but the long window books 22% of it to the bar before. The short window books 3% |
-| Counting only windows that fit fully inside a bar | **Wrong:** the kick reads 11.8 dB too quiet. Never do this |
-
-So in one bar a downbeat kick reads about 1 dB low, and a silent bar just before it shows a faint one. Over a section of several bars this mostly evens out. Still unknown: CPU, and how it looks on a real song (item 3 below).
-
-## What would settle them
-In order of how much each one answers.
-
-| # | From the user | Answers | Effort |
+| | Indie 1 | Indie 2 | EDM |
 |---|---|---|---|
-| 1 | **One or two real `.als` set files.** Just the file, not the audio | How the user really works: output routing, group effects, pan and volume automation, sends and whether they are Pre, Split Stereo Pan, time signature changes, locators, clip counts, which plugins. A Live 11 set was opened to confirm these are readable | A minute |
-| 2 | **Fader and group test.** The pan-test tones again, with faders at set levels and a panned group | The fader curve, group pan, and pan inside a panned group | About like Test 2 |
-| 3 | **Eight bars of a dense chorus,** exported as All Individual Tracks, plus the Master with its effects off | Whether our added-up picture matches the real mix, how much layered tracks matter, the low end, real stereo widths | One or two exports |
-| 4 | **The short check** already planned: jumps, pan automation, a clip moved to another track | The last rules in the state table | 5 minutes |
-| 5 | **Three real pan decisions,** in a sentence each: the part, where it ended up, and why | Whether the picture would have pointed to the same place. This is the only test of whether the tool is useful | A few minutes |
+| Playing tracks | 42 | 37 | 42 |
+| **Pass through a group with sound-changing effects** | **31** | **29** | **39** |
+| Groups in use, deepest nesting | 12, four deep | 8, two deep | 4, two deep |
+| Reach a return, directly or through a group | 28 | 2 | 32 |
+| Clips on playing tracks, most on one track | 1136, 141 | 657, 56 | 4943, 733 |
+| Moving volume automation, tracks + groups | 2 + 2 | 0 | 6 + 2 |
+| Moving pan automation | 1 | 0 | 0 |
+| Pans between whole numbers | 23 of 50 | 23 of 38 | 9 of 47 |
+| Locators | 0 | 0 | 0 |
 
-Set files and audio contain private song and folder names. Read them, record only counts and measurements, and never commit them.
+**None of the sets use** Split Stereo Pan, Pre sends, time signature or tempo changes, the crossfader, frozen tracks, or tracks sent into other tracks. So those limits cost nothing here. The rule against counting twice is simple: draw only what reaches the Master directly or through groups, and name anything else.
 
-## Deliberately left for later
-- CPU cost of analysis in a big set, and plugins from other makers: once `core` exists.
-- 32 sources per device.
+## Proposed fixes, tested in simulation
+None is agreed yet.
+
+### 1. Hear what groups do (new, and the most important)
+The design said effects on groups are not heard. In these sets that is 74%, 78% and 93% of the playing tracks, mostly EQ and compression. The picture would be wrong for most of the mix.
+
+**Fix:** also listen to each group, after its effects. Compare it with what its tracks should add up to, row by row. The difference is what the group's effects did, and it is applied to each track inside.
+
+| Test: three tracks through a group with EQ and compression | Typical error | Worst 5% of rows |
+|---|---|---|
+| Ignoring the group | 0.9 dB | over 7.9 dB |
+| Listening to the group | 0.0 dB | over 0.3 dB |
+
+- It also corrects layered copies, if they are in the same group.
+- It costs one more input per group. Indie 1 needs 57 inputs for what plays, 81 for everything.
+- It does not follow a group effect that changes stereo width, or new frequencies added by saturation (0.6% of the energy in the test).
+- It needs checklist item 3 in `spikes/lom/README.md`.
+
+### 2. The low end: two windows
+Keep all 60 rows. Below 250 Hz use a long window (341 ms), above it a short one (85 ms).
+
+| | One short window | Two windows | One long window |
+|---|---|---|---|
+| A 60 Hz tone in its own row | 39% | 97% | 97% |
+| A 42 Hz tone in its own row | 22% | 80% | 80% |
+| Low kick counted in the bar before | 3% | 22% | 22% |
+| Snares, hats and vocals stay sharp in time | Yes | Yes | No |
+
+- Fewer, taller bass rows were considered. With one short window they would have to be about 47 Hz tall, which puts kick and bass in the same row.
+- The lows can be listened to at one eighth of the sample rate with the same result, so the extra cost should be small. CPU is not measured.
+- Where the windows meet, levels match within 0.04 dB if each analysis step is split between the rows it overlaps.
+- Never count only windows that fit fully inside a bar: a downbeat kick then reads 11.8 dB too quiet.
+- `studies/low_rows.py` by the design session confirmed the gap separately.
+
+### 3. Wide and flipped sounds: compare left with right
+For each moment and frequency, check how well left and right agree. The part that agrees is placed by its left/right balance, as before. The part that does not is spread across the width.
+
+| Sound | In the center before | After |
+|---|---|---|
+| Mono, center | 100% | 100% |
+| One side flipped | 100% | 21% |
+| Right side 5 ms late | 97% | 58% |
+| Two unrelated sides | 34% | 22% |
+| Mono at 35R | Stays at 35R | Stays at 35R |
+
+- It needs no extra saved data, and moving a pan by math stays exact (within 0.02 dB).
+- Reverb will look wider than in the mockup.
+
+### 4. Clips: watch only the one being edited
+Watching every clip would take an estimated 8-13 seconds to set up in the EDM set. To edit a clip you click it first, and Live has a "detail clip" that can be watched. **Guess:** needs the combined pass.
+
+### 5. Locators: consider leaving them out of the first version
+None of the sets has one. Whole song and Loop would cover how the user works today.
+
+## What would settle the rest
+| # | From the user | Answers |
+|---|---|---|
+| 1 | **The combined pass** in `spikes/lom/README.md` | The fader curve, group pan, hearing groups, clip watching, jumps, automation |
+| 2 | **Eight bars of a dense chorus,** as individual tracks plus the Master. After `core` exists | Whether the math matches a real mix |
+| 3 | **Three real pan decisions:** the part, where it ended up, and why | Whether the picture would have pointed to the same place |
+
+Set files and audio are private. Record only counts and measurements, and never commit them.
+
+## Known limits for the first version
+- Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
+- CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.

@@ -36,8 +36,10 @@ How they work:
 17. **Sections come from Live.** The choices are Whole song, Loop, and one per locator. With no locators, those are grayed out and Whole song is used. Loop follows the loop brace even when looping is off. Whole song ends where the last clip ends.
 18. **The tool has its own floating window.** It stays open and ignores its own track, so "selected track" means the last other track selected in Live.
 19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay.
+20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the move ends.
+21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
 
-Decisions 14 to 19, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
+Decisions 14 to 21, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
 
 ## What counts as heard
 Every track and return has one of three states in every bar: **not heard**, **heard**, or **edited since heard**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it. **Draft until the user signs off the walkthroughs.**
