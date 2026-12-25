@@ -1,6 +1,6 @@
 # What we do not know yet
 
-Updated 2026-12-25, before any product code. Each gap says what would settle it. Remove a row once it is settled, and put the answer where it belongs.
+Updated 2026-12-25, before any product code. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
 
 ## What the user's sets show
 Four Live 11.3.43 set files were read for counts only: two indie pop songs, one EDM track, and a stems session that is left out here because it is not a normal mix. "Playing" means switched on, with clips.
@@ -19,13 +19,15 @@ Four Live 11.3.43 set files were read for counts only: two indie pop songs, one 
 
 **None of the sets use** Split Stereo Pan, Pre sends, time signature or tempo changes, the crossfader, frozen tracks, or tracks sent into other tracks. So those limits cost nothing here. The rule against counting twice is simple: draw only what reaches the Master directly or through groups, and name anything else.
 
-## Proposed fixes, tested in simulation
-The user agreed to all of them on 2026-12-25. The combined pass in Live confirmed fix 1, and fix 4 for single clips.
+## Agreed fixes, tested in simulation
+The user agreed to all of them on 2026-12-25. Live confirmed that fix 1 is possible, and fix 4 for single clips.
 
 ### 1. Hear what groups do (new, and the most important)
 The design said effects on groups are not heard. In these sets that is 74%, 78% and 93% of the playing tracks, mostly EQ and compression. The picture would be wrong for most of the mix.
 
 **Fix:** also listen to each group, after its effects. Compare it with what its tracks should add up to, row by row. The difference is what the group's effects did, and it is applied to each track inside.
+
+Script: `studies/group_effects.py`.
 
 | Test: three tracks through a group with EQ and compression | Typical error | Worst 5% of rows |
 |---|---|---|
@@ -52,9 +54,9 @@ Keep all 60 rows. Below 250 Hz use a long window (341 ms), above it a short one 
 
 - Fewer, taller bass rows were considered. With one short window they would have to be about 47 Hz tall, which puts kick and bass in the same row.
 - The lows can be listened to at one eighth of the sample rate with the same result, so the extra cost should be small. CPU is not measured.
-- Where the windows meet, levels match within 0.04 dB if each analysis step is split between the rows it overlaps.
+- Where the windows meet, levels match within 0.1 dB if each analysis step is split between the rows it overlaps.
 - Never count only windows that fit fully inside a bar: a downbeat kick then reads 11.8 dB too quiet.
-- `studies/low_rows.py` by the design session confirmed the gap separately.
+- Scripts: `studies/two_windows.py`, and `studies/low_rows.py`, which confirmed the gap separately.
 
 ### 3. Wide and flipped sounds: compare left with right
 For each moment and frequency, check how well left and right agree. The part that agrees is placed by its left/right balance, as before. The part that does not is spread across the width.
@@ -67,6 +69,7 @@ For each moment and frequency, check how well left and right agree. The part tha
 | Two unrelated sides | 34% | 22% |
 | Mono at 35R | Stays at 35R | Stays at 35R |
 
+- How: take the phase difference between left and right in one moment and frequency. The share that agrees is `(1 + cos(difference)) / 2`. Of the rest, the part both sides have in common is spread evenly over the 33 steps, and the excess goes to the louder side's edge. That keeps the left and right totals exact. Script: `studies/wide_sounds.py`.
 - It needs no extra saved data, and moving a pan by math stays exact (within 0.02 dB).
 - Reverb will look wider than in the mockup.
 

@@ -1,17 +1,17 @@
 # Walkthroughs
 
-Status: **draft, corrected after the spike in Live, waiting for the user's sign-off.** No code until then. Each one says what you do and what the tool should do. Tell me where one is wrong.
+Status: **signed off by the user on 2026-12-25.** Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
 
 ## 1. Opening a set
 You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.
 
 ## 2. Hearing a section
-You choose Loop (bars 29-36) and press play. The picture moves with the music. Each bar counts once it has played all the way through. You stop, and the picture becomes the average of those 8 bars. A line in a fixed place says "Played just now".
+You choose Loop (bars 29-36) and press play. The picture moves with the music, smoothed over about one second. Each bar counts once it has played all the way through. You stop, and the picture becomes the average of those 8 bars. A line in a fixed place says "Played just now".
 - Start halfway through bar 29 and that bar does not count yet. The line adds "7 of 8 bars heard".
 - The line is about the whole picture, never one track or spot. If only some bars are replayed, it still shows the oldest one.
 
 ## 3. Moving a pan
-You move the guitar to 35R. It moves in the picture at once, with no replay. Its reverb on a return only catches up when you replay.
+You move the guitar to 35R with Live's own pan slider. The tool never changes your set; it follows. The guitar moves in the picture at once, with no replay. Its reverb on a return only catches up when you replay.
 
 ## 4. Editing a clip
 You trim a vocal clip in bar 31. The picture does not change, but a highlighted line appears: "Changed since you played it: vocal. Replay to update." You replay bar 31 and the line goes away.
@@ -30,7 +30,7 @@ You select the vocal. The outline shows the vocal alone and says "reverb on Retu
 You turn the synth off. It leaves the picture at once. The return keeps the synth's reverb until you replay. You turn the synth back on and it returns, with no replay needed for bars it was already heard in.
 
 ## 7. Hover and click
-Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The selected track is the one selected in Live. If you select the tool's own track, the previous one stays.
+Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
 
 ## 8. Choosing a section
 There are two choices: **Whole song** and **Loop**.
@@ -39,7 +39,7 @@ There are two choices: **Whole song** and **Loop**.
 - **Edges that are not on a bar line** snap to the nearest bar. A section is never shorter than one bar.
 
 ## 9. Placing a new part
-You record a part, put the loop around the chorus, choose Loop, and play it once. You select the new track and move its pan while watching what else is around it (see "While you move a pan"). You let go and the picture includes it again. Its reverb is only right after you replay.
+You record a part, put the loop around the chorus, choose Loop, and play it once. You select the new track and move its pan in Live while watching what else is around it (see "While you move a pan"). You let go and the picture includes it again. Its reverb is only right after you replay.
 
 ## 10. A group with effects
 Your drums go through a group with EQ and saturation. Each drum track is drawn as it sounds after that EQ. The extra frequencies the saturation adds are drawn as "Drums (group)", an item of its own, and can appear among the three loudest at a spot.
@@ -49,23 +49,13 @@ Your drums go through a group with EQ and saturation. Each drum track is drawn a
 You close and reopen it. Everything is empty again, as in walkthrough 1.
 
 ## While you move a pan
-Signed off by the user on 2026-12-25. While you move a track's pan, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. If you move the pan in Live itself, the tool waits until the slider has been still for one second. A pan moved by its automation is not a drag, so the track stays in the picture.
+While you move a track's pan in Live, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. Live does not say when you let go, so the tool waits until the slider has been still for one second. A pan moved by its automation is not a drag, so the track stays in the picture.
 
-## Please decide before signing off
-Found by the design session on 2026-12-25. None is agreed yet.
+**While you move a fader,** zero dB also holds still, then updates once. The track keeps its color, because its loudness is what you are changing. Turning a track on or off updates zero dB at once.
 
-**A. Does the tool ever change your set?** Walkthrough 9 says you "move its pan" but not where.
-- **Suggested: no, not in the first version.** You pan in Live, as you do now, and the tool's window follows as you drag. The tool then never writes to your set, never adds an undo step, and never touches automation.
-- The other choice is dragging inside the tool. That is untested in Live and needs an answer for tracks with pan automation.
-
-**B. The moving picture is smoothed over about one second.** Zero dB is the loudest average over a bar, but single hits are much louder than that. In simulation a snare jumped 12.5 dB past the top of the scale, and a kick 4.9 dB. With one second of smoothing that falls to 1.7 and 0.4 dB. Anything still above the top gets the top color. The catch: the picture shows the feel of the last second, not each hit.
-
-**C. What if a return, group or the Master is selected in Live?** Suggested: a return shows its own outline, a group shows its tracks combined, and the Master keeps the previous selection.
-
-**D. Zero dB also holds still while a fader moves,** then updates once, as it does for a pan. The track keeps its color, since its loudness is what you are changing. Turning a track on or off updates zero dB at once.
-
-## Choices I made that you can overrule
+## Details
 - Zero dB is the loudest spot in any single bar heard so far. It can move as more of the song plays, so colors may shift a little the first time through.
+- While playing, single hits can still go above zero dB. They get the top color.
 - A track's average uses only the bars it was heard in.
 
 ## Known limits

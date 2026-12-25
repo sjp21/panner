@@ -1,6 +1,6 @@
 # Guardrails plan
 
-Status: **not built, on purpose.** First the spike in Live, then the design is corrected, then the user signs it off. Only then the skeleton, in TypeScript. Set this up before any product code. `DESIGN.md` holds the product decisions.
+Status: **agreed, not built.** The next job is the skeleton. "The skeleton" below says exactly what it is, and where to stop.
 
 Based on Lauren Tan's idea that enforcement should be ranked by how hard it is to ignore: architecture first, prose last.
 
@@ -26,6 +26,8 @@ Known-answer tests, from mistakes already made or avoided:
 - Brightness never falls as level rises.
 - A dry source stays at its pan position; the same source with wide reverb spreads.
 - Doubles at 35L and 35R show as two sounds, not one in the center.
+- A sound with one side flipped does not pile up in the center.
+- A bass through a saturated group does not appear where it never was.
 - Unheard data never looks like silence.
 
 "Done" needs evidence from the running product: a screenshot or command output. A summary is not evidence.
@@ -33,12 +35,12 @@ Known-answer tests, from mistakes already made or avoided:
 An agent cannot run Live. CPU, clicks and undo need a short checklist the user runs in a copy of a real set, with results saved in the repo.
 
 ## 4. Thin instructions
-- `CLAUDE.md`: how to run the check, the boundaries above, "read `DESIGN.md` first". Under a page.
-- `FEATURES.md`: what the user can do, in their words, and how each item is proven. Agents test against this, not against existing code.
+- `CLAUDE.md` and `AGENTS.md` are the same file under two names, so every agent gets the same rules. Under a page. Change both together.
+- `WALKTHROUGHS.md` is what the user signed off. Agents test against it, not against existing code. (It replaces the `FEATURES.md` planned earlier.)
 - Turn a workflow into a skill only after it has worked several times.
 
 ## 5. Review
-- A fresh agent compares each change with `DESIGN.md` and `FEATURES.md`, without the author's reasoning.
+- A fresh agent compares each change with `DESIGN.md` and `WALKTHROUGHS.md`, without the author's reasoning.
 - The user judges look, feel and sound.
 
 ## Hygiene
@@ -46,17 +48,50 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 - Delete workarounds instead of explaining them. No comments that justify a hack.
 - Do keep a comment for a real quirk of Live or Max that the code must respect, with a link or a test that proves it.
 
+## The skeleton
+The first thing to build. It holds no product behavior: it is the place where product code can later go wrong safely.
+
+**Build**
+1. Three folders: `src/live`, `src/core`, `src/view`. Allowed imports: `live` may import types from `core`, and `view` may import from `core`. Nothing else crosses.
+2. The types from `INTERFACE.md`, in `core`, unchanged. Leave out the functions that need math; they come later.
+3. Separate TypeScript settings per folder:
+   - `core` knows neither the browser nor Max, so `document` and `LiveAPI` do not exist there.
+   - `view` knows the browser, not Max.
+   - `live` knows Max, not the browser, and is limited to what ES5 has. `@types/maxmsp` clashes with the browser types, so use it only here.
+4. Strict settings: `strict` and `noUncheckedIndexedAccess`.
+5. One command, `npm run check`, that runs types, lint, boundaries, unused code and tests, and fails if any of them fails.
+6. The same command before every push (a git hook that `npm install` sets up, so it works for any agent) and on GitHub for every push.
+7. Known-answer tests from section 3 listed by name as "to do". They must show as waiting, never as passed.
+
+**Tools:** npm, TypeScript 5.9, ESLint with `typescript-eslint`, `dependency-cruiser`, Vitest, `fast-check`. For unused code, choose one. TypeScript 5.9 because it was checked to convert to ES5 for Max, and `typescript-eslint` did not support 6.1 or later in December 2026.
+
+**Prove it.** Write a script, `npm run prove`, that breaks each rule on purpose, one at a time, and checks that `npm run check` fails with a message that says how to fix it. It leaves the repo as it found it. At least these:
+
+| # | Break |
+|---|---|
+| 1 | `core` imports from `live` |
+| 2 | `core` imports from `view` |
+| 3 | `view` imports from `live`, and `live` from `view` |
+| 4 | `core` uses `document` |
+| 5 | `core` uses `LiveAPI`, which needs no import |
+| 6 | Decibels are added as energy |
+| 7 | An export nobody uses |
+| 8 | A value typed `any` |
+| 9 | A lint or type error switched off with a comment |
+| 10 | A cast (`as`) outside the few functions that make the special types |
+| 11 | `live` writes to the set, with `set` or `live.remote~` |
+| 12 | `CLAUDE.md` and `AGENTS.md` differ |
+
+**Stop there.** No audio math, no drawing, no Max device, and no look. Do not copy from `index.html`. Show the user the output of `npm run check` and `npm run prove`, and say plainly what is not done.
+
 ## Order
-Set by the user on 2026-12-25, and flipped the same day so that real output from Live comes first.
-1. **Spike.** Done, in two runs. Results are in `LIVE_CHECKLIST.md`. The device was throwaway and has been deleted; it is in the git history under `spikes/lom/`.
-2. **Correct the design** from what the spike shows, and settle the gaps in `GAPS.md`: `INTERFACE.md`, the state table in `DESIGN.md`, and `WALKTHROUGHS.md`. Look for holes again.
-3. **Sign-off** by the user on `WALKTHROUGHS.md`.
-4. **Skeleton:** `live`, `core` and `view`, with a boundary check that fails the build if `core` imports from `live` or `view`.
-   - Use `dependency-cruiser`, because it follows the real imports however the path is written.
-   - Imports are not the only way across. `core` also gets its own TypeScript settings with no browser or Max types, so using Max's `LiveAPI` or the browser's `document` there fails too.
-   - Prove each check by breaking it on purpose.
-5. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`. Then the state table as a discriminated union, tested with `fast-check` on random orders of play, edit and solo.
-6. The Post FX test device. The CPU cost of analysis is still unproven. The user decided to test it once `core` exists.
+Set by the user on 2026-12-25.
+1. **Done:** two tests, a spike and a combined pass in Live (`LIVE_CHECKLIST.md`); the design corrected from them; `WALKTHROUGHS.md` signed off.
+2. **Next:** the skeleton, above. The user is having several agents build it separately, each on its own branch from `main`, to test whether these documents are enough.
+3. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`, read by `studies/live_curves.py`. Then the state table in `DESIGN.md` as a discriminated union, tested with `fast-check` on random orders of play, edit and solo.
+4. **A real chorus** from the user, once `core` can read it.
+5. **The Post FX test device.** It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
+6. **`view`,** once the user has picked a look.
 
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 

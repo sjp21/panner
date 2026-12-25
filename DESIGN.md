@@ -25,7 +25,7 @@ How they work:
 6. **One track at a time.** No linked left/right doubles and no mirroring.
 7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread. The user's reverb is mostly on returns, so a return is drawn as a sound of its own (see 14).
 8. **Out-of-date data is announced, all or nothing.** One highlighted line names what was added or changed since it was played, such as "Changed since you played it: vocal, synth. Replay to update." A second fixed line says "Played 20 min ago". No spot or track is grayed out. The picture is not dimmed, because brightness means loudness. (Replaces graying, 2026-12-25.)
-9. **Time:** while playing, show the current moment. When stopped, show the average of the selected section.
+9. **Time:** while playing, show the current moment, smoothed over about one second. Single hits are much louder than a bar's average, so unsmoothed they would run off the top of the scale (`studies/moving_picture.py`). When stopped, show the average of the selected section.
 10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only. Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
 11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
 12. **It must look good and read at a glance.** Feedback on the first one-view mockup (2026-12-25): the green, gold and red look ugly, and the view does not give an intuitive picture of what is going on in the song. The look is open again; the loudness scale and pan by frequency layout are not.
@@ -36,17 +36,21 @@ How they work:
 17. **Sections are Whole song and Loop.** Locators are left out of the first version: none of the user's sets has one. Loop follows the loop brace even when looping is off. Whole song ends where the last clip ends.
 18. **The tool has its own floating window.** It stays open and ignores its own track, so "selected track" means the last other track selected in Live.
 19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay.
-20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the move ends. A slider moved by its automation is not a drag.
+20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the slider has been still for one second. A slider moved by its automation is not a drag. While a fader moves, zero dB holds still too, but the track keeps its color. On and off update zero dB at once.
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
 22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside, only where they have real sound and never by more than 12 dB. What is left over, such as new frequencies from saturation, is drawn as the group's own sound. Confirmed in Live: a group can be heard after its effects and before its fader.
 23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
 24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread across the width.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
 
-Decisions 14 to 25, and the additions to 7, 8 and 10, were made in the guardrails session on 2026-12-25. Details: `INTERFACE.md` and `WALKTHROUGHS.md` on the `guardrails` branch.
+26. **The tool only reads.** In the first version it never changes the set: the user pans in Live and the tool follows. No undo steps, no automation touched.
+27. **What is selected:** a track or return shows its own outline, a group shows its tracks combined, and the Master or the tool's own track keeps the previous selection.
+28. **TypeScript,** in three parts: `live`, `core` and `view`. See "Where each part runs".
+
+How this feels to use: `WALKTHROUGHS.md`. What passes between the parts: `INTERFACE.md`.
 
 ## What counts as heard
-Every track and return has one of three states in every bar: **not heard**, **heard**, or **edited since heard**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it. **Draft until the user signs off the walkthroughs.**
+Every track and return has one of three states in every bar: **not heard**, **heard**, or **edited since heard**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it.
 
 | What happens | Not heard | Heard | Edited since heard |
 |---|---|---|---|
@@ -91,7 +95,7 @@ Blend of Sound on Sound and iZotope. Sources disagree on the edges.
 ## Scaling
 - Frequency axis: logarithmic. 60 rows, each 1/6 octave.
 - Loudness: energy per 1/6-octave row, in dB. **Do not add a 3 dB per octave tilt.** Octave-based rows already flatten pink noise (checked numerically), so a tilt would count it twice.
-- Zero is the loudest spot in the whole song, not the current section, so sections can be compared.
+- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared.
 - Brightness rises by even perceived steps per dB, and never drops as level rises. The brightest green meets the dimmest gold.
 - The popover shows measured dB. It will not exactly match Spectrum, which measures different-sized slices.
 
@@ -105,7 +109,7 @@ Cutoffs are our proposal, not published values. Tune them on a real set. The fir
 | Muted gold | 15 to 6 dB |
 | Orange to soft red | 6 to 0 dB |
 
-These colors are being reconsidered (decision 12). Interpolate in OKLCH between these anchors `[dB, L, C, h]`:
+These colors are being reconsidered (decision 12), so do not build a look yet. Interpolate in OKLCH between these anchors `[dB, L, C, h]`:
 `[-42,.215,.004,200] [-30,.25,.02,165] [-16.5,.43,.075,152] [-13.5,.46,.085,112] [-7,.585,.115,86] [-5,.60,.135,55] [0,.68,.185,28]`
 
 The view keeps its dark background in light and dark themes. "Nothing heard yet" must never look like silence.
@@ -115,11 +119,12 @@ Hover: what is there and how loud. Click: everything below.
 
 - This spot: pan, frequency, band, dB
 - The three loudest tracks here
-- Selected track: how wide it spreads, and short-term LUFS (3-second average)
+- Selected track: how wide it spreads (the middle 80% of its energy), and LUFS: the section's average when stopped, the last 3 seconds while playing
 
 Left out on purpose: true peak, integrated LUFS, loudness range.
 
 ## How the mockup interprets this
+The mockup in `index.html` is behind the decisions above. It still shows gray stripes and made-up sections such as Verse and Chorus. Trust this file.
 - Popover dB is relative to the song's loudest spot, like the color key.
 - The outline sits 22 dB below the selected track's own loudest spot. That is a drawing choice, not a prediction of what can be heard under the other tracks. It is dashed when the track is not playing in that section.
 - The spread in the details panel is the middle 80% of the track's energy.
@@ -127,7 +132,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 - The nearby list covers 4 pan units either side.
 
 ## Data in the real tool
-- Keep, while the set is open, each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Proposed format and evidence: `INVARIANTS.md`.
+- Keep, while the set is open, each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Format: `INTERFACE.md`. Evidence: `INVARIANTS.md`.
 - A section has to be played once before its data exists. Every playback refreshes it.
 - Pan and fader changes apply at once, by math, because the audio is captured before the mixer.
 - Live can report clip changes and added devices. Changes inside any device are not watched (decision 19).
@@ -135,7 +140,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 - Analyzing only the master fails: doubles at 35L and 35R read as center.
 
 ## Getting audio out of Live 11
-1. **Post FX listener (chosen; it works in the user's set).** One or a few Max for Live devices tap other tracks at Post FX. Live 11's manual confirms the tap is after devices and before the mixer. Current docs allow 64 channels, so 32 stereo tracks per device; about four devices could cover 100 tracks without switching. Check that limit on Live 11.
+1. **Post FX listener (chosen; it works in the user's set).** One or a few Max for Live devices tap other tracks at Post FX. Live 11's manual confirms the tap is after devices and before the mixer. Max 8's `plugin~` allows 64 channels, so 32 stereo sources per device. Not tested in Live beyond 16.
    Tested by the user on 2026-12-25 in a copy of a real set (79 tracks, 3 returns), with an existing 16-input device:
    - One device heard 16 sources at once, returns included. CPU was 51-53% with or without it. **The cost of analyzing the sound is not tested yet**, nor is 32 tracks per device.
    - Switching an input clicks during playback and adds undo steps. **So inputs are set once and never switched.**
@@ -146,6 +151,22 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 3. **Link Audio (later).** One stream per track, but needs Live 12.4 or later. Not needed now.
 
 Reverb on returns is heard by listening to the returns themselves (decision 14). Effects on groups happen after each track's tap, so groups are listened to as well (decision 22). Group pan and group volume also shift a track's result.
+
+## Where each part runs
+Live 11.3.43 carries Max 8.5.8. That decides what can run where.
+
+| Part | Runs in | Why |
+|---|---|---|
+| Listening: sound into energy by frequency and position | Max's own audio objects, in the device | Max's scripting runs at low priority and is not fit for audio. The lows can run at one eighth of the rate with `poly~ down 8` |
+| `live`: reads tracks, sliders, clips and playback | Max's `js` object | The only script with direct access to Live. It runs JavaScript 1.8.5, about ES5, so TypeScript is converted down for it. Keep it small |
+| `core`: all the math | The same browser panel as `view` | Plain math, testable without Live |
+| `view`: the picture | Max's browser panel, `jweb` | A Chrome from about 2021 (between 90 and 96, not confirmed). Use plain 2D canvas: one user reported WebGL failing inside Live's device chain |
+
+- `jweb` is a separate process. Messages to it arrive later and in plain numbers and text, so `core` checks them on arrival.
+- **Not Node for Max.** Live 11's version is Node 16, out of support since 2023, and nothing here needs it.
+- **If listening is too heavy,** the fallback is a custom audio object in C++. The math and picture would stay.
+- `LiveAPI` cannot be used until Max says the device is ready (`live.thisdevice`). Each thing followed costs about 2 ms to set up, so follow few things.
+- A working way to pack a script into a single `.amxd` file is in the git history: `git log --all -- spikes/lom/build.py`.
 
 ## Helping choose a spot
 - 8 units apart gives roughly 6 dB of relief from masking, with a ceiling near 8 dB (MixViz formula, from speech tests). 4 units gives about 4 dB.
@@ -159,9 +180,9 @@ Reverb on returns is heard by listening to the returns themselves (decision 14).
 
 ## Open questions
 - **Which look.** The mockup offers three on the same data: Heatmap (blue to rose to cream, color means loudness), Sounds (each track a shape in its Live color, brighter when louder), Columns (meter-like). Sounds would change decision 2, since color would mean the track. Known weak points: supporting tracks blend together in Heatmap and Columns; in Sounds, unrelated tracks can share a color, wide quiet tracks make vague dark patches, and drawing is slower; at phone width the names cover much of the picture.
-- When dragging in the tool changes the real pan in Live. Proposed: hear it while dragging, write it once on release. Max's `live.remote~` can move a control without changing the value saved in the set and without undo steps, but it disables that control's automation while in use ([Max 8 reference](https://docs.cycling74.com/legacy/max8/refpages/live.remote~)). Then one normal write on release. Unproven in Live: that the write makes exactly one undo step, that the handover does not click, and what happens on a track with pan automation.
+- **Later than the first version:** dragging a pan inside the tool. Max's `live.remote~` can move a control without changing the value saved in the set and without undo steps, but it disables that control's automation while in use ([Max 8 reference](https://docs.cycling74.com/legacy/max8/refpages/live.remote~)). Then one normal write on release. Unproven in Live: that the write makes exactly one undo step, that the handover does not click, and what happens on a track with pan automation.
 - Final color cutoffs, on a real set.
-- Whether the picture should leave out the selected track. The rebuilt mockup includes it, so its own sound follows it and every position looks busier. Leaving it out would show only what it competes with.
+- Where the outline is drawn. The mockup uses 22 dB below the track's own loudest spot.
 - Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.
 - Brightness steps are flatter below -30 dB than above it, because of the color anchors.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
@@ -170,8 +191,8 @@ Reverb on returns is heard by listening to the returns themselves (decision 14).
 
 ## Order of work
 1. Updated mockup, with made-up data. Done; the user still has to pick a look.
-2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch.
-3. A throwaway spike in Live showed what Live really reports. Done. Results: `LIVE_CHECKLIST.md`. The design is being corrected from it.
-4. The user signs off `WALKTHROUGHS.md`, then the skeleton with boundary checks. Details: `GUARDRAILS.md`.
+2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
+3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
+4. The user signed off `WALKTHROUGHS.md`. **Next: the skeleton.** Details: `GUARDRAILS.md`.
 5. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
 6. First working version.

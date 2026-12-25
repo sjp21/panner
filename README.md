@@ -2,9 +2,19 @@
 
 A pan and frequency view for Ableton Live 11: see what is happening across the stereo field, and where a new part would fit.
 
-Status: design and mockup. Nothing here connects to Live yet.
+Status: the design is agreed and tested against Live. No product code exists yet. The next step is the skeleton in `GUARDRAILS.md`.
 
-- `DESIGN.md`: decisions, reasons, open questions and order of work. Start here.
-- `index.html`: clickable mockup with made-up tracks. Open it in a browser.
-- `color-study.png`: loudness color cutoffs compared. The lower panel is the chosen one.
-- `studies/`: small numeric checks behind the design (Python with numpy).
+| File | What it holds |
+|---|---|
+| `CLAUDE.md`, `AGENTS.md` | Rules for coding agents. The same text twice |
+| `WALKTHROUGHS.md` | What the tool does, signed off by the user, with a worked example |
+| `DESIGN.md` | Every decision and its reason, what counts as heard, and where each part runs |
+| `INTERFACE.md` | What passes between the parts, with the types |
+| `INVARIANTS.md` | What must always be true, and what enforces it |
+| `GUARDRAILS.md` | What to build next, how it is checked, and the order of work |
+| `GAPS.md` | What the user's sets show, the agreed fixes, and what is still unknown |
+| `LIVE_CHECKLIST.md` | What was tested in Live, and the results |
+| `HANDOFF.md` | Where things stand, and what did not work |
+| `studies/` | The simulations behind the numbers (Python with numpy) |
+| `live-tests/` | Test tones, and two real exports from Live |
+| `index.html`, `color-study.png` | An older mockup, for judging the look only |

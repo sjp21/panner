@@ -1,6 +1,6 @@
 # The handoffs between listening, math and picture
 
-Status: **draft for the user to correct.** No code yet. What it should feel like to use is in `WALKTHROUGHS.md`; what counts as heard is in `DESIGN.md`. Plain words first, types underneath. Updated with the results in [`LIVE_CHECKLIST.md`](LIVE_CHECKLIST.md). Anything still marked **guess** has not been shown in Live. Builds on `INVARIANTS.md`, which is also a draft.
+Status: **agreed, ready to build from.** What it should feel like to use is in `WALKTHROUGHS.md`, which the user signed off. What counts as heard is in `DESIGN.md`. The user has not read the types below line by line. If one turns out wrong, fix it here too and say so; do not quietly build something else. Anything marked **guess** has not been shown in Live.
 
 ## The idea
 1. **Listening** says: "This track, this stretch of time, before its fader and pan: this much energy at each frequency and position." It also reports what changes in Live.
@@ -15,7 +15,7 @@ Status: **draft for the user to correct.** No code yet. What it should feel like
 5. **Out of date is all or nothing.** Two fixed lines, no graying: what changed, and how long ago it was played.
 
 ## Reverb on returns
-A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. The user agreed to both answers. Live allows them: returns can be listened to, and a solo leaves only that track in the return (checklist B and H).
+A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. Live allows both answers: returns can be listened to, and a solo leaves only that track in the return (`LIVE_CHECKLIST.md`, B and H).
 
 **How wide is this track?** `DESIGN.md` decisions 7 and 10 promise an outline that includes reverb. With reverb on a return, the outline would show only the dry track.
 - To see a track with its reverb, solo it and play the section once. Whatever the returns play is then that track's reverb. The tool keeps it for the outline. Until then the outline shows the track alone and says "reverb on Return A not included".
@@ -26,7 +26,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 **Moving one track changes the return a little.** The return catches up at the next replay, and the tool does not say so. In a one-off simulation with 12 tracks feeding one reverb, moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
 
 ## The rest, in plain words
-| Question | Suggested answer | Sure? |
+| Question | Answer | Sure? |
 |---|---|---|
 | What makes sound? | Tracks and returns | Shown in Live: both can be picked at Post FX |
 | What is a group? | It is listened to after its effects, but only to learn what those effects do, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | Shown in Live, and measured within 0.001 dB |
@@ -34,7 +34,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Where does a track have to go? | To the Master, directly or through groups. Any other track is named, not drawn, so nothing counts twice | None of the user's sets has one |
 | Where is a wide sound drawn? | The part where left and right agree goes by their balance. The part where they do not is spread across the width | Simulated: `GAPS.md` |
 | Where does the tool live? | In its own floating window. In Live's device panel it could only be seen while its own track was selected | Shown in Live: `LIVE_CHECKLIST.md`, spike problem 1 |
-| Which track is "selected"? | The last one selected in Live that is not the tool's own track. Groups and the Master have no outline | Shown in Live: Live reports all of these |
+| Which track is "selected"? | The last one selected in Live, except the Master and the tool's own track, which keep the previous one. A group shows its tracks combined | Shown in Live: Live reports all of these |
 | What counts as an edit? | A value that really changed. Live often repeats values that did not | Shown in Live |
 | A fade? | Live only hints at it, by repeating a clip's edges with no change. That counts as an edit to the clip. Dragging an edge and putting it back would also count | One run only |
 | Knobs inside devices? | Not watched in the first version; replay after a change. One line for the whole picture says how old it is, such as "played 20 min ago". It goes by the oldest sound in the picture, and never splits by track or by spot | Decided by the user: all or nothing |
@@ -48,9 +48,11 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Pan or volume is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement | Announcements shown in Live |
 | A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 tracks, groups and returns need 3 devices of 32, or 5 to 6 of 16 | 16 shown in Live; 32 is a **guess** |
-| A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Suggested |
+| A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Decided |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
 | How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.9 pan units | One simulated sound only |
+| How do messages travel? | As plain numbers and text, because `core` runs in a separate process. Their exact layout is decided with the Post FX device. `core` checks each one and builds the types below, or refuses it | Decided |
+| How does `core` know the time? | Only from a message. It never reads a clock, so the same messages always give the same picture | Decided |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
 
 **When something is out of date:** the picture itself does not change. One highlighted line names the tracks. See `DESIGN.md`, "What counts as heard".
@@ -88,16 +90,18 @@ export interface PlacedSound { readonly stage: 'after mixer'; at(row: Row, place
 
 export type Mixer = {
   readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting
-  readonly automated: boolean                        // if so, use the values saved with the bar
+  readonly automation: 'none' | 'active' | 'overridden' // if active: use the values saved with the bar, and a change is not a drag
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
 
+export type Group = { readonly id: GroupId; readonly label: string }
 export type Source = {
   readonly id: SourceId
   readonly label: string
   readonly kind: 'track' | 'return'
   readonly groups: readonly GroupId[]                // innermost first
   readonly feeds: readonly SourceId[]                // returns it reaches, by its own sends or its groups'
+  readonly drawable: 'yes' | 'split pan' | 'goes to another track'
 }
 
 // Handoff 1: listening to math. Checked on arrival; anything malformed is refused.
@@ -113,10 +117,11 @@ export type FromLive =
   | { readonly kind: 'edited'; readonly source: SourceId | GroupId; readonly edit: Edit
       readonly bars: readonly Bar[] | 'all' }
   | { readonly kind: 'mixer moved'; readonly of: SourceId | GroupId; readonly mixer: Mixer }
-  | { readonly kind: 'sources'; readonly list: readonly Source[] }
+  | { readonly kind: 'sources'; readonly list: readonly Source[]; readonly groups: readonly Group[] }
   | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
-  | { readonly kind: 'selected'; readonly source: SourceId | 'none' }        // never the tool's own track
+  | { readonly kind: 'selected'; readonly source: SourceId | GroupId | 'none' } // never the Master or the tool's own track
+  | { readonly kind: 'clock'; readonly now: Moment }                         // the only way time gets in
   | { readonly kind: 'song'; readonly end: Beat;                             // end of the last clip
       readonly beatsPerBar: number }
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
@@ -146,6 +151,8 @@ export type BarState =
 // What a group's effects did in one bar. boost is never above 12 dB, and 0 dB or less where the tracks had no real sound.
 declare const wholeGroup: unique symbol
 export type WholeGroupBar = { readonly sound: RawSound; readonly [wholeGroup]: true }
+type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
+export declare function finishGroupBar(parts: readonly GroupMeasured[]): WholeGroupBar | 'incomplete'
 export type GroupEffect = { boost(row: Row): Gain; readonly own: RawSound }
 export declare function groupEffect(heard: WholeGroupBar, inside: readonly PlacedSound[]): GroupEffect
 
@@ -188,14 +195,27 @@ export interface Picture {
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   at(place: Place, row: Row): Spot
   details(place: Place, row: Row): Details           // on click
-  track(id: SourceId): TrackDetails | 'not heard'    // the selected track
+  readonly selected: SourceId | GroupId | 'none'
+  readonly moving: SourceId | GroupId | 'none'       // its pan is being dragged: its sound is left out of at()
+  track(id: SourceId | GroupId): TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
+  label(id: SourceId | GroupId): string
 }
+
+// What core offers. Every function is pure: the same calls always give the same picture.
+declare const model: unique symbol
+export type Model = { readonly [model]: true }
+export type Refused = { readonly refused: string }   // says what was wrong with the message
+export declare function start(): Model
+export declare function parse(raw: unknown): FromLive | Refused
+export declare function receive(m: Model, message: FromLive): Model
+export declare function choose(m: Model, section: Section): Model
+export declare function look(m: Model): Picture
 ```
 
-Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 19 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and measuring a group.
+Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 21 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked.
 
 Types cannot stop wrong math, or a cast that lies. Those need the tests, Live, and a lint rule that allows casts only where values are first checked.
 
@@ -215,17 +235,15 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 15 Full bars only | `WholeBar`, `finishBar` |
 | 16 Nothing remembered | No type for saving |
 | 17 Sections | `Section`, `Choices`, `'loop brace'` |
-| 18, 19, 20, 25 Window, knobs, dragging, clicked clip | Behavior of `live` and `view`; nothing to pass between parts |
+| 18, 19, 25, 26 Window, knobs, clicked clip, only reading | Behavior of `live`; nothing passes back to it |
+| 20 Dragging | `Mixer.automation`, `Picture.moving`, `'clock'` |
+| 27 What is selected | `'selected'`, `Picture.selected` |
 | 21, 22 Counting once, group effects | `cannotShow`, `GroupEffect`, `Through` |
 | 23, 24 Two windows, wide sounds | Inside listening; `RawSound` is the same either way |
 
-## What this changes in `INVARIANTS.md`
-Fader gain and the blank-picture problem are already fixed there. Still to do, once this draft is agreed:
-- Replace the type sketch there with this one, so there is only one copy.
-- "Heard" means a whole bar.
-- Remove saving to disk from the first version. `DESIGN.md` also still says "save"; it now means "keep while the set is open".
-- Add a rule: soloing never changes the normal picture.
-
-## Decide later
-- Whether dragging in the tool moves Live's pan at once. One route in Max [skips undo and turns off that slider's automation](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), so a drag could not be undone with Live's undo.
-- Which look to use. All three can be drawn from this.
+## Small print
+- **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`. Levels above 0 are possible; `view` gives them the top color.
+- **Faders:** from 0.4 up, the level in dB is `40 * (number - 0.85)`. Below that the curve bends. `live` can ask Live for the level as text with `str_for_value`.
+- **Names with spaces** arrive in quotes when announced, but not when read.
+- **An empty list** may be announced with no values at all. Do not ignore it.
+- **A clip's start** and **a track's group** can be read but not watched. A left trim is announced through `start_marker`. Read groups again whenever the track list is announced.
