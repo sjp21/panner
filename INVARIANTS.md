@@ -21,8 +21,10 @@ Status: **draft for the user to correct.** Things that must always be true, and 
 | 14 | Listening never changes the sound, and never adds an undo step. | Check in Live |
 | 15 | The tool changes nothing in the set except pan, and only when the user drags. | One module may write to Live. **When it writes is undecided.** |
 
+A blank picture would pass rules 8 to 13. Each of those tests must also use a known sound and check that it shows up where it should.
+
 ## Types
-Checked with TypeScript 7.1 in strict mode: correct use compiles, and 10 deliberate mistakes are rejected (adding decibels, swapping slider and place, applying pan twice, reading a level without asking whether it was heard, and so on).
+Checked with TypeScript 7.1 in strict mode: correct use compiles, and 11 deliberate mistakes are rejected (adding decibels, using fader gain as sound, swapping slider and place, applying pan twice, reading a level without asking whether it was heard, and so on).
 
 ```ts
 declare const unit: unique symbol
@@ -30,6 +32,7 @@ type Unit<T, Name extends string> = T & { readonly [unit]: Name }
 
 // Numbers that must never be swapped
 export type Energy = Unit<number, 'energy'>        // adds up
+export type Gain = Unit<number, 'gain'>            // multiplies energy; is not energy
 export type SongDb = Unit<number, 'song dB'>       // 0 is the song's loudest spot; never added
 export type Lufs = Unit<number, 'LUFS'>
 export type PanSetting = Unit<number, 'pan setting'> // the slider in Live
@@ -49,7 +52,7 @@ export type Heard<T> =
   | { readonly state: 'changed'; readonly old: T }   // heard, then edited
   | { readonly state: 'not heard' }
 
-export type Mixer = { readonly pan: PanSetting; readonly gain: Energy }
+export type Mixer = { readonly pan: PanSetting; readonly gain: Gain }
 export type Picture = { readonly cells: ReadonlyMap<string, Heard<SongDb>> }
 
 export declare function applyMixer(s: Spread<'before mixer'>, m: Mixer): Spread<'after mixer'>

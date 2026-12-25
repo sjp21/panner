@@ -111,7 +111,7 @@ Reverb on returns and groups needs separate handling, because it happens after e
 
 ## Open questions
 - **Which look.** The mockup offers three on the same data: Heatmap (blue to rose to cream, color means loudness), Sounds (each track a shape in its Live color, brighter when louder), Columns (meter-like). Sounds would change decision 2, since color would mean the track. Known weak points: supporting tracks blend together in Heatmap and Columns; in Sounds, unrelated tracks can share a color, wide quiet tracks make vague dark patches, and drawing is slower; at phone width the names cover much of the picture.
-- When dragging in the tool changes the real pan in Live: right away, or only after confirming.
+- When dragging in the tool changes the real pan in Live. Proposed: hear it while dragging, write it once on release. Max's `live.remote~` can move a control without changing the value saved in the set and without undo steps, but it disables that control's automation while in use ([Max 8 reference](https://docs.cycling74.com/legacy/max8/refpages/live.remote~)). Then one normal write on release. Unproven in Live: that the write makes exactly one undo step, that the handover does not click, and what happens on a track with pan automation.
 - Final color cutoffs, on a real set.
 - Whether the picture should leave out the selected track. The rebuilt mockup includes it, so its own sound follows it and every position looks busier. Leaving it out would show only what it competes with.
 - Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.
