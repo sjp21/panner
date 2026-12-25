@@ -87,4 +87,5 @@ Set files and audio are private. Record only counts and measurements, and never 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
 - Edits to several clips at once may not be noticed.
+- **Plugins that delay the sound.** Live lines up tracks with slow plugins, but we do not know whether the sound we listen to arrives late compared with the playback position. If it does, some would be booked to the wrong bar. The user's sets use plugins of this kind, so test it with the Post FX test device.
 - CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.

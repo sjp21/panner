@@ -51,6 +51,19 @@ You close and reopen it. Everything is empty again, as in walkthrough 1.
 ## While you move a pan
 Signed off by the user on 2026-12-25. While you move a track's pan, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. If you move the pan in Live itself, the tool waits until the slider has been still for one second. A pan moved by its automation is not a drag, so the track stays in the picture.
 
+## Please decide before signing off
+Found by the design session on 2026-12-25. None is agreed yet.
+
+**A. Does the tool ever change your set?** Walkthrough 9 says you "move its pan" but not where.
+- **Suggested: no, not in the first version.** You pan in Live, as you do now, and the tool's window follows as you drag. The tool then never writes to your set, never adds an undo step, and never touches automation.
+- The other choice is dragging inside the tool. That is untested in Live and needs an answer for tracks with pan automation.
+
+**B. The moving picture is smoothed over about one second.** Zero dB is the loudest average over a bar, but single hits are much louder than that. In simulation a snare jumped 12.5 dB past the top of the scale, and a kick 4.9 dB. With one second of smoothing that falls to 1.7 and 0.4 dB. Anything still above the top gets the top color. The catch: the picture shows the feel of the last second, not each hit.
+
+**C. What if a return, group or the Master is selected in Live?** Suggested: a return shows its own outline, a group shows its tracks combined, and the Master keeps the previous selection.
+
+**D. Zero dB also holds still while a fader moves,** then updates once, as it does for a pan. The track keeps its color, since its loudness is what you are changing. Turning a track on or off updates zero dB at once.
+
 ## Choices I made that you can overrule
 - Zero dB is the loudest spot in any single bar heard so far. It can move as more of the song plays, so colors may shift a little the first time through.
 - A track's average uses only the bars it was heard in.
