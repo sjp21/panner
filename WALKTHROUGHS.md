@@ -35,17 +35,25 @@ Hover shows what is there and how loud. Click adds the three loudest tracks at t
 - **Edges that are not on a bar line** snap to the nearest bar. A section is never shorter than one bar.
 
 ## 9. Placing a new part
-You record a part, choose Chorus, and play it once. You select the new track and move its pan while watching what else is around it. The picture updates as you move, but its reverb is only right after you replay.
+You record a part, choose Chorus, and play it once. You select the new track and move its pan while watching what else is around it (see "Please decide 2"). You let go and the picture includes it again. Its reverb is only right after you replay.
 
 ## 10. Closing the set
 You close and reopen it. Everything is empty again, as in walkthrough 1.
 
-## Please decide: how much gray is too much?
+## Please decide 1: how much gray is too much?
 Editing one vocal clip also makes its reverb out of date. That reverb covers most of the picture, so a strict rule would gray nearly everything after each edit.
 
 Suggested: gray a spot only when the out-of-date sound makes up **at least a fifth** of the energy there. Below that, removing it would change the spot by less than 1 dB. Hover still mentions it. This would be a second exception to `DESIGN.md` decision 8. The catch: if the edit made the part much louder, the picture would not warn you until you replay.
 
-## Choices I made that you can overrule
+## Please decide 2: what happens while you move a pan?
+Two problems, both found by the design session. If the track you are moving stays in the picture, every place you try looks busier because of the track itself. And if it lands on another loud track, that spot can become the new loudest, so the whole picture dims while you drag.
+
+Suggested, as one rule: **while you move a track's pan, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still.** When you let go, the track comes back and zero dB updates once.
+
+Not suggested: leaving out the selected track all the time. Live normally has a track selected, so the picture would nearly always be missing one.
+
+For a pan moved in Live itself, the tool may only see values changing, not when you let go. It would wait until the slider has been still for a moment. **Guess:** the spike will show what Live reports.
+
 - An edit also grays the bar after it, for ring-out. Very long reverbs will ring further than that.
 - Turning a track off, or changing its send, treats the return like a pan move: a note on hover, not gray.
 - Zero dB is the loudest spot in any single bar heard so far. It can move as more of the song plays, so colors may shift a little the first time through.
