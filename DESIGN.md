@@ -43,7 +43,7 @@ How they work:
 24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread across the width.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
 
-26. **The tool only reads.** In the first version it never changes the set: the user pans in Live and the tool follows. No undo steps, no automation touched.
+26. **The tool only reads.** It never changes the set: the user pans in Live and the tool follows. This is permanent, not only for the first version. No undo steps, no automation touched.
 27. **What is selected:** a track or return shows its own outline, a group shows its tracks combined, and the Master or the tool's own track keeps the previous selection.
 28. **TypeScript,** in three parts: `live`, `core` and `view`. See "Where each part runs".
 
@@ -179,7 +179,6 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 
 ## Open questions
 - **Which look.** The mockup offers three on the same data: Heatmap (blue to rose to cream, color means loudness), Sounds (each track a shape in its Live color, brighter when louder), Columns (meter-like). Sounds would change decision 2, since color would mean the track. Known weak points: supporting tracks blend together in Heatmap and Columns; in Sounds, unrelated tracks can share a color, wide quiet tracks make vague dark patches, and drawing is slower; at phone width the names cover much of the picture.
-- **Later than the first version:** dragging a pan inside the tool. Max's `live.remote~` can move a control without changing the value saved in the set and without undo steps, but it disables that control's automation while in use ([Max 8 reference](https://docs.cycling74.com/legacy/max8/refpages/live.remote~)). Then one normal write on release. Unproven in Live: that the write makes exactly one undo step, that the handover does not click, and what happens on a track with pan automation.
 - Final color cutoffs, on a real set.
 - Where the outline is drawn. The mockup uses 22 dB below the track's own loudest spot.
 - Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.
