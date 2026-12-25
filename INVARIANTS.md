@@ -71,4 +71,4 @@ Save each track, bar and frequency row as **energy spread over about 33 pan step
 
 About 20 million values for 100 tracks and 100 bars, so roughly 20 MB at one byte each, more than the "few MB" assumed earlier.
 
-Limits: one simulated sound, and pan treated as left and right gains. Live's exact pan curve still has to be measured, and Split Stereo Pan mode mixes the two channels, so rule 7 may not hold there.
+Limits: one simulated sound, and pan treated as left and right gains. That is right for Live's normal pan: the curve was measured on 2026-12-25 (see `DESIGN.md`) and does not mix the channels. Split Stereo Pan mode mixes the two channels, so rule 7 may not hold there.
