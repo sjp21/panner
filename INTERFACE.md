@@ -11,18 +11,20 @@ Status: **draft for the user to correct.** No code yet. Plain words first, types
 1. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything. Looping less than a bar never fills that bar in.
 2. **Nothing is remembered after closing the set.** Play the song through once after reopening. Live gives each track an ID, but [does not save it](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), and the tool cannot know what changed while it was away.
 3. **The user's reverb is mostly on returns.** See the next section.
+4. **Solo teaches the tool a track's reverb.**
+5. **Returns are not grayed out when a track feeding them moves.** Hover says so instead.
 
 ## Reverb on returns
-A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care, and both suggestions wait for the user's agreement.
+A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. The user agreed to both answers; whether they work in Live is still a **guess** (checklist B and H).
 
 **How wide is this track?** `DESIGN.md` decisions 7 and 10 promise an outline that includes reverb. With reverb on a return, the outline would show only the dry track.
-- Suggested: to see a track with its reverb, solo it and play the section once. Whatever the returns play is then that track's reverb. The tool keeps it for the outline. Until then the outline shows the track alone and says "reverb on Return A not included".
+- To see a track with its reverb, solo it and play the section once. Whatever the returns play is then that track's reverb. The tool keeps it for the outline. Until then the outline shows the track alone and says "reverb on Return A not included".
 - No new controls: it uses Live's own solo. Live's Solo in Place option must be on, or the returns go silent too.
 - A return measured during a solo must **never** replace the normal one, or the picture would lose everyone else's reverb.
 - If a return has a compressor or saturation, a solo will not sound exactly like the full mix.
 
 **Moving one track changes the return a little.** Strictly, the return's sound is now out of date. But a return covers most of the picture, so graying it out would gray nearly everything after every pan move.
-- Suggested: do not gray it. Hover says "Return A was heard before you moved this track". This is an exception to `DESIGN.md` decision 8.
+- Do not gray it. Hover says "Return A was heard before you moved this track". This is an exception to `DESIGN.md` decision 8.
 - In a one-off simulation with 12 tracks feeding one reverb, moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
 - Editing a clip, or changing the return's own devices, still grays things out as usual.
 
@@ -152,6 +154,7 @@ Fader gain and the blank-picture problem are already fixed there. Still to do, o
 - "Heard" means a whole bar.
 - Remove saving to disk from the first version. `DESIGN.md` also still says "save"; it now means "keep while the set is open".
 - Add a rule: soloing never changes the normal picture.
+- `DESIGN.md` decision 8 needs the exception for returns, and decisions 7 and 10 need the solo step.
 
 ## Decide later
 - Whether dragging in the tool moves Live's pan at once. One route in Max [skips undo and turns off that slider's automation](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), so a drag could not be undone with Live's undo.
