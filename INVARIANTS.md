@@ -11,12 +11,12 @@ Things that must always be true, and what enforces each one. The types are in `I
 | 4 | Pan and fader are applied exactly once. | Types |
 | 5 | The picture, hover and details read the same data. | One read function, plus a lint rule that comes with `view` |
 | 6 | A track keeps its identity when renamed or moved. Name and number are only labels. | Types; shown in Live |
-| 7 | Moving a track by math gives the same picture as really panning it and listening again. | Audio test; Live's pan curve is measured |
-| 8 | Panning changes where a sound is, never which frequencies it has. | Randomized test |
+| 7 | Moving a track by math gives the same picture of that track as really panning it and listening again. Its reverb on a return catches up only at the next replay. | Audio test; Live's pan curve is measured |
+| 8 | Panning can turn a frequency up or down, but never creates one or moves it to another pitch. | Randomized test |
 | 9 | Replaying a bar replaces its data. It never adds to it. | Randomized test |
 | 10 | Track order does not change the picture. | Randomized test |
 | 11 | Swapping left and right mirrors the picture. | Randomized test |
-| 12 | Turning every track up by the same amount does not change the picture. | Randomized test |
+| 12 | Turning every track and return up by the same amount does not change the picture. | Randomized test |
 | 13 | A louder spot is never drawn dimmer than a quieter one, in any section. | Test over the full range |
 | 14 | Listening never changes the sound, and never adds an undo step. | Check in Live |
 | 15 | The tool never changes the set. | Lint rule: no writing to Live |
