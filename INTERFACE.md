@@ -23,7 +23,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 - During a solo, the tool records **only** that reverb. A return measured then must never replace the normal one, or the picture would lose everyone else's reverb.
 - If a return has a compressor or saturation, a solo will not sound exactly like the full mix.
 
-**Moving one track changes the return a little.** The return catches up at the next replay, and the tool does not say so. In a one-off simulation with 12 tracks feeding one reverb, moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
+**Moving one track changes the return a little.** The return catches up at the next replay, and the tool does not say so. In a simulation with 12 tracks feeding one reverb (`studies/return_after_move.py`), moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
 
 ## The rest, in plain words
 | Question | Answer | Sure? |
@@ -45,12 +45,12 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | When has a pan drag ended? | When the slider has been still for one second. A change made by automation, or by clicking around a stopped song, is not a drag | Longest pause seen was 442 ms |
 | You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | State table in `DESIGN.md`, then property-based tests |
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
-| Pan or volume is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement | Announcements shown in Live |
+| Pan or volume is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement. A bar is then kept in pieces | Announcements shown in Live |
 | A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 tracks, groups and returns need 3 devices of 32, or 5 to 6 of 16 | 16 shown in Live; 32 is a **guess** |
 | A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Decided |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
-| How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.9 pan units | One simulated sound only |
+| How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; a wide sound came within about 0.2 pan units (`studies/repan_by_math.py`) | One simulated sound only |
 | How do messages travel? | As plain numbers and text, because `core` runs in a separate process. Their exact layout is decided with the Post FX device. `core` checks each one and builds the types below, or refuses it | Decided |
 | How does `core` know the time? | Only from a message. It never reads a clock, so the same messages always give the same picture | Decided |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
@@ -70,17 +70,17 @@ export type Lufs = Unit<number, 'LUFS'>
 
 // Positions
 export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included
-export type PanStep = Unit<number, 'pan step'>       // one of 33, from 50L to 50R, before pan is applied
-export type Place = Unit<number, 'place'>            // one of 101, where it is heard
-export type Row = Unit<number, 'row'>                // one of 60 frequency rows
-export type Bar = Unit<number, 'bar'>
-export type Beat = Unit<number, 'beat'>              // from the start of the song
+export type PanStep = Unit<number, 'pan step'>       // 0 to 32, from 50L to 50R, before pan is applied
+export type Place = Unit<number, 'place'>            // 0 to 100, from 50L to 50R, where it is heard
+export type Row = Unit<number, 'row'>                // 0 to 59, lowest frequency first
+export type Bar = Unit<number, 'bar'>                // from 1, as Live shows it
+export type Beat = Unit<number, 'beat'>              // 0 is the start of the song
 
 // Names. Labels are for showing only.
 export type SourceId = Unit<string, 'source'>        // a track or a return
 export type GroupId = Unit<string, 'group'>          // heard only to learn its effects
 export type Edit = Unit<number, 'edit'>              // goes up each time a source is edited
-export type Moment = Unit<number, 'moment'>          // clock time, for "played 20 min ago"
+export type Moment = Unit<number, 'moment'>          // milliseconds since 1970, for "played 20 min ago"
 export type Pass = Unit<number, 'pass'>              // goes up each time playback starts or jumps
 
 // Sound before and after the mixer are different types, so pan cannot be applied twice.
@@ -88,9 +88,11 @@ export type Pass = Unit<number, 'pass'>              // goes up each time playba
 export interface RawSound { readonly stage: 'before mixer'; at(row: Row, step: PanStep): Energy }
 export interface PlacedSound { readonly stage: 'after mixer'; at(row: Row, place: Place): Energy }
 
+// If active: use the values saved with the bar, and a change is not a drag. Pan and fader each have their own.
+export type Automation = 'none' | 'active' | 'overridden'
 export type Mixer = {
   readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting
-  readonly automation: 'none' | 'active' | 'overridden' // if active: use the values saved with the bar, and a change is not a drag
+  readonly faderAutomation: Automation; readonly panAutomation: Automation
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
 
@@ -101,22 +103,24 @@ export type Source = {
   readonly kind: 'track' | 'return'
   readonly groups: readonly GroupId[]                // innermost first
   readonly feeds: readonly SourceId[]                // returns it reaches, by its own sends or its groups'
-  readonly drawable: 'yes' | 'split pan' | 'goes to another track'
+  readonly drawable: 'yes' | 'split pan' | 'goes to another track' // because of itself or a group it sits in
 }
 
 // Handoff 1: listening to math. Checked on arrival; anything malformed is refused.
 export type FromLive =
   | { readonly kind: 'measured'; readonly source: SourceId; readonly edit: Edit
-      readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat
+      readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat                     // see "The end of a bar" below
       readonly sound: RawSound
       readonly mixers: readonly Mixer[]                          // as they were then: its own, then its groups
-      readonly soloed: readonly SourceId[] }                     // empty in normal playback
+      readonly soloed: readonly (SourceId | GroupId)[] }         // empty in normal playback
   | { readonly kind: 'group measured'; readonly group: GroupId; readonly edit: Edit
       readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat
-      readonly sound: RawSound }                                 // after its effects, before its fader
+      readonly sound: RawSound                                   // after its effects, before its fader
+      readonly mixers: readonly Mixer[]                          // as they were then: its own, then the groups around it
+      readonly soloed: readonly (SourceId | GroupId)[] }
   | { readonly kind: 'edited'; readonly source: SourceId | GroupId; readonly edit: Edit
       readonly bars: readonly Bar[] | 'all' }
-  | { readonly kind: 'mixer moved'; readonly of: SourceId | GroupId; readonly mixer: Mixer }
+  | { readonly kind: 'mixer moved'; readonly of: SourceId | GroupId; readonly mixer: Mixer } // also sent once for each at the start
   | { readonly kind: 'sources'; readonly list: readonly Source[]; readonly groups: readonly Group[] }
   | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
@@ -126,14 +130,15 @@ export type FromLive =
       readonly beatsPerBar: number }
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
-// Only finishBar can make one, and only when the whole bar was heard in one pass.
+// A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
+export type Piece = { readonly sound: RawSound; readonly mixers: readonly Mixer[] }
+// Only finishBar can make a WholeBar, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
-export type WholeBar = {
-  readonly sound: RawSound; readonly mixers: readonly Mixer[]; readonly [whole]: true
-}
+export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }
+export type BarSpan = { readonly from: Beat; readonly to: Beat }
 type Measured = Extract<FromLive, { kind: 'measured' }>
 // Refuses any part measured while the source was off, or while anything was soloed.
-export declare function finishBar(parts: readonly Measured[]): WholeBar | 'incomplete'
+export declare function finishBar(parts: readonly Measured[], span: BarSpan): WholeBar | 'incomplete'
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
 // be stored as that return's normal sound.
@@ -141,18 +146,20 @@ declare const solo: unique symbol
 export type SoloReverb = {
   readonly track: SourceId; readonly onReturn: SourceId; readonly sound: RawSound; readonly [solo]: true
 }
-export declare function finishSoloBar(parts: readonly Measured[]): SoloReverb | 'not a solo' | 'incomplete'
+export declare function finishSoloBar(parts: readonly Measured[], span: BarSpan): SoloReverb | 'not a solo' | 'incomplete'
 
-export type BarState =
+// B is WholeBar for a source and WholeGroupBar for a group.
+export type BarState<B> =
   | { readonly state: 'not heard' }
-  | { readonly state: 'heard'; readonly bar: WholeBar; readonly at: Moment }
-  | { readonly state: 'edited since heard'; readonly bar: WholeBar; readonly at: Moment }
+  | { readonly state: 'heard'; readonly bar: B; readonly at: Moment }
+  | { readonly state: 'edited since heard'; readonly bar: B; readonly at: Moment }
 
 // What a group's effects did in one bar. boost is never above 12 dB, and 0 dB or less where the tracks had no real sound.
 declare const wholeGroup: unique symbol
 export type WholeGroupBar = { readonly sound: RawSound; readonly [wholeGroup]: true }
 type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
-export declare function finishGroupBar(parts: readonly GroupMeasured[]): WholeGroupBar | 'incomplete'
+// Refuses the same things as finishBar.
+export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
 export type GroupEffect = { boost(row: Row): Gain; readonly own: RawSound }
 export declare function groupEffect(heard: WholeGroupBar, inside: readonly PlacedSound[]): GroupEffect
 
@@ -182,7 +189,7 @@ export type Outline = {
 }
 export type Details = {
   readonly spot: Spot
-  readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] // three at most
+  readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] // three at most. A group here means its own sound
 }
 export type TrackDetails = {
   readonly outline: Outline
@@ -190,8 +197,9 @@ export type TrackDetails = {
   readonly loudness: Lufs
 }
 export interface Picture {
+  readonly choices: Choices
   readonly shows:
-    | { readonly kind: 'right now' }                 // while playing
+    | { readonly kind: 'right now' }                 // while playing with nothing soloed
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   at(place: Place, row: Row): Spot
   details(place: Place, row: Row): Details           // on click
@@ -215,9 +223,9 @@ export declare function choose(m: Model, section: Section): Model
 export declare function look(m: Model): Picture
 ```
 
-Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 21 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked.
+Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. That check is not saved in the repo.
 
-Types cannot stop wrong math, or a cast that lies. Those need the tests, Live, and a lint rule that allows casts only where values are first checked.
+Types cannot stop wrong math, or a cast that lies. They also cannot stop decibels being added and the plain number then turned into energy. Those need the tests, Live, and the lint rules in `GUARDRAILS.md`.
 
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.
@@ -234,15 +242,19 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 13 Keep it simple | One new control: the section choice |
 | 15 Full bars only | `WholeBar`, `finishBar` |
 | 16 Nothing remembered | No type for saving |
-| 17 Sections | `Section`, `Choices`, `'loop brace'` |
+| 17 Sections | `Section`, `Picture.choices`, `'loop brace'` |
 | 18, 19, 25, 26 Window, knobs, clicked clip, only reading | Behavior of `live`; nothing passes back to it |
-| 20 Dragging | `Mixer.automation`, `Picture.moving`, `'clock'` |
+| 20 Dragging | `Mixer.panAutomation`, `Picture.moving`, `'clock'` |
 | 27 What is selected | `'selected'`, `Picture.selected` |
 | 21, 22 Counting once, group effects | `cannotShow`, `GroupEffect`, `Through` |
 | 23, 24 Two windows, wide sounds | Inside listening; `RawSound` is the same either way |
+| 28 Three parts | The folders, not a type |
 
 ## Small print
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`. Levels above 0 are possible; `view` gives them the top color.
+- **During a solo** the picture stays as it was, even while playing (`WALKTHROUGHS.md`, 5). So `'right now'` is only for normal playback.
+- **The end of a bar:** when playback comes within a tenth of a second of a bar's end, `live` writes the bar's exact end in `to`, because only `live` knows the tempo. `finishBar` gets the bar's own start and end as `span`, and checks that the parts cover it.
+- **"Played 20 min ago":** `view` compares `Picture.oldest` with the browser's clock. `core` never does.
 - **Faders:** from 0.4 up, the level in dB is `40 * (number - 0.85)`. Below that the curve bends. `live` can ask Live for the level as text with `str_for_value`.
 - **Names with spaces** arrive in quotes when announced, but not when read.
 - **An empty list** may be announced with no values at all. Do not ignore it.

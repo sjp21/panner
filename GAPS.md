@@ -55,7 +55,7 @@ Keep all 60 rows. Below 250 Hz use a long window (341 ms), above it a short one 
 - Fewer, taller bass rows were considered. With one short window they would have to be about 47 Hz tall, which puts kick and bass in the same row.
 - The lows can be listened to at one eighth of the sample rate with the same result, so the extra cost should be small. CPU is not measured.
 - Where the windows meet, levels match within 0.1 dB if each analysis step is split between the rows it overlaps.
-- Never count only windows that fit fully inside a bar: a downbeat kick then reads 11.8 dB too quiet.
+- Never count only windows that fit fully inside a bar: a downbeat kick then reads 11.8 dB too quiet with the long window.
 - Scripts: `studies/two_windows.py`, and `studies/low_rows.py`, which confirmed the gap separately.
 
 ### 3. Wide and flipped sounds: compare left with right
@@ -86,6 +86,16 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 | 2 | **Three real pan decisions:** the part, where it ended up, and why | Whether the picture would have pointed to the same place |
 
 Set files and audio are private. Record only counts and measurements, and never commit them.
+
+## Open for `core`
+Found by a review on 2026-12-25. None of it affects the skeleton. Do not guess the first five; ask the user.
+
+1. **A track moves into or out of a group.** Its sound then goes through different effects, but no document says what the picture does. Suggestion: treat it as an edit in every bar, so the track is listed until replayed.
+2. **Where the outline is drawn.** Suggestion: start with the mockup's 22 dB below the track's own loudest spot, and judge it on a real chorus.
+3. **Wide sounds could look like stripes.** Sound is kept at 33 positions but drawn at 101, so two of every three places would be empty, and hover would say "silent" there. Suggestion: fill in between the positions when drawing and for hover. That would change "Everywhere else: silent" in the worked example, so the user has to agree.
+4. **LUFS.** Nothing that is measured carries it. It could perhaps be worked out from the 60 rows if their energy is tied to full scale. That is a **guess**; nobody has tried it.
+5. **Turning on a track that was never heard.** By the rule in `DESIGN.md` the line says "Changed since you played it", though nothing changed. Is that wording fine?
+6. **Between two of the 101 places,** a dry sound goes to the nearest one, so a tone at 31L lights only 31L. Halves go away from the center, as Live's own display does (30.5L shows as 31L).
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.

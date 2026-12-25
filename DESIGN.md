@@ -50,7 +50,7 @@ How they work:
 How this feels to use: `WALKTHROUGHS.md`. What passes between the parts: `INTERFACE.md`.
 
 ## What counts as heard
-Every track and return has one of three states in every bar: **not heard**, **heard**, or **edited since heard**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it.
+Every track, return and group has one of three states in every bar: **not heard**, **heard**, or **edited since heard**. This table replaces a formal model. In code it becomes one discriminated union, and property-based tests run random orders of play, edit and solo against it.
 
 | What happens | Not heard | Heard | Edited since heard |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Every track and return has one of three states in every bar: **not heard**, **he
 
 **An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change. Adding or removing a device covers every bar. Switching a device off, or turning its knobs, is not noticed.
 
-**The "changed" line** lists every track or return that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together.
+**The "changed" line** lists every track, return or group that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together.
 
 **The "played" line** goes by the oldest bar in the picture.
 
@@ -97,10 +97,10 @@ Blend of Sound on Sound and iZotope. Sources disagree on the edges.
 - Loudness: energy per 1/6-octave row, in dB. **Do not add a 3 dB per octave tilt.** Octave-based rows already flatten pink noise (checked numerically), so a tilt would count it twice.
 - Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared.
 - Brightness rises by even perceived steps per dB, and never drops as level rises. The brightest green meets the dimmest gold.
-- The popover shows measured dB. It will not exactly match Spectrum, which measures different-sized slices.
+- The popover shows measured dB, counted down from the loudest spot like the color key. It will not exactly match Spectrum, which measures different-sized slices.
 
 ## Colors
-Cutoffs are our proposal, not published values. Tune them on a real set. The first proposal (15/30/48) turned 72% of a dense chorus red.
+Cutoffs are our proposal, not published values. Tune them on a real set. The first proposal (15/30/48) turned 72% of the mockup's dense chorus red.
 
 | Color | Below the loudest spot |
 |---|---|
@@ -125,7 +125,6 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 
 ## How the mockup interprets this
 The mockup in `index.html` is behind the decisions above. It still shows gray stripes and made-up sections such as Verse and Chorus. Trust this file.
-- Popover dB is relative to the song's loudest spot, like the color key.
 - The outline sits 22 dB below the selected track's own loudest spot. That is a drawing choice, not a prediction of what can be heard under the other tracks. It is dashed when the track is not playing in that section.
 - The spread in the details panel is the middle 80% of the track's energy.
 - LUFS is the section average when stopped, and the last 3 seconds while playing.
@@ -170,13 +169,13 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 
 ## Helping choose a spot
 - 8 units apart gives roughly 6 dB of relief from masking, with a ceiling near 8 dB (MixViz formula, from speech tests). 4 units gives about 4 dB.
-- So the tool shows where the best spot is, and also when no spot is good enough and EQ is needed. It must not promise that a good spot exists.
+- If the tool ever suggests spots (see "Open questions"), it must also show when no spot is good enough and EQ is needed. It must not promise that a good spot exists.
 - Sound on Sound: keep content below about 120-150 Hz centered. Empty low end at the sides is not useful space.
 
 ## How we will check it
 1. Known sounds: a bass tone at 31L lights only the low end at 31L. Dry versus wide reverb shows the difference in width.
 2. Compare single tracks with Spectrum.
-3. Sound on Sound's sweep test: sweep a new part left to right and leave it where it sounds loudest. The tool should point to the same places.
+3. Sound on Sound's sweep test: sweep a new part left to right and leave it where it sounds loudest. The picture should show the most room in the same places.
 
 ## Open questions
 - **Which look.** The mockup offers three on the same data: Heatmap (blue to rose to cream, color means loudness), Sounds (each track a shape in its Live color, brighter when louder), Columns (meter-like). Sounds would change decision 2, since color would mean the track. Known weak points: supporting tracks blend together in Heatmap and Columns; in Sounds, unrelated tracks can share a color, wide quiet tracks make vague dark patches, and drawing is slower; at phone width the names cover much of the picture.
@@ -193,6 +192,4 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 1. Updated mockup, with made-up data. Done; the user still has to pick a look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
 3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
-4. The user signed off `WALKTHROUGHS.md`. **Next: the skeleton.** Details: `GUARDRAILS.md`.
-5. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
-6. First working version.
+4. The user signed off `WALKTHROUGHS.md`. **Next: the skeleton.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".

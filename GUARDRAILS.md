@@ -8,7 +8,7 @@ Based on Lauren Tan's idea that enforcement should be ranked by how hard it is t
 - `core`: pure audio math. No imports from Live, Max or the interface. Same input, same output.
 - `live`: the only code that talks to Live and Max.
 - `view`: draws what `core` returns. The picture and the hover label read the same data.
-- Separate types for pan, hertz, decibels and linear energy, so they cannot be mixed. Adding decibels as if they were energy is the likely silent bug here.
+- Separate types for pan, frequency rows, decibels and linear energy, so they cannot be mixed. Adding decibels as if they were energy is the likely silent bug here.
 - A bar is heard, not heard, or edited since heard. Never a bare number that could mean silence or missing data.
 
 ## 2. Lint rules
@@ -18,7 +18,7 @@ Based on Lauren Tan's idea that enforcement should be ranked by how hard it is t
 - The second time the same correction is made in chat, it becomes a rule or a test.
 
 ## 3. Checks and evidence
-One command runs types, lint, unused code and tests. It runs before an agent can finish (hook) and again on GitHub (CI).
+One command runs types, lint, boundaries, unused code and tests. It runs before every push (a git hook) and again on GitHub.
 
 Known-answer tests, from mistakes already made or avoided:
 - A bass tone at 31L lights only the low end at 31L.
@@ -29,6 +29,8 @@ Known-answer tests, from mistakes already made or avoided:
 - A sound with one side flipped does not pile up in the center.
 - A bass through a saturated group does not appear where it never was.
 - Unheard data never looks like silence.
+
+Some of these depend on turning sound into energy, which happens inside Max and not in `core` (`DESIGN.md`, "Where each part runs"). How to test that part is not decided, so those keep waiting.
 
 "Done" needs evidence from the running product: a screenshot or command output. A summary is not evidence.
 
@@ -44,7 +46,7 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 - The user judges look, feel and sound.
 
 ## Hygiene
-- **The mockup is not the product's starting point.** `index.html` is throwaway code for judging the design. Do not copy from it. Move it to `mockup/`, and delete it when the real view replaces it.
+- **The mockup is not the product's starting point.** `index.html` is throwaway code for judging the design. Do not copy from it, move it or change it. Delete it when the real view replaces it.
 - Delete workarounds instead of explaining them. No comments that justify a hack.
 - Do keep a comment for a real quirk of Live or Max that the code must respect, with a link or a test that proves it.
 
@@ -52,35 +54,51 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 The first thing to build. It holds no product behavior: it is the place where product code can later go wrong safely.
 
 **Build**
-1. Three folders: `src/live`, `src/core`, `src/view`. Allowed imports: `live` may import types from `core`, and `view` may import from `core`. Nothing else crosses.
-2. The types from `INTERFACE.md`, in `core`, unchanged. Leave out the functions that need math; they come later.
-3. Separate TypeScript settings per folder:
+1. Three folders: `src/live`, `src/core`, `src/view`. Allowed imports: `live` may import types from `core` (with `import type`), and `view` may import from `core`. Nothing else crosses. `live` and `view` each hold one file, `index.ts`, with only `export {}`, because TypeScript refuses an empty folder.
+2. The types from `INTERFACE.md`, unchanged, in `src/core/types.ts`. Leave out every `export declare function`: a function that is declared but not written would pass the checks and then crash. Leave out `Measured` and `GroupMeasured` too, since only those functions use them.
+3. A `tsconfig.json` in each folder. Set `types` to an empty list everywhere except `live`, or Max's names leak into `core`.
    - `core` knows neither the browser nor Max, so `document` and `LiveAPI` do not exist there.
    - `view` knows the browser, not Max.
-   - `live` knows Max, not the browser, and is limited to what ES5 has. `@types/maxmsp` clashes with the browser types, so use it only here.
-4. Strict settings: `strict` and `noUncheckedIndexedAccess`.
-5. One command, `npm run check`, that runs types, lint, boundaries, unused code and tests, and fails if any of them fails.
-6. The same command before every push (a git hook that `npm install` sets up, so it works for any agent) and on GitHub for every push.
-7. Known-answer tests from section 3 listed by name as "to do". They must show as waiting, never as passed.
+   - `live` knows Max, not the browser, and is limited to what ES5 has (`target` and `lib` both ES5). `@types/maxmsp` clashes with the browser types, so use it only here.
+4. Strict settings: `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals` and `noUnusedParameters`.
+5. One command, `npm run check`, that runs types, lint, boundaries, unused code and tests, and checks that `CLAUDE.md` and `AGENTS.md` are the same. It runs all of them even when one fails, then fails if any did. For each part that failed it prints one line saying how to fix that kind of failure, because the tools' own messages often do not.
+6. The same command before every push, and on GitHub for every push. For the first, a `pre-push` file in `.githooks/`, which `npm install` switches on through a `prepare` script (`git config core.hooksPath .githooks`). It works for any agent. The GitHub run only happens after a push, so if you have not seen it pass, say so.
+7. The eight known-answer tests from section 3, in `tests/`, word for word, as `test.todo`. They must show as waiting, never as passed. Vitest only prints their names with `--reporter=verbose`.
 
-**Tools:** npm, TypeScript 5.9, ESLint with `typescript-eslint`, `dependency-cruiser`, Vitest, `fast-check`. For unused code, choose one. TypeScript 5.9 because it was checked to convert to ES5 for Max, and `typescript-eslint` did not support 6.1 or later in December 2026.
+**Tools:** npm, Node 22.12 or later, TypeScript 5.9, ESLint with `typescript-eslint`, `dependency-cruiser`, Vitest, and `knip` for unused code. Commit the lockfile. These were installed and run together on 2026-12-25. TypeScript is 5.9 because it converts to ES5 for Max, and `typescript-eslint` did not support 6.1 or later in December 2026. `npm install typescript` alone gives 7, so ask for 5.9.
+Do not add `fast-check` yet: nothing uses it, so the unused-code check would fail. It comes with `core`.
 
-**Prove it.** Write a script, `npm run prove`, that breaks each rule on purpose, one at a time, and checks that `npm run check` fails with a message that says how to fix it. It leaves the repo as it found it. At least these:
+**Settings that are easy to get wrong.** Each was tried:
+- **Boundaries:** turn on `tsPreCompilationDeps`, or `dependency-cruiser` does not see `import type`. Use the `err-long` report, or your fix message is not shown.
+- **`document` in `core`:** TypeScript's own message says to add the browser types, which is the wrong fix. Add a lint rule with the right advice for `document`, `window`, `LiveAPI`, `Date`, `performance` and `Math.random`. TypeScript allows the clock and random numbers, so lint is the only thing that stops them.
+- **Adding decibels:** types are not enough. `a + b` is a plain number, so it slips through any function that turns a number into energy. Write a small lint rule that reads types and refuses `+` and `+=` on `SongDb`, `Lufs` or `Gain`.
+- **Unused code:** nothing uses the types yet, so list `src/core/types.ts` as a starting point (`entry`) for `knip`, with the two `index.ts` files. An unused type in that one file is then not caught, and that is accepted. Everywhere else it is.
+- **Switched-off errors:** set `noInlineConfig`, and allow no warnings. Ban `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`, and also `@public`, which silences `knip`.
+- **Casts:** ban `as`, `<Type>value`, `!` and functions that return `x is Type` everywhere, except `as const`. The one exception is `src/core/make.ts`, where `core` will later make the special types. Name it in the rule, but do not create it.
+- **Writing to Live:** in `src/live`, refuse any use of `.set`, any `.call` other than `str_for_value`, and the text `live.remote~`. `.call` can change the set too.
+
+**Prove it.** Write a script, `npm run prove`, that breaks each rule on purpose, one at a time, and checks that `npm run check` fails. Work in a temporary copy, so the repo stays as it was. For each break:
+- Check for the message of the rule that should catch it, not just for a failure. A new file that nothing imports also fails the unused-code check, which would hide a rule that does not work.
+- Check that the output says how to fix it.
+
+First check that the untouched copy passes. At least these breaks:
 
 | # | Break |
 |---|---|
-| 1 | `core` imports from `live` |
+| 1 | `core` imports from `live`, with `import type` |
 | 2 | `core` imports from `view` |
 | 3 | `view` imports from `live`, and `live` from `view` |
 | 4 | `core` uses `document` |
 | 5 | `core` uses `LiveAPI`, which needs no import |
-| 6 | Decibels are added as energy |
-| 7 | An export nobody uses |
+| 6 | Decibels are added and then turned into energy |
+| 7 | An export nobody uses, in a file that is used |
 | 8 | A value typed `any` |
-| 9 | A lint or type error switched off with a comment |
-| 10 | A cast (`as`) outside the few functions that make the special types |
-| 11 | `live` writes to the set, with `set` or `live.remote~` |
+| 9 | A lint or type error switched off with a comment, one break for each way listed above |
+| 10 | A cast (`as`) outside `src/core/make.ts` |
+| 11 | `live` writes to the set: `.set`, `.call('create_scene')`, `live.remote~` |
 | 12 | `CLAUDE.md` and `AGENTS.md` differ |
+| 13 | `live` imports a value, not only a type, from `core` |
+| 14 | `core` reads the clock |
 
 **Stop there.** No audio math, no drawing, no Max device, and no look. Do not copy from `index.html`. Show the user the output of `npm run check` and `npm run prove`, and say plainly what is not done.
 
@@ -88,7 +106,7 @@ The first thing to build. It holds no product behavior: it is the place where pr
 Set by the user on 2026-12-25.
 1. **Done:** two tests, a spike and a combined pass in Live (`LIVE_CHECKLIST.md`); the design corrected from them; `WALKTHROUGHS.md` signed off.
 2. **Next:** the skeleton, above. The user is having several agents build it separately, each on its own branch from `main`, to test whether these documents are enough.
-3. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`, read by `studies/live_curves.py`. Then the state table in `DESIGN.md` as a discriminated union, tested with `fast-check` on random orders of play, edit and solo.
+3. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`, read by `studies/live_curves.py`. Then the state table in `DESIGN.md` as a discriminated union, tested with `fast-check` on random orders of play, edit and solo. Read "Open for `core`" in `GAPS.md` first.
 4. **A real chorus** from the user, once `core` can read it.
 5. **The Post FX test device.** It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
 6. **`view`,** once the user has picked a look.

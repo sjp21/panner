@@ -7,7 +7,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 
 ## Where things stand
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
-- **Live has been tested** by the user, four times. Our pan, fader and group math matches it within 0.001 dB.
+- **Live has been tested** by the user, four times. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. Below that we have no formula yet.
 - **No product code exists.** The next job is the skeleton in `GUARDRAILS.md`.
 - `index.html` is a clickable mockup with made-up tracks, for judging the look. The user has not picked a look. A separate design session changes it; leave it alone.
 
@@ -21,7 +21,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 ## What did not work
 - Instrument categories. The user rejected them; sounds change role.
 - Labels such as "crowded" built on placeholder math. The user could not trust them.
-- Color cutoffs of 15, 30 and 48 dB: 72% of a dense chorus turned red.
+- Color cutoffs of 15, 30 and 48 dB: 72% of the mockup's dense chorus turned red.
 - A 3 dB per octave tilt on top of octave-based rows. It corrects twice.
 - Linked left and right doubles. The user wants one track at a time.
 - Analyzing only the master output. Doubles at 35L and 35R read as center.

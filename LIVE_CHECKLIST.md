@@ -1,6 +1,6 @@
 # Live checklist
 
-Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. No code of ours was involved.
+Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. Tests 1 and 2 used no code of ours; the spike did.
 
 **Always work in a copy of your set** (File > Save Live Set As).
 
@@ -103,7 +103,7 @@ Export: `live-tests/pan-result.flac`, a lossless copy of the user's 24-bit, 48 k
 
 The tool must read the exact value from Live, not the number on screen. "50L" at 49.5L still lets the right side through at -39 dB.
 
-Not tested: Split Stereo Pan, and panning a whole group.
+Not tested here: Split Stereo Pan. Panning a whole group was tested later, in the combined pass below.
 
 ## Spike: what Live reports
 Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test set. Device: `spikes/lom/`, since deleted; it is in the git history. The 14 assumptions were written down before the run. No errors. The user clicked around between steps, which did not affect the results and exposed the first problem below.
