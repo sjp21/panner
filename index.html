@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Pan map mockup</title>
+<meta name="claude:search" content="Clickable mockup of a pan and frequency map for a music mixing set. Pick one of about 100 made-up tracks, drag it left or right along a strip, and see how crowded its frequencies are at each pan position. Grey mixer-style window with an orange heatmap, a track list and song sections. Also called a pan overview, visual mixer or masking map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#a6a6a6,#1c1c1c);--win:light-dark(#d9d9d9,#2b2b2b);--field:light-dark(#f1f1f1,#161616);--line:light-dark(#5a5a5a,#555);--ink:light-dark(#111,#efefef);--dim:light-dark(#3d3d3d,#b5b5b5);--on:#f8b53c;--sel:light-dark(#0058b8,#7cdcff);--fill:light-dark(#86dcf2,#1f6377);--row:light-dark(#bfe3f5,#23404d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Albert Sans",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(2vw,16px) 14px;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:end;justify-content:space-between;max-width:1360px;margin:auto}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;margin:0;font-weight:800}
+header p{margin:6px 0 0;max-width:62ch}header small{font-size:14px;max-width:44ch;color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:14px;padding:0 max(2vw,16px) 28px;max-width:1360px;margin:auto}
+section{background:var(--win);border:1px solid var(--line);border-radius:5px}
+h2{font-size:16px;margin:0;font-weight:800}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--field);border:1px solid var(--line);border-radius:3px;min-height:44px;padding:0 12px}
+button:hover{background:light-dark(#fff,#333)}
+button[aria-pressed=true]{background:var(--on);color:#111;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
+/* track list */
+#side{position:relative;min-height:560px}#sideIn{position:absolute;inset:0;display:flex;flex-direction:column}
+#side .top{padding:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+#q{width:100%;height:44px;background:var(--field);border:1px solid var(--line);border-radius:3px;padding:0 10px}
+#list{overflow-y:auto;flex:1;margin:0;padding:0;list-style:none}
+#list li{display:grid;grid-template-columns:1fr 74px;border-bottom:1px solid light-dark(#8d8d8d,#444)}
+#list li.sel{background:var(--row)}#list li.off .nm{opacity:.5}
+#list .nm{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;padding-right:6px;font-size:14px;overflow:hidden}
+#list .nm:focus-visible{outline:3px solid var(--sel);outline-offset:-3px}
+#list .nm i{align-self:stretch;width:10px;flex:none}#list .nm b{width:26px;flex:none;font-weight:600;text-align:right}
+#list .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pan{position:relative;align-self:center;margin-right:8px;height:30px;border:1px solid var(--line);background:var(--field);text-align:center;font-size:14px;line-height:28px;font-weight:600;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}
+.pan u{position:absolute;top:0;bottom:0;background:var(--fill)}.pan em{position:relative;font-style:normal}
+.pan.auto::after{content:"";position:absolute;left:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#d8472f;border:1px solid #5b170d}
+/* window */
+#win{padding:12px 14px 14px;display:grid;gap:12px;align-content:start}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.seg{display:flex;flex-wrap:wrap}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:3px 0 0 3px;margin:0}.seg button:last-child{border-radius:0 3px 3px 0}
+.who{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;justify-content:space-between}
+.who h2{font-size:22px;overflow-wrap:anywhere}.who p{margin:0}#at{font-size:22px;font-weight:800;color:var(--sel)}
+.plot{position:relative;padding-left:44px}
+canvas{display:block;width:100%;border:1px solid var(--line)}
+#strip{height:54px;cursor:ew-resize;touch-action:pan-y}#map{height:clamp(250px,42vh,400px);cursor:crosshair}
+.ax{position:relative;height:22px;font-size:13px;color:var(--dim)}.ax span{position:absolute;transform:translateX(-50%);top:2px}.ax span:first-child{transform:none}.ax span:last-child{transform:translateX(-100%)}
+.fy{position:absolute;left:0;width:38px;text-align:right;font-size:13px;color:var(--dim);transform:translateY(-50%)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chips label,.near{display:flex;gap:8px;align-items:center;min-height:44px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--on)}input[type=range]{accent-color:var(--sel);width:130px;height:44px}
+.key{display:flex;align-items:center;gap:8px;font-size:14px;flex-wrap:wrap}#ramp{width:120px;height:12px;border:1px solid var(--line)}
+#near{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 18px}
+#near button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;min-height:44px;display:grid;grid-template-columns:28px 1fr 40px 74px;gap:8px;align-items:center;font-size:14px;border-bottom:1px solid light-dark(#a9a9a9,#444)}
+#near button:hover{background:var(--row)}#near button:focus-visible{outline:3px solid var(--sel)}
+#near b{text-align:right}#near .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#near .m{height:10px;background:var(--field);border:1px solid var(--line)}#near .m s{display:block;height:100%;background:light-dark(#c9561b,#ea8a2a)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--field);padding:7px 10px;border-radius:3px;font-size:14px;max-width:250px;white-space:pre-line;display:none}
+.compact #full{display:none}#full{display:grid;gap:12px}
+@media(max-width:960px){main{grid-template-columns:210px minmax(0,1fr);gap:10px}#win{padding:10px}#secs button,#view button{padding:0 8px;font-size:15px}#list .nm b{width:22px}#list .nm{gap:6px}#list li{grid-template-columns:1fr 62px}header small{max-width:none}}
+@media(max-width:680px){main{grid-template-columns:minmax(0,1fr)}#win{order:-1}#side{height:420px;min-height:0}.plot{padding-left:36px}.fy{width:31px}}
+</style></head><body>
+<header><div><h1>Pan map</h1><p>Pick a track, then drag it along the strip to find where its frequencies have room.</p></div>
+<small>Mockup with <span id="cnt">about 100</span> made-up tracks. Nothing here reads your Live set, and the crowding is simulated.</small></header>
+<main>
+<section id="side" aria-label="Tracks"><div id="sideIn"><div class="top"><h2>Tracks in the set</h2><input id="q" type="search" placeholder="Find by name, number or 35R" aria-label="Find tracks"></div><ul id="list"></ul></div></section>
+<section id="win" aria-label="Pan map window">
+ <div class="bar"><div class="seg" id="view" role="group" aria-label="Window size"><button id="v-compact">Strip only</button><button id="v-full">Strip and map</button></div>
+ <div class="bar" style="gap:8px"><button id="undo">Undo</button><button id="reset">Reset pans</button></div></div>
+ <div class="bar"><div class="seg" id="secs" role="group" aria-label="Song section"></div><label class="near" for="nr">Nearby <input id="nr" type="range" min="2" max="10"><span id="nrv" style="width:3ch"></span></label></div>
+ <div><div class="who"><h2 id="nm"></h2><p><span id="at"></span> <span id="verdict"></span></p></div>
+ <div class="plot" style="margin-top:8px"><canvas id="strip" tabindex="0" role="slider" aria-label="Pan of selected track" aria-valuemin="-50" aria-valuemax="50"></canvas><div class="ax"></div></div>
+ <div class="chips"><span>Most open spots:</span><span id="open" class="chips"></span><label id="pairL" for="pair"><input type="checkbox" id="pair" checked>Mirror its double</label></div></div>
+ <div id="full">
+  <div class="bar"><h2>All tracks by pan and frequency</h2><div class="key">Open <canvas id="ramp" width="120" height="12" aria-hidden="true"></canvas> Crowded</div></div>
+  <div class="plot"><canvas id="map" role="img" aria-label="Heatmap of how many tracks share each pan position and frequency. The list below gives the tracks near the chosen spot."></canvas><div id="fys"></div><div class="ax"></div></div>
+ </div>
+ <div><div class="bar"><h2 id="nh"></h2><button id="back" hidden>Back to selected track</button></div><ul id="near"></ul></div>
+</section></main><div id="tip"></div>
+<script>
+{
+const $=i=>document.getElementById(i),NB=56,F0=30,F1=16000,LF=Math.log(F1/F0),bf=b=>F0*Math.exp((b+.5)/NB*LF);
+const SEC=['Intro','Verse','Chorus','Bridge','Outro'];
+let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,rr=(a,b)=>a+(b-a)*R(),ri=(a,b)=>Math.round(rr(a,b));
+const COL=['#59c3b4','#a07c5a','#e58fa4','#8fb1e8','#c9b458','#b58ad6','#e0803f','#7fb069','#9aa3ab'];
+// shape = [centre Hz, width in octaves, height]
+const SH={kick:[[60,.7,1],[3500,.8,.35]],snare:[[210,.6,.9],[2500,1.5,.8]],hat:[[9000,1,1]],ride:[[6000,1.3,1]],tom:[[120,.8,1],[2200,1,.3]],over:[[5000,1.9,1],[300,1.5,.4]],room:[[250,1.6,.9],[2500,1.8,.6]],shake:[[7500,.8,1]],
+bass:[[80,.9,1],[600,1.1,.3]],strum:[[260,1.3,1],[1800,1.6,.8]],heavy:[[160,1,1],[900,1.5,.9],[3000,1,.6]],lead:[[1300,.9,1],[3200,.9,.6]],vox:[[320,.9,.8],[1100,1.2,.9],[3500,1,.7]],dbl:[[450,.9,.7],[2800,1.2,.9]],falsetto:[[850,.6,.9],[4500,1.2,.7]],low:[[230,.8,1],[900,.9,.5]],
+pad:[[280,1.6,1],[1200,1.8,.7]],arp:[[1900,1,1],[5000,1,.5]],keys:[[420,1.2,1],[1500,1.2,.6]],air:[[8500,1.1,1]],noise:[[2200,2.4,.8]]};
+let T=[];const blocks=[];
+const prof=k=>{const j=rr(.85,1.18);return Array.from({length:NB},(_,b)=>{const f=bf(b);return Math.min(1,SH[k].reduce((s,[c,w,h])=>s+h*Math.exp(-.5*(Math.log2(f/(c*j))/w*1.5)**2),0))})};
+const add=(k,name,pan,on,col,lv=1,wd=0)=>({k,name,pan,on,col,lv,wd,pr:prof(k)});
+const solo=(...a)=>blocks.push([add(...a)]);
+const dbl=(k,name,pan,on,col,lv=1,wd=0)=>{const pr=prof(k),n=name;blocks.push([-1,1].map(s=>({k,name:n&&n+(s<0?' L':' R'),pan:s*pan,on,col,lv,wd,pr:pr.map(v=>v*rr(.9,1.05)),dbl:1})))};
+const A='11111',VC='01101',C='00100',V='01000',VCB='01110',CB='00110',IO='11001';
+[['kick','Kick in',0],['kick','Kick out',0],['snare','Snare top',3],['snare','Snare btm',3],['hat','Hat',12],['ride','',-12],['tom','',-9],['tom','Floor tom',15],['over','OH L',-20],['over','OH R',20],['room','Room L',-12],['room','Room R',12],['shake','Shaker',-18],['shake','',19],['snare','Clap',0],['noise','Room mono',0]].forEach(([k,n,p],i)=>solo(k,n,p,i>5&&i<8||i>11?CB:VCB,0,.9));
+solo('bass','Bass DI',0,VCB,4);solo('bass','Bass amp',0,VCB,4,.9);solo('bass','Moog low',0,C,4);solo('bass','',2,'00011',4);
+[['strum','Strum',50,VC],['strum','',46,C],['heavy','Heavy gtr',50,C],['heavy','',48,CB],['strum','Acoustic',42,'11001'],['lead','Lead gtr',35,C],['lead','',40,'00010'],['strum','',44,V],['lead','Gtr high',38,VC],['heavy','',45,'00011']].forEach(([k,n,p,o])=>dbl(k,n,p,o,1));
+solo('vox','Lead vox',0,VCB,2);solo('vox','',0,C,2,.8);
+[['dbl','Vox dbl',22,VC],['dbl','',25,C],['dbl','Whisper',28,V],['vox','',30,CB],['dbl','',20,VCB],['dbl','Adlib',26,C],['vox','Gang vox',30,C],['dbl','',24,'00001']].forEach(([k,n,p,o])=>dbl(k,n,p,o,2,.85));
+[['falsetto','Falsetto',35,C],['falsetto','',15,C],['low','Low harm',18,C],['low','',32,CB],['falsetto','High harm',44,CB],['low','',10,V],['falsetto','',27,'00011']].forEach(([k,n,p,o])=>dbl(k,n,p,o,5,.75));
+[['pad','Juno pad',38,A],['pad','',42,C],['pad','Serum pad',30,CB],['pad','',34,IO],['arp','Arp',33,C],['arp','',45,VC],['arp','Prophet arp',31,'10010'],['arp','',36,CB]].forEach(([k,n,p,o])=>dbl(k,n,p,o,3,.8,k=='pad'?5:1));
+solo('keys','Rhodes',0,V,7,.8,8);solo('keys','Kontakt piano',-8,'10011',7,.9,10);solo('keys','',6,C,7,.7,8);
+solo('noise','Riser',0,'01010',8,.7,14);solo('air','Vinyl',0,IO,8,.5,18);solo('air','',-30,CB,8,.6);solo('noise','Reverse gtr',28,'00010',8,.7);solo('air','Tape hiss',40,'10001',8,.5);solo('arp','',-22,'10001',8,.6);
+[['air','',47,C],['keys','Texture',29,'10011'],['noise','',49,'00010']].forEach(([k,n,p,o])=>dbl(k,n,p,o,8,.6));
+for(let i=blocks.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[blocks[i],blocks[j]]=[blocks[j],blocks[i]]}
+blocks.forEach(b=>{b.forEach(t=>{t.id=T.length;T.push(t);t.name=t.name||(t.id+1)+' Audio'});if(b.length==2){b[0].mate=b[1].id;b[1].mate=b[0].id}});
+T.forEach(t=>{t.on=[...t.on].map(Number);t.p0=t.pan});
+const au=T.find(t=>t.name=='Reverse gtr');au.auto=1;
+$('cnt').textContent=T.length;
+const S={pans:T.map(t=>t.pan),sel:T.find(t=>t.name=='Falsetto R').id,sec:-1,near:4,view:'full',pair:true,spot:null,undo:[]};
+const lab=p=>p==0?'C':Math.abs(p)+(p<0?'L':'R'),hz=f=>f>=1000?(f/1000).toFixed(f<9950?1:0).replace('.0','')+' kHz':Math.round(f/10)*10+' Hz';
+const K=(d,w)=>Math.exp(-.5*(d/(S.near*.7+w))**2);
+const plays=(t,s)=>t.on[s],active=t=>S.sec<0||t.on[S.sec];
+let heat=new Float32Array(101*NB),score=[],hov=null;
+function calc(){
+ const secs=S.sec<0?[0,1,2,3,4]:[S.sec];heat.fill(0);
+ for(const s of secs){const h=new Float32Array(101*NB);
+  for(const t of T)if(plays(t,s)){const p=S.pans[t.id];for(let x=0;x<101;x++){const k=K(x-50-p,t.wd)*t.lv;if(k<.02)continue;for(let b=0;b<NB;b++)h[b*101+x]+=k*t.pr[b]}}
+  for(let i=0;i<h.length;i++)if(h[i]>heat[i])heat[i]=h[i]}
+ const me=T[S.sel],ov=T.map(t=>overlap(me,t));me.ov=ov;
+ const mine=secs.filter(s=>me.on[s]),use=mine.length?mine:secs;
+ const at=x=>Math.max(...use.map(s=>T.reduce((a,t)=>a+(t.id!=me.id&&plays(t,s)&&!(S.pair&&t.id===me.mate)?K(x-S.pans[t.id],t.wd)*ov[t.id]:0),0)));
+ score=Array.from({length:101},(_,x)=>at(x-50));
+ if(S.pair&&me.mate!=null)score=score.map((v,x)=>Math.max(v,score[100-x]));
+ top=Math.max(1.5,...score);
+}
+function overlap(a,b){if(a===b)return 0;let n=0,d=0;for(let i=0;i<NB;i++){n+=a.pr[i]*Math.min(a.pr[i],b.pr[i]*b.lv);d+=a.pr[i]**2}return n/d}
+const together=(a,b)=>S.sec<0?a.on.some((v,i)=>v&&b.on[i]):b.on[S.sec];
+const dark=()=>getComputedStyle(document.documentElement).colorScheme=='dark'||(getComputedStyle(document.documentElement).colorScheme!='light'&&matchMedia('(prefers-color-scheme:dark)').matches);
+const RL=[[241,240,238],[248,210,150],[240,154,58],[201,86,27],[104,28,14]],RD=[[24,24,24],[74,40,22],[154,68,21],[234,138,42],[255,226,165]];
+const ramp=v=>{const r=dark()?RD:RL,x=Math.max(0,Math.min(.9999,v))*4,i=x|0,f=x-i;return r[i].map((c,j)=>c+(r[i+1][j]-c)*f)};
+const css=n=>{const e=$('at'),o=e.style.color;e.style.color=`var(${n})`;const c=getComputedStyle(e).color;e.style.color=o;return c};
+const HM=6;let top=2;
+function fit(c){const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*d)||c.height!=Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);return[g,w,h]}
+const PX=(p,w)=>8+(p+50)/100*(w-16),XP=(x,w)=>Math.max(-50,Math.min(50,Math.round((x-8)/(w-16)*100-50)));
+const off=document.createElement('canvas');off.width=101;off.height=NB;
+function sil(g,t,w,h,col,halo,p=S.pans[t.id]){const x=PX(p,w),m=Math.max(10,w*.026);let lo=0,hi=NB-1;while(t.pr[lo]<.05)lo++;while(t.pr[hi]<.05)hi--;g.beginPath();for(let b=lo;b<=hi;b++)g.lineTo(x+t.pr[b]*m,h-(b+.5)/NB*h);for(let b=hi;b>=lo;b--)g.lineTo(x-t.pr[b]*m,h-(b+.5)/NB*h);g.closePath();g.lineJoin='round';g.strokeStyle=halo;g.lineWidth=5;g.stroke();g.strokeStyle=col;g.lineWidth=2.2;g.stroke()}
+function draw(){
+ const sc=css('--sel'),fc=css('--field'),ink=css('--ink'),me=T[S.sel],p=S.pans[S.sel];
+ {const[g,w,h]=fit($('strip'));for(let x=0;x<w;x++){const q=Math.max(0,Math.min(100,(x-8)/(w-16)*100)),i=Math.min(99,q|0),v=score[i]+(score[i+1]-score[i])*(q-i);g.fillStyle=`rgb(${ramp(v/top)})`;g.fillRect(x,0,1.5,h)}
+  const mk=(q,c,f)=>{const x=PX(q,w);g.strokeStyle=fc;g.lineWidth=7;g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();g.strokeStyle=c;g.lineWidth=3;g.stroke();if(f){g.fillStyle=c;g.strokeStyle=fc;g.lineWidth=2;g.beginPath();g.arc(x,h/2,9,0,7);g.fill();g.stroke()}};
+  if(me.mate!=null&&S.pair)mk(S.pans[me.mate],ink,0);mk(p,sc,1)}
+ if(S.view=='full'){const[g,w,h]=fit($('map')),o=off.getContext('2d'),im=o.createImageData(101,NB);
+  for(let b=0;b<NB;b++)for(let x=0;x<101;x++){const c=ramp(heat[b*101+x]/HM),i=((NB-1-b)*101+x)*4;im.data.set([c[0],c[1],c[2],255],i)}
+  o.putImageData(im,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.fillStyle=`rgb(${ramp(0)})`;g.fillRect(0,0,w,h);g.drawImage(off,8-(w-16)/200,0,(w-16)*1.01,h);
+  g.strokeStyle=ink;g.globalAlpha=.16;g.lineWidth=1;for(const q of[-25,0,25]){g.beginPath();g.moveTo(PX(q,w),0);g.lineTo(PX(q,w),h);g.stroke()}g.globalAlpha=1;
+  if(hov!=null&&hov!=S.sel)sil(g,T[hov],w,h,ink,fc);
+  sil(g,me,w,h,sc,fc);
+  if(S.spot){const x=PX(S.spot.p,w),y=h-S.spot.b/NB*h;g.lineWidth=5;g.strokeStyle=fc;g.beginPath();g.arc(x,y,9,0,7);g.stroke();g.lineWidth=2.5;g.strokeStyle=ink;g.stroke()}}
+}
+function openSpots(){const half=T[S.sel].mate!=null&&S.pair,c=[];
+ for(let x=half?50:0;x<101;x++){let low=1;for(let d=-6;d<=6;d++){const v=score[x+d];if(v!=null&&(v<score[x]||v==score[x]&&d<0&&(!half||x+d>=50)))low=0}if(low)c.push([score[x],x-50])}
+ c.sort((a,b)=>a[0]-b[0]);return c.filter(([v],i)=>!i||v<top*.55).slice(0,3).sort((a,b)=>a[1]-b[1])}
+const word=v=>v<top*.4?'has room for this sound':v<top*.7?'some overlap':'crowded for this sound';
+function text(){
+ const me=T[S.sel],p=S.pans[S.sel],mate=me.mate!=null&&S.pair;
+ $('nm').textContent=(me.id+1)+'  '+me.name;$('at').textContent=mate?Math.abs(p)==0?'C':Math.abs(p)+' L and R':lab(p);
+ $('verdict').textContent=S.sec>=0&&!me.on[S.sec]?'not playing in this section':word(score[p+50]);
+ $('strip').setAttribute('aria-valuenow',p);$('strip').setAttribute('aria-valuetext',lab(p)+', '+word(score[p+50]));
+ $('open').replaceChildren(...openSpots().map(([v,q])=>{const b=document.createElement('button');b.textContent=mate&&q?Math.abs(q)+' L and R':lab(q);b.onclick=()=>{push();move(S.sel,mate&&p<0?-q:q)};return b}));
+ $('pairL').style.display=me.mate!=null?'':'none';$('pair').checked=S.pair;$('nr').value=S.near;$('nrv').textContent='±'+S.near;
+ $('undo').disabled=!S.undo.length;$('back').hidden=!S.spot;
+ for(const v of['compact','full'])$('v-'+v).setAttribute('aria-pressed',S.view==v);$('win').className=S.view;
+ [...$('secs').children].forEach((b,i)=>b.setAttribute('aria-pressed',S.sec==i-1));
+ let L;if(S.spot){L=hits(S.spot.p,S.spot.b);$('nh').textContent=`${L.length} track${L.length==1?'':'s'} near ${lab(S.spot.p)} at ${hz(bf(S.spot.b))}`}
+ else{L=T.filter(t=>t!==me&&!(mate&&t.id===me.mate)&&together(me,t)&&Math.abs(S.pans[t.id]-p)<=S.near).map(t=>[t,me.ov[t.id]]).sort((a,b)=>b[1]-a[1]);$('nh').textContent=`${L.length} other track${L.length==1?'':'s'} within ${S.near} of ${lab(p)}, most overlap first`}
+ $('near').replaceChildren(...L.map(([t,v])=>{const li=document.createElement('li'),b=document.createElement('button');for(const[g,c,x]of[['b','',t.id+1],['span','n',t.name],['span','',lab(S.pans[t.id])]]){const e=document.createElement(g);e.className=c;e.textContent=x;b.append(e)}const m=document.createElement('span');m.className='m';m.setAttribute('role','img');m.setAttribute('aria-label',Math.round(v*100)+'% overlap');const s=document.createElement('s');s.style.width=Math.min(100,v*100)+'%';m.append(s);b.append(m);b.title='Select this track';b.onclick=()=>pick(t.id,1);b.onmouseenter=()=>{hov=t.id;draw()};b.onmouseleave=()=>{hov=null;draw()};li.append(b);return li}));
+ T.forEach(t=>{const q=S.pans[t.id],e=t.el;e.classList.toggle('sel',t.id==S.sel);e.classList.toggle('off',!active(t));const u=t.pe.firstChild;u.style.left=(q<0?50+q:50)+'%';u.style.width=Math.max(3,Math.abs(q))+'%';t.pe.lastChild.textContent=lab(q);t.pe.setAttribute('aria-valuenow',q);t.pe.setAttribute('aria-valuetext',lab(q))});
+}
+function hits(p,b){return T.filter(t=>active(t)&&Math.abs(S.pans[t.id]-p)<=S.near+t.wd/2&&t.pr[b]*t.lv>.25).map(t=>[t,t.pr[b]*t.lv]).sort((a,c)=>c[1]-a[1])}
+let raf=0;const go=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;calc();text();draw()})};
+const push=()=>{S.undo.push([...S.pans]);if(S.undo.length>50)S.undo.shift()};
+function move(id,p){p=Math.max(-50,Math.min(50,p));S.pans[id]=p;const m=T[id].mate;if(S.pair&&m!=null&&id==S.sel)S.pans[m]=-p;S.spot=null;go()}
+function pick(id,scroll){S.sel=id;S.spot=null;hov=null;go();if(scroll){const e=T[id].el,l=$('list');e.hidden=false;l.scrollTop=e.offsetTop-l.offsetTop-l.clientHeight/2}}
+const keys=(e,id)=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(d){e.preventDefault();push();move(id,S.pans[id]+d*(e.shiftKey?8:1))}else if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();push();move(id,0)}};
+T.forEach(t=>{const li=document.createElement('li');li.innerHTML='<button class="nm"><i></i><b></b><span></span></button><div class="pan" role="slider" tabindex="0" aria-valuemin="-50" aria-valuemax="50"><u></u><em></em></div>';
+ li.querySelector('i').style.background=COL[t.col];li.querySelector('b').textContent=t.id+1;li.querySelector('span').textContent=t.name;t.el=li;t.pe=li.querySelector('.pan');t.pe.setAttribute('aria-label','Pan '+t.name);if(t.auto){t.pe.classList.add('auto');t.pe.title='Pan is automated'}
+ li.querySelector('.nm').onclick=()=>pick(t.id);
+ let x0=null,p0;t.pe.onpointerdown=e=>{pick(t.id);push();x0=e.clientX;p0=S.pans[t.id];t.pe.setPointerCapture(e.pointerId)};t.pe.onpointermove=e=>{if(x0!=null)move(t.id,p0+Math.round((e.clientX-x0)/1.5))};t.pe.onpointerup=t.pe.onpointercancel=()=>{if(x0!=null&&S.pans[t.id]==p0)S.undo.pop();x0=null;go()};
+ t.pe.ondblclick=()=>{push();move(t.id,0)};t.pe.onkeydown=e=>{if(S.sel!=t.id)pick(t.id);keys(e,t.id)};$('list').append(li)});
+{const c=$('strip');let on=0;const f=e=>move(S.sel,XP(e.clientX-c.getBoundingClientRect().left-1,c.clientWidth));c.onpointerdown=e=>{on=1;push();c.setPointerCapture(e.pointerId);f(e)};c.onpointermove=e=>on&&f(e);c.onpointerup=c.onpointercancel=()=>on=0;c.onkeydown=e=>keys(e,S.sel)}
+{const c=$('map'),tip=$('tip'),at=e=>{const r=c.getBoundingClientRect();return{p:XP(e.clientX-r.left-1,c.clientWidth),b:Math.max(0,Math.min(NB-1,Math.floor((1-(e.clientY-r.top)/r.height)*NB)))}};
+ c.onpointermove=e=>{const s=at(e),L=hits(s.p,s.b);tip.textContent=`${lab(s.p)}, ${hz(bf(s.b))}: ${L.length||'no'} track${L.length==1?'':'s'}`+L.slice(0,5).map(([t])=>`\n${t.id+1}  ${t.name}`).join('')+(L.length>5?`\nand ${L.length-5} more. Click to list.`:'');tip.style.display='block';tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+16)+'px';tip.style.top=Math.min(innerHeight-tip.offsetHeight-8,e.clientY+16)+'px'};
+ c.onpointerleave=()=>tip.style.display='none';c.onclick=e=>{S.spot=at(e);go()}}
+$('secs').replaceChildren(...['Whole song',...SEC].map((n,i)=>{const b=document.createElement('button');b.id='s-'+i;b.textContent=n;b.onclick=()=>{S.sec=i-1;S.spot=null;go()};return b}));
+$('v-compact').onclick=()=>{S.view='compact';S.spot=null;go()};$('v-full').onclick=()=>{S.view='full';go()};
+$('undo').onclick=()=>{const u=S.undo.pop();if(u)S.pans=u;go()};$('reset').onclick=()=>{push();S.pans=T.map(t=>t.p0);go()};$('back').onclick=()=>{S.spot=null;go()};
+$('nr').oninput=e=>{S.near=+e.target.value;go()};$('pair').onchange=e=>{S.pair=e.target.checked;go()};
+$('q').oninput=e=>{const q=e.target.value.trim().toLowerCase(),m=q.match(/^(\d+)([lr])$/);T.forEach(t=>t.el.hidden=false);T.forEach(t=>{t.el.style.display=!q||(m?Math.abs(S.pans[t.id]-(m[2]=='l'?-m[1]:+m[1]))<=S.near:(t.id+1+' '+t.name).toLowerCase().includes(q))?'':'none'})};
+document.querySelectorAll('.ax').forEach(a=>a.innerHTML=[-50,-25,0,25,50].map(p=>`<span style="left:calc(8px + (100% - 16px)*${(p+50)/100})">${lab(p)}</span>`).join(''));
+$('fys').innerHTML=[60,200,600,2000,6000,12000].map(f=>`<span class="fy" data-f="${f}">${f>=1000?f/1000+'k':f}</span>`).join('');
+const place=()=>{const h=$('map').clientHeight;document.querySelectorAll('.fy').forEach(e=>e.style.top=h*(1-Math.log(e.dataset.f/F0)/LF)+'px')};
+const paintRamp=()=>{const g=$('ramp').getContext('2d');for(let x=0;x<120;x++){g.fillStyle=`rgb(${ramp(x/120)})`;g.fillRect(x,0,1,12)}};
+const redo=()=>{place();paintRamp();go()};
+const ro=new ResizeObserver(redo);ro.observe($('map'));ro.observe($('strip'));
+const mo=new MutationObserver(redo);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',redo);
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({...S,undo:S.undo.slice(-10)}));
+const start=d=>{if(d?.pans?.length==T.length)Object.assign(S,d);redo();pick(S.sel,1)};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>

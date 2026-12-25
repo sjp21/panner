@@ -1,0 +1,109 @@
+# Pan map: design decisions
+
+Source of truth for this project. Updated 2026-12-25. If a chat summary disagrees with this file, trust this file.
+
+## The problem
+The user mixes in Ableton **Live 11 Suite**, often with about 100 tracks. To choose a pan position they have to scroll through every track to see what else is there. They want one view that shows what is happening across the stereo field, and helps them find the best place for a new part.
+
+How they work:
+- Pan is always set with the pan slider in Arrangement View. Range is 50L to C to 50R, whole numbers.
+- They leave about 8 units between full-range sounds.
+- They check pan when first recording a track and throughout the project.
+- Sets are not well organized. Many tracks keep default names ("76 Audio"). Groups are nested. Some pan and volume is automated.
+- Mostly recorded audio, plus live MIDI such as Serum and Kontakt. Heavy saturation and EQ.
+- One screen, shared with Live.
+
+## Decided by the user
+1. **No instrument categories.** Sounds change role, and labels would be wrong. Only pan, frequency, loudness and time matter.
+2. **One tall view** replaces the strip and the map. Think Ableton's Spectrum, spread across the pan field.
+   - Left to right: pan. Bottom to top: frequency, 20 Hz to 20 kHz.
+   - Horizontal lines and names mark the frequency bands.
+   - Color and brightness: loudness only. Frequency does not get its own color.
+3. **Brightness is continuous** inside each color. Muted tones, never neon.
+4. **No vague verdicts.** "Crowded", "some overlap" and "has room" are gone. They came from placeholder math.
+5. **Hover anywhere** for exact information, in a small popover.
+6. **One track at a time.** No linked left/right doubles and no mirroring.
+7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread.
+8. **Stale data is visible.** Anything added or changed but not yet heard is grayed out, and hovering says to replay the section.
+9. **Time:** while playing, show the current moment. When stopped, show the average of the selected section.
+10. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
+
+## Bands
+Blend of Sound on Sound and iZotope. Sources disagree on the edges.
+
+| Band | Range |
+|---|---|
+| Sub | 20-60 Hz |
+| Bass | 60-150 Hz |
+| Low mids | 150-500 Hz |
+| Mids | 500 Hz-2 kHz |
+| Presence | 2-5 kHz |
+| Highs | 5-10 kHz |
+| Air | 10-20 kHz |
+
+## Scaling
+- Frequency axis: logarithmic. 60 rows, each 1/6 octave.
+- Loudness: energy per 1/6-octave row, in dB. **Do not add a 3 dB per octave tilt.** Octave-based rows already flatten pink noise (checked numerically), so a tilt would count it twice.
+- Zero is the loudest spot in the whole song, not the current section, so sections can be compared.
+- Brightness rises by even perceived steps per dB, and never drops as level rises. The brightest green meets the dimmest gold.
+- The popover shows measured dB. It will not exactly match Spectrum, which measures different-sized slices.
+
+## Colors
+Cutoffs are our proposal, not published values. Tune them on a real set. The first proposal (15/30/48) turned 72% of a dense chorus red.
+
+| Color | Below the loudest spot |
+|---|---|
+| Dark | more than 30 dB |
+| Deep green | 30 to 15 dB |
+| Muted gold | 15 to 6 dB |
+| Orange to soft red | 6 to 0 dB |
+
+Interpolate in OKLCH between these anchors `[dB, L, C, h]`:
+`[-42,.215,.004,200] [-30,.25,.02,165] [-16.5,.43,.075,152] [-13.5,.46,.085,112] [-7,.585,.115,86] [-5,.60,.135,55] [0,.68,.185,28]`
+
+The view keeps its dark background in light and dark themes. Stale must never look like silence: stale is gray stripes, silence is plain dark.
+
+## Popover
+- This spot: pan, frequency, band, dB
+- The three loudest tracks here
+- Selected track: how wide it spreads, and short-term LUFS (3-second average)
+- Freshness: up to date, or "Replay this section"
+
+Left out on purpose: true peak, integrated LUFS, loudness range.
+
+## Data in the real tool
+- Save each track's level by bar, by 1/6-octave row, for left and right separately. A few MB for 100 tracks.
+- A section has to be played once before its data exists. Every playback refreshes it.
+- Pan and fader changes apply at once, by math, because the audio is captured before the mixer.
+- Live can report clip changes and added devices. Tweaks inside Serum or Kontakt can be missed.
+- Position and spread are estimated from left/right level per time-frequency cell. In simulation a dry source at 35R read 35R, and with moderate reverb 80% of its energy spanned about 17R to 41R.
+- Analyzing only the master fails: doubles at 35L and 35R read as center.
+
+## Getting audio out of Live 11
+1. **Post FX listener (test first).** One or a few Max for Live devices tap other tracks at Post FX. Live 11's manual confirms the tap is after devices and before the mixer. Current docs allow 64 channels, so 32 stereo tracks per device; about four devices could cover 100 tracks without switching. Check that limit on Live 11.
+   Unproven: CPU load, and clicks or undo entries if a device switches between tracks.
+2. **Senders (fallback).** A small device on each track sends band levels to the main one. Proven pattern, more upkeep.
+3. **Link Audio (later).** One stream per track, but needs Live 12.4 or later. Not needed now.
+
+Reverb on returns and groups needs separate handling, because it happens after each track's tap. Group pan and group volume also shift a track's result.
+
+## Helping choose a spot
+- 8 units apart gives roughly 6 dB of relief from masking, with a ceiling near 8 dB (MixViz formula, from speech tests). 4 units gives about 4 dB.
+- So the tool shows where the best spot is, and also when no spot is good enough and EQ is needed. It must not promise that a good spot exists.
+- Sound on Sound: keep content below about 120-150 Hz centered. Empty low end at the sides is not useful space.
+
+## How we will check it
+1. Known sounds: a bass tone at 31L lights only the low end at 31L. Dry versus wide reverb shows the difference in width.
+2. Compare single tracks with Spectrum.
+3. Sound on Sound's sweep test: sweep a new part left to right and leave it where it sounds loudest. The tool should point to the same places.
+
+## Open questions
+- Final color cutoffs, on a real set.
+- Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
+- Whether to mark that lows belong in the center.
+- Name.
+
+## Order of work
+1. Updated mockup, with made-up data.
+2. Small Post FX test device, run by the user in a copy of a real set: CPU, clicks, undo.
+3. First working version with whichever capture method passes.
