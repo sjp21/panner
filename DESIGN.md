@@ -83,7 +83,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 - The nearby list covers 4 pan units either side.
 
 ## Data in the real tool
-- Save each track's level by bar, by 1/6-octave row, for left and right separately. A few MB for 100 tracks.
+- Save each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Settle the exact format, and that it can be re-panned by math, when `core` is designed.
 - A section has to be played once before its data exists. Every playback refreshes it.
 - Pan and fader changes apply at once, by math, because the audio is captured before the mixer.
 - Live can report clip changes and added devices. Tweaks inside Serum or Kontakt can be missed.
