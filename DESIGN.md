@@ -71,6 +71,12 @@ The view keeps its dark background in light and dark themes. Stale must never lo
 
 Left out on purpose: true peak, integrated LUFS, loudness range.
 
+## How the mockup interprets this
+- Popover dB is relative to the song's loudest spot, like the color key.
+- Spread is the middle 80% of a track's energy at each frequency. The outline shows it, narrower where the track is quieter.
+- LUFS is the section average when stopped, and the last 3 seconds while playing.
+- The nearby list covers 4 pan units either side.
+
 ## Data in the real tool
 - Save each track's level by bar, by 1/6-octave row, for left and right separately. A few MB for 100 tracks.
 - A section has to be played once before its data exists. Every playback refreshes it.
@@ -99,6 +105,9 @@ Reverb on returns and groups needs separate handling, because it happens after e
 
 ## Open questions
 - Final color cutoffs, on a real set.
+- Whether the picture should leave out the selected track. The rebuilt mockup includes it, so its own sound follows it and every position looks busier. Leaving it out would show only what it competes with.
+- Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.
+- Brightness steps are flatter below -30 dB than above it, because of the color anchors.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
 - Whether to mark that lows belong in the center.
 - Name.

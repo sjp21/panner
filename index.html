@@ -1,200 +1,631 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Pan map mockup</title>
-<meta name="claude:search" content="Clickable mockup of a pan and frequency map for a music mixing set. Pick one of about 100 made-up tracks, drag it left or right along a strip, and see how crowded its frequencies are at each pan position. Grey mixer-style window with an orange heatmap, a track list and song sections. Also called a pan overview, visual mixer or masking map.">
+<meta name="claude:search" content="Clickable mockup of a pan and frequency view for mixing in Ableton Live. One tall dark picture shows about 100 made-up tracks: pan left to right, 20 Hz to 20 kHz bottom to top, colored green, gold and red by level. Drag the selected track's handle to pan it, hover any spot for dB and the three loudest tracks, press Play to simulate playback, and see gray stripes on parts not heard yet. Also called a pan overview, visual mixer or stereo field spectrum.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#a6a6a6,#1c1c1c);--win:light-dark(#d9d9d9,#2b2b2b);--field:light-dark(#f1f1f1,#161616);--line:light-dark(#5a5a5a,#555);--ink:light-dark(#111,#efefef);--dim:light-dark(#3d3d3d,#b5b5b5);--on:#f8b53c;--sel:light-dark(#0058b8,#7cdcff);--fill:light-dark(#86dcf2,#1f6377);--row:light-dark(#bfe3f5,#23404d)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;
+  --bg:light-dark(#a6a6a6,#1c1c1c);--win:light-dark(#d9d9d9,#2b2b2b);--field:light-dark(#f1f1f1,#161616);
+  --line:light-dark(#5a5a5a,#555);--ink:light-dark(#111,#efefef);--dim:light-dark(#3d3d3d,#b5b5b5);--off:light-dark(#5b5b5b,#9c9c9c);
+  --on:#f8b53c;--sel:light-dark(#0058b8,#7cdcff);--fill:light-dark(#86dcf2,#1f6377);--row:light-dark(#bfe3f5,#23404d);--rule:light-dark(#a0a0a0,#444);
+  /* the view stays dark in both themes */
+  --view:#1b1d1f;--viewSel:#7cdcff;--viewInk:#e6e4df;
+  --stripes:repeating-linear-gradient(135deg,#8d9092 0 2px,#3a3d3f 2px 5px)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Albert Sans",system-ui,sans-serif;overflow-x:clip}
-header{padding:20px max(2vw,16px) 14px;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:end;justify-content:space-between;max-width:1360px;margin:auto}
-h1{font-size:clamp(30px,4vw,42px);line-height:1.05;margin:0;font-weight:800}
-header p{margin:6px 0 0;max-width:62ch}header small{font-size:14px;max-width:44ch;color:var(--ink)}
-main{display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:14px;padding:0 max(2vw,16px) 28px;max-width:1360px;margin:auto}
-section{background:var(--win);border:1px solid var(--line);border-radius:5px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Albert Sans",system-ui,sans-serif;overflow-x:clip}
+header{padding:12px max(1.5vw,16px) 10px;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:end;justify-content:space-between;max-width:1500px;margin:auto}
+h1{font-size:30px;line-height:1.05;margin:0;font-weight:800}
+header p{margin:4px 0 0}
+header small{font-size:14px;max-width:46ch}
 h2{font-size:16px;margin:0;font-weight:800}
+section{background:var(--win);border:1px solid var(--line);border-radius:5px}
 button,input{font:inherit;color:inherit}
-button{cursor:pointer;background:var(--field);border:1px solid var(--line);border-radius:3px;min-height:44px;padding:0 12px}
+button{cursor:pointer;background:var(--field);border:1px solid var(--line);border-radius:3px;min-height:38px;padding:0 12px}
 button:hover{background:light-dark(#fff,#333)}
 button[aria-pressed=true]{background:var(--on);color:#111;font-weight:600}
-button:disabled{opacity:.45;cursor:default}
+button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--sel);outline-offset:1px}
-/* track list */
-#side{position:relative;min-height:560px}#sideIn{position:absolute;inset:0;display:flex;flex-direction:column}
-#side .top{padding:10px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
-#q{width:100%;height:44px;background:var(--field);border:1px solid var(--line);border-radius:3px;padding:0 10px}
-#list{overflow-y:auto;flex:1;margin:0;padding:0;list-style:none}
-#list li{display:grid;grid-template-columns:1fr 74px;border-bottom:1px solid light-dark(#8d8d8d,#444)}
-#list li.sel{background:var(--row)}#list li.off .nm{opacity:.5}
-#list .nm{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;padding-right:6px;font-size:14px;overflow:hidden}
-#list .nm:focus-visible{outline:3px solid var(--sel);outline-offset:-3px}
-#list .nm i{align-self:stretch;width:10px;flex:none}#list .nm b{width:26px;flex:none;font-weight:600;text-align:right}
-#list .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pan{position:relative;align-self:center;margin-right:8px;height:30px;border:1px solid var(--line);background:var(--field);text-align:center;font-size:14px;line-height:28px;font-weight:600;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}
-.pan u{position:absolute;top:0;bottom:0;background:var(--fill)}.pan em{position:relative;font-style:normal}
+.swatch{display:inline-block;flex:none;width:14px;height:14px;border:1px solid #8d9092;background:var(--stripes)}
+[hidden]{display:none!important}
+
+main{display:grid;grid-template:"side win" minmax(200px,1.5fr) "near win" minmax(150px,1fr)/minmax(230px,290px) minmax(0,1fr);gap:12px;padding:0 max(1.5vw,16px) 16px;max-width:1500px;margin:auto}
+#side{grid-area:side}#near{grid-area:near}#win{grid-area:win}
+
+/* track list and nearby list: their contents scroll, so the view sets the page height */
+.panel{position:relative}
+.panelIn{position:absolute;inset:0;display:flex;flex-direction:column}
+.top{padding:8px 10px;display:grid;gap:6px;border-bottom:1px solid var(--line)}
+.top p{margin:0;font-size:13px;color:var(--dim)}
+#q{width:100%;height:38px;background:var(--field);border:1px solid var(--line);border-radius:3px;padding:0 10px}
+.panel ul{overflow-y:auto;flex:1;margin:0;padding:0;list-style:none}
+.panel li{border-bottom:1px solid var(--rule)}
+.none{padding:10px;margin:0;font-size:14px}
+#list li{display:grid;grid-template-columns:1fr 74px}
+#list li.sel{background:var(--row)}
+#list li.off .nm{color:var(--off)}#list li.off u{opacity:.45}
+.nm,.nr{all:unset;box-sizing:border-box;cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px;font-size:14px;overflow:hidden}
+.nm{padding-right:6px}
+.nm:focus-visible,.nr:focus-visible{outline:3px solid var(--sel);outline-offset:-3px}
+.nm i{align-self:stretch;width:10px;flex:none}
+.nm b,.nr b{width:28px;flex:none;font-weight:600;text-align:right}
+.name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pan{position:relative;align-self:center;margin-right:8px;height:28px;border:1px solid var(--line);background:var(--field);text-align:center;font-size:14px;line-height:26px;font-weight:600;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}
+.pan u{position:absolute;top:0;bottom:0;background:var(--fill)}
+.pan em{position:relative;font-style:normal}
 .pan.auto::after{content:"";position:absolute;left:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#d8472f;border:1px solid #5b170d}
+.nr{width:100%;display:grid;grid-template-columns:28px 1fr 34px 46px 30px;padding-right:10px}
+.nr:hover{background:var(--row)}
+.nr .num{text-align:right;font-variant-numeric:tabular-nums}
+.meter{height:10px;background:var(--field);border:1px solid var(--line)}
+.meter s{display:block;height:100%;background:light-dark(#4d6f5c,#5d9476)}
+.nr.stale .meter{background:var(--stripes)}
+
 /* window */
-#win{padding:12px 14px 14px;display:grid;gap:12px;align-content:start}
-.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
-.seg{display:flex;flex-wrap:wrap}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:3px 0 0 3px;margin:0}.seg button:last-child{border-radius:0 3px 3px 0}
-.who{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;justify-content:space-between}
-.who h2{font-size:22px;overflow-wrap:anywhere}.who p{margin:0}#at{font-size:22px;font-weight:800;color:var(--sel)}
-.plot{position:relative;padding-left:44px}
-canvas{display:block;width:100%;border:1px solid var(--line)}
-#strip{height:54px;cursor:ew-resize;touch-action:pan-y}#map{height:clamp(250px,42vh,400px);cursor:crosshair}
-.ax{position:relative;height:22px;font-size:13px;color:var(--dim)}.ax span{position:absolute;transform:translateX(-50%);top:2px}.ax span:first-child{transform:none}.ax span:last-child{transform:translateX(-100%)}
-.fy{position:absolute;left:0;width:38px;text-align:right;font-size:13px;color:var(--dim);transform:translateY(-50%)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.chips label,.near{display:flex;gap:8px;align-items:center;min-height:44px}
-input[type=checkbox]{width:20px;height:20px;accent-color:var(--on)}input[type=range]{accent-color:var(--sel);width:130px;height:44px}
-.key{display:flex;align-items:center;gap:8px;font-size:14px;flex-wrap:wrap}#ramp{width:120px;height:12px;border:1px solid var(--line)}
-#near{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 18px}
-#near button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;min-height:44px;display:grid;grid-template-columns:28px 1fr 40px 74px;gap:8px;align-items:center;font-size:14px;border-bottom:1px solid light-dark(#a9a9a9,#444)}
-#near button:hover{background:var(--row)}#near button:focus-visible{outline:3px solid var(--sel)}
-#near b{text-align:right}#near .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#near .m{height:10px;background:var(--field);border:1px solid var(--line)}#near .m s{display:block;height:100%;background:light-dark(#c9561b,#ea8a2a)}
-#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--field);padding:7px 10px;border-radius:3px;font-size:14px;max-width:250px;white-space:pre-line;display:none}
-.compact #full{display:none}#full{display:grid;gap:12px}
-@media(max-width:960px){main{grid-template-columns:210px minmax(0,1fr);gap:10px}#win{padding:10px}#secs button,#view button{padding:0 8px;font-size:15px}#list .nm b{width:22px}#list .nm{gap:6px}#list li{grid-template-columns:1fr 62px}header small{max-width:none}}
-@media(max-width:680px){main{grid-template-columns:minmax(0,1fr)}#win{order:-1}#side{height:420px;min-height:0}.plot{padding-left:36px}.fy{width:31px}}
+#win{padding:10px 14px 10px;display:grid;gap:8px;align-content:start}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.group{display:flex;gap:8px;align-items:center}
+#play{min-width:84px;font-weight:600}
+#play::before{content:"";display:inline-block;width:11px;height:12px;margin-right:8px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);vertical-align:-1px}
+#play[aria-pressed=true]::before{clip-path:none;width:11px;height:11px}
+#pos{min-width:68px;height:38px;line-height:36px;padding:0 8px;background:var(--field);border:1px solid var(--line);border-radius:3px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.seg{display:flex;white-space:nowrap}
+.seg button{border-radius:0;margin-left:-1px;display:flex;gap:6px;align-items:center;justify-content:center}
+.seg button:first-child{border-radius:3px 0 0 3px;margin:0}.seg button:last-child{border-radius:0 3px 3px 0}
+.seg button.now{box-shadow:inset 0 -4px var(--sel)}
+.who{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
+.who h2{font-size:20px;overflow-wrap:anywhere}
+.who p{margin:0}#shows{margin-left:auto;color:var(--dim)}
+
+/* the view */
+.plot{position:relative;padding-left:72px}
+#view{position:relative;background:var(--view);border:1px solid var(--line)}
+#rail{position:relative;height:38px;border-bottom:1px solid rgba(230,228,223,.25)}
+#handle{position:absolute;left:0;top:4px;width:78px;height:30px;border-radius:15px;background:var(--viewSel);color:#0b1a20;font-weight:800;font-size:15px;line-height:30px;text-align:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#handle:active{cursor:grabbing}
+#handle::before,#handle::after{content:"";position:absolute;top:10px;width:6px;height:10px;background:#0b1a20}
+#handle::before{left:10px;clip-path:polygon(100% 0,0 50%,100% 100%)}
+#handle::after{right:10px;clip-path:polygon(0 0,100% 50%,0 100%)}
+#handle:focus-visible{outline-color:#fff}
+#map{display:block;width:100%;height:clamp(360px,calc(100vh - 306px),780px);cursor:crosshair;touch-action:pan-y}
+#empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:8px 14px;background:var(--view);color:var(--viewInk);text-align:center;pointer-events:none;width:max-content;max-width:90%}
+#bands span{position:absolute;left:0;width:65px;text-align:right;font-size:13px;line-height:1;transform:translateY(-50%);white-space:nowrap}
+#bands .hz{color:var(--dim)}#bands .bn{font-weight:600}
+#ax{position:relative;height:20px;font-size:13px;color:var(--dim)}
+#ax span{position:absolute;transform:translateX(-50%);top:2px}
+#ax span:first-child{transform:none;left:0!important}#ax span:last-child{transform:translateX(-100%);left:100%!important}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;font-size:13px;line-height:1.2}
+.key>span{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+#ramp{display:block;width:250px;height:12px;border:1px solid var(--line)}
+#ticks{position:relative;display:block;height:16px;font-variant-numeric:tabular-nums}
+#ticks i{position:absolute;top:2px;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+#ticks i:last-child{transform:translateX(-100%)}
+.outline{display:inline-block;width:12px;height:18px;border:2px solid var(--viewSel);border-radius:6px;background:var(--view)}
+
+/* hover popover */
+#tip{position:fixed;z-index:9;left:0;top:0;pointer-events:none;width:250px;background:var(--win);color:var(--ink);border:1px solid var(--line);border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.45);padding:9px 11px;font-size:14px;line-height:1.35}
+#tip p{margin:0}#tip .head{display:flex;justify-content:space-between;gap:10px;font-weight:800}
+#tip ol{list-style:none;margin:3px 0 7px;padding:0 0 7px;border-bottom:1px solid var(--rule)}
+#tip li{display:grid;grid-template-columns:1fr 34px 54px;gap:6px}
+#tip .num{text-align:right;font-variant-numeric:tabular-nums}
+#tSel{overflow-wrap:anywhere;font-weight:600}
+#tFresh{margin-top:7px!important;padding-top:7px;border-top:1px solid var(--rule);display:flex;gap:8px;align-items:baseline}
+#tFresh .swatch{align-self:center}
+
+@media(pointer:coarse){button,.nm,.nr{min-height:44px}#q,#pos{height:44px;line-height:42px}.pan{height:34px;line-height:32px}#rail{height:50px}#handle{height:44px;line-height:44px;border-radius:22px;top:3px}#handle::before,#handle::after{top:17px}}
+@media(max-width:1000px){main{grid-template-columns:210px minmax(0,1fr);gap:10px}#win{padding:10px}.nm b,.nr b{width:26px}.nm{gap:6px}#list li{grid-template-columns:1fr 62px}.nr{grid-template-columns:26px 1fr 32px 28px;gap:6px}.nr .meter{display:none}header small{max-width:none}.tools #secs{order:1;width:100%}.seg button{flex:1 1 auto;padding:0 6px}#map{height:clamp(360px,calc(100vh - 400px),780px)}}
+@media(max-width:680px){main{grid-template:"win" auto "near" 290px "side" 430px/minmax(0,1fr)}#map{height:clamp(340px,54vh,520px)}.nr{grid-template-columns:28px 1fr 34px 60px 30px;gap:8px}.nr .meter{display:block}#list li{grid-template-columns:1fr 74px}
+  .tools .group{gap:6px}.tools{gap:8px 6px}.tools .group button{padding:0 9px}#play{min-width:76px}#pos{min-width:62px;padding:0 4px}.seg button{padding:0 3px;font-size:14px;gap:4px}.seg .swatch{width:10px;height:10px}.plot{padding-left:66px}#bands span{width:60px}}
 </style></head><body>
-<header><div><h1>Pan map</h1><p>Pick a track, then drag it along the strip to find where its frequencies have room.</p></div>
-<small>Mockup with <span id="cnt">about 100</span> made-up tracks. Nothing here reads your Live set, and the crowding is simulated.</small></header>
+<header>
+  <div><h1>Pan map</h1><p>Every track by pan and frequency. Pick a track, then drag its handle to try another position.</p></div>
+  <small>Mockup with <span id="count">about 100</span> made-up tracks. Nothing here reads your Live set, and Play makes no sound.</small>
+</header>
 <main>
-<section id="side" aria-label="Tracks"><div id="sideIn"><div class="top"><h2>Tracks in the set</h2><input id="q" type="search" placeholder="Find by name, number or 35R" aria-label="Find tracks"></div><ul id="list"></ul></div></section>
-<section id="win" aria-label="Pan map window">
- <div class="bar"><div class="seg" id="view" role="group" aria-label="Window size"><button id="v-compact">Strip only</button><button id="v-full">Strip and map</button></div>
- <div class="bar" style="gap:8px"><button id="undo">Undo</button><button id="reset">Reset pans</button></div></div>
- <div class="bar"><div class="seg" id="secs" role="group" aria-label="Song section"></div><label class="near" for="nr">Nearby <input id="nr" type="range" min="2" max="10"><span id="nrv" style="width:3ch"></span></label></div>
- <div><div class="who"><h2 id="nm"></h2><p><span id="at"></span> <span id="verdict"></span></p></div>
- <div class="plot" style="margin-top:8px"><canvas id="strip" tabindex="0" role="slider" aria-label="Pan of selected track" aria-valuemin="-50" aria-valuemax="50"></canvas><div class="ax"></div></div>
- <div class="chips"><span>Most open spots:</span><span id="open" class="chips"></span><label id="pairL" for="pair"><input type="checkbox" id="pair" checked>Mirror its double</label></div></div>
- <div id="full">
-  <div class="bar"><h2>All tracks by pan and frequency</h2><div class="key">Open <canvas id="ramp" width="120" height="12" aria-hidden="true"></canvas> Crowded</div></div>
-  <div class="plot"><canvas id="map" role="img" aria-label="Heatmap of how many tracks share each pan position and frequency. The list below gives the tracks near the chosen spot."></canvas><div id="fys"></div><div class="ax"></div></div>
- </div>
- <div><div class="bar"><h2 id="nh"></h2><button id="back" hidden>Back to selected track</button></div><ul id="near"></ul></div>
-</section></main><div id="tip"></div>
+  <section id="side" class="panel" aria-label="Tracks"><div class="panelIn">
+    <div class="top"><h2>Tracks in the set</h2><input id="q" type="search" placeholder="Find by name, number or 35R" aria-label="Find tracks"></div>
+    <ul id="list"></ul><p id="noMatch" class="none" hidden>No tracks match.</p>
+  </div></section>
+  <section id="win" aria-label="Pan map">
+    <div class="bar tools">
+      <div class="group"><button id="play" aria-pressed="false">Play</button><span id="pos" role="img"></span></div>
+      <div class="seg" id="secs" role="group" aria-label="Song section"></div>
+      <div class="group"><button id="undo">Undo</button><button id="reset">Reset pans</button></div>
+    </div>
+    <div class="who"><h2 id="selName"></h2><p id="selNote" role="status"></p><p id="shows"></p></div>
+    <div class="plot">
+      <div id="view">
+        <div id="rail"><div id="handle" role="slider" tabindex="0" aria-valuemin="-50" aria-valuemax="50"></div></div>
+        <canvas id="map" role="img" aria-label="Level of all tracks by pan and frequency. The list of nearby tracks gives the same levels as text."></canvas>
+        <p id="empty" hidden></p>
+      </div>
+      <div id="bands"></div>
+      <div id="ax"></div>
+    </div>
+    <div class="key">
+      <span>Level below the song's loudest spot, in dB<span><canvas id="ramp" width="250" height="12" aria-hidden="true"></canvas><span id="ticks"></span></span></span>
+      <span><i class="outline"></i>Selected track</span>
+      <span><i class="swatch"></i>Not heard yet</span>
+    </div>
+  </section>
+  <section id="near" class="panel" aria-label="Nearby tracks"><div class="panelIn">
+    <div class="top"><h2 id="nearTitle"></h2><p id="nearNote"></p></div>
+    <ul id="nearList"></ul><p id="noNear" class="none" hidden>No other tracks here.</p>
+  </div></section>
+</main>
+<div id="tip" hidden>
+  <p class="head"><span id="tSpot"></span><span id="tLevel"></span></p>
+  <p id="tNone"></p><ol id="tTracks"></ol>
+  <p id="tSel"></p><p id="tSpread"></p><p id="tLufs"></p>
+  <p id="tFresh"><i class="swatch"></i><span></span></p>
+</div>
 <script>
 {
-const $=i=>document.getElementById(i),NB=56,F0=30,F1=16000,LF=Math.log(F1/F0),bf=b=>F0*Math.exp((b+.5)/NB*LF);
-const SEC=['Intro','Verse','Chorus','Bridge','Outro'];
-let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,rr=(a,b)=>a+(b-a)*R(),ri=(a,b)=>Math.round(rr(a,b));
-const COL=['#59c3b4','#a07c5a','#e58fa4','#8fb1e8','#c9b458','#b58ad6','#e0803f','#7fb069','#9aa3ab'];
-// shape = [centre Hz, width in octaves, height]
-const SH={kick:[[60,.7,1],[3500,.8,.35]],snare:[[210,.6,.9],[2500,1.5,.8]],hat:[[9000,1,1]],ride:[[6000,1.3,1]],tom:[[120,.8,1],[2200,1,.3]],over:[[5000,1.9,1],[300,1.5,.4]],room:[[250,1.6,.9],[2500,1.8,.6]],shake:[[7500,.8,1]],
-bass:[[80,.9,1],[600,1.1,.3]],strum:[[260,1.3,1],[1800,1.6,.8]],heavy:[[160,1,1],[900,1.5,.9],[3000,1,.6]],lead:[[1300,.9,1],[3200,.9,.6]],vox:[[320,.9,.8],[1100,1.2,.9],[3500,1,.7]],dbl:[[450,.9,.7],[2800,1.2,.9]],falsetto:[[850,.6,.9],[4500,1.2,.7]],low:[[230,.8,1],[900,.9,.5]],
-pad:[[280,1.6,1],[1200,1.8,.7]],arp:[[1900,1,1],[5000,1,.5]],keys:[[420,1.2,1],[1500,1.2,.6]],air:[[8500,1.1,1]],noise:[[2200,2.4,.8]]};
-let T=[];const blocks=[];
-const prof=k=>{const j=rr(.85,1.18);return Array.from({length:NB},(_,b)=>{const f=bf(b);return Math.min(1,SH[k].reduce((s,[c,w,h])=>s+h*Math.exp(-.5*(Math.log2(f/(c*j))/w*1.5)**2),0))})};
-const add=(k,name,pan,on,col,lv=1,wd=0)=>({k,name,pan,on,col,lv,wd,pr:prof(k)});
-const solo=(...a)=>blocks.push([add(...a)]);
-const dbl=(k,name,pan,on,col,lv=1,wd=0)=>{const pr=prof(k),n=name;blocks.push([-1,1].map(s=>({k,name:n&&n+(s<0?' L':' R'),pan:s*pan,on,col,lv,wd,pr:pr.map(v=>v*rr(.9,1.05)),dbl:1})))};
-const A='11111',VC='01101',C='00100',V='01000',VCB='01110',CB='00110',IO='11001';
-[['kick','Kick in',0],['kick','Kick out',0],['snare','Snare top',3],['snare','Snare btm',3],['hat','Hat',12],['ride','',-12],['tom','',-9],['tom','Floor tom',15],['over','OH L',-20],['over','OH R',20],['room','Room L',-12],['room','Room R',12],['shake','Shaker',-18],['shake','',19],['snare','Clap',0],['noise','Room mono',0]].forEach(([k,n,p],i)=>solo(k,n,p,i>5&&i<8||i>11?CB:VCB,0,.9));
-solo('bass','Bass DI',0,VCB,4);solo('bass','Bass amp',0,VCB,4,.9);solo('bass','Moog low',0,C,4);solo('bass','',2,'00011',4);
-[['strum','Strum',50,VC],['strum','',46,C],['heavy','Heavy gtr',50,C],['heavy','',48,CB],['strum','Acoustic',42,'11001'],['lead','Lead gtr',35,C],['lead','',40,'00010'],['strum','',44,V],['lead','Gtr high',38,VC],['heavy','',45,'00011']].forEach(([k,n,p,o])=>dbl(k,n,p,o,1));
-solo('vox','Lead vox',0,VCB,2);solo('vox','',0,C,2,.8);
-[['dbl','Vox dbl',22,VC],['dbl','',25,C],['dbl','Whisper',28,V],['vox','',30,CB],['dbl','',20,VCB],['dbl','Adlib',26,C],['vox','Gang vox',30,C],['dbl','',24,'00001']].forEach(([k,n,p,o])=>dbl(k,n,p,o,2,.85));
-[['falsetto','Falsetto',35,C],['falsetto','',15,C],['low','Low harm',18,C],['low','',32,CB],['falsetto','High harm',44,CB],['low','',10,V],['falsetto','',27,'00011']].forEach(([k,n,p,o])=>dbl(k,n,p,o,5,.75));
-[['pad','Juno pad',38,A],['pad','',42,C],['pad','Serum pad',30,CB],['pad','',34,IO],['arp','Arp',33,C],['arp','',45,VC],['arp','Prophet arp',31,'10010'],['arp','',36,CB]].forEach(([k,n,p,o])=>dbl(k,n,p,o,3,.8,k=='pad'?5:1));
-solo('keys','Rhodes',0,V,7,.8,8);solo('keys','Kontakt piano',-8,'10011',7,.9,10);solo('keys','',6,C,7,.7,8);
-solo('noise','Riser',0,'01010',8,.7,14);solo('air','Vinyl',0,IO,8,.5,18);solo('air','',-30,CB,8,.6);solo('noise','Reverse gtr',28,'00010',8,.7);solo('air','Tape hiss',40,'10001',8,.5);solo('arp','',-22,'10001',8,.6);
-[['air','',47,C],['keys','Texture',29,'10011'],['noise','',49,'00010']].forEach(([k,n,p,o])=>dbl(k,n,p,o,8,.6));
-for(let i=blocks.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[blocks[i],blocks[j]]=[blocks[j],blocks[i]]}
-blocks.forEach(b=>{b.forEach(t=>{t.id=T.length;T.push(t);t.name=t.name||(t.id+1)+' Audio'});if(b.length==2){b[0].mate=b[1].id;b[1].mate=b[0].id}});
-T.forEach(t=>{t.on=[...t.on].map(Number);t.p0=t.pan});
-const au=T.find(t=>t.name=='Reverse gtr');au.auto=1;
-$('cnt').textContent=T.length;
-const S={pans:T.map(t=>t.pan),sel:T.find(t=>t.name=='Falsetto R').id,sec:-1,near:4,view:'full',pair:true,spot:null,undo:[]};
-const lab=p=>p==0?'C':Math.abs(p)+(p<0?'L':'R'),hz=f=>f>=1000?(f/1000).toFixed(f<9950?1:0).replace('.0','')+' kHz':Math.round(f/10)*10+' Hz';
-const K=(d,w)=>Math.exp(-.5*(d/(S.near*.7+w))**2);
-const plays=(t,s)=>t.on[s],active=t=>S.sec<0||t.on[S.sec];
-let heat=new Float32Array(101*NB),score=[],hov=null;
-function calc(){
- const secs=S.sec<0?[0,1,2,3,4]:[S.sec];heat.fill(0);
- for(const s of secs){const h=new Float32Array(101*NB);
-  for(const t of T)if(plays(t,s)){const p=S.pans[t.id];for(let x=0;x<101;x++){const k=K(x-50-p,t.wd)*t.lv;if(k<.02)continue;for(let b=0;b<NB;b++)h[b*101+x]+=k*t.pr[b]}}
-  for(let i=0;i<h.length;i++)if(h[i]>heat[i])heat[i]=h[i]}
- const me=T[S.sel],ov=T.map(t=>overlap(me,t));me.ov=ov;
- const mine=secs.filter(s=>me.on[s]),use=mine.length?mine:secs;
- const at=x=>Math.max(...use.map(s=>T.reduce((a,t)=>a+(t.id!=me.id&&plays(t,s)&&!(S.pair&&t.id===me.mate)?K(x-S.pans[t.id],t.wd)*ov[t.id]:0),0)));
- score=Array.from({length:101},(_,x)=>at(x-50));
- if(S.pair&&me.mate!=null)score=score.map((v,x)=>Math.max(v,score[100-x]));
- top=Math.max(1.5,...score);
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
+
+// ---- Scales -------------------------------------------------------------
+const ROWS = 60, COLS = 101;                       // 1/6-octave rows from 20 Hz; one column per pan step, 50L to 50R
+const rowHz = b => 20 * 2 ** ((b + .5) / 6);
+const hzY = f => 1 - Math.log2(f / 20) / 10;       // 0 = top of the view, 1 = bottom
+const BANDS = [['Sub', 20, 60], ['Bass', 60, 150], ['Low mids', 150, 500], ['Mids', 500, 2000], ['Presence', 2000, 5000], ['Highs', 5000, 10000], ['Air', 10000, 20000]];
+const SECTIONS = [['Intro', 0, 4], ['Verse', 4, 12], ['Chorus', 12, 20], ['Bridge', 20, 28], ['Outro', 28, 32]]; // name, first bar, end bar
+const BARS = 32, STEPS = BARS * 4, BPM = 120;      // one step = one beat
+const FLOOR = -42;                                 // darkest color, dB
+const NEAR = 4;                                    // "near" = this many pan steps either side
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const dB = e => 10 * Math.log10(e);
+const signed = v => (Math.round(v) < 0 ? '\u2212' : '') + Math.abs(Math.round(v));
+const panText = p => p == 0 ? 'C' : Math.abs(p) + (p < 0 ? 'L' : 'R');
+const hzText = f => f >= 1000 ? +(f / 1000).toFixed(f < 9950 ? 1 : 0) + ' kHz' : Math.round(f) + ' Hz';
+
+// ---- Made-up tracks -----------------------------------------------------
+let seed = 7;
+const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647, between = (a, b) => a + (b - a) * rand();
+const COLORS = ['#59c3b4', '#a07c5a', '#e58fa4', '#8fb1e8', '#c9b458', '#b58ad6', '#e0803f', '#7fb069', '#9aa3ab'];
+// Frequency shapes: level in dB, then humps of [center Hz, width in octaves, height]
+const SHAPES = {
+  kick: [-6, [60, .7, 1], [3500, .8, .35]], snare: [-3, [210, .6, .9], [2500, 1.5, .8]], hat: [-3, [9000, 1, 1]], ride: [-10, [6000, 1.3, 1]], tom: [-2, [120, .8, 1], [2200, 1, .3]],
+  over: [-5, [5000, 1.9, 1], [300, 1.5, .4]], room: [-9, [250, 1.6, .9], [2500, 1.8, .6]], shake: [-9, [7500, .8, 1]], bass: [-6, [80, .9, 1], [600, 1.1, .3]],
+  strum: [-3, [260, 1.3, 1], [1800, 1.6, .8]], heavy: [-1, [160, 1, 1], [900, 1.5, .9], [3000, 1, .6]], lead: [-1, [1300, .9, 1], [3200, .9, .6]],
+  vox: [-1, [320, .9, .8], [1100, 1.2, .9], [3500, 1, .7]], dbl: [-4, [450, .9, .7], [2800, 1.2, .9]], falsetto: [-1, [850, .6, .9], [4500, 1.2, .7]], low: [-7, [230, .8, 1], [900, .9, .5]],
+  pad: [-6, [280, 1.6, 1], [1200, 1.8, .7]], arp: [-4, [1900, 1, 1], [5000, 1, .5]], keys: [-4, [420, 1.2, 1], [1500, 1.2, .6]], air: [-11, [8500, 1.1, 1]], noise: [-9, [2200, 2.4, .8]]
+};
+const HITS = { kick: [0, -12, -1, -9], snare: [-16, 0, -14, 0], hat: [-2, 0, -2, 0], tom: [-14, -8, -4, 0], shake: [0, -3, 0, -3] }; // dB on each beat
+const STEADY = /kick|snare|hat|bass|pad|air|over|room/;
+const SECTION_DB = [-6, -3, 0, -3, -5];
+const groups = [];                                 // [shape, name, pan, sections it plays in, reverb 0-1, source width]
+const one = (shape, name, pan, on, reverb = 0, wide = 0) => groups.push([[shape, name, pan, on, reverb, wide]]);
+const two = (shape, name, pan, on, reverb = 0, wide = 0) => groups.push(['L', 'R'].map((side, i) => [shape, name && name + ' ' + side, i ? pan : -pan, on, reverb, wide]));
+const ALL = '11111', VC = '01101', C = '00100', V = '01000', VCB = '01110', CB = '00110', IO = '11001';
+[['kick', 'Kick in', 0, VCB], ['kick', 'Kick out', 0, VCB], ['snare', 'Snare top', 3, VCB, .2], ['snare', 'Snare btm', 3, VCB], ['hat', 'Hat', 12, VCB], ['ride', '', -12, VCB], ['tom', '', -9, CB, .25], ['tom', 'Floor tom', 15, CB, .25],
+ ['over', 'OH L', -20, VCB, 0, 3], ['over', 'OH R', 20, VCB, 0, 3], ['room', 'Room L', -12, VCB, .5], ['room', 'Room R', 12, VCB, .5], ['shake', 'Shaker', -18, CB], ['shake', '', 19, CB], ['snare', 'Clap', 0, CB, .35], ['noise', 'Room mono', 0, CB],
+ ['bass', 'Bass DI', 0, VCB], ['bass', 'Bass amp', 0, VCB], ['bass', 'Moog low', 0, C], ['bass', '', 2, '00011'],
+ ['vox', 'Lead vox', 0, VCB, .2], ['vox', '', 0, C, .15],
+ ['keys', 'Rhodes', 0, V, .2, 6], ['keys', 'Kontakt piano', -8, '10011', .3, 6], ['keys', '', 6, C, .2, 5], ['noise', 'Riser', 0, '01010', .3, 12], ['air', 'Vinyl', 0, IO, 0, 15], ['air', '', -30, CB],
+ ['noise', 'Reverse gtr', 28, '00010', .4], ['air', 'Tape hiss', 40, '10001'], ['arp', '', -22, '10001', .3]].forEach(a => one(...a));
+[['strum', 'Strum', 50, VC], ['strum', '', 46, C], ['heavy', 'Heavy gtr', 50, C], ['heavy', '', 48, CB], ['strum', 'Acoustic', 42, IO, .15], ['lead', 'Lead gtr', 35, C, .3], ['lead', '', 40, '00010', .3], ['strum', '', 44, V], ['lead', 'Gtr high', 38, VC], ['heavy', '', 45, '00011'],
+ ['dbl', 'Vox dbl', 22, VC], ['dbl', '', 25, C], ['dbl', 'Whisper', 28, V, .3], ['vox', '', 30, CB, .2], ['dbl', '', 20, VCB], ['dbl', 'Adlib', 26, C, .4], ['vox', 'Gang vox', 30, C, .3], ['dbl', '', 24, '00001'],
+ ['falsetto', 'Falsetto', 35, C, .4], ['falsetto', '', 15, C, .2], ['low', 'Low harm', 18, C], ['low', '', 32, CB], ['falsetto', 'High harm', 44, CB, .3], ['low', '', 10, V], ['falsetto', '', 27, '00011'],
+ ['pad', 'Juno pad', 38, ALL, .3, 3], ['pad', '', 42, C, .2, 3], ['pad', 'Serum pad', 30, CB, .4, 3], ['pad', '', 34, IO, .3, 3], ['arp', 'Arp', 33, C], ['arp', '', 45, VC, .2], ['arp', 'Prophet arp', 31, '10010', .4], ['arp', '', 36, CB],
+ ['air', '', 47, C], ['keys', 'Texture', 29, '10011', .5], ['noise', '', 49, '00010']].forEach(a => two(...a));
+for (let i = groups.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [groups[i], groups[j]] = [groups[j], groups[i]] }
+
+const makeTrack = ([shape, name, pan, on, reverb, wide], color) => {
+  const [level, ...humps] = SHAPES[shape], shift = between(.85, 1.18), gain = level + between(-3, 3);
+  const base = Array.from({ length: ROWS }, (_, b) => humps.reduce((s, [hz, w, h]) => s + h * Math.exp(-.5 * (Math.log2(rowHz(b) / (hz * shift)) / w * 1.5) ** 2), 0) ** 2);
+  // energy: what a listener would measure, by beat and by frequency row
+  const energy = new Float32Array(STEPS * ROWS), total = new Float64Array(STEPS);
+  SECTIONS.forEach(([, from, to], s) => {
+    if (on[s] != '1') return;
+    let drift = between(-1.5, 1.5);
+    for (let bar = from; bar < to; bar++) {
+      drift = clamp(drift + between(-1.5, 1.5), -4, 3);
+      const rest = !STEADY.test(shape) && bar > from && rand() < .14, bright = between(-.8, .8); // bright = dB per octave
+      for (let beat = 0; beat < 4; beat++) {
+        const db = gain + SECTION_DB[s] + drift + (HITS[shape] ? HITS[shape][beat] + between(-1, 1) : between(-2, 2)), step = bar * 4 + beat;
+        if (!rest) for (let b = 0; b < ROWS; b++) total[step] += energy[step * ROWS + b] = base[b] * 10 ** ((db - 27 + bright * (b / 6 - 5.6)) / 10);
+      }
+    }
+  });
+  return { name, pan, color, reverb, width: 1.6 + wide, energy, total };
+};
+const T = groups.flatMap(g => { const color = COLORS[Math.floor(rand() * COLORS.length)]; return g.map(spec => makeTrack(spec, color)) });
+// Two tracks were just recorded and have not been played back yet.
+const NEW = [makeTrack(['lead', '', -29, C, .2, 0], COLORS[4]), makeTrack(['strum', '', 9, V, 0, 0], COLORS[7])];
+T.splice(17, 0, NEW[0]); T.splice(41, 0, NEW[1]);
+T.forEach((t, i) => { t.id = i; t.name ||= i + 1 + ' Audio' });
+T.find(t => t.name == 'Reverse gtr').auto = true;
+$('count').textContent = T.length;
+
+// ---- What has been heard ------------------------------------------------
+const barHeard = new Uint8Array(BARS).fill(1).fill(0, 20, 28);           // the Bridge was never played
+T.forEach(t => t.heard = NEW.includes(t) ? new Uint8Array(BARS) : barHeard.slice());
+const playsIn = (t, s) => { for (let i = SECTIONS[s][1] * 4; i < SECTIONS[s][2] * 4; i++) if (t.total[i]) return true; return false };
+T.forEach(t => t.on = SECTIONS.map((_, s) => playsIn(t, s)));
+const bars = s => Array.from({ length: SECTIONS[s][2] - SECTIONS[s][1] }, (_, i) => SECTIONS[s][1] + i);
+const shown = () => S.sec < 0 ? [0, 1, 2, 3, 4] : [S.sec];
+const sectionStale = s => bars(s).some(b => !barHeard[b]);
+// Sections where this track plays and the section was heard, but not since the track was added.
+const staleIn = t => [0, 1, 2, 3, 4].filter(s => t.on[s] && bars(s).some(b => barHeard[b] && !t.heard[b]));
+const staleShown = t => staleIn(t).filter(s => shown().includes(s));
+
+// ---- State --------------------------------------------------------------
+const S = { pans: T.map(t => t.pan), sel: T.find(t => t.name == 'Falsetto R').id, sec: 2, undo: [], replayed: [] };
+let playing = false, pos = 0, lookAt = null, preview = null;             // lookAt = hovered {p, b}; preview = track hovered in the nearby list
+
+// ---- Levels by pan and frequency ----------------------------------------
+// Each track's energy is spread over the pan columns: a narrow direct sound at its pan position,
+// plus reverb that leans toward the center. The spread always adds up to 1, so moving a track never changes its level.
+const bell = (center, width) => { const k = Float64Array.from({ length: COLS }, (_, x) => Math.exp(-.5 * ((x - 50 - center) / width) ** 2)), sum = k.reduce((a, b) => a + b); return k.map(v => v / sum) };
+const wetness = Float64Array.from({ length: ROWS }, (_, b) => clamp(Math.log2(rowHz(b) / 120) / 2.3, 0, 1)); // little reverb in the lows
+function spreadOf(t, pan) {
+  const direct = bell(pan, t.width), wet = t.reverb && bell(pan * .7, 12), k = new Float64Array(ROWS * COLS);
+  for (let b = 0; b < ROWS; b++) for (let x = 0; x < COLS; x++) { const w = t.reverb * wetness[b]; k[b * COLS + x] = direct[x] * (1 - w) + (w && wet[x] * w) }
+  return k;
 }
-function overlap(a,b){if(a===b)return 0;let n=0,d=0;for(let i=0;i<NB;i++){n+=a.pr[i]*Math.min(a.pr[i],b.pr[i]*b.lv);d+=a.pr[i]**2}return n/d}
-const together=(a,b)=>S.sec<0?a.on.some((v,i)=>v&&b.on[i]):b.on[S.sec];
-const dark=()=>getComputedStyle(document.documentElement).colorScheme=='dark'||(getComputedStyle(document.documentElement).colorScheme!='light'&&matchMedia('(prefers-color-scheme:dark)').matches);
-const RL=[[241,240,238],[248,210,150],[240,154,58],[201,86,27],[104,28,14]],RD=[[24,24,24],[74,40,22],[154,68,21],[234,138,42],[255,226,165]];
-const ramp=v=>{const r=dark()?RD:RL,x=Math.max(0,Math.min(.9999,v))*4,i=x|0,f=x-i;return r[i].map((c,j)=>c+(r[i+1][j]-c)*f)};
-const css=n=>{const e=$('at'),o=e.style.color;e.style.color=`var(${n})`;const c=getComputedStyle(e).color;e.style.color=o;return c};
-const HM=6;let top=2;
-function fit(c){const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*d)||c.height!=Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);return[g,w,h]}
-const PX=(p,w)=>8+(p+50)/100*(w-16),XP=(x,w)=>Math.max(-50,Math.min(50,Math.round((x-8)/(w-16)*100-50)));
-const off=document.createElement('canvas');off.width=101;off.height=NB;
-function sil(g,t,w,h,col,halo,p=S.pans[t.id]){const x=PX(p,w),m=Math.max(10,w*.026);let lo=0,hi=NB-1;while(t.pr[lo]<.05)lo++;while(t.pr[hi]<.05)hi--;g.beginPath();for(let b=lo;b<=hi;b++)g.lineTo(x+t.pr[b]*m,h-(b+.5)/NB*h);for(let b=hi;b>=lo;b--)g.lineTo(x-t.pr[b]*m,h-(b+.5)/NB*h);g.closePath();g.lineJoin='round';g.strokeStyle=halo;g.lineWidth=5;g.stroke();g.strokeStyle=col;g.lineWidth=2.2;g.stroke()}
-function draw(){
- const sc=css('--sel'),fc=css('--field'),ink=css('--ink'),me=T[S.sel],p=S.pans[S.sel];
- {const[g,w,h]=fit($('strip'));for(let x=0;x<w;x++){const q=Math.max(0,Math.min(100,(x-8)/(w-16)*100)),i=Math.min(99,q|0),v=score[i]+(score[i+1]-score[i])*(q-i);g.fillStyle=`rgb(${ramp(v/top)})`;g.fillRect(x,0,1.5,h)}
-  const mk=(q,c,f)=>{const x=PX(q,w);g.strokeStyle=fc;g.lineWidth=7;g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();g.strokeStyle=c;g.lineWidth=3;g.stroke();if(f){g.fillStyle=c;g.strokeStyle=fc;g.lineWidth=2;g.beginPath();g.arc(x,h/2,9,0,7);g.fill();g.stroke()}};
-  if(me.mate!=null&&S.pair)mk(S.pans[me.mate],ink,0);mk(p,sc,1)}
- if(S.view=='full'){const[g,w,h]=fit($('map')),o=off.getContext('2d'),im=o.createImageData(101,NB);
-  for(let b=0;b<NB;b++)for(let x=0;x<101;x++){const c=ramp(heat[b*101+x]/HM),i=((NB-1-b)*101+x)*4;im.data.set([c[0],c[1],c[2],255],i)}
-  o.putImageData(im,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.fillStyle=`rgb(${ramp(0)})`;g.fillRect(0,0,w,h);g.drawImage(off,8-(w-16)/200,0,(w-16)*1.01,h);
-  g.strokeStyle=ink;g.globalAlpha=.16;g.lineWidth=1;for(const q of[-25,0,25]){g.beginPath();g.moveTo(PX(q,w),0);g.lineTo(PX(q,w),h);g.stroke()}g.globalAlpha=1;
-  if(hov!=null&&hov!=S.sel)sil(g,T[hov],w,h,ink,fc);
-  sil(g,me,w,h,sc,fc);
-  if(S.spot){const x=PX(S.spot.p,w),y=h-S.spot.b/NB*h;g.lineWidth=5;g.strokeStyle=fc;g.beginPath();g.arc(x,y,9,0,7);g.stroke();g.lineWidth=2.5;g.strokeStyle=ink;g.stroke()}}
+const CELLS = ROWS * COLS, grid = new Float64Array(STEPS * CELLS);       // sum of all heard tracks, by beat
+function addTo(out, at, t, step, k, scale = 1) {
+  if (!t.total[step]) return;
+  for (let b = 0; b < ROWS; b++) { const e = t.energy[step * ROWS + b] * scale; for (let i = b * COLS, end = i + COLS; i < end; i++) out[at + i] += e * k[i] }
 }
-function openSpots(){const half=T[S.sel].mate!=null&&S.pair,c=[];
- for(let x=half?50:0;x<101;x++){let low=1;for(let d=-6;d<=6;d++){const v=score[x+d];if(v!=null&&(v<score[x]||v==score[x]&&d<0&&(!half||x+d>=50)))low=0}if(low)c.push([score[x],x-50])}
- c.sort((a,b)=>a[0]-b[0]);return c.filter(([v],i)=>!i||v<top*.55).slice(0,3).sort((a,b)=>a[1]-b[1])}
-const word=v=>v<top*.4?'has room for this sound':v<top*.7?'some overlap':'crowded for this sound';
-function text(){
- const me=T[S.sel],p=S.pans[S.sel],mate=me.mate!=null&&S.pair;
- $('nm').textContent=(me.id+1)+'  '+me.name;$('at').textContent=mate?Math.abs(p)==0?'C':Math.abs(p)+' L and R':lab(p);
- $('verdict').textContent=S.sec>=0&&!me.on[S.sec]?'not playing in this section':word(score[p+50]);
- $('strip').setAttribute('aria-valuenow',p);$('strip').setAttribute('aria-valuetext',lab(p)+', '+word(score[p+50]));
- $('open').replaceChildren(...openSpots().map(([v,q])=>{const b=document.createElement('button');b.textContent=mate&&q?Math.abs(q)+' L and R':lab(q);b.onclick=()=>{push();move(S.sel,mate&&p<0?-q:q)};return b}));
- $('pairL').style.display=me.mate!=null?'':'none';$('pair').checked=S.pair;$('nr').value=S.near;$('nrv').textContent='±'+S.near;
- $('undo').disabled=!S.undo.length;$('back').hidden=!S.spot;
- for(const v of['compact','full'])$('v-'+v).setAttribute('aria-pressed',S.view==v);$('win').className=S.view;
- [...$('secs').children].forEach((b,i)=>b.setAttribute('aria-pressed',S.sec==i-1));
- let L;if(S.spot){L=hits(S.spot.p,S.spot.b);$('nh').textContent=`${L.length} track${L.length==1?'':'s'} near ${lab(S.spot.p)} at ${hz(bf(S.spot.b))}`}
- else{L=T.filter(t=>t!==me&&!(mate&&t.id===me.mate)&&together(me,t)&&Math.abs(S.pans[t.id]-p)<=S.near).map(t=>[t,me.ov[t.id]]).sort((a,b)=>b[1]-a[1]);$('nh').textContent=`${L.length} other track${L.length==1?'':'s'} within ${S.near} of ${lab(p)}, most overlap first`}
- $('near').replaceChildren(...L.map(([t,v])=>{const li=document.createElement('li'),b=document.createElement('button');for(const[g,c,x]of[['b','',t.id+1],['span','n',t.name],['span','',lab(S.pans[t.id])]]){const e=document.createElement(g);e.className=c;e.textContent=x;b.append(e)}const m=document.createElement('span');m.className='m';m.setAttribute('role','img');m.setAttribute('aria-label',Math.round(v*100)+'% overlap');const s=document.createElement('s');s.style.width=Math.min(100,v*100)+'%';m.append(s);b.append(m);b.title='Select this track';b.onclick=()=>pick(t.id,1);b.onmouseenter=()=>{hov=t.id;draw()};b.onmouseleave=()=>{hov=null;draw()};li.append(b);return li}));
- T.forEach(t=>{const q=S.pans[t.id],e=t.el;e.classList.toggle('sel',t.id==S.sel);e.classList.toggle('off',!active(t));const u=t.pe.firstChild;u.style.left=(q<0?50+q:50)+'%';u.style.width=Math.max(3,Math.abs(q))+'%';t.pe.lastChild.textContent=lab(q);t.pe.setAttribute('aria-valuenow',q);t.pe.setAttribute('aria-valuetext',lab(q))});
+const addHeard = (t, k) => { for (let i = 0; i < STEPS; i++) if (t.heard[i >> 2]) addTo(grid, i * CELLS, t, i, k) };
+T.forEach(t => { t.at = t.pan; t.k = spreadOf(t, t.pan); addHeard(t, t.k) });
+function applyPans() {                                                   // move only the tracks whose pan changed
+  for (const t of T) if (t.at != S.pans[t.id]) {
+    const k = spreadOf(t, S.pans[t.id]);
+    addHeard(t, k.map((v, i) => v - t.k[i]));
+    t.k = k; t.at = S.pans[t.id];
+  }
 }
-function hits(p,b){return T.filter(t=>active(t)&&Math.abs(S.pans[t.id]-p)<=S.near+t.wd/2&&t.pr[b]*t.lv>.25).map(t=>[t,t.pr[b]*t.lv]).sort((a,c)=>c[1]-a[1])}
-let raf=0;const go=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;calc();text();draw()})};
-const push=()=>{S.undo.push([...S.pans]);if(S.undo.length>50)S.undo.shift()};
-function move(id,p){p=Math.max(-50,Math.min(50,p));S.pans[id]=p;const m=T[id].mate;if(S.pair&&m!=null&&id==S.sel)S.pans[m]=-p;S.spot=null;go()}
-function pick(id,scroll){S.sel=id;S.spot=null;hov=null;go();if(scroll){const e=T[id].el,l=$('list');e.hidden=false;l.scrollTop=e.offsetTop-l.offsetTop-l.clientHeight/2}}
-const keys=(e,id)=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(d){e.preventDefault();push();move(id,S.pans[id]+d*(e.shiftKey?8:1))}else if(e.key=='Delete'||e.key=='Backspace'){e.preventDefault();push();move(id,0)}};
-T.forEach(t=>{const li=document.createElement('li');li.innerHTML='<button class="nm"><i></i><b></b><span></span></button><div class="pan" role="slider" tabindex="0" aria-valuemin="-50" aria-valuemax="50"><u></u><em></em></div>';
- li.querySelector('i').style.background=COL[t.col];li.querySelector('b').textContent=t.id+1;li.querySelector('span').textContent=t.name;t.el=li;t.pe=li.querySelector('.pan');t.pe.setAttribute('aria-label','Pan '+t.name);if(t.auto){t.pe.classList.add('auto');t.pe.title='Pan is automated'}
- li.querySelector('.nm').onclick=()=>pick(t.id);
- let x0=null,p0;t.pe.onpointerdown=e=>{pick(t.id);push();x0=e.clientX;p0=S.pans[t.id];t.pe.setPointerCapture(e.pointerId)};t.pe.onpointermove=e=>{if(x0!=null)move(t.id,p0+Math.round((e.clientX-x0)/1.5))};t.pe.onpointerup=t.pe.onpointercancel=()=>{if(x0!=null&&S.pans[t.id]==p0)S.undo.pop();x0=null;go()};
- t.pe.ondblclick=()=>{push();move(t.id,0)};t.pe.onkeydown=e=>{if(S.sel!=t.id)pick(t.id);keys(e,t.id)};$('list').append(li)});
-{const c=$('strip');let on=0;const f=e=>move(S.sel,XP(e.clientX-c.getBoundingClientRect().left-1,c.clientWidth));c.onpointerdown=e=>{on=1;push();c.setPointerCapture(e.pointerId);f(e)};c.onpointermove=e=>on&&f(e);c.onpointerup=c.onpointercancel=()=>on=0;c.onkeydown=e=>keys(e,S.sel)}
-{const c=$('map'),tip=$('tip'),at=e=>{const r=c.getBoundingClientRect();return{p:XP(e.clientX-r.left-1,c.clientWidth),b:Math.max(0,Math.min(NB-1,Math.floor((1-(e.clientY-r.top)/r.height)*NB)))}};
- c.onpointermove=e=>{const s=at(e),L=hits(s.p,s.b);tip.textContent=`${lab(s.p)}, ${hz(bf(s.b))}: ${L.length||'no'} track${L.length==1?'':'s'}`+L.slice(0,5).map(([t])=>`\n${t.id+1}  ${t.name}`).join('')+(L.length>5?`\nand ${L.length-5} more. Click to list.`:'');tip.style.display='block';tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+16)+'px';tip.style.top=Math.min(innerHeight-tip.offsetHeight-8,e.clientY+16)+'px'};
- c.onpointerleave=()=>tip.style.display='none';c.onclick=e=>{S.spot=at(e);go()}}
-$('secs').replaceChildren(...['Whole song',...SEC].map((n,i)=>{const b=document.createElement('button');b.id='s-'+i;b.textContent=n;b.onclick=()=>{S.sec=i-1;S.spot=null;go()};return b}));
-$('v-compact').onclick=()=>{S.view='compact';S.spot=null;go()};$('v-full').onclick=()=>{S.view='full';go()};
-$('undo').onclick=()=>{const u=S.undo.pop();if(u)S.pans=u;go()};$('reset').onclick=()=>{push();S.pans=T.map(t=>t.p0);go()};$('back').onclick=()=>{S.spot=null;go()};
-$('nr').oninput=e=>{S.near=+e.target.value;go()};$('pair').onchange=e=>{S.pair=e.target.checked;go()};
-$('q').oninput=e=>{const q=e.target.value.trim().toLowerCase(),m=q.match(/^(\d+)([lr])$/);T.forEach(t=>t.el.hidden=false);T.forEach(t=>{t.el.style.display=!q||(m?Math.abs(S.pans[t.id]-(m[2]=='l'?-m[1]:+m[1]))<=S.near:(t.id+1+' '+t.name).toLowerCase().includes(q))?'':'none'})};
-document.querySelectorAll('.ax').forEach(a=>a.innerHTML=[-50,-25,0,25,50].map(p=>`<span style="left:calc(8px + (100% - 16px)*${(p+50)/100})">${lab(p)}</span>`).join(''));
-$('fys').innerHTML=[60,200,600,2000,6000,12000].map(f=>`<span class="fy" data-f="${f}">${f>=1000?f/1000+'k':f}</span>`).join('');
-const place=()=>{const h=$('map').clientHeight;document.querySelectorAll('.fy').forEach(e=>e.style.top=h*(1-Math.log(e.dataset.f/F0)/LF)+'px')};
-const paintRamp=()=>{const g=$('ramp').getContext('2d');for(let x=0;x<120;x++){g.fillStyle=`rgb(${ramp(x/120)})`;g.fillRect(x,0,1,12)}};
-const redo=()=>{place();paintRamp();go()};
-const ro=new ResizeObserver(redo);ro.observe($('map'));ro.observe($('strip'));
-const mo=new MutationObserver(redo);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',redo);
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({...S,undo:S.undo.slice(-10)}));
-const start=d=>{if(d?.pans?.length==T.length)Object.assign(S,d);redo();pick(S.sel,1)};
-hot?.ready?hot.ready(start):start(hot?.data);
+let zero = 1;                                                            // loudest spot heard anywhere in the song
+function findZero() { let m = 1e-12; for (let i = 0; i < grid.length; i++) if (grid[i] > m) m = grid[i]; zero = m }
+
+// A "moment" is a list of beats with weights: the average of the section, or right now.
+const span = () => S.sec < 0 ? [0, BARS] : SECTIONS[S.sec].slice(1);
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+function average(secs = shown()) {
+  const steps = secs.flatMap(bars).filter(b => barHeard[b]).flatMap(b => [0, 1, 2, 3].map(i => b * 4 + i));
+  return { steps: steps.map(i => [i, 1 / steps.length]) };
+}
+function rightNow() {
+  const i = Math.floor(pos), u = pos - i, first = span()[0] * 4;
+  if (calm.matches) return { live: true, steps: [0, 1, 2, 3].map(k => [(i >> 2) * 4 + k, .25]) }; // changes once per bar
+  return { live: true, steps: [[i, 1 - u], [i + 1 < span()[1] * 4 ? i + 1 : first, u]] };
+}
+const counts = (t, moment, step) => moment.live || t.heard[step >> 2];
+const energyAt = (t, b, moment) => moment.steps.reduce((s, [i, w]) => s + (counts(t, moment, i) ? w * t.energy[i * ROWS + b] : 0), 0);
+const levelOf = (t, steps, live) => { const n = steps.length, e = steps.reduce((s, i) => s + (live || t.heard[i >> 2] ? t.total[i] : 0), 0); return n && e ? dB(e / n) : -Infinity };
+const now = new Float64Array(CELLS);
+let moment = { steps: [] };
+function fillNow() {
+  moment = playing ? rightNow() : average();
+  now.fill(0);
+  for (const [i, w] of moment.steps) {
+    for (let c = 0, g = i * CELLS; c < CELLS; c++) now[c] += w * grid[g + c];
+    if (playing) for (const t of T) if (!t.heard[i >> 2]) addTo(now, 0, t, i, t.k, w); // being heard for the first time
+  }
+  if (playing) for (const v of now) if (v > zero) zero = v;
+}
+const trackLevel = t => {                                                // LUFS: last 3 seconds while playing, otherwise the section average
+  if (!playing) return levelOf(t, moment.steps.map(s => s[0]));
+  const i = Math.floor(pos), from = Math.max(span()[0] * 4, i - 5);
+  return levelOf(t, Array.from({ length: i - from + 1 }, (_, k) => from + k), true);
+};
+
+// Outline: in each row, where 80% of the track's energy sits (its spread), narrowing to nothing
+// 24 dB below its loudest row (its frequency shape). The popover's spread is the outline's widest row.
+const FADE = 24;
+function reach(t) {
+  let rows = null;
+  for (const m of [average(), moment, average([0, 1, 2, 3, 4])]) {
+    const r = Float64Array.from({ length: ROWS }, (_, b) => energyAt(t, b, m));
+    if (r.some(v => v > 0)) { rows = r; break }
+  }
+  if (!rows) return null;
+  const peak = Math.max(...rows), pan = S.pans[t.id];
+  const out = Array.from(rows, (e, b) => {
+    const size = 1 + dB(e / peak) / FADE; if (!(size > 0)) return null;
+    let sum = 0, from = null, to = null;
+    for (let x = 0; to == null && x < COLS; x++) {
+      const part = t.k[b * COLS + x];
+      if (from == null && sum + part >= .1) from = x - 50.5 + (.1 - sum) / part;
+      if (sum + part >= .9) to = x - 50.5 + (.9 - sum) / part;
+      sum += part;
+    }
+    return [pan + (Math.min(from, pan) - pan) * size, pan + (Math.max(to, pan) - pan) * size, from, to];
+  });
+  const loud = out.filter((r, b) => r && rows[b] > peak / 10);           // spread is read where the track is loud
+  out.from = Math.round(clamp(Math.min(pan, ...loud.map(r => r[2])), -50, 50)); out.to = Math.round(clamp(Math.max(pan, ...loud.map(r => r[3])), -50, 50));
+  return out;
+}
+
+// ---- Color: OKLCH between fixed points, [dB, lightness, chroma, hue] ----
+const ANCHORS = [[-42, .215, .004, 200], [-30, .25, .02, 165], [-16.5, .43, .075, 152], [-13.5, .46, .085, 112], [-7, .585, .115, 86], [-5, .60, .135, 55], [0, .68, .185, 28]];
+function colorAt(db) {
+  db = clamp(db, FLOOR, 0);
+  let i = 0; while (i < ANCHORS.length - 2 && db > ANCHORS[i + 1][0]) i++;
+  const A = ANCHORS[i], B = ANCHORS[i + 1], u = (db - A[0]) / (B[0] - A[0]), [L, C, h] = [1, 2, 3].map(k => A[k] + (B[k] - A[k]) * u);
+  const a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180);
+  const l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s]
+    .map(v => Math.round(clamp(v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055, 0, 1) * 255));
+}
+const PER_DB = 5, LUT = new Uint32Array(-FLOOR * PER_DB + 1);            // color table, 5 entries per dB
+const linear = v => v <= 10 ? v / 3294.6 : ((v / 255 + .055) / 1.055) ** 2.4;
+for (let i = 0, before = 0; i < LUT.length; i++) {
+  const [r, g, b] = colorAt(FLOOR + i / PER_DB), light = .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
+  if (light < before) LUT[i] = LUT[i - 1];                               // rounding must never make a louder level darker
+  else { LUT[i] = 255 << 24 | b << 16 | g << 8 | r; before = light }
+}
+
+// ---- Drawing ------------------------------------------------------------
+const FINE = 3, small = el('canvas'); small.width = COLS * FINE; small.height = ROWS * FINE;
+const image = small.getContext('2d').createImageData(small.width, small.height), pixels = new Uint32Array(image.data.buffer), levels = new Float32Array(CELLS);
+function paintLevels(g, w, h) {
+  for (let i = 0; i < CELLS; i++) levels[i] = Math.max(FLOOR - 10, dB(now[i] / zero + 1e-9));
+  // Blend dB between cells first and color after, so in-between pixels always use colors from the key.
+  for (let y = 0; y < ROWS * FINE; y++) {
+    const r = clamp((y + .5) / FINE - .5, 0, ROWS - 1), b = Math.min(ROWS - 2, r | 0), v = r - b, line = (ROWS * FINE - 1 - y) * COLS * FINE;
+    for (let x = 0; x < COLS * FINE; x++) {
+      const q = clamp((x + .5) / FINE - .5, 0, COLS - 1), c = Math.min(COLS - 2, q | 0), u = q - c, i = b * COLS + c;
+      const d = (levels[i] * (1 - u) + levels[i + 1] * u) * (1 - v) + (levels[i + COLS] * (1 - u) + levels[i + COLS + 1] * u) * v;
+      pixels[line + x] = LUT[Math.round((clamp(d, FLOOR, 0) - FLOOR) * PER_DB)];
+    }
+  }
+  small.getContext('2d').putImageData(image, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
+  g.drawImage(small, 0, 0, w, h);
+}
+const panX = (p, w) => (p + 50.5) / COLS * w;
+function stripes(g, x, w, h) {
+  g.save(); g.beginPath(); g.rect(x, 0, w, h); g.clip();
+  g.strokeStyle = 'rgba(212,214,216,.36)'; g.lineWidth = 2; g.beginPath();
+  for (let i = x - h - x % 9; i < x + w; i += 9) { g.moveTo(i, h); g.lineTo(i + h, 0) }
+  g.stroke(); g.restore();
+}
+const staleHalf = w => Math.max(2, 11 * COLS / w);                       // half width of a stale track's stripes, in pan steps
+function line(g, color, width = 2) { g.lineJoin = 'round'; g.strokeStyle = 'rgba(12,14,16,.8)'; g.lineWidth = width + 3; g.stroke(); g.strokeStyle = color; g.lineWidth = width; g.stroke() }
+function outline(g, t, w, h, color) {
+  const rows = reach(t), y = b => h - (b + .5) / ROWS * h, x = p => clamp(panX(p, w), 1.5, w - 1.5), mid = x(S.pans[t.id]);
+  if (!rows) {                                                           // frequencies not known yet
+    const half = staleHalf(w); g.setLineDash([7, 5]); g.beginPath(); g.rect(x(S.pans[t.id] - half), 2, x(S.pans[t.id] + half) - x(S.pans[t.id] - half), h - 4); line(g, color); g.setLineDash([]); return;
+  }
+  for (let b = 0; b < ROWS; b++) if (rows[b] && !rows[b - 1]) {
+    let end = b; while (rows[end + 1]) end++;
+    g.beginPath(); g.moveTo(mid, Math.min(h - 1.5, y(b - .6)));
+    for (let i = b; i <= end; i++) g.lineTo(x(rows[i][1]), y(i));
+    g.lineTo(mid, Math.max(1.5, y(end + .6)));
+    for (let i = end; i >= b; i--) g.lineTo(x(rows[i][0]), y(i));
+    g.closePath(); line(g, color);
+  }
+}
+function draw() {
+  const c = $('map'), ratio = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, W = Math.round(w * ratio), H = Math.round(h * ratio);
+  if (!w) return;
+  if (c.width != W || c.height != H) { c.width = W; c.height = H }
+  const g = c.getContext('2d', { alpha: false }); g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  paintLevels(g, w, h);
+  g.lineWidth = 1;
+  g.strokeStyle = 'rgba(230,228,223,.25)'; g.beginPath(); for (const [, from] of BANDS.slice(1)) { const y = Math.round(hzY(from) * h) + .5; g.moveTo(0, y); g.lineTo(w, y) } g.stroke();
+  g.strokeStyle = 'rgba(230,228,223,.1)'; g.beginPath(); for (const p of [-25, 0, 25]) { const x = Math.round(panX(p, w)) + .5; g.moveTo(x, 0); g.lineTo(x, h) } g.stroke();
+  if (!playing) {
+    if (S.sec >= 0 && sectionStale(S.sec)) stripes(g, 0, w, h);
+    else for (const t of T) if (staleShown(t).length) { const half = staleHalf(w), x = panX(t.at - half, w); stripes(g, x, half * 2 / COLS * w, h) }
+  }
+  const x = panX(S.pans[S.sel], w); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.globalAlpha = .55; line(g, '#7cdcff', 1); g.globalAlpha = 1;
+  if (preview != null && preview != S.sel) outline(g, T[preview], w, h, '#fff');
+  outline(g, T[S.sel], w, h, '#7cdcff');
+  if (lookAt) { g.beginPath(); g.arc(panX(lookAt.p, w), h - (lookAt.b + .5) / ROWS * h, 5, 0, 7); line(g, '#fff', 1.5) }
+}
+
+// ---- Words around the view ----------------------------------------------
+const setText = (e, text) => { if (e.textContent !== text) e.textContent = text };
+const listNames = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+const secName = s => s < 0 ? 'the whole song' : SECTIONS[s][0];
+const partly = (heard, s) => bars(s).some(b => heard[b]);
+const trackNote = (t, s) => `${t.name} ${partly(t.heard, s) ? 'has only been heard in part of' : "hasn't been heard in"} ${SECTIONS[s][0]}${partly(t.heard, s) ? '' : ' yet'}. Replay ${SECTIONS[s][0]}.`;
+const sectionNote = s => `${SECTIONS[s][0]} ${partly(barHeard, s) ? 'has only been played in part' : "hasn't been played yet"}. Replay ${SECTIONS[s][0]}.`;
+function words() {
+  const me = T[S.sel], p = S.pans[S.sel], h = $('handle'), stale = staleShown(me), missing = shown().filter(sectionStale);
+  setText($('selName'), me.name == `${me.id + 1} Audio` ? me.name : `${me.id + 1}  ${me.name}`);
+  setText($('selNote'), playing && !me.heard[Math.floor(pos / 4)] && me.total[Math.floor(pos)] ? 'Being heard for the first time' : stale.length ? `Not heard yet. Replay ${listNames(stale.map(secName))}.` : S.sec >= 0 && !me.on[S.sec] ? `Not playing in ${secName(S.sec)}` : '');
+  setText($('shows'), playing ? 'Showing what is playing now' : !moment.steps.length ? 'No levels yet' : `Average of ${secName(S.sec)}${S.sec < 0 && missing.length ? ` without ${listNames(missing.map(secName))}` : ''}`);
+  setText(h, panText(p)); h.setAttribute('aria-label', `Pan ${me.name}`); h.setAttribute('aria-valuenow', p); h.setAttribute('aria-valuetext', panText(p));
+  const w = $('rail').clientWidth; h.style.transform = `translateX(${clamp(panX(p, w) - 39, 0, w - 78)}px)`;
+  $('empty').hidden = playing || moment.steps.length > 0;
+  if (!$('empty').hidden) setText($('empty'), `${secName(S.sec)} hasn't been played yet. Press Play to fill this in.`);
+  $('undo').disabled = !S.undo.length;
+  $('play').setAttribute('aria-pressed', playing); setText($('play'), playing ? 'Stop' : 'Play');
+  const here = Math.floor(pos / 4);
+  [...$('secs').children].forEach((b, i) => {
+    b.setAttribute('aria-pressed', S.sec == i - 1);
+    b.classList.toggle('now', playing && i > 0 && here >= SECTIONS[i - 1][1] && here < SECTIONS[i - 1][2]);
+    if (i) { const old = sectionStale(i - 1); b.lastChild.hidden = !old; b.title = old ? sectionNote(i - 1) : '' }
+  });
+  T.forEach(t => {
+    const q = S.pans[t.id], old = staleIn(t);
+    t.li.classList.toggle('sel', t.id == S.sel); t.li.classList.toggle('off', S.sec >= 0 && !t.on[S.sec]);
+    t.mark.hidden = !old.length; t.nameButton.title = old.map(s => trackNote(t, s)).join(' ');
+    if (t.boxAt !== q) {
+      t.boxAt = q; const fill = t.box.firstChild; fill.style.left = (q < 0 ? 50 + q : 50) + '%'; fill.style.width = Math.max(3, Math.abs(q)) + '%';
+      t.box.lastChild.textContent = panText(q); t.box.setAttribute('aria-valuenow', q); t.box.setAttribute('aria-valuetext', panText(q));
+    }
+  });
+}
+function position() {
+  const i = Math.floor(pos * 4 + 1e-6), text = `${(i >> 4) + 1}.${(i >> 2) % 4 + 1}.${i % 4 + 1}`;
+  setText($('pos'), text); $('pos').setAttribute('aria-label', `Song position ${text}`);
+}
+
+// Tracks panned near the selected one, loudest first. Rows are reused so they can be clicked while playing.
+let nearKey = '', nearRows = [];
+function nearby() {
+  const p = S.pans[S.sel], usual = average().steps.map(s => s[0]);
+  const list = T.filter(t => t.id != S.sel && Math.abs(S.pans[t.id] - p) <= NEAR && (S.sec < 0 || t.on[S.sec])).map(t => [t, levelOf(t, usual)]).sort((a, b) => b[1] - a[1] || a[0].id - b[0].id).map(a => a[0]);
+  setText($('nearTitle'), `${list.length} other track${list.length == 1 ? '' : 's'} near ${panText(p)}`);
+  setText($('nearNote'), `Within ${NEAR} either side. LUFS, ${playing ? 'last 3 seconds' : 'average'}.`);
+  $('noNear').hidden = list.length > 0;
+  const key = list.map(t => t.id).join();
+  if (key != nearKey) {
+    nearKey = key; preview = null;
+    nearRows = list.map(t => {
+      const li = el('li'), b = el('button', 'nr'), meter = el('span', 'meter'), bar = el('s'), pan = el('span', 'num'), num = el('span', 'num');
+      meter.append(bar); b.append(el('b', '', t.id + 1), el('span', 'name', t.name), pan, meter, num); li.append(b);
+      b.onclick = () => pick(t.id, true);
+      b.onmouseenter = b.onfocus = () => { preview = t.id; refresh() };
+      b.onmouseleave = b.onblur = () => { preview = null; refresh() };
+      return { t, li, b, bar, pan, num };
+    });
+    $('nearList').replaceChildren(...nearRows.map(r => r.li));
+  }
+  for (const { t, b, bar, pan, num } of nearRows) {
+    const level = trackLevel(t), unknown = !playing && level == -Infinity && t.on.some((on, s) => on && shown().includes(s));
+    setText(pan, panText(S.pans[t.id])); setText(num, unknown ? '?' : level > -70 ? signed(level) : '\u2013');
+    bar.style.width = clamp((level + 50) / 40, 0, 1) * 100 + '%';
+    b.classList.toggle('stale', unknown); b.title = unknown ? 'Not heard yet' : '';
+  }
+}
+
+// ---- Popover ------------------------------------------------------------
+function popover() {
+  const tip = $('tip'); tip.hidden = !lookAt; if (!lookAt) return;
+  const { p, b } = lookAt, me = T[S.sel], cell = b * COLS + p + 50, hz = rowHz(b), level = dB(now[cell] / zero), nothing = !moment.steps.length;
+  setText($('tSpot'), `${panText(p)}, ${hzText(hz)}, ${BANDS.find(x => hz < x[2])?.[0] ?? 'Air'}`);
+  setText($('tLevel'), nothing ? '' : level < FLOOR ? `under ${signed(FLOOR)} dB` : `${signed(level)} dB`);
+  const top = T.map(t => [t, dB(energyAt(t, b, moment) * t.k[cell] / zero)]).filter(a => a[1] >= FLOOR).sort((a, z) => z[1] - a[1]).slice(0, 3);
+  setText($('tNone'), top.length ? top.length == 1 ? 'Only track here' : 'Loudest tracks here' : nothing ? 'No levels yet' : `No track above ${signed(FLOOR)} dB here`);
+  $('tTracks').replaceChildren(...top.map(([t, v]) => { const li = el('li'); li.append(el('span', 'name', t.name), el('span', 'num', panText(S.pans[t.id])), el('span', 'num', signed(v) + ' dB')); return li }));
+  const rows = reach(me), lufs = trackLevel(me), off = S.sec >= 0 && !me.on[S.sec];
+  setText($('tSel'), `Selected: ${me.name}`);
+  setText($('tSpread'), rows ? `Spreads from ${panText(rows.from)} to ${panText(rows.to)}` : 'Width not known yet');
+  setText($('tLufs'), off ? `Not playing in ${secName(S.sec)}` : lufs > -70 ? `${signed(lufs)} LUFS, ${playing ? 'last 3 seconds' : 'average of ' + secName(S.sec)}` : playing ? 'Silent for the last 3 seconds' : 'Level not known yet');
+  let note = '';
+  if (!playing) {
+    const half = staleHalf($('map').clientWidth), missing = shown().filter(sectionStale);
+    const old = T.filter(t => Math.abs(S.pans[t.id] - p) <= half && staleShown(t).length);
+    note = [...old.flatMap(t => staleShown(t).map(s => trackNote(t, s))), ...missing.map(sectionNote)].join(' ');
+  }
+  setText($('tFresh').lastChild, note || (playing ? 'Up to date, playing now' : 'Up to date'));
+  $('tFresh').firstElementChild.hidden = !note;
+  // Beside the pointer, never on top of it, always inside the window.
+  const gap = 18, w = tip.offsetWidth, h = tip.offsetHeight, { x, y } = lookAt;
+  let left = x + gap, up = y - h / 2;
+  if (left + w > innerWidth - 8) left = x - gap - w;
+  if (left < 8) { left = clamp(x - w / 2, 8, innerWidth - w - 8); up = y - gap - h; if (up < 8) up = y + gap + 8 }
+  tip.style.transform = `translate(${Math.round(left)}px,${Math.round(clamp(up, 8, Math.max(8, innerHeight - h - 8)))}px)`;
+}
+
+// ---- Updating -----------------------------------------------------------
+let queued = 0, last = 0, lastText = 0;
+const refresh = () => { if (!queued) queued = requestAnimationFrame(frame) };
+let changed = true;                                                      // anything but the passing of time
+const update = () => { changed = true; refresh() };
+function frame(time) {
+  queued = 0;
+  if (playing) advance(Math.min(.25, (time - last) / 1000)); last = time;
+  if (changed) { applyPans(); findZero() }
+  fillNow(); draw(); position();
+  // While playing, numbers change four times a second so they can be read.
+  if (changed || !playing || time - lastText > 250) { lastText = time; words(); nearby(); popover() }
+  changed = false;
+  if (playing) refresh();
+}
+function advance(seconds) {
+  const [from, to] = span(), before = Math.floor(pos / 4);
+  pos += seconds * BPM / 60;
+  if (Math.floor(pos / 4) != before) heardBar(before);
+  if (pos >= to * 4) pos = from * 4 + (pos - to * 4);                    // loop the selected section
+}
+function heardBar(bar) {
+  if (barHeard[bar] && T.every(t => t.heard[bar])) return;
+  for (const t of T) if (!t.heard[bar]) { t.heard[bar] = 1; for (let i = bar * 4; i < bar * 4 + 4; i++) addTo(grid, i * CELLS, t, i, t.k) }
+  barHeard[bar] = 1; S.replayed.push(bar); changed = true;
+}
+function togglePlay() { playing = !playing; pos = span()[0] * 4; last = performance.now(); update() }
+
+// ---- Controls -----------------------------------------------------------
+const remember = () => { S.undo.push([...S.pans]); if (S.undo.length > 50) S.undo.shift() };
+const move = (id, p) => { S.pans[id] = clamp(p, -50, 50); update() };
+function pick(id, scroll) {
+  S.sel = id; preview = null; update();
+  if (scroll) { const li = T[id].li, list = $('list'); if (li.hidden) { $('q').value = ''; find() } list.scrollTop = li.offsetTop - list.offsetTop - list.clientHeight / 2 }
+}
+function panKeys(e, id) {
+  const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], to = step ? clamp(S.pans[id] + step * (e.shiftKey ? 8 : 1), -50, 50) : /^(Delete|Backspace)$/.test(e.key) ? 0 : null;
+  if (to == null) return;
+  e.preventDefault(); if (to == S.pans[id]) return;
+  if (!e.repeat) remember();                                             // holding a key is one undo step
+  move(id, to);
+}
+function panDrag(target, trackId, pixelsPerStep) {
+  let x0 = null, p0, id;
+  target.onpointerdown = e => { if (e.button) return; id = trackId(); if (id != S.sel) pick(id); remember(); x0 = e.clientX; p0 = S.pans[id]; target.setPointerCapture(e.pointerId) };
+  target.onpointermove = e => { if (x0 != null) move(id, p0 + Math.round((e.clientX - x0) / pixelsPerStep())) };
+  target.onpointerup = target.onpointercancel = () => { if (x0 != null && S.pans[id] == p0) S.undo.pop(); x0 = null; update() };
+  target.ondblclick = () => { if (S.pans[id]) { remember(); move(id, 0) } };
+}
+panDrag($('handle'), () => S.sel, () => $('map').clientWidth / COLS);
+$('handle').onkeydown = e => panKeys(e, S.sel);
+
+T.forEach(t => {
+  t.li = el('li'); t.nameButton = el('button', 'nm'); t.mark = el('span', 'swatch'); t.box = el('div', 'pan');
+  const stripe = el('i'); stripe.style.background = t.color; t.mark.setAttribute('role', 'img'); t.mark.setAttribute('aria-label', 'Not heard yet');
+  t.nameButton.append(stripe, el('b', '', t.id + 1), el('span', 'name', t.name), t.mark); t.nameButton.onclick = () => pick(t.id);
+  t.box.append(el('u'), el('em')); t.box.tabIndex = 0;
+  for (const [k, v] of [['role', 'slider'], ['aria-label', 'Pan ' + t.name], ['aria-valuemin', -50], ['aria-valuemax', 50]]) t.box.setAttribute(k, v);
+  if (t.auto) { t.box.classList.add('auto'); t.box.title = 'Pan is automated' }
+  panDrag(t.box, () => t.id, () => 1.5);
+  t.box.onkeydown = e => { if (S.sel != t.id && /^(Arrow|Delete|Backspace)/.test(e.key)) pick(t.id); panKeys(e, t.id) };
+  t.li.append(t.nameButton, t.box); $('list').append(t.li);
+});
+
+{ // Looking at a spot. This never moves the track.
+  const c = $('map');
+  const look = e => { const r = c.getBoundingClientRect(); lookAt = { x: e.clientX, y: e.clientY, p: clamp(Math.floor((e.clientX - r.left) / r.width * COLS), 0, COLS - 1) - 50, b: clamp(Math.floor((1 - (e.clientY - r.top) / r.height) * ROWS), 0, ROWS - 1) }; lastText = 0; refresh() };
+  const away = () => { if (lookAt) { lookAt = null; lastText = 0; refresh() } };
+  c.onpointermove = c.onpointerdown = look;
+  c.onpointerleave = e => { if (e.pointerType != 'touch') away() };      // after a tap it stays until you tap elsewhere
+  c.onpointercancel = away;
+  addEventListener('pointerdown', e => { if (e.target != c) away() });
+  addEventListener('scroll', away, { passive: true });
+}
+$('secs').append(...['Whole song', ...SECTIONS.map(s => s[0])].map((name, i) => {
+  const b = el('button', '', name); if (i) { const m = el('span', 'swatch'); m.setAttribute('role', 'img'); m.setAttribute('aria-label', 'not fully heard'); b.append(m) }
+  b.onclick = () => { S.sec = i - 1; pos = span()[0] * 4; update() }; return b;
+}));
+$('play').onclick = togglePlay;
+addEventListener('keydown', e => { if (e.key == ' ' && !e.repeat && !e.target.closest('button,input')) { e.preventDefault(); togglePlay() } });
+$('undo').onclick = () => { const pans = S.undo.pop(); if (pans) S.pans = pans; update() };
+$('reset').onclick = () => { if (S.pans.some((p, i) => p != T[i].pan)) { remember(); S.pans = T.map(t => t.pan); update() } };
+function find() {
+  const q = $('q').value.trim().toLowerCase(), m = q.match(/^(\d+)([lr])$/), at = m && (m[2] == 'l' ? -m[1] : +m[1]); let any = false;
+  T.forEach(t => { const yes = !q || (m ? Math.abs(S.pans[t.id] - at) <= NEAR : `${t.id + 1} ${t.name}`.toLowerCase().includes(q)); t.li.hidden = !yes; any ||= yes });
+  $('noMatch').hidden = any;
+}
+$('q').oninput = find;
+
+// ---- Labels that never change -------------------------------------------
+$('ax').append(...[-50, -25, 0, 25, 50].map(p => { const s = el('span', '', panText(p)); s.style.left = (p + 50.5) / COLS * 100 + '%'; return s }));
+const bandLabels = [...BANDS.map(([name, a, z]) => [name, 'bn', (hzY(a) + hzY(z)) / 2]), ...BANDS.slice(1).map(([, a]) => [a >= 1000 ? a / 1000 + ' kHz' : a + ' Hz', 'hz', hzY(a)])]
+  .map(([text, cls, y]) => { const s = el('span', cls, text); $('bands').append(s); return [s, y] });
+const place = () => bandLabels.forEach(([s, y]) => s.style.top = $('map').offsetTop + 1 + y * $('map').clientHeight + 'px');
+{ const g = $('ramp').getContext('2d'); for (let x = 0; x < 250; x++) { const c = LUT[Math.round(x / 249 * (LUT.length - 1))]; g.fillStyle = `rgb(${c & 255},${c >> 8 & 255},${c >> 16 & 255})`; g.fillRect(x, 0, 1, 12) }
+  $('ticks').append(...[-30, -15, -6, 0].map(d => { const i = el('i', '', d ? signed(d) : '0'); i.style.left = (1 - d / FLOOR) * 100 + '%'; return i })) }
+new ResizeObserver(() => { place(); update() }).observe($('map'));
+
+// ---- Keep the user's place when the page is updated ---------------------
+const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const fits = d => d?.version == 2 && [d.pans, d.undo, d.replayed].every(Array.isArray) && [d.pans, ...d.undo].every(a => Array.isArray(a) && a.length == T.length && a.every(p => whole(p, -50, 50)))
+  && whole(d.sel, 0, T.length - 1) && whole(d.sec, -1, SECTIONS.length - 1) && d.replayed.every(b => whole(b, 0, BARS - 1));
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ version: 2, ...S, undo: S.undo.slice(-10) }));
+const start = d => {
+  if (fits(d)) { S.pans = d.pans; S.undo = d.undo; S.sel = d.sel; S.sec = d.sec; d.replayed.forEach(heardBar) }
+  pos = span()[0] * 4; place(); pick(S.sel, true);
+};
+hot?.ready ? hot.ready(start) : start(hot?.data);
 }
 </script></body></html>
