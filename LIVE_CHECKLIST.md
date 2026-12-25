@@ -1,0 +1,68 @@
+# Live checklist
+
+Status: **draft, not run yet.** Two tests to run at the computer. No code of ours is involved. Send the answers in chat, in any form; an agent records them at the bottom.
+
+**Always work in a copy of your set** (File > Save Live Set As).
+
+## First, note
+- Mac or Windows, and which model
+- Live version (from About Live)
+- Sample rate and buffer size (Preferences > Audio)
+
+## Test 1: can one device listen to many tracks?
+Uses Audio Matrix, from Cycling '74's free [Audio Routes](https://maxforlive.com/library/device/5830/audio-routes) pack.
+
+1. Open a copy of a big, real set. Play the busiest section and note the CPU meter (set to Average).
+2. Add a new audio track and drop **Audio Matrix** on it. Click **Open** to see its inputs.
+3. For the first input, pick one of your tracks. In the second menu, look for **Post FX**.
+   - **A. Is Post FX there?**
+   - **B. Does the first menu also list your groups? Your returns?**
+4. Set all 16 inputs to 16 different tracks, Post FX. Leave the grid empty, so the device stays silent.
+5. Play the same section.
+   - **C. Do all 16 input meters move?**
+   - **D. What does the CPU meter say now?**
+6. While it plays, switch one input to a different track, a few times.
+   - **E. Do you hear any click or gap?**
+7. Look at the Edit menu.
+   - **F. Did those switches add Undo steps?**
+8. Turn one of the 16 tracks off (its number button).
+   - **G. Does its input meter keep moving?**
+9. Save, close and reopen the copy.
+   - **H. Are all 16 inputs still on the right tracks?**
+
+If you have the patience, add a second Audio Matrix with 16 more tracks and note the CPU again.
+
+## Test 2: what does Live's pan slider really do?
+Uses [`live-tests/pan-test.wav`](live-tests/pan-test.wav): 4 seconds, a low tone on the left and a higher tone on the right. Keep your speakers low.
+
+1. New empty set, tempo **120**, nothing on the Master.
+2. Make 7 audio tracks. Put the file on each one, one after another in Arrangement: bar 1, bar 3, bar 5, and so on. Each fills exactly two bars.
+3. Turn **Warp off** on every clip. Leave clip gain and faders at 0 dB.
+4. Set the pans in this order: **50L, 31L, 10L, C, 10R, 35R, 50R**.
+5. Export 14 bars from bar 1: Rendered Track **Master**, **WAV**, **48000**, 24 bit. **Normalize off**, **Render as Loop off**.
+6. Send me the file.
+
+## What each answer changes
+| Answer | What we do |
+|---|---|
+| A or C is no | Use a small device on each track instead |
+| D is a big jump | Same. Listening alone is already too heavy, before any analysis |
+| E or F is yes | Never switch sources while playing. Use enough devices to cover every track |
+| B | Decides whether we can hear reverb returns and group effects |
+| G | Decides whether a track that is off still gets measured |
+| H is no | The tool must set up its inputs again each time a set opens |
+| Test 2 | Gives the real pan curve, and real audio to test our math against |
+
+## What we expect
+- **Post FX** should be there. The Live 11 manual describes it for [track routing](https://www.ableton.com/en/live-manual/11/routing-and-i-o/).
+- **The pan curve** is probably a cosine that adds 3 dB at the far sides. Audio Matrix has a copy of Live's panning built in, and that is what it uses. It is Cycling '74's model, not a measurement.
+- Everything else is unknown.
+
+## What this does not tell us
+- The CPU cost of analyzing the sound. Audio Matrix only passes it along.
+- Whether 32 tracks per device works. This one stops at 16.
+- If F is yes, whether our own device would do the same. Clicking its menus may be what adds the step. A no is good news either way.
+- How panning a whole group behaves, or Split Stereo Pan.
+
+## Results
+None yet.
