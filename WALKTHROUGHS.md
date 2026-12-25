@@ -61,6 +61,7 @@ While you move a track's pan in Live, its color drops out and only its outline m
 ## Known limits
 - Changes inside any device or plugin are not noticed until you replay.
 - After you move a track, turn it off or change its send, its reverb on a return stays as it was until you replay. The tool does not say so.
+- If a group has compression or saturation, its reaction to a pan move only shows after you replay.
 - The picture shows the mix before the Master's own effects.
 - Songs that change time signature partway are not supported at first. The bar numbers could be wrong.
 - Tracks that use Split Stereo Pan, or go anywhere but the Master or a group, are named, not drawn.
