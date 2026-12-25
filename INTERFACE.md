@@ -1,6 +1,6 @@
 # The handoffs between listening, math and picture
 
-Status: **draft for the user to correct.** No code yet. Plain words first, types underneath. Anything marked **guess** waits for [`LIVE_CHECKLIST.md`](LIVE_CHECKLIST.md). Builds on `INVARIANTS.md`, which is also a draft.
+Status: **draft for the user to correct.** No code yet. Plain words first, types underneath. Updated with the results in [`LIVE_CHECKLIST.md`](LIVE_CHECKLIST.md). Anything still marked **guess** has not been shown in Live. Builds on `INVARIANTS.md`, which is also a draft.
 
 ## The idea
 1. **Listening** says: "This track, this stretch of time, before its fader and pan: this much energy at each frequency and position." It also reports what changes in Live.
@@ -15,7 +15,7 @@ Status: **draft for the user to correct.** No code yet. Plain words first, types
 5. **Returns are not grayed out when a track feeding them moves.** Hover says so instead.
 
 ## Reverb on returns
-A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. The user agreed to both answers; whether they work in Live is still a **guess** (checklist B and H).
+A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. The user agreed to both answers; returns can be listened to (checklist B), but whether a solo isolates one track's reverb is still a **guess** (checklist H follow-up).
 
 **How wide is this track?** `DESIGN.md` decisions 7 and 10 promise an outline that includes reverb. With reverb on a return, the outline would show only the dry track.
 - To see a track with its reverb, solo it and play the section once. Whatever the returns play is then that track's reverb. The tool keeps it for the outline. Until then the outline shows the track alone and says "reverb on Return A not included".
@@ -31,16 +31,17 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 ## The rest, in plain words
 | Question | Suggested answer | Sure? |
 |---|---|---|
-| What makes sound? | Tracks and returns | **Guess:** needs checklist B. If a return cannot be picked, a small device on each return can send its sound instead |
-| What is a group? | Not a sound of its own, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | **Guess:** group panning is untested |
+| What makes sound? | Tracks and returns | Shown in Live: both can be picked at Post FX |
+| What is a group? | Not a sound of its own, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | Groups can be picked too, but we leave them out. **Guess:** group panning is untested |
 | Effects on a group? | Not heard. The tool says so by name instead of hiding it | Known limit |
 | You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | To be proven with a small TLA+ model |
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
 | Pan or volume is automated? | Listening notes where they were at the time, and math uses that | **Guess:** movement inside one bar will blur |
-| A track is off? | It leaves the picture | Suggested |
-| A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb | **Guess:** needs checklist H |
+| A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
+| Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 sources need 3 devices of 32, or 5 of 16 | 16 shown in Live; 32 is a **guess** |
+| A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb | Shown in Live: other tracks can still be heard during a solo |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
-| How exact is position? | 33 steps saved per track, 101 places drawn (one per pan number). Dry mono should stay exact; wide sounds came within about 0.6 pan units | One simulated sound only |
+| How exact is position? | 33 steps saved per track, 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; wide sounds came within about 0.6 pan units | One simulated sound only |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
 
 **When only some tracks are up to date:** a spot is marked "changed" if a changed track is part of it. A track not heard at all has no place to mark, so the picture lists it: "3 tracks not heard yet in this section".
@@ -56,7 +57,7 @@ export type Gain = Unit<number, 'gain'>              // multiplies energy; is no
 export type SongDb = Unit<number, 'song dB'>         // 0 is the song's loudest spot; never added
 
 // Positions
-export type PanSetting = Unit<number, 'pan setting'> // the slider in Live, -50 to 50
+export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included
 export type PanStep = Unit<number, 'pan step'>       // one of 33, before pan is applied
 export type Place = Unit<number, 'place'>            // one of 101, where it is heard
 export type Row = Unit<number, 'row'>                // one of 60 frequency rows
@@ -78,7 +79,7 @@ export type Mixer = {
   readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting
   readonly automated: boolean                        // if so, use the values saved with the bar
 }
-export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // from Test 2
+export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Test 2
 
 export type Source = {
   readonly id: SourceId
@@ -106,6 +107,7 @@ export type WholeBar = {
   readonly sound: RawSound; readonly mixers: readonly Mixer[]; readonly [whole]: true
 }
 type Measured = Extract<FromLive, { kind: 'measured' }>
+// Refuses any part measured while the source was off.
 export declare function finishBar(parts: readonly Measured[]): WholeBar | 'incomplete'
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
@@ -146,7 +148,7 @@ export interface Picture {
 
 Checked with TypeScript 5.9 in strict mode: correct use compiles, and 14 deliberate mistakes are each refused for the right reason. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, and measuring a group.
 
-Types cannot stop a wrong pan curve, wrong math, or a cast that lies. Those need the tests, Live, and a lint rule that allows casts only where values are first checked.
+Types cannot stop wrong math, or a cast that lies. Those need the tests, Live, and a lint rule that allows casts only where values are first checked.
 
 ## What this changes in `INVARIANTS.md`
 Fader gain and the blank-picture problem are already fixed there. Still to do, once this draft is agreed:

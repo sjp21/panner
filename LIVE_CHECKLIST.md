@@ -1,6 +1,6 @@
 # Live checklist
 
-Status: **draft, not run yet.** Two tests to run at the computer. No code of ours is involved. Send the answers in chat, in any form; an agent records them at the bottom.
+Status: **run on 2026-12-25; one follow-up left.** Results are at the bottom. No code of ours was involved.
 
 **Always work in a copy of your set** (File > Save Live Set As).
 
@@ -69,4 +69,36 @@ Uses [`live-tests/pan-test.wav`](live-tests/pan-test.wav): 4 seconds, a low tone
 - How panning a whole group behaves, or Split Stereo Pan.
 
 ## Results
-None yet.
+Run by the user on 2026-12-25, on a Mac, in a copy of a real set with 79 tracks and 3 returns.
+
+### Test 1: listening to many tracks
+| | Answer | Means |
+|---|---|---|
+| A | Post FX is there | The main plan works |
+| B | Returns, groups and the Master are all listed | No extra devices needed on returns |
+| C | All 16 meters move, including the reverb return | One device can listen to 16 sources |
+| D | CPU 51-53% with or without the device | Listening alone costs almost nothing. Analysis is still untested |
+| E | **Clicks** when an input is switched during playback | Never switch while playing |
+| F | **Yes**, undo steps back to the previous input | Switching also fills up undo. Set inputs once and leave them |
+| G | Meter stops when the track is off | An off track cannot be measured. Its silence must not be recorded as real |
+| H | Solo does not change the meters. The return's meter stays active | Other tracks can still be measured during a solo. **Not settled:** whether the return then carries only the soloed track |
+| I | All inputs still right after reopening | Live remembers them |
+
+**Follow-up for H:** solo a track whose sends are all at -inf and watch the reverb return's meter. If it goes quiet, solo can teach the tool a track's reverb. If it keeps moving, it cannot.
+
+Not recorded: Live version, sample rate and buffer size during Test 1.
+
+### Test 2: the pan slider
+Export: `live-tests/pan-result.flac`, a lossless copy of the user's 24-bit, 48 kHz file.
+
+**The pan curve is confirmed.** It is an equal-power cosine: no change at center, +3 dB at the far side. With `a = (pan + 50) / 100 * 90 degrees`, left gain is `1.414 * cos(a)` and right gain is `1.414 * sin(a)`. Left and right are not mixed into each other (leak below -99 dB).
+
+**Live rounds the number it shows.** The levels do not fit the whole numbers on the sliders, but fit these quarter steps within 0.0003 dB:
+
+| Shown | 50L | 31L | 10L | C | 10R | 35R | 50R |
+|---|---|---|---|---|---|---|---|
+| Measured | 49.5L | 30.5L | 10.25L | C | 10.25R | 35.25R | 50R |
+
+The tool must read the exact value from Live, not the number on screen. "50L" at 49.5L still lets the right side through at -39 dB.
+
+Not tested: Split Stereo Pan, and panning a whole group.
