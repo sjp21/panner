@@ -26,7 +26,10 @@ How they work:
 7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread.
 8. **Stale data is visible.** Anything added or changed but not yet heard is grayed out, and hovering says to replay the section.
 9. **Time:** while playing, show the current moment. When stopped, show the average of the selected section.
-10. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
+10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only.
+11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
+12. **It must look good and read at a glance.** Feedback on the first one-view mockup (2026-12-25): the green, gold and red look ugly, and the view does not give an intuitive picture of what is going on in the song. The look is open again; the loudness scale and pan by frequency layout are not.
+13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
 
 ## Bands
 Blend of Sound on Sound and iZotope. Sources disagree on the edges.
@@ -58,12 +61,14 @@ Cutoffs are our proposal, not published values. Tune them on a real set. The fir
 | Muted gold | 15 to 6 dB |
 | Orange to soft red | 6 to 0 dB |
 
-Interpolate in OKLCH between these anchors `[dB, L, C, h]`:
+These colors are being reconsidered (decision 12). Interpolate in OKLCH between these anchors `[dB, L, C, h]`:
 `[-42,.215,.004,200] [-30,.25,.02,165] [-16.5,.43,.075,152] [-13.5,.46,.085,112] [-7,.585,.115,86] [-5,.60,.135,55] [0,.68,.185,28]`
 
 The view keeps its dark background in light and dark themes. Stale must never look like silence: stale is gray stripes, silence is plain dark.
 
 ## Popover
+Hover: what is there and how loud. Click: everything below.
+
 - This spot: pan, frequency, band, dB
 - The three loudest tracks here
 - Selected track: how wide it spreads, and short-term LUFS (3-second average)
