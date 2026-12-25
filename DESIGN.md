@@ -161,7 +161,7 @@ Reverb on returns is heard by listening to the returns themselves (decision 14).
 ## Order of work
 1. Updated mockup, with made-up data. Done; the user still has to pick a look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch.
-3. The user signs off `WALKTHROUGHS.md`. No code before that.
-4. Skeleton with boundary checks, then a small spike in Live. Details: `GUARDRAILS.md`.
+3. A throwaway spike in Live (`spikes/lom/`) shows what Live really reports. Then correct the design.
+4. The user signs off `WALKTHROUGHS.md`, then the skeleton with boundary checks. Details: `GUARDRAILS.md`.
 5. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
 6. First working version.

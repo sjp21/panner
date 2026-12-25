@@ -1,6 +1,6 @@
 # Guardrails plan
 
-Status: **plan agreed, not built.** Building starts after the user signs off `WALKTHROUGHS.md`. In TypeScript. Set this up before any product code. `DESIGN.md` holds the product decisions.
+Status: **not built, on purpose.** First the spike in Live, then the design is corrected, then the user signs it off. Only then the skeleton, in TypeScript. Set this up before any product code. `DESIGN.md` holds the product decisions.
 
 Based on Lauren Tan's idea that enforcement should be ranked by how hard it is to ignore: architecture first, prose last.
 
@@ -47,20 +47,16 @@ An agent cannot run Live. CPU, clicks and undo need a short checklist the user r
 - Do keep a comment for a real quirk of Live or Max that the code must respect, with a link or a test that proves it.
 
 ## Order
-Set by the user on 2026-12-25.
-1. **Sign-off** on `WALKTHROUGHS.md`, including the state table in `DESIGN.md`.
-2. **Skeleton:** `live`, `core` and `view`, with a boundary check that fails the build if `core` imports from `live` or `view`.
+Set by the user on 2026-12-25, and flipped the same day so that real output from Live comes first.
+1. **Spike.** `spikes/lom/`: a throwaway device, run by the user in Live, that logs what Live reports. Its README lists what the design assumes, written before the run.
+2. **Correct the design** from what the spike shows: `INTERFACE.md`, the state table in `DESIGN.md`, and `WALKTHROUGHS.md`. Look for holes again.
+3. **Sign-off** by the user on `WALKTHROUGHS.md`.
+4. **Skeleton:** `live`, `core` and `view`, with a boundary check that fails the build if `core` imports from `live` or `view`.
    - Use `dependency-cruiser`, because it follows the real imports however the path is written.
    - Imports are not the only way across. `core` also gets its own TypeScript settings with no browser or Max types, so using Max's `LiveAPI` or the browser's `document` there fails too.
    - Prove each check by breaking it on purpose.
-3. **Spike in `live`,** before `view` is built out. A minimal device, run by the user in Live, that prints what it sees:
-   - `cue_points`: added, removed, renamed and moved
-   - the loop brace, with the loop switch on and off
-   - the selected track
-   - which returns each track feeds, including through its groups
-   - Suggested addition: clip edits, track on/off and solo. The whole state table depends on noticing these.
-4. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Then the state table as a discriminated union, tested with `fast-check` on random orders of play, edit and solo.
-5. The Post FX test device.
+5. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Then the state table as a discriminated union, tested with `fast-check` on random orders of play, edit and solo.
+6. The Post FX test device. The CPU cost of analysis is still unproven. **Suggested, not agreed:** test it before the skeleton, for the same reason as the spike.
 
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 

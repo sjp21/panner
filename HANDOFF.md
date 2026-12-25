@@ -38,12 +38,13 @@ The guardrails still come before any product code. They want checks that force a
 - Live 11 runs Max 8. Check what JavaScript its `js` object and Node for Max support before choosing tools.
 
 ## Next steps
-1. The user signs off `WALKTHROUGHS.md`. No code before that.
-2. Follow the order in `GUARDRAILS.md`: skeleton with boundary checks, a spike in Live, then `core`.
+1. The user runs the spike in `spikes/lom/` and sends the log. Record the answers in `LIVE_CHECKLIST.md`, then delete the spike.
+2. Follow the order in `GUARDRAILS.md`. No skeleton until the design is corrected and the user has signed off `WALKTHROUGHS.md`.
 3. Along with the skeleton: one check command, a hook that runs it before an agent can finish, GitHub CI, a short `CLAUDE.md`, and a draft `FEATURES.md` for the user to correct.
 4. Once the user has picked a look, move the mockup to `mockup/`.
 
 ## Working with this user
+- **Do not be eager to build.** The user's rule: think it through and look for holes first. Building early and iterating wastes tokens and invites slop.
 - A musician who thinks in mixing terms. Explain technical choices in plain words.
 - Wants to agree on the thinking before code is written, and wants simple designs.
 - Wants claims checked, and wants to know what is proven and what is a guess.
