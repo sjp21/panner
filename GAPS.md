@@ -20,7 +20,7 @@ Four Live 11.3.43 set files were read for counts only: two indie pop songs, one 
 **None of the sets use** Split Stereo Pan, Pre sends, time signature or tempo changes, the crossfader, frozen tracks, or tracks sent into other tracks. So those limits cost nothing here. The rule against counting twice is simple: draw only what reaches the Master directly or through groups, and name anything else.
 
 ## Proposed fixes, tested in simulation
-The user agreed to all of them on 2026-12-25. Fix 1 and fix 4 still depend on the combined pass in Live.
+The user agreed to all of them on 2026-12-25. The combined pass in Live confirmed fix 1, and fix 4 for single clips.
 
 ### 1. Hear what groups do (new, and the most important)
 The design said effects on groups are not heard. In these sets that is 74%, 78% and 93% of the playing tracks, mostly EQ and compression. The picture would be wrong for most of the mix.
@@ -38,7 +38,7 @@ The design said effects on groups are not heard. In these sets that is 74%, 78% 
 - **Saturation needs a limit.** Found by the design session and reproduced here. A saturator creates frequencies the tracks never had, so the comparison there divides by almost nothing: 73 to 82 dB of false boost in the test. A bass would appear in places it never was, as loud as 13 dB below the peak. This matters: 23 of 37 playing tracks in Indie 2 go through a saturated group, 18 of 42 in the EDM set, and 4 of 42 in Indie 1.
 - **So:** apply the difference only where the tracks have real sound, never boost by more than 12 dB, and draw what is left over as the group's own sound, like a return. In the test, tracks plus leftovers then matched the real total within 0.01 dB, nothing false was loud enough to be drawn, and the EQ results above did not get worse. One made-up sound; the 12 dB limit is a first guess.
 - This needs a known-answer test: a bass through a saturated group.
-- It needs checklist item 3 in `spikes/lom/README.md`.
+- Confirmed in Live: a group can be heard after its effects and before its fader.
 
 ### 2. The low end: two windows
 Keep all 60 rows. Below 250 Hz use a long window (341 ms), above it a short one (85 ms).
@@ -71,7 +71,7 @@ For each moment and frequency, check how well left and right agree. The part tha
 - Reverb will look wider than in the mockup.
 
 ### 4. Clips: watch only the one being edited
-Watching every clip would take an estimated 8-13 seconds to set up in the EDM set. To edit a clip you click it first, and Live has a "detail clip" that can be watched. **Guess:** needs the combined pass.
+Watching every clip would take an estimated 8-13 seconds to set up in the EDM set. To edit a clip you click it first, and Live has a "detail clip" that can be watched. Confirmed in Live for single clips. Edits to several clips at once may be missed.
 
 ### 5. Locators: left out of the first version
 None of the sets has one. Whole song and Loop cover how the user works today.
@@ -79,12 +79,12 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 ## What would settle the rest
 | # | From the user | Answers |
 |---|---|---|
-| 1 | **The combined pass** in `spikes/lom/README.md` | The fader curve, group pan, hearing groups, clip watching, jumps, automation |
-| 2 | **Eight bars of a dense chorus,** as individual tracks plus the Master. After `core` exists | Whether the math matches a real mix |
-| 3 | **Three real pan decisions:** the part, where it ended up, and why | Whether the picture would have pointed to the same place |
+| 1 | **Eight bars of a dense chorus,** as individual tracks plus the Master. After `core` exists | Whether the math matches a real mix |
+| 2 | **Three real pan decisions:** the part, where it ended up, and why | Whether the picture would have pointed to the same place |
 
 Set files and audio are private. Record only counts and measurements, and never commit them.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
+- Edits to several clips at once may not be noticed.
 - CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.

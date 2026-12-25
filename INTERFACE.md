@@ -29,7 +29,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Question | Suggested answer | Sure? |
 |---|---|---|
 | What makes sound? | Tracks and returns | Shown in Live: both can be picked at Post FX |
-| What is a group? | It is listened to after its effects, but only to learn what those effects do, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | **Guess:** hearing groups and group panning are in the combined pass |
+| What is a group? | It is listened to after its effects, but only to learn what those effects do, or its tracks would count twice. Its pan and fader apply to the tracks inside, including nested groups | Shown in Live, and measured within 0.001 dB |
 | Effects on a group? | The group's sound is compared with what its tracks added up to **at the time**, with the sliders as they were then. The difference is applied to each track, up to 12 dB, and only where it has real sound. The rest is the group's own sound | Simulated: `GAPS.md` |
 | Where does a track have to go? | To the Master, directly or through groups. Any other track is named, not drawn, so nothing counts twice | None of the user's sets has one |
 | Where is a wide sound drawn? | The part where left and right agree goes by their balance. The part where they do not is spread across the width | Simulated: `GAPS.md` |
@@ -39,13 +39,13 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | A fade? | Live only hints at it, by repeating a clip's edges with no change. That counts as an edit to the clip. Dragging an edge and putting it back would also count | One run only |
 | Knobs inside devices? | Not watched in the first version; replay after a change. One line for the whole picture says how old it is, such as "played 20 min ago". It goes by the oldest sound in the picture, and never splits by track or by spot | Decided by the user: all or nothing |
 | Devices added or removed? | Watched. It takes one watcher per track | Shown in Live |
-| Which clips are watched? | Each track says when clips are added, moved or removed. Trims, gain and fades are watched only on the clicked clip, because one set has almost 5,000 clips | **Guess:** in the combined pass |
+| Which clips are watched? | Each track says when clips are added, moved or removed. When any track's clips change, all clip lists are read again. Trims, gain and fades are watched only on the clicked clip, because one set has almost 5,000 clips. Edits to several clips at once may be missed | Shown in Live for single clips |
 | Where does the song end? | At the end of the last clip, not at Live's song length | Shown in Live |
 | When has a bar played in full? | Live says it is playing, the position never jumps, and it comes within a tenth of a second of the bar's end | Shown in Live for the loop's end; other jumps are untested |
-| When has a pan drag ended? | When the slider has been still for one second | Longest pause seen was 442 ms |
+| When has a pan drag ended? | When the slider has been still for one second. A change made by automation, or by clicking around a stopped song, is not a drag | Longest pause seen was 442 ms |
 | You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | State table in `DESIGN.md`, then property-based tests |
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
-| Pan or volume is automated? | Listening notes where they were at the time, and math uses that | **Guess:** movement inside one bar will blur |
+| Pan or volume is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement | Announcements shown in Live |
 | A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 tracks, groups and returns need 3 devices of 32, or 5 to 6 of 16 | 16 shown in Live; 32 is a **guess** |
 | A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Suggested |
@@ -90,7 +90,7 @@ export type Mixer = {
   readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting
   readonly automated: boolean                        // if so, use the values saved with the bar
 }
-export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Test 2
+export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
 
 export type Source = {
   readonly id: SourceId

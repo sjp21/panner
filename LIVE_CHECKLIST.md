@@ -106,7 +106,7 @@ The tool must read the exact value from Live, not the number on screen. "50L" at
 Not tested: Split Stereo Pan, and panning a whole group.
 
 ## Spike: what Live reports
-Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test set. Device: `spikes/lom/`. The 14 assumptions were written down before the run. No errors. The user clicked around between steps, which did not affect the results and exposed the first problem below.
+Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test set. Device: `spikes/lom/`, since deleted; it is in the git history. The 14 assumptions were written down before the run. No errors. The user clicked around between steps, which did not affect the results and exposed the first problem below.
 
 | # | Assumption | Result |
 |---|---|---|
@@ -140,3 +140,39 @@ Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test se
 - Moving a clip to another track
 - Plugins from other makers
 - A large set
+
+## Combined pass: fader, groups and what Live reports
+Run by the user on 2026-12-25 in Live 11.3.43. Export: `live-tests/fader-group-result.flac`, a lossless copy.
+
+### The fader is measured
+| Shown | Number Live gives | Measured |
+|---|---|---|
+| +6 dB | 1.0 | +6.000 dB |
+| -6 dB | 0.7 | -6.000 dB |
+| -12 dB | 0.55 | -12.000 dB |
+| -24 dB | 0.3024 | -24.000 dB |
+| -40 dB | 0.1570 | -40.000 dB |
+
+From 0.4 up (-18 dB and louder), the level in dB is `40 * (number - 0.85)`. Below that the curve bends. Cycling '74's 101-step table fits it exactly when read between steps as level, not dB. **Still to choose:** where our own numbers for faders below -18 dB come from. Live can also give the level as text through `str_for_value`, which would avoid copying their table.
+
+### Group pan and fader are measured
+Two tracks inside a group set to 25R and -6 dB.
+
+| Track pan | Measured left, right | Track, then group, with the same curve |
+|---|---|---|
+| C | -11.333, -3.678 dB | -11.333, -3.677 dB |
+| 31.25L (shown as 31L) | -8.705, -11.411 dB | -8.705, -11.411 dB |
+
+### A group can be heard after its effects and before its fader
+With the group at Post FX, the meter kept moving with the group's fader at -inf. It showed left louder than right for the track panned left, and equal sides for the centered one. So it includes each track's own pan and leaves out the group's. That is what the fix for group effects needs.
+
+### What Live reports
+| Assumption | Result |
+|---|---|
+| Clicking a clip makes it the detail clip, and we are told | **Yes,** every time, before any trim to a single clip |
+| Editing several clips at once is noticed | **Not shown.** With two clips selected, Live reports no detail clip. Only one of the two changed in the test, and its first change arrived just before we were told which clip it was |
+| A clip moved to another track is announced | The new track was. The old track was only noticed by looking. Probably a fault in the spike, which ignored announcements of an empty list. Either way: when any track's clips change, read the clips of all tracks again |
+| Jumps during playback show up | **Yes.** Both jumps were clear. They happened at the bar line, because Live waits for the bar by default. A jump in the middle of a bar is untested |
+| Automated pan and volume are announced as they move | **Yes,** 35 to 40 times a second. Taking hold of an automated pan by hand is reported too, as "overridden" |
+
+**New trap:** when stopped, clicking somewhere else in the song changes the reported pan and volume of an automated track. That is not a drag. Only treat a change as a drag if the slider is not automated, or its automation is overridden.

@@ -49,7 +49,7 @@ Your drums go through a group with EQ and saturation. Each drum track is drawn a
 You close and reopen it. Everything is empty again, as in walkthrough 1.
 
 ## While you move a pan
-Signed off by the user on 2026-12-25. While you move a track's pan, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. If you move the pan in Live itself, the tool waits until the slider has been still for one second.
+Signed off by the user on 2026-12-25. While you move a track's pan, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. If you move the pan in Live itself, the tool waits until the slider has been still for one second. A pan moved by its automation is not a drag, so the track stays in the picture.
 
 ## Choices I made that you can overrule
 - Zero dB is the loudest spot in any single bar heard so far. It can move as more of the song plays, so colors may shift a little the first time through.
@@ -64,6 +64,7 @@ Signed off by the user on 2026-12-25. While you move a track's pan, its color dr
 - Layered copies of the same sound on tracks that do not share a group can really be 3 dB louder than shown, or cancel.
 - A group effect that changes stereo width is not followed.
 - A downbeat kick leaks a little into the bar before it.
+- Editing several clips at once may not be noticed.
 
 ## Example worked by hand
 This becomes the first test for the math, so the answers are written down before the math exists. The song has two bars. Energy is in made-up units.
