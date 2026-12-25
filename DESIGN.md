@@ -30,7 +30,7 @@ How they work:
 11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
 12. **It must look good and read at a glance.** Feedback on the first one-view mockup (2026-12-25): the green, gold and red look ugly, and the view does not give an intuitive picture of what is going on in the song. The look is open again; the loudness scale and pan by frequency layout are not.
 13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
-14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. **Not settled in Live:** a return's meter stays active during a solo, but it is not known whether it carries only the soloed track. Test: solo a track whose sends are all at -inf. If the return goes quiet, this works. If not, this decision needs another method.
+14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Confirmed in Live on 2026-12-25: with a track soloed and its sends off, the reverb return went quiet. Tested with post-fader sends only.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
 16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
 
@@ -132,7 +132,7 @@ Reverb on returns is heard by listening to the returns themselves (decision 14).
 
 ## Order of work
 1. Updated mockup, with made-up data. Done; the user still has to pick a look.
-2. Two tests in Live. Done, except the solo follow-up in decision 14. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch. Next is agreeing `INTERFACE.md` there. The user wants this data, and an agreed interface, before any guardrails or code.
+2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md` on the `guardrails` branch. Next is agreeing `INTERFACE.md` there. The user wants this data, and an agreed interface, before any guardrails or code.
 3. Guardrails.
 4. Small Post FX test device, run by the user in a copy of a real set. Main question: the CPU cost of analysis.
 5. First working version.
