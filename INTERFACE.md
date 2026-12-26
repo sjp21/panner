@@ -155,7 +155,7 @@ export type SoloReverb = {
 }
 export declare function finishSoloBar(parts: readonly Measured[], span: BarSpan): SoloReverb | 'not a solo' | 'incomplete'
 
-// B is WholeBar for a source and WholeGroupBar for a group.
+// B is WholeBar for a source and GroupEffect for a group.
 export type BarState<B> =
   | { readonly state: 'not heard' }
   | { readonly state: 'heard'; readonly bar: B; readonly at: Moment }
@@ -167,24 +167,28 @@ export type WholeGroupBar = { readonly pieces: readonly Piece[]; readonly [whole
 type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 // Refuses the same things as finishBar.
 export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
-export type GroupEffect = { boost(row: Row): Gain; readonly own: RawSound }
-// Step 3 has to change this. Only tracks count as real sound, and this list cannot tell a track from an inner group's own sound.
-export declare function groupEffect(heard: WholeGroupBar, inside: readonly PlacedSound[]): GroupEffect
+export type GroupEffect = { boost(row: Row): Gain; readonly own: WholeGroupBar } // own: the group's own sound, before its mixer
+// What went in: the tracks, and apart from them the own sound of the groups inside it, because only tracks count as real sound.
+export declare function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], innerGroups: readonly AtOnePan[]): GroupEffect
 
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
-export type Through = { readonly effect: GroupEffect; readonly mixer: Mixer }
+export type Through = { readonly effect: Pick<GroupEffect, 'boost'>; readonly mixer: Mixer }
 // Takes all the pieces of a bar at once. Sound at the same pan is added first, because decision 29 fills gaps with what neighbors share.
 export type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
 // Works out where each of the 33 positions ends up for these pans, and remembers it.
 export type Land = (pans: readonly PanSetting[]) => { readonly places: readonly Place[]; readonly gains: readonly Gain[] }
 export declare function lander(curve: PanCurve): Land
-export interface AtOnePan { addTo(total: PlacedSound, share: number): void } // gives one for each pan, by name
+export interface AtOnePan {                          // gives one for each pan, by name
+  addTo(total: PlacedSound, share: number): void
+  addToRows(total: Float64Array): void               // only how much in each row, wherever it is from left to right
+}
 export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
 // Adds up each bar as it goes, because keeping 10,000 placed bars would take 480 MB. A Sum is kept for everything that is
 // not moving, so a moving slider needs only its own sound redone.
-export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar }> }
+export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar }> }
 export type Sum = { readonly average: PlacedSound; readonly bars: ReadonlyMap<Bar, PlacedSound>; readonly anyHeard: boolean }
-export declare function addUp(all: readonly Listened[], from: Bar, to: Bar, songEnd: Bar): Sum // leaves out bars after songEnd, unless the section has them
+export type EffectOf = (group: GroupId, bar: Bar) => Pick<GroupEffect, 'boost'> | undefined // undefined while it was not heard
+export declare function addUp(all: readonly Listened[], effectOf: EffectOf, from: Bar, to: Bar, songEnd: Bar): Sum // leaves out bars after songEnd, unless the section has them
 export declare function mixdown(still: Sum, moved: Sum): Pick<Picture, 'at'>
 
 // Which bars to show. Always whole bars, and at least one.
@@ -267,6 +271,8 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known. The same goes for anything added later.
 - **`mixers` names every group** that the source sits in, also one that is off. `core` ignores a measurement whose groups are not the ones in `sources` now.
 - **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, and whenever an automated slider has moved far enough. Within a bar, each stretch starts at exactly the beat where the last one ended.
+- **A group is measured in the same bars as its tracks,** with the same `pass`. The order does not matter, but a group's bar counts only once everything in it that is on was heard in full. When something in it moves by hand, is switched, or leaves while the bar plays, that bar of the group does not count.
+- **Each stretch has the sliders of that moment,** also the sliders of the groups. `core` uses them to work out what went into a group.
 - **`edited` comes before** anything measured after that edit. A measurement with an older number is thrown away.
 - **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured. `core` cannot tell that such a stretch is an old one. Check this when `live` is built.
 - **Something deleted that comes back,** also by an undo, is new to `core`. Send its `mixer moved` again. Its edit number may start again at 0.
@@ -309,6 +315,7 @@ The look will be redesigned from scratch (`DESIGN.md`, decision 31). So a new lo
 
 ## Small print
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`. Levels above 0 are possible; `view` gives them the top color.
+- **A group that was not heard yet** is taken to change nothing. Its tracks are drawn as they went in, and the "changed" line names the group.
 - **During a solo** the picture stays as it was, even while playing (`WALKTHROUGHS.md`, 5). So `'right now'` is only for normal playback.
 - **The end of a bar:** when playback comes within a tenth of a second of a bar's end, `live` writes the bar's exact end in `to`, because only `live` knows the tempo. `finishBar` gets the bar's own start and end as `span`, and checks that the parts cover it.
 - **"Played 20 min ago":** `view` compares `Picture.oldest` with the browser's clock. `core` never does.

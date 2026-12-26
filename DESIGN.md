@@ -64,13 +64,13 @@ Every track, return and group has one of three states in every bar: **not heard*
 | Turned on or off, soloed, renamed or reordered | Same | Same | Same |
 | Deleted, or the set closes | Gone | Gone | Gone |
 
-**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and the source is not edited.
+**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and the source is not edited. A group's take also needs a good take of everything in it that is on, from the same playback, and nothing in it moved by hand, switched or taken out during the bar.
 
 **An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change. Adding or removing a device covers every bar, and so does moving a track into or out of a group. Changing the tempo or time signature is an edit to everything in every bar (2026-12-26). Switching a device off, or turning its knobs, is not noticed.
 
-**The "changed" line** lists every track, return or group that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together.
+**The "changed" line** lists every track, return or group that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together. Deleting a track that is on lists its groups, because it is still in what was heard of them (2026-12-26).
 
-**The "played" line** goes by the oldest bar in the picture.
+**The "played" line** goes by the oldest bar in the picture. A group's bars count too.
 
 **The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard while the return was off. A solo never changes it.
 
@@ -196,4 +196,4 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 1. Updated mockup, with made-up data. Done. The user likes its structure, not its look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
 3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
-4. The user signed off `WALKTHROUGHS.md`. The skeleton and steps 1 and 2 of `core` are built. **Next: step 3 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".
+4. The user signed off `WALKTHROUGHS.md`. The skeleton and steps 1 to 3 of `core` are built. **Next: a real chorus, then step 4 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".
