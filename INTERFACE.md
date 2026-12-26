@@ -273,7 +273,7 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, and whenever an automated slider has moved far enough. Within a bar, each stretch starts at exactly the beat where the last one ended.
 - **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count.
 - **Everything about a bar comes before anything about the next one.** Within a bar the order does not matter, but a stretch is sent as soon as it ends.
-- **What is off is measured too,** with `on` as false. That is how `core` knows that a switch came exactly between two bars.
+- **What is off is measured too,** with `on` as false. `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars.
 - **Each stretch has the sliders of that moment,** also the sliders of the groups. `core` uses them to work out what went into a group.
 - **`edited` comes before** anything measured after that edit. A measurement with an older number is thrown away.
 - **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured. `core` cannot tell that such a stretch is an old one. Check this when `live` is built.
