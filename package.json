@@ -13,9 +13,7 @@
     "mutate": "node tools/mutate.mjs"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "^10.2.0",
-    "@stryker-mutator/typescript-checker": "^10.2.0",
-    "@stryker-mutator/vitest-runner": "^10.2.0",
+    "@stryker-mutator/instrumenter": "^10.2.0",
     "@types/maxmsp": "^1.0.16",
     "@types/node": "^22.20.8",
     "@typescript-eslint/utils": "^8.77.0",
