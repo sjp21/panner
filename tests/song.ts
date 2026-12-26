@@ -1,5 +1,5 @@
 // Builds what core is given, by sending it messages the way Live will. The tests never make core's types themselves.
-import { bar, places, rows } from '../src/core/make'
+import { bar, inDb, places, rows } from '../src/core/make'
 import type { Listened, Mixdown } from '../src/core/mixdown'
 import { mixdown } from '../src/core/mixdown'
 import { parse } from '../src/core/parse'
@@ -84,7 +84,7 @@ export function lit(shown: Mixdown): Map<string, number> {
     for (const place of places) {
       const spot = shown.at(place, row)
       if (spot.state === 'nothing heard yet') throw new Error('nothing heard yet')
-      if (spot.state === 'heard') found.set(`row ${row}, place ${place}`, spot.level)
+      if (spot.state === 'heard') found.set(`row ${row}, place ${place}`, inDb(spot.level))
     }
   }
   return found

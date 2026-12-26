@@ -13,7 +13,7 @@ export const noSkippedTests = {
     for (const file of files) {
       for (const test of file.children.allTests()) {
         const { mode, fails } = test.options
-        // A todo has no code to run, and is counted in the output.
+        // no-code-in-todos.mjs makes sure that a todo has no code to run. It is counted in the output.
         if (mode === 'todo' || (test.result().state !== 'skipped' && fails !== true)) continue
         console.log(`Switched off: ${file.relativeModuleId} > ${test.fullName}\nA test that is switched off cannot fail. Fix the code, or delete the test if it is wrong.`)
         process.exitCode = 1
