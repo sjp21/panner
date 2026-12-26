@@ -102,7 +102,7 @@ const breaks = [
     add: { 'src/core/mixer.ts': `void ((pan: Parameters<PanCurve>[0]) => place(pan))\n` },
     says: [`Argument of type 'PanSetting' is not assignable to parameter of type`, fix.types] },
   { name: 'mix-up: a gain made into energy', failing: ['types'],
-    add: { 'src/core/mixdown.ts': `void ((amount: ReturnType<typeof gain>) => energy(amount))\n` },
+    add: { 'src/core/effects.ts': `void ((amount: ReturnType<typeof gain>) => energy(amount))\n` },
     says: [`Argument of type 'Gain' is not assignable to parameter of type`, fix.types] },
 
   // Levels
@@ -130,7 +130,7 @@ const breaks = [
   typesOnly('mix-up: what a group plays kept as a track', `void ((x: WholeGroupBar): WholeBar => x)\n`, `Property '[whole]' is missing`),
   { name: 'mix-up: half a bar added to the picture', failing: ['types'],
     add: { 'src/core/mixdown.ts': `void ((bar: Pick<WholeBar, 'pieces'>): ReturnType<Listened['bars']['get']> => ({ bar }))\n` },
-    says: [`Property '[whole]' is missing`, fix.types] },
+    says: [`is not assignable to type 'WholeBar | WholeGroupBar'`, `Property '[wholeGroup]' is missing`, fix.types] },
   typesOnly('mix-up: a plain number instead of heard or not heard', `void ((x: number): BarState<WholeBar> => x)\n`, `Type 'number' is not assignable to type 'BarState<WholeBar>'`),
 
   { name: 'view looks inside what core keeps', failing: ['types'],
