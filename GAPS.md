@@ -83,7 +83,7 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 ## What would settle the rest
 | # | From the user | Answers |
 |---|---|---|
-| 1 | **Eight bars of a dense chorus,** as individual tracks plus the Master. After `core` exists | Whether the math matches a real mix |
+| 1 | **Eight bars of a dense chorus,** as individual tracks plus the Master. One song done, two to come | Whether the math matches a real mix |
 | 2 | **Three real pan decisions:** the part, where it ended up, and why | Whether the picture would have pointed to the same place |
 
 Set files and audio are private. Record only counts and measurements, and never commit them.
@@ -96,7 +96,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | A track moves into or out of a group | Counts as an edit in every bar |
 | Where the outline is drawn | 22 dB below the track's own loudest spot, to be judged on a real chorus |
 | 33 positions kept, 101 drawn | Filled between two neighbors only when both have sound, so the worked example does not change |
-| LUFS | Worked out from the 60 rows. Within 1 dB on six made-up steady sounds |
+| LUFS | Worked out from the 60 rows. Within 0.05 dB on six made-up steady sounds |
 | Between two of the 101 places | A dry sound goes to the nearest one. Halves go away from the center, as Live's own display does (30.5L shows as 31L) |
 | Moving a group's or a return's pan | Same as a track. For a group, everything in it |
 | A group inside a group | Only tracks count as real sound, not the inner group's own |
@@ -123,13 +123,43 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 - **A group's own sound** disappears when everything in the group is off.
 - **A track that was off when its group was heard** is not turned down or up by that group until the next replay, unless other tracks had sound at the same frequency.
 
-## Open for step 4 of `core`
-1. **Zero dB while playing.** `core` keeps the sum of everything except the slider that moved last. When automation moves two sliders in turn, or a bar is finished, it adds everything up again: about 0.8 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. That is too slow for the moving picture.
-2. **Group sliders.** Moving one redoes every track in the group, about 0.02 seconds for each track of 100 bars.
+## Decided while building step 4 of `core`
+On 2026-12-26. All of it is easy to change.
+- **The outline and the spread go by the average of the section,** also while the song plays, so they hold still.
+- **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" only if it was learned in none.
+- **A return that is off** adds nothing to the outline and is not called missing.
+- **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
+- **LUFS never has the reverb on returns.** While the song plays, that cannot be told apart from everyone else's, and the number would jump at every start and stop. "The last three seconds" go by the sliders at the time.
+- **Two pans moved together,** as when several tracks are selected in Live, both lose their color. So `Picture.moving` is a list.
+- **While playing, a group's effects** are taken from the last time that bar was heard, or else from the bar heard last. What they do to this very moment is only known at the end of the bar.
+- **The first time through,** the loudest spot right now is 0 dB until one bar is full.
+- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays.
 
-## To look at with a real chorus
-- **Wide sounds at the far edges.** A sound spread evenly over the 33 positions comes out about 3 dB louder at 50L and 50R than in between, because the outer positions have a neighbor on one side only.
+**To be judged by ear and eye,** each a number with a name: the outline at 22 dB and the middle 80% (`outline.ts`), smoothing over one second (`moment.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
+
+**How long it takes,** on a cloud computer, with 100 tracks and 100 bars full of sound, which is more than any real song (`tests/speed.ts`):
+
+| What | Before step 4 | Now |
+|---|---|---|
+| Another slider starts to move | about 1 second | 0.02 |
+| The same slider moves on | 0.03 | 0.02 |
+| The moving picture, for each frame | | 0.02 to 0.03, plus 0.05 to take in a stretch of every track |
+| The same with all 100 sounds asked about one by one | | 0.03 |
+| Letting go of a slider, or turning a track off | about 1 second | 0.4, once |
+| The average after a stop | about 0.8 | 0.3, once |
+
+So the moving picture can be redrawn about 10 to 20 times a second in the biggest set. Nothing was measured in Max's own browser, which is older.
+
+## What a real chorus showed
+Six bars from one of the user's songs on 2026-12-26, exported as single tracks, and only their average. Only numbers are kept here.
+- **The picture against the Master,** row by row: typically 0.07 dB apart, 1.2 dB at worst. Without the groups' effects it was 1.6 and 7.3 dB.
+- **By ear:** the user placed three dry sounds and named two empty spots before seeing the picture. The picture agreed.
+- **Reverb hides the gaps.** The plain picture did not read. It did once everything more than 30 dB down was hidden and each sound was drawn about 8 units wide. That is for `view`; no number in `core` changed.
+- **Not judged:** the width of the reverb, the outline, the 12 and 40 dB limits, and turning off one track in a group.
+
+## To look at with the next songs
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
+- The four things above that were not judged.
 
 ## Open for the Post FX test device
 Ask the user; do not guess.

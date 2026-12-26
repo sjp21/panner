@@ -190,7 +190,7 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const { takes, bars } = m.ofSources
   const span = spanOf(number, beatsPerBar)
   const reverbs = { ...m.reverbs, unsure: m.reverbs.unsure.filter(({ onReturn }) => onReturn !== source) }
-  if (isFromBefore(m, message)) return { ...next, reverbs, ofSources: { bars, takes: new Map([...takes].filter(([id]) => id !== source)) } }
+  if (isFromBefore(m, message)) return { ...next, reverbs }
   const take = withPart(takes.get(source), message, changes)
   const bar = finishBar(take.parts, span)
   const withTake = learnReverb({ ...next, reverbs, ofSources: { bars, takes: withEntry(takes, source, take) } }, take.parts, span)

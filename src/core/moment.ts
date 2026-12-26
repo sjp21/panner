@@ -13,7 +13,7 @@ const smoothedOver = 1
 const loudnessOver = 3
 
 /** What the effects of a group do now: what they did in this bar when it was heard, or else in the bar that was heard last. */
-export function effectNow(m: Known, group: GroupId, bar: Bar): Pick<GroupEffect, 'boost' | 'left'> {
+function effectNow(m: Known, group: GroupId, bar: Bar): Pick<GroupEffect, 'boost' | 'left'> {
   const heard = m.ofGroups.bars.get(group)
   // Within a pass the bars go up, so the highest one is the last.
   const last = [...heard ?? []].reduce<{ readonly pass: number; readonly bar: number; readonly effect: GroupEffect } | undefined>((last, [bar, { pass, bar: effect }]) =>

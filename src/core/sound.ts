@@ -88,7 +88,7 @@ export class Total implements PlacedSound {
       let shared = 0
       for (let step = 0; step <= last; step++) {
         const spot = start + (at[step] ?? 0)
-        const sharedWithRight = step === last ? 0 : sharedWithLeft[position + 1] ?? 0
+        const sharedWithRight = sharedWithLeft[position + 1] ?? 0
         // Rounding can make this a trace less than nothing.
         const alone = Math.max(0, (amounts[position] ?? 0) - (shared + sharedWithRight) * (gives[step] ?? 0))
         total[spot] = (total[spot] ?? 0) + alone * share
@@ -117,7 +117,7 @@ export class Total implements PlacedSound {
 
   /** The energy in each row, or at each place. */
   addedUp(by: 'row' | 'place'): readonly number[] {
-    const sums = Array.from({ length: by === 'row' ? rows.length : places.length }, () => 0)
+    const sums: number[] = []
     this.#energy.forEach((amount, spot) => {
       const i = by === 'row' ? Math.floor(spot / places.length) : spot % places.length
       sums[i] = (sums[i] ?? 0) + amount
@@ -126,6 +126,6 @@ export class Total implements PlacedSound {
   }
 }
 
-/** How much a position has in common with the one on its left, as a full share: what each of them would have if the sound were even. */
+/** How much a position has in common with the one on its left, as a full share: what each of them would have if the sound were even. The first has 0 on its left. */
 export const evenWith = (left: number, amount: number, step: number): number =>
-  step === 0 ? 0 : Math.min(step === 1 ? left / outerShare : left, step === last ? amount / outerShare : amount)
+  Math.min(step === 1 ? left / outerShare : left, step === last ? amount / outerShare : amount)

@@ -1,6 +1,6 @@
 # Rules for this repo
 
-A tool for Ableton Live 11 that shows a mix as pan by frequency. The design is agreed. Only steps 1 to 3 of `core` are built; nothing listens to Live or draws yet. `CLAUDE.md` and `AGENTS.md` hold the same text; change both together.
+A tool for Ableton Live 11 that shows a mix as pan by frequency. The design is agreed. `core`, the math, is built; nothing listens to Live or draws yet. `CLAUDE.md` and `AGENTS.md` hold the same text; change both together.
 
 ## Read first, in this order
 1. `WALKTHROUGHS.md`: what the tool does. Signed off by the user.

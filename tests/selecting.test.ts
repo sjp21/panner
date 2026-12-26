@@ -209,6 +209,7 @@ describe('what is selected', () => {
     const without = sources([click_, drum, reverb, delay])
     expect(selected(select('guitar'), without)).toBe('none')
     expect(selected(select('guitar'), without, sources(), mixer('guitar'))).toBe('none')
+    expect(selected(select('guitar'), sources([click_, { ...guitar, label: 'Lead' }, reverb, delay]))).toBe('guitar')
     // Live may say what is selected before it lists it.
     expect(selected(select('synth'))).toBe('none')
     expect(selected(select('synth'), sources([click_, listed('synth')]))).toBe('synth')

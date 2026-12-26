@@ -102,7 +102,7 @@ describe('what it shows', () => {
   test('something deleted is gone, and comes back empty', () => {
     const model = send(playing, [...steps('guitar', 1, [100]), ...steps('click', 1, [100])])
     const gone = send(model, [sources([click_])])
-    expect(level(look(gone), 'guitar')).toBe('silent')
+    expect([level(look(gone), 'guitar'), level(look(gone), 'click')]).toEqual(['silent', -10])
     expect(level(look(send(gone, [sources(), mixer('guitar')])), 'guitar')).toBe('silent')
   })
   test('each sound on its own, and the loudest at a spot', () => {
@@ -132,6 +132,20 @@ describe('a group with effects', () => {
     expect(spots(send(learned, half(3, 0.5, 100)))).toEqual([-13.01, -10])
     const again = send(learned, effects(1, 2, 50, 2))
     expect(spots(send(again, half(3, 2, 50)))[0]).toBeCloseTo(-6.99, 1)
+  })
+  test('the last bar heard is not always the last one in the song', () => {
+    const [one, two] = [effects(1, 2, 50, 1), effects(2, 0.5, 100, 2)]
+    const start = [...click(1, 2, 3), playback(true)]
+    expect(spots(send(set, [...one, ...two, ...start, ...half(3, 0.5, 100)]))).toEqual([-13.01, -10])
+    // Bar 2 was heard first, then both in one go.
+    expect(spots(send(set, [...effects(2, 1, 0, 1), ...effects(1, 2, 50, 2), ...two, ...start, ...half(3, 0.5, 100)]))).toEqual([-13.01, -10])
+  })
+  test('are known as soon as the bar is full', () => {
+    const [firstDrum, firstGroup] = half(1, 2, 50)
+    const [lastDrum, lastGroup] = half(1, 2, 50).map((message) => ({ ...message, from: 2, to: 4 }))
+    const model = send(set, [...click(1), playback(true), firstDrum, firstGroup, lastDrum])
+    expect(spots(model)).toEqual([-10, false])
+    expect(spots(send(model, [lastGroup]))).toEqual([-6.99, -13.01])
   })
   test('are left out while none is known', () => {
     const first = send(set, [...click(1), playback(true), ...half(1, 2, 50)])

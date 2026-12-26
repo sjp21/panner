@@ -157,6 +157,11 @@ describe('what happens during a move', () => {
     expect(gone.moving).toEqual([])
     expect(level(gone, 'click')).toBe(0)
   })
+  test('deleting something else does not end it, and neither does a clock that says the same', () => {
+    const still = look(send(moving, [sources([click_, guitar, reverb, delay]), clock(10_000)]))
+    expect(still.moving).toEqual(['guitar'])
+    expect(level(still, 'click')).toBe(-10)
+  })
   test('a computer clock that is set back does not make it last', () => {
     expect(look(send(moving, [clock(5_000)])).moving).toEqual([])
   })

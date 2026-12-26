@@ -40,15 +40,16 @@ function averageOf(m: Known, memory: Memory, name: string, one: Listened): Total
 /** The loudest spot in any single bar of the whole song, so that sections can be compared. 0 if nothing was heard, or only silence. */
 function zeroDb(m: Known, memory: Memory): number {
   const { from, to, songEnd } = barsOf(m)
+  // This also has every group that something here goes through, so a new effect is noticed too.
   const all = sounding(m).filter(({ mixers }) => isOn(mixers)).map((one) => ({ ...one, inUse: slidersInUse(one) }))
   const effectOf = effectsIn(m)
-  return memory.loudest.get('any bar', [from, to, songEnd, ...all.flatMap(({ bars, inUse }) => [bars, inUse]), ...m.groups.map(({ id }) => m.ofGroups.bars.get(id))], () => {
+  return memory.loudest.get('any bar', [from, to, songEnd, ...all.flatMap(({ bars, inUse }) => [bars, inUse])], () => {
     const land = lander(livePan)
     // A bar after the end is left over from when the song was longer. It can no longer be replayed, so it counts only if the section shows it.
     const numbers = new Set(all.flatMap(({ bars }) => [...bars.keys()]).filter((bar) => bar <= songEnd || (bar >= from && bar <= to)))
     return Math.max(0, ...[...numbers].map((bar) => {
       const inBar = all.filter(({ bars }) => bars.has(bar))
-      const madeFrom = inBar.flatMap(({ bars, inUse, mixers }) => [bars.get(bar)?.bar, inUse, ...mixers.groups.map(({ id }) => effectOf(id, bar))])
+      const madeFrom = inBar.flatMap(({ bars, inUse }) => [bars.get(bar)?.bar, inUse])
       return memory.loudest.get(`bar ${bar}`, madeFrom, () => loudestIn(bar, inBar, effectOf, land))
     }))
   })

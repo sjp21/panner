@@ -3,16 +3,15 @@ import { andBeyond, isIn, isOn, mixersOf, withEntry, type Id, type Known, type M
 import { finishSoloBar } from './make'
 import type { Bar, BarSpan, Source, SourceId } from './types'
 
-const covers = (bars: readonly Bar[] | 'all', bar: Bar | undefined) => bars === 'all' || bars.some((one) => one === bar)
+const covers = (bars: readonly Bar[] | 'all', bar: Bar) => bars === 'all' || bars.includes(bar)
 
 /** Every return that hears a track, directly or through another return. */
 export const heardOn = (m: Known, source: Source): ReadonlySet<SourceId> => andBeyond(source.feeds, m.sources)
 
-/** Forgets what was learned of some tracks on some returns. A bar that is being learned does not count either. */
+/** Forgets what was learned of some tracks on some returns. While the song plays, the next measurement of those may still be from before. */
 function forget(m: Known, onReturns: (source: Source) => ReadonlySet<SourceId>, bars: readonly Bar[] | 'all'): Known {
   const gone = m.sources.flatMap((source) => [...onReturns(source)].map((onReturn) => ({ track: source.id, onReturn, bars })))
-  const isGone = (track: Id | undefined, on: SourceId, bar: Bar | undefined) =>
-    covers(bars, bar) && gone.some((one) => one.track === track && one.onReturn === on)
+  const isGone = (track: SourceId, on: SourceId, bar: Bar) => covers(bars, bar) && gone.some((one) => one.track === track && one.onReturn === on)
   return {
     ...m,
     reverbs: {
@@ -20,7 +19,6 @@ function forget(m: Known, onReturns: (source: Source) => ReadonlySet<SourceId>, 
         [track, new Map([...returns].map(([on, heard]) => [on, new Map([...heard].filter(([bar]) => !isGone(track, on, bar)))]))])),
       unsure: m.playing ? [...m.reverbs.unsure, ...gone] : [],
     },
-    ofSources: { ...m.ofSources, takes: new Map([...m.ofSources.takes].filter(([on, { parts: [first] }]) => !isGone(first?.soloed[0], on, first?.bar))) },
   }
 }
 
@@ -44,7 +42,7 @@ export function reverbsOfListed(m: Known, isRegrouped: (id: SourceId) => boolean
   }
 }
 
-/** Whether this was measured before the last change, although it came after it. */
+/** Whether this may have been measured before the last change, although it came after it. Without it, its bar has a hole, so it is not learned. */
 export const isFromBefore = ({ reverbs: { unsure } }: Known, { source, soloed, bar }: Measured): boolean =>
   unsure.some(({ track, onReturn, bars }) => onReturn === source && track === soloed[0] && covers(bars, bar))
 

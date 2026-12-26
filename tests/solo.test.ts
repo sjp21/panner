@@ -74,6 +74,10 @@ describe('what the outline does with it', () => {
     expect(outline(loop(send(soloed(...solo(1)), [mixer('reverb', { on: false })]), 1))).toEqual({ inside: [inDelay, own], missing: [] })
     expect(outline(loop(send(heard, [mixer('reverb', { on: false })]), 1))).toEqual({ inside: [own], missing: ['delay'] })
   })
+  test('a track that is off has none, and nothing is missing', () => {
+    expect(outline(loop(send(soloed(...solo(1)), [mixer('guitar', { on: false })]), 1))).toEqual({ inside: [], missing: [] })
+    expect(outline(loop(send(heard, [mixer('guitar', { on: false })]), 1))).toEqual({ inside: [], missing: [] })
+  })
   test('the spread has it, and LUFS does not', () => {
     const wide = { ...play('reverb', 1, 0, { pass: 2, soloed: ['guitar'] }), sound: playSound('reverb', 1, [at(10, 5, 0), at(10, 5, 32)]).sound }
     const [before, after] = [loop(heard, 1), loop(soloed(wide), 1)].map((shown) => shown.track(named('guitar')))
@@ -116,6 +120,13 @@ describe('what is not learned', () => {
     { name: 'the track is edited partway, and the first half comes in late', messages: [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)] },
   ])('$name', ({ messages }) => {
     expect(outline(loop(soloed(...messages), 1))).toEqual(bothMissing)
+  })
+  test('a send to one return that changes partway leaves the other', () => {
+    const change = { kind: 'send changed', from: 'guitar', to: 'delay' }
+    expect(outline(loop(soloed(...solo(1, 'guitar', half), change, ...solo(1, 'guitar', rest)), 1))).toEqual({ inside: [inReverb, own], missing: ['delay'] })
+  })
+  test('a track that is off teaches nothing', () => {
+    expect(outline(loop(send(heard, [mixer('guitar', { on: false }), playback(true), ...solo(1), playback(false), mixer('guitar')]), 1))).toEqual(bothMissing)
   })
   test('the bar after an edit is learned again', () => {
     const late = [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)]

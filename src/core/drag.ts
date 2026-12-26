@@ -15,10 +15,10 @@ export function dragged(m: Known, of: Id, was: Mixer, is: Mixer, next: Known): D
     ...(was.pan !== is.pan && is.panAutomation !== 'active' ? ['pan' as const] : []),
     ...(was.fader !== is.fader && is.faderAutomation !== 'active' ? ['fader' as const] : []),
   ]
-  const others = m.drag === 'none' ? [] : m.drag.sliders.filter((one) => one.of !== of || !moved.some((slider) => slider === one.slider))
-  const before = m.drag === 'none' ? m : m.drag.before
+  // An older move of the same slider can stay, because it runs out before this one.
+  const { sliders, before } = m.drag === 'none' ? { sliders: [], before: m } : m.drag
   // Turning something on or off updates zero dB at once, also during a move.
-  return held([...others, ...moved.map((slider) => ({ of, slider, movedAt: now }))], was.on === is.on ? before : { ...next, drag: 'none' })
+  return held([...sliders, ...moved.map((slider) => ({ of, slider, movedAt: now }))], was.on === is.on ? before : { ...next, drag: 'none' })
 }
 
 /** The sliders that are still being moved at this time. */

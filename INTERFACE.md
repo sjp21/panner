@@ -155,7 +155,8 @@ declare const solo: unique symbol
 export type SoloReverb = {
   readonly track: SourceId; readonly onReturn: SourceId; readonly pieces: readonly Piece[]; readonly [solo]: true
 }
-export declare function finishSoloBar(parts: readonly Measured[], span: BarSpan): SoloReverb | 'not a solo' | 'incomplete'
+// Only if this track was soloed all through the bar, and nothing else.
+export declare function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly Measured[], span: BarSpan): SoloReverb | 'incomplete'
 
 // B is WholeBar for a source and GroupEffect for a group.
 export type BarState<B> =
@@ -179,20 +180,19 @@ export type Through = { readonly effect: Pick<GroupEffect, 'boost'>; readonly mi
 // Takes all the pieces of a bar at once. Sound at the same pan is added first, because decision 29 fills gaps with what neighbors share.
 export type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
 // Works out where each of the 33 positions ends up for these pans, and remembers it.
-export type Land = (pans: readonly PanSetting[]) => { readonly places: readonly Place[]; readonly gains: readonly Gain[] }
+export type Land = (pans: readonly PanSetting[]) => { readonly places: readonly Place[]; readonly gains: readonly Gain[] } // and how the gaps between them are filled
 export declare function lander(curve: PanCurve): Land
 export interface AtOnePan {                          // gives one for each pan, by name
   addTo(total: PlacedSound, share: number): void
   addToRows(total: Float64Array): void               // only how much in each row, wherever it is from left to right
 }
 export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
-// Adds up each bar as it goes, because keeping 10,000 placed bars would take 480 MB. A Sum is kept for everything that is
-// not moving, so a moving slider needs only its own sound redone.
-export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar }> }
-export type Sum = { readonly average: PlacedSound; readonly bars: ReadonlyMap<Bar, PlacedSound>; readonly anyHeard: boolean }
-export type EffectOf = (group: GroupId, bar: Bar) => Pick<GroupEffect, 'boost'> | undefined // undefined while it was not heard
-export declare function addUp(all: readonly Listened[], effectOf: EffectOf, from: Bar, to: Bar, songEnd: Bar): Sum // leaves out bars after songEnd, unless the section has them
-export declare function mixdown(still: Sum, moved: Sum): Pick<Picture, 'at'>
+// Everything is worked out for one sound at a time and remembered until something it depends on changes. So a moving slider
+// needs only its own sound redone, and a finished bar only that bar. The last answer is kept, never more: 100 averages are 5 MB.
+export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }> }
+export type EffectOf = (group: GroupId, bar: Bar) => GroupEffect | undefined // undefined while it was not heard
+export declare function average(one: Listened, effectOf: EffectOf, from: Bar, to: Bar): PlacedSound
+export declare function loudestIn(bar: Bar, all: readonly Listened[], effectOf: EffectOf, land: Land): number // zero dB is the highest of these
 
 // Which bars to show. Always whole bars, and at least one.
 export type Section =
@@ -251,13 +251,13 @@ export interface Picture {
 
 // What core offers. Every function is pure: the same calls always give the same picture.
 declare const inside: unique symbol                   // not exported, so nothing else can look inside
-export type Model = { readonly [inside]: { readonly still: () => Sum } } // and all that is known so far: src/core/model.ts
+export type Model = { readonly [inside]: unknown }     // all that is known so far, and what was worked out from it: src/core/known.ts
 export type Refused = { readonly refused: string }   // says what was wrong with the message
 export declare function start(): Model
 export declare function parse(raw: unknown): FromLive | Refused
 export declare function receive(m: Model, message: FromLive): Model
 export declare function choose(m: Model, section: Section): Model
-export declare function look(m: Model): Picture     // only part of it until step 4 of core
+export declare function look(m: Model): Picture     // works out only what is asked for
 ```
 
 Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. The ones that need no function are saved in `npm run prove`.
@@ -266,7 +266,7 @@ Types cannot stop wrong math, or a cast that lies. Decibels cannot be added, unl
 
 ## Messages for now
 Temporary, until the Post FX device settles it. Each message is an object with the same names as in `FromLive`, holding only plain numbers, text, true or false, and lists. Two things differ:
-- **`sound`** is one list of 1980 numbers: the 33 positions of the lowest row, from 50L to 50R, then the next row up. Each is the energy added up over the whole stretch, not an average, so the stretches of a bar can simply be added.
+- **`sound`** is one list of 1980 numbers: the 33 positions of the lowest row, from 50L to 50R, then the next row up. Each is the energy added up over the whole stretch, not an average, so the stretches of a bar can simply be added. The unit matters for LUFS: square each sample, where 1 is full scale, add left and right, and divide by the sample rate. So a tone at full scale in both channels gives 1 for each second. Of a wide sound, 50L and 50R each get two thirds of what the other positions get (`DESIGN.md`, decision 24).
 - **A mixer** has `faderDb` instead of `fader`: the level in decibels as Live shows it, or the text `-inf`. `core` turns it into energy, so the unit is never in doubt.
 
 `mixers` holds `own` and `groups`. Each group comes with its `id`, so saved sliders are never used for a different group.
@@ -284,9 +284,9 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured. `core` cannot tell that such a stretch is an old one. Check this when `live` is built.
 - **Something deleted that comes back,** also by an undo, is new to `core`. Send its `mixer moved` again. Its edit number may start again at 0.
 - **`pass` goes up** at every start and jump. `core` drops a half-heard bar at a start, but only `pass` tells it about a jump. `playback` is sent when playing starts and stops, before the first measurement.
-- **`clock`** is sent often, at least once a second. A bar gets the time of the last one.
+- **`clock`** is sent often: at least once a second, and right before a `mixer moved`, because a slider is let go one second after it moved. A bar gets the time of the last one.
 - **`send changed`** is also sent when a send goes on or off.
-- **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, and 0.01 to 1000 beats in a bar. Anything past them is refused.
+- **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, 0.01 to 1000 beats in a bar, and a tempo from 0.01 to 100,000. Anything past them is refused.
 
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.
@@ -318,10 +318,10 @@ The look will be redesigned from scratch (`DESIGN.md`, decision 31). So a new lo
 - `core` hands over facts and never says how to draw them. `LiveColor` is allowed because it is the user's own choice in Live. No other color, size, font or pixel belongs in `core`.
 - `sounds`, added up as energy, make the same picture as `at` (`INVARIANTS.md`, rule 22). So two looks cannot disagree about what is there.
 - **What this does not free up:** 60 rows, 33 positions, one average for each bar, and a second of smoothing during playback. A look that needs finer detail changes `core`.
-- **Untested:** what asking about each of 100 sounds costs in every frame. Measure it in step 4 of `core`.
+- Asking about each of 100 sounds at every spot takes about 0.03 seconds in the biggest set: `GAPS.md`, "How long it takes".
 
 ## Small print
-- **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`. Levels above 0 are possible; `view` gives them the top color.
+- **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`, and starts when the first sound arrives. Send `playback` when playing starts, or it never does. Levels above 0 are possible; `view` gives them the top color.
 - **A group that was not heard yet** is taken to change nothing. Its tracks are drawn as they went in, and the "changed" line names the group.
 - **During a solo** the picture stays as it was, even while playing (`WALKTHROUGHS.md`, 5). So `'right now'` is only for normal playback.
 - **The end of a bar:** when playback comes within a tenth of a second of a bar's end, `live` writes the bar's exact end in `to`, because only `live` knows the tempo. `finishBar` gets the bar's own start and end as `span`, and checks that the parts cover it.
