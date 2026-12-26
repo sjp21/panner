@@ -3,22 +3,42 @@ on:
   # Runs the copy of this file and of tools/ that is already in main, so a pull request cannot switch it off.
   # Never check out the pull request's own code here: this job can write to the repository's pull requests.
   # https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target
+  # Every pull request, also one aimed at another branch. GitHub uses the copy in main for those too.
   pull_request_target:
-    branches: [main]
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
+concurrency:
+  # A newer push replaces a run that is still waiting for approval.
+  group: guardrail-notice-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   notice:
     # main requires this name.
     name: guardrail notice
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    outputs:
+      approval: ${{ steps.notice.outputs.approval }}
     steps:
       - uses: actions/checkout@v7
-      - run: node tools/guardrail-notice.mjs
+      - id: notice
+        run: node tools/guardrail-notice.mjs
         env:
           GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
+  approval:
+    # main requires this name. GitHub counts a skipped job as passed, so it only skips on a clear "false".
+    # If the job above fails this one is skipped too, but main requires that one as well.
+    name: guardrail approval
+    needs: notice
+    if: needs.notice.outputs.approval != 'false'
+    runs-on: ubuntu-latest
+    # Waits here until the owner approves.
+    environment: guardrails
+    steps:
+      - run: echo "Approved by the owner."

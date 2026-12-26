@@ -3,6 +3,7 @@
 
 /** @typedef {{ status: string, path: string, oldPath: string, version: string }} ChangedFile */
 
+// Product code that the rules lean on. A change here tags the owner, but does not wait for approval.
 const guardedCode = ['src/core/types.ts', 'src/core/make.ts']
 
 const ordinary = [
@@ -31,4 +32,13 @@ function isGuardrail({ status, path, oldPath }) {
  */
 export function guardrailsIn(files) {
   return files.filter(isGuardrail)
+}
+
+/**
+ * The guardrails that must wait for the owner: every one except the guarded product code.
+ * @param {readonly ChangedFile[]} files
+ * @returns {ChangedFile[]}
+ */
+export function approvalsIn(files) {
+  return guardrailsIn(files).filter(({ path, oldPath }) => !guardedCode.includes(path) || oldPath !== '')
 }

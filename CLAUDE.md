@@ -31,6 +31,7 @@ If two files disagree, `WALKTHROUGHS.md` wins, then `DESIGN.md`. Tell the user a
 
 ## Git and privacy
 - Work on your own branch from `main`. Do not push to `main` or open a pull request unless the user asks.
+- Never approve a guardrail change, on GitHub or through its API. Only the user does (`GUARDRAILS.md`, "When a guardrail changes").
 - Never commit the user's set files, songs, or track names. Counts and measurements are fine.
 
 ## The user

@@ -112,7 +112,12 @@ Set by the user on 2026-12-25.
 6. **`view`,** once the user has picked a look.
 
 ## When a guardrail changes
-Agreed by the user on 2026-12-26. `main` should refuse a merge until `check` and `guardrail notice` pass; the user sets that on GitHub. A guardrail change merges like any other, but the user is tagged in a comment before it merges and again after, and can have it reverted. `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. The first notice runs from the copy in `main`, so a pull request cannot switch it off. It lists the files. It does not judge whether a rule got looser.
+Agreed by the user on 2026-12-26, and made stricter by the user the same day: **a change to a rule, a check or a signed-off promise waits until the user approves it on GitHub.** Only the user approves. An agent never does, even though it uses the user's account.
+
+- `main` should refuse a merge until `check`, `guardrail notice` and `guardrail approval` pass. The user sets that on GitHub, with an environment called `guardrails` that has the user as its only required reviewer. Without that environment `guardrail notice` fails, so nothing slips through.
+- `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. `src/core/types.ts` and `src/core/make.ts` count, but only tag the user and do not wait.
+- The user is tagged on every pull request that changes a guardrail, also one aimed at another branch, and again after it merges. Approval is asked for once it is aimed at `main`, and again after each new push.
+- Both run from the copy in `main`, so a pull request cannot switch them off. The notice lists the files. It does not judge whether a rule got looser.
 
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 

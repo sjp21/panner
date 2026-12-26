@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { guardrailsIn } from '../tools/guardrail-files.mjs'
+import { approvalsIn, guardrailsIn } from '../tools/guardrail-files.mjs'
 
 const change = (status: string, path: string, oldPath = '') => ({ status, path, oldPath, version: '' })
 
@@ -51,5 +51,31 @@ describe('an ordinary change', () => {
     change('renamed', 'src/core/mix.ts', 'src/core/heard.ts'),
   ])('$status $path $oldPath', (file) => {
     expect(guardrailsIn([file])).toEqual([])
+  })
+})
+
+describe('a guardrail that waits for approval', () => {
+  test.each([
+    change('modified', 'GUARDRAILS.md'),
+    change('modified', 'WALKTHROUGHS.md'),
+    change('modified', 'eslint.config.mjs'),
+    change('modified', 'tools/guardrail-files.mjs'),
+    change('removed', '.github/workflows/guardrail-notice.yml'),
+    change('modified', 'tests/known-answers.test.ts'),
+    change('added', '.npmrc'),
+    // Moving a check on top of guarded code.
+    change('renamed', 'src/core/make.ts', 'tools/check.mjs'),
+  ])('$status $path $oldPath', (file) => {
+    expect(approvalsIn([change('modified', 'src/core/types.ts'), file])).toEqual([file])
+  })
+})
+
+describe('a change that does not wait', () => {
+  test.each([
+    change('modified', 'src/core/types.ts'),
+    change('added', 'src/core/make.ts'),
+    change('modified', 'DESIGN.md'),
+  ])('$status $path $oldPath', (file) => {
+    expect(approvalsIn([file])).toEqual([])
   })
 })
