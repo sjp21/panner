@@ -45,10 +45,10 @@ const object = <T>(read: (get: Fields) => T): Read<T> => (value, name) =>
 /** A track, return or group. Which one it is, only the list of sources can say. */
 const anyId = id<SourceId | GroupId>(sourceId)
 
-// Live's own formula for its fader, 40 * (number - 0.85), gives 6.000000000000001 at the very top.
-const top = 6 + 1e-9
+// Live's own formula for its fader, 40 * (number - 0.85), gives 6.000000000000001 at the very top. Rounding to
+// seven digits makes that 6 again.
 const fader: Read<Gain> = (value, name) =>
-  value === '-inf' ? gain(0) : number((db) => (db > -Infinity && db <= top ? fromDb(db) : refuse(`should be 6 or less, not ${db}`)))(value, name)
+  value === '-inf' ? gain(0) : number((db) => (db > -Infinity && Math.fround(db) <= 6 ? fromDb(db) : refuse(`should be 6 or less, not ${db}`)))(value, name)
 
 const automation = oneOf(['none', 'active', 'overridden'])
 const mixer = object((get): Mixer => ({

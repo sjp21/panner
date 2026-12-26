@@ -5,5 +5,6 @@
   "checkers": ["typescript"],
   "tsconfigFile": "src/core/tsconfig.json",
   "reporters": ["progress-append-only"],
+  "timeoutMS": 120000,
   "tempDirName": "reports/stryker"
 }

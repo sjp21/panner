@@ -27,7 +27,8 @@ const results = await new Stryker(only.length > 0 ? { mutate: only } : {}).runMu
 
 /** @param {string[]} statuses */
 const withStatus = (...statuses) => results.filter(({ status }) => statuses.includes(status))
-// A timeout means the break made the code run forever, which the tests noticed.
+// A timeout means the break made the code run forever, which the tests noticed. The time allowed in
+// stryker.config.json is long, so that a break which only makes the code slower does not count.
 const caught = withStatus('Killed', 'Timeout').length
 const missed = withStatus('Survived', 'NoCoverage').map(({ fileName, location: { start, end }, replacement }) => {
   const lines = readFileSync(fileName, 'utf8').split('\n')
