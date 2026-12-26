@@ -94,7 +94,8 @@ function fillGaps(landings: readonly Landing[], amounts: Float64Array, total: To
       const amount = inRow[i] ?? 0
       const toLeft = Math.min(amount, inRow[i - 1] ?? 0) / 2
       const toRight = Math.min(amount, inRow[i + 1] ?? 0) / 2
-      total.add(row, place, energy(amount - toLeft - toRight))
+      // At the smallest numbers there are, half of a number can round up, which would leave less than nothing.
+      total.add(row, place, energy(Math.max(0, amount - toLeft - toRight)))
       if (toLeft > 0) for (const { place, share } of gap) total.add(row, place, energy(2 * toLeft * share))
     })
   }

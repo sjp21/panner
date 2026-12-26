@@ -205,13 +205,16 @@ const breaks = [
     says: ['Unexpected .only modifier', fix.tests] },
   ...['process.env', 'globalThis'].map((name) => lintOnly(`a test that looks at what is running it: ${name}`, 'tests/known-answers.test.ts',
     `void (() => typeof ${name})\n`, 'A test must not know what is running it')),
-  ...["import { env } from 'node:process'\nvoid env", "import { env } from 'process'\nvoid env", "void import('node:process')", 'void import.meta'].map((code) => lintOnly(`a test that looks at what is running it: ${code}`,
+  ...["import { env } from 'node:process'\nvoid env", "import { env } from 'process'\nvoid env", "void import('node:process')", 'void import.meta', "import { vi } from 'vitest'\nvoid vi.importActual('node:process')"].map((code) => lintOnly(`a test that looks at what is running it: ${code}`,
     'tests/known-answers.test.ts', `${code}\n`, 'A test must not know what is running it')),
+  { name: 'the test setup passes on what is running the tests', failing: ['lint'],
+    add: { 'tests/setup.ts': `export const inside = insideStryker\n`, 'tests/known-answers.test.ts': `import { inside } from './setup'\nvoid inside\n` },
+    says: ['A test must not know what is running it', fix.lint] },
   ...['skip', 'fails'].map((option) => ({ name: `a test switched off by named options: ${option}`, failing: ['lint', 'tests'],
     add: { 'tests/known-answers.test.ts': `const options = { ${option}: true }\ntest('one', options, () => { throw new Error('wrong') })\n` },
     says: ['Write the options of a test out where it is called', 'Switched off: tests/known-answers.test.ts > one', fix.lint, fix.tests] })),
   { name: 'a test switched off where lint cannot see it', failing: ['tests'],
-    add: { 'tests/known-answers.test.ts': `const options = { skip: true }\ntest.each([1])('one', options, () => { throw new Error('wrong') })\n` },
+    add: { 'tests/known-answers.test.ts': `const options = { skip: true }\nconst run = test\nrun('one', options, () => { throw new Error('wrong') })\n` },
     says: ['Switched off: tests/known-answers.test.ts > one', fix.tests] },
   lintOnly('a random test that nobody waits for', 'tests/known-answers.test.ts',
     `import * as random from 'fast-check'\ntest('one', () => { random.assert(random.property(random.nat(), (n) => n >= 0)) })\n`, 'Promises must be awaited'),
@@ -220,6 +223,7 @@ const breaks = [
   ].map((code) => ({ name: `a test switched off: ${code}`, failing: ['lint', 'tests'], add: { 'tests/known-answers.test.ts': `${code}\n` },
     says: ['A test that is switched off cannot fail. Fix the code, or delete the test if it is wrong. Use test.todo', 'Switched off: tests/known-answers.test.ts > one', fix.lint, fix.tests] })),
   ...["test.todo('one', () => { throw new Error('wrong') })", "const options = { todo: true }\ntest('one', options, () => { throw new Error('wrong') })", "const options = { todo: true }\ntest('one', { ...options }, () => { throw new Error('wrong') })",
+    "const options = { todo: true }\ntest.each([1])('one', options, () => { throw new Error('wrong') })",
   ].map((code, i) => lintOnly(`a test switched off: ${code}`, 'tests/known-answers.test.ts', `${code}\n`, i === 0 ? 'A test that is switched off cannot fail.' : 'Write the options of a test out where it is called')),
 ]
 
@@ -247,6 +251,11 @@ void ((a: import('../core/types').Energy) => a + a + probeEnergy(1))
 void ((a: import('../core/types').SongDb, b: import('../core/types').SongDb) => a - b)
 void ((a: import('../core/types').SongDb) => a + ' dB')
 void (() => document.title + String(Date.now()))
+`,
+  'tests/util.ts': `export const probeTwice = (n: number) => 2 * n\n`,
+  'tests/known-answers.test.ts': `import { probeTwice } from './util'
+const probeBody = () => { expect(probeTwice(2)).toBe(4) }
+test('a test with a name for its body, a time limit, and a helper named like one of Node\\'s', probeBody, 10_000)
 `,
   'src/core/make.ts': `export const probeEnergy = (n: number) => n as import('./types').Energy\n`,
 }

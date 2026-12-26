@@ -37,7 +37,8 @@ const skippedTests = [
   { selector: 'CallExpression[callee.property.name="todo"][arguments.length>1]', message: switchedOff },
   // Options with a name, or spread out of something with a name, could hide a "todo". tools/no-skipped-tests.mjs sees the rest.
   {
-    selector: 'CallExpression[callee.name=/^(test|it|describe|suite)$/][arguments.length>2] > :matches(ObjectExpression:has(> SpreadElement), :not(ObjectExpression, ArrowFunctionExpression, FunctionExpression)):nth-child(2)',
+    // A number at the end is a time limit, so then the second one is the test itself.
+    selector: 'CallExpression:matches([callee.name=/^(test|it|describe|suite)$/], [callee.object.name=/^(test|it|describe|suite)$/], [callee.callee.object.name=/^(test|it|describe|suite)$/])[arguments.length>2]:not([arguments.2.type="Literal"]) > :matches(ObjectExpression:has(> SpreadElement), :not(ObjectExpression, ArrowFunctionExpression, FunctionExpression)):nth-child(2)',
     message: 'Write the options of a test out where it is called, so that everyone can see whether it runs.',
   },
 ]
@@ -102,7 +103,7 @@ export default tseslint.config(
   {
     files: ['tests/**'],
     rules: {
-      'no-restricted-properties': ['error', ...skippers],
+      'no-restricted-properties': ['error', ...skippers, { object: 'vi', property: 'importActual', message: knowsTheRunner }],
       'no-restricted-syntax': ['error', ...casts, ...promises, ...skippedTests, ...runnerInTests],
     },
   },
@@ -111,8 +112,16 @@ export default tseslint.config(
     ignores: ['tests/setup.ts'],
     rules: {
       'no-restricted-globals': ['error', ...aroundTheCheck],
-      'no-restricted-imports': ['error', { patterns: [{ group: ['node:*', ...builtinModules], message: knowsTheRunner }] }],
+      'no-restricted-imports': ['error', {
+        paths: builtinModules.map((name) => ({ name, message: knowsTheRunner })),
+        patterns: [{ group: ['node:*'], message: knowsTheRunner }],
+      }],
     },
+  },
+  {
+    // It is the one file that may look at what runs the tests, so it must not pass that on.
+    files: ['tests/setup.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...casts, ...promises, { selector: ':matches(ExportNamedDeclaration, ExportDefaultDeclaration, ExportAllDeclaration)', message: knowsTheRunner }] },
   },
   {
     files: ['src/core/**'],

@@ -1,8 +1,15 @@
 // Fails the run when a test was skipped or was expected to fail, however that was written. Lint only sees the usual ways.
 
+let chosenByName = false
+
 /** @type {import('vitest/node').Reporter} */
 export const noSkippedTests = {
+  onInit(vitest) {
+    // With `vitest run -t name` everything else is skipped on purpose. `npm run check` never does that.
+    chosenByName = vitest.config.testNamePattern !== undefined
+  },
   onTestRunEnd(files) {
+    if (chosenByName) return
     for (const file of files) {
       for (const test of file.children.allTests()) {
         const { mode, fails } = test.options

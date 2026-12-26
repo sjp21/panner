@@ -188,6 +188,12 @@ describe('gaps between the 33 positions', () => {
     const stretches = [{ dots: [{ row: 30, step: 16, energy: 20 }], then: [{ faderDb: -3.010299957 }] }, { dots: [{ row: 30, step: 17, energy: 6 }] }]
     expect(energies({ id: 'wide', now: [{ faderAutomation: 'active' }], bars: { 1: stretches } })).toEqual(new Map([[50, 8], [51, 2], [52, 2], [53, 4]]))
   })
+  test('do not fail for wide sound almost too quiet for a number to hold', () => {
+    const dots = Array.from({ length: 33 }, (_, step) => ({ row: 30, step, energy: 1 }))
+    for (let faderDb = -3229; faderDb <= -3208; faderDb++) {
+      expect(() => picture([loud, { id: 'wide', now: [{ pan: 7, faderDb }], bars: { 1: [{ dots }] } }], 1)).not.toThrow()
+    }
+  })
   test('close up when a pan pushes neighbors into one place', () => {
     const pushed = { ...at({ 16: 4, 17: 4 }), now: [{ pan: -50 }] }
     const total = [...energies(pushed)]
