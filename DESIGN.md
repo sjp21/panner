@@ -72,6 +72,8 @@ Every track, return and group has one of three states in every bar: **not heard*
 
 **The "played" line** goes by the oldest bar in the picture.
 
+**The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard while the return was off. A solo never changes it.
+
 **One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
 
 | What happens | Not learned | Learned |
@@ -98,7 +100,7 @@ Blend of Sound on Sound and iZotope. Sources disagree on the edges.
 ## Scaling
 - Frequency axis: logarithmic. 60 rows, each 1/6 octave.
 - Loudness: energy per 1/6-octave row, in dB. **Do not add a 3 dB per octave tilt.** Octave-based rows already flatten pink noise (checked numerically), so a tilt would count it twice.
-- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared. An average can still pass it by a little, when loud sounds that never met in one bar share a spot.
+- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared. A bar past the end of the song no longer counts, unless the section shows it: after the end is trimmed it can never be replayed. An average can still pass it by a little, when loud sounds that never met in one bar share a spot.
 - Brightness rises by even perceived steps per dB, and never drops as level rises. The brightest green meets the dimmest gold.
 - The popover shows measured dB, counted down from the loudest spot like the color key. It will not exactly match Spectrum, which measures different-sized slices.
 
@@ -194,4 +196,4 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 1. Updated mockup, with made-up data. Done. The user likes its structure, not its look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
 3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
-4. The user signed off `WALKTHROUGHS.md`. The skeleton and step 1 of `core` are built. **Next: step 2 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".
+4. The user signed off `WALKTHROUGHS.md`. The skeleton and steps 1 and 2 of `core` are built. **Next: step 3 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".

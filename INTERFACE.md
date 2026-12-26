@@ -23,7 +23,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 - During a solo, the tool records **only** that reverb. A return measured then must never replace the normal one, or the picture would lose everyone else's reverb.
 - If a return has a compressor or saturation, a solo will not sound exactly like the full mix.
 
-**Moving one track changes the return a little.** The return catches up at the next replay. Until then a fixed line says "Reverb is from before your last change. Replay to update." (decided 2026-12-26; `Picture` gets a field for it in step 2 of `core`). In a simulation with 12 tracks feeding one reverb (`studies/return_after_move.py`), moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
+**Moving one track changes the return a little.** The return catches up at the next replay. Until then a fixed line says "Reverb is from before your last change. Replay to update." (decided 2026-12-26; `Picture.reverbBehind`). In a simulation with 12 tracks feeding one reverb (`studies/return_after_move.py`), moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
 
 ## The rest, in plain words
 | Question | Answer | Sure? |
@@ -51,7 +51,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Decided |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
 | How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; a wide sound came within about 0.2 pan units (`studies/repan_by_math.py`) | One simulated sound only |
-| The tempo or time signature changes? | Everything counts as edited in every bar until it is replayed (2026-12-26). `'song'` gets the tempo in step 2 of `core` | Not tested in Live |
+| The tempo or time signature changes? | Everything counts as edited in every bar until it is replayed (2026-12-26). `'song'` carries both | Not tested in Live |
 | How do messages travel? | As plain numbers and text, because `core` runs in a separate process. The layout under "Messages for now" is temporary. The real one is decided with the Post FX device. `core` checks each one and builds the types below, or refuses it | Decided |
 | How does `core` know the time? | Only from a message. It never reads a clock, so the same messages always give the same picture | Decided |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
@@ -136,7 +136,7 @@ export type FromLive =
   | { readonly kind: 'selected'; readonly source: SourceId | GroupId | 'none' } // never the Master or the tool's own track
   | { readonly kind: 'clock'; readonly now: Moment }                         // the only way time gets in
   | { readonly kind: 'song'; readonly end: Beat;                             // end of the last clip
-      readonly beatsPerBar: number }
+      readonly beatsPerBar: number; readonly tempo: number }                 // tempo in beats per minute
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
 // A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
@@ -146,7 +146,7 @@ declare const whole: unique symbol
 export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }
 export type BarSpan = { readonly from: Beat; readonly to: Beat }
 type Measured = Extract<FromLive, { kind: 'measured' }>
-// Refuses any part measured while the source was off, or while anything was soloed.
+// Refuses any part measured while the source or one of its groups was off, or while anything was soloed.
 export declare function finishBar(parts: readonly Measured[], span: BarSpan): WholeBar | 'incomplete'
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
@@ -165,7 +165,7 @@ export type BarState<B> =
 
 // What a group's effects did in one bar. boost is never above 12 dB, and 0 dB or less where the tracks had no real sound.
 declare const wholeGroup: unique symbol
-export type WholeGroupBar = { readonly sound: RawSound; readonly [wholeGroup]: true }
+export type WholeGroupBar = { readonly pieces: readonly Piece[]; readonly [wholeGroup]: true }
 type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 // Refuses the same things as finishBar.
 export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
@@ -177,10 +177,17 @@ export declare function groupEffect(heard: WholeGroupBar, inside: readonly Place
 export type Through = { readonly effect: GroupEffect; readonly mixer: Mixer }
 // Takes all the pieces of a bar at once. Sound at the same pan is added first, because decision 29 fills gaps with what neighbors share.
 export type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
-export declare function applyMixers(pieces: readonly Played[], c: PanCurve): PlacedSound
-// Built as mixdown: it adds up each bar as it goes, because keeping 10,000 placed bars would take 480 MB.
-export type Listened = { readonly source: Source; readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, readonly Piece[]> }
-export declare function mixdown(all: readonly Listened[], from: Bar, to: Bar): Pick<Picture, 'at' | 'cannotShow'>
+// Works out where each of the 33 positions ends up for these pans, and remembers it.
+export type Land = (pans: readonly PanSetting[]) => { readonly places: readonly Place[]; readonly gains: readonly Gain[] }
+export declare function lander(curve: PanCurve): Land
+export interface AtOnePan { addTo(total: PlacedSound, share: number): void } // gives one for each pan, by name
+export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
+// Adds up each bar as it goes, because keeping 10,000 placed bars would take 480 MB. A Sum is kept for everything that is
+// not moving, so a moving slider needs only its own sound redone.
+export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar }> }
+export type Sum = { readonly average: PlacedSound; readonly bars: ReadonlyMap<Bar, PlacedSound>; readonly anyHeard: boolean }
+export declare function addUp(all: readonly Listened[], from: Bar, to: Bar, songEnd: Bar): Sum // leaves out bars after songEnd, unless the section has them
+export declare function mixdown(still: Sum, moved: Sum): Pick<Picture, 'at'>
 
 // Which bars to show. Always whole bars, and at least one.
 export type Section =
@@ -227,6 +234,7 @@ export interface Picture {
   readonly moving: SourceId | GroupId | 'none'       // its pan is being dragged: its sound is left out of at()
   track(id: SourceId | GroupId): TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
+  readonly reverbBehind: boolean                     // the reverb line: a return was heard before the last change to what feeds it
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
   label(id: SourceId | GroupId): string
@@ -235,14 +243,14 @@ export interface Picture {
 }
 
 // What core offers. Every function is pure: the same calls always give the same picture.
-declare const model: unique symbol
-export type Model = { readonly [model]: true }
+declare const inside: unique symbol                   // not exported, so nothing else can look inside
+export type Model = { readonly [inside]: { readonly still: () => Sum } } // and all that is known so far: src/core/model.ts
 export type Refused = { readonly refused: string }   // says what was wrong with the message
 export declare function start(): Model
 export declare function parse(raw: unknown): FromLive | Refused
 export declare function receive(m: Model, message: FromLive): Model
 export declare function choose(m: Model, section: Section): Model
-export declare function look(m: Model): Picture
+export declare function look(m: Model): Picture     // only part of it until step 4 of core
 ```
 
 Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. The ones that need no function are saved in `npm run prove`.
@@ -256,6 +264,19 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 
 `mixers` holds `own` and `groups`. Each group comes with its `id`, so saved sliders are never used for a different group.
 
+## What `core` expects of `live`
+`core` cannot check most of these, so a mistake here can give a wrong picture without an error.
+- **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known. The same goes for anything added later.
+- **`mixers` names every group** that the source sits in, also one that is off. `core` ignores a measurement whose groups are not the ones in `sources` now.
+- **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, and whenever an automated slider has moved far enough. Within a bar, each stretch starts at exactly the beat where the last one ended.
+- **`edited` comes before** anything measured after that edit. A measurement with an older number is thrown away.
+- **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured. `core` cannot tell that such a stretch is an old one. Check this when `live` is built.
+- **Something deleted that comes back,** also by an undo, is new to `core`. Send its `mixer moved` again. Its edit number may start again at 0.
+- **`pass` goes up** at every start and jump. `core` drops a half-heard bar at a start, but only `pass` tells it about a jump. `playback` is sent when playing starts and stops, before the first measurement.
+- **`clock`** is sent often, at least once a second. A bar gets the time of the last one.
+- **`send changed`** is also sent when a send goes on or off.
+- **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, and 0.01 to 1000 beats in a bar. Anything past them is refused.
+
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.
 
@@ -266,7 +287,7 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 5, 11 Hover, then click | `at`, then `details` |
 | 6 One track at a time | `track` takes one track |
 | 7, 10, 14 Width, outline, reverb by solo | `TrackDetails`, `SoloReverb`, `reverbMissing` |
-| 8 Out of date is visible | `BarState`, `Picture.changed`, `Picture.oldest` |
+| 8 Out of date is visible | `BarState`, `Picture.changed`, `Picture.reverbBehind`, `Picture.oldest` |
 | 9 Now or average | `Picture.shows` |
 | 13 Keep it simple | One new control: the section choice |
 | 15 Full bars only | `WholeBar`, `finishBar` |

@@ -76,7 +76,7 @@ export type FromLive =
   | { readonly kind: 'selected'; readonly source: SourceId | GroupId | 'none' } // never the Master or the tool's own track
   | { readonly kind: 'clock'; readonly now: Moment }                         // the only way time gets in
   | { readonly kind: 'song'; readonly end: Beat;                             // end of the last clip
-      readonly beatsPerBar: number }
+      readonly beatsPerBar: number; readonly tempo: number }                 // tempo in beats per minute
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
 // A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
@@ -101,7 +101,7 @@ export type BarState<B> =
 
 // What a group's effects did in one bar. boost is never above 12 dB, and 0 dB or less where the tracks had no real sound.
 declare const wholeGroup: unique symbol
-export type WholeGroupBar = { readonly sound: RawSound; readonly [wholeGroup]: true }
+export type WholeGroupBar = { readonly pieces: readonly Piece[]; readonly [wholeGroup]: true }
 export type GroupEffect = { boost(row: Row): Gain; readonly own: RawSound }
 
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
@@ -152,6 +152,7 @@ export interface Picture {
   readonly moving: SourceId | GroupId | 'none'       // its pan is being dragged: its sound is left out of at()
   track(id: SourceId | GroupId): TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
+  readonly reverbBehind: boolean                     // the reverb line: a return was heard before the last change to what feeds it
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
   label(id: SourceId | GroupId): string
@@ -159,7 +160,4 @@ export interface Picture {
   pan(id: SourceId | GroupId): PanSetting            // where its slider is in Live now
 }
 
-// What core offers. Every function is pure: the same calls always give the same picture.
-declare const model: unique symbol
-export type Model = { readonly [model]: true }
 export type Refused = { readonly refused: string }   // says what was wrong with the message

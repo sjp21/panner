@@ -1,6 +1,6 @@
-import { energy, gain, place, places, rows, steps } from './make'
-import { Total } from './sound'
-import type { Gain, Mixer, PanCurve, PanStep, Place, RawSound, Through } from './types'
+import { gain, place, rows, steps } from './make'
+import { addList, type Total } from './sound'
+import type { Gain, Mixer, PanCurve, PanSetting, Place, RawSound, Row, Through } from './types'
 
 const quarterTurn = Math.PI / 2
 
@@ -26,77 +26,81 @@ function nearestPlace(position: number): Place {
   return place(50 + Math.sign(pan) * Math.floor(Math.abs(pan) + 0.5 + 1e-9))
 }
 
-type Share = { readonly place: Place; readonly share: number }
-type Landing = { readonly step: PanStep; readonly place: Place; readonly gain: Gain; readonly gap: readonly Share[] }
+/** Where each of the 33 positions ends up, and how much louder its sound gets. */
+type Landing = { readonly places: readonly Place[]; readonly gains: readonly Gain[] }
 
-/** Shares that add up to 1, spread evenly from one place to another. The ends get half as much as those between. */
-function spread(from: Place, to: Place): readonly Share[] {
-  if (from === to) return [{ place: to, share: 1 }]
-  return places.slice(from, to + 1).map((place) => ({ place, share: (place === from || place === to ? 0.5 : 1) / (to - from) }))
-}
-
-/** Where each of the 33 positions ends up, how much louder its sound gets, and the gap to the one on its left. */
-function land(pans: readonly ReturnType<PanCurve>[]): readonly Landing[] {
+function land(pans: readonly ReturnType<PanCurve>[]): Landing {
   const left = pans.reduce((product, pan) => product * pan.left, 1)
   const right = pans.reduce((product, pan) => product * pan.right, 1)
-  let before: Place | undefined
-  return steps.map((step) => {
-    const onRight = rightShare(step / 32) * right
-    const onLeft = rightShare((32 - step) / 32) * left
-    const place = nearestPlace(Math.atan2(Math.sqrt(onRight), Math.sqrt(onLeft)) / quarterTurn)
-    const gap = spread(before ?? place, place)
-    before = place
-    return { step, place, gain: gain(onLeft + onRight), gap }
-  })
+  const sides = steps.map((step) => ({ onLeft: rightShare((32 - step) / 32) * left, onRight: rightShare(step / 32) * right }))
+  return {
+    places: sides.map(({ onLeft, onRight }) => nearestPlace(Math.atan2(Math.sqrt(onRight), Math.sqrt(onLeft)) / quarterTurn)),
+    gains: sides.map(({ onLeft, onRight }) => gain(onLeft + onRight)),
+  }
+}
+
+/** Finds where sound at these pans goes, and remembers it, because most bars of a song are at the same pans. */
+export type Land = (pans: readonly PanSetting[]) => Landing
+export function lander(curve: PanCurve): Land {
+  const known = new Map<string, Landing>()
+  return (pans) => {
+    const landing = known.get(pans.join()) ?? land(pans.map(curve))
+    known.set(pans.join(), landing)
+    return landing
+  }
 }
 
 /** A stretch of a bar, with the mixers it goes through: its own, then for each group it sits in, that group's. */
 type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
 
-/** Sound at one pan, before the gaps are filled: 33 positions for the lowest row, then the next row up. */
-type AtOnePan = { readonly landings: readonly Landing[]; readonly amounts: Float64Array }
+/** All the sound at one pan, at the 33 positions of the lowest row, then the next row up. */
+export class AtOnePan {
+  readonly #landing: Landing
+  readonly #amounts = new Float64Array(rows.length * steps.length)
+  /** How much of it each position has in common with the one on its left. */
+  readonly #shared = new Float64Array(rows.length * steps.length)
+
+  constructor(landing: Landing) {
+    this.#landing = landing
+  }
+
+  add(sound: RawSound, level: (row: Row) => number): void {
+    let spot = 0
+    for (const row of rows) {
+      const inRow = level(row)
+      for (const step of steps) {
+        this.#amounts[spot] = (this.#amounts[spot] ?? 0) + sound.at(row, step) * (this.#landing.gains[step] ?? 0) * inRow
+        const left = step === 0 ? 0 : this.#amounts[spot - 1] ?? 0
+        this.#shared[spot] = Math.min(left, this.#amounts[spot] ?? 0)
+        spot++
+      }
+    }
+  }
+
+  /** Adds another bar of the same sound. */
+  addBar(other: AtOnePan): void {
+    addList(this.#amounts, other.#amounts)
+    addList(this.#shared, other.#shared)
+  }
+
+  addTo(total: Total, share: number): void {
+    total.addPositions(this.#landing.places, this.#amounts, this.#shared, share)
+  }
+}
 
 /**
- * Applies each pan and fader once, and each group's effect. Sound at the same pan is added up before the gaps are
- * filled, so it makes no difference how many stretches it was heard in.
+ * Applies each pan and fader once, and each group's effect. Sound at the same pan is added up before its gaps are
+ * filled, so it makes no difference how many stretches it was heard in. The names are the pans.
  */
-export function applyMixers(pieces: readonly Played[], curve: PanCurve): Total {
+export function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan> {
   const byPan = new Map<string, AtOnePan>()
   for (const { sound, own, groups } of pieces) {
     const mixers = [own, ...groups.map((group) => group.mixer)]
     const pans = mixers.map((mixer) => mixer.pan)
     const level = mixers.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
-    const atPan = byPan.get(pans.join()) ?? { landings: land(pans.map(curve)), amounts: new Float64Array(rows.length * steps.length) }
+    const atPan = byPan.get(pans.join()) ?? new AtOnePan(land(pans))
     byPan.set(pans.join(), atPan)
-    const { landings, amounts } = atPan
-    for (const row of rows) {
-      const boost = groups.reduce((product, { effect }) => product * effect.boost(row), level)
-      for (const { step, gain } of landings) {
-        const spot = row * steps.length + step
-        amounts[spot] = (amounts[spot] ?? 0) + sound.at(row, step) * gain * boost
-      }
-    }
+    atPan.add(sound, (row) => groups.reduce((product, { effect }) => product * effect.boost(row), level))
   }
-
-  const total = new Total()
-  for (const { landings, amounts } of byPan.values()) fillGaps(landings, amounts, total)
-  return total
-}
-
-/**
- * Positions are kept further apart than places, so wide sound would show as stripes. What two neighbors have in
- * common is spread over the gap between them, half from each. A dry sound has no neighbors and stays thin.
- */
-function fillGaps(landings: readonly Landing[], amounts: Float64Array, total: Total): void {
-  for (const row of rows) {
-    const inRow = amounts.subarray(row * steps.length, (row + 1) * steps.length)
-    landings.forEach(({ place, gap }, i) => {
-      const amount = inRow[i] ?? 0
-      const toLeft = Math.min(amount, inRow[i - 1] ?? 0) / 2
-      const toRight = Math.min(amount, inRow[i + 1] ?? 0) / 2
-      // At the smallest numbers there are, half of a number can round up, which would leave less than nothing.
-      total.add(row, place, energy(Math.max(0, amount - toLeft - toRight)))
-      if (toLeft > 0) for (const { place, share } of gap) total.add(row, place, energy(2 * toLeft * share))
-    })
-  }
+  return byPan
 }
