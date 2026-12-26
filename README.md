@@ -9,7 +9,7 @@ With Node 22.12 or later: `npm install`, then `npm run check` runs every check. 
 | File | What it holds |
 |---|---|
 | `CLAUDE.md`, `AGENTS.md` | Rules for coding agents. The same text twice |
-| `.claude/agents/` | Sets the agent that only searches to medium effort. Everything else runs at high |
+| `.claude/agents/` | Sets the agent that only searches to medium effort. Other agents take theirs from the project settings |
 | `WALKTHROUGHS.md` | What the tool does, signed off by the user, with a worked example |
 | `DESIGN.md` | Every decision and its reason, what counts as heard, and where each part runs |
 | `INTERFACE.md` | What passes between the parts, with the types |
