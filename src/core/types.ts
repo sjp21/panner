@@ -23,6 +23,7 @@ export type GroupId = Unit<string, 'group'>          // heard only to learn its 
 export type Edit = Unit<number, 'edit'>              // goes up each time a source is edited
 export type Moment = Unit<number, 'moment'>          // milliseconds since 1970, for "played 20 min ago"
 export type Pass = Unit<number, 'pass'>              // goes up each time playback starts or jumps
+export type LiveColor = Unit<number, 'Live color'>   // the user's own color in Live, 0xRRGGBB. A fact, not a look
 
 // Sound before and after the mixer are different types, so pan cannot be applied twice.
 // at() always answers: a step that does not exist cannot be asked for.
@@ -37,10 +38,11 @@ export type Mixer = {
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
 
-export type Group = { readonly id: GroupId; readonly label: string }
+export type Group = { readonly id: GroupId; readonly label: string; readonly color: LiveColor }
 export type Source = {
   readonly id: SourceId
   readonly label: string
+  readonly color: LiveColor
   readonly kind: 'track' | 'return'
   readonly groups: readonly GroupId[]                // innermost first
   readonly feeds: readonly SourceId[]                // returns it reaches, by its own sends or its groups'
@@ -114,6 +116,11 @@ export type Spot =
   | { readonly state: 'nothing heard yet' }
   | { readonly state: 'silent' }
   | { readonly state: 'heard'; readonly level: SongDb }
+// One sound on its own, on the same scale as the whole picture. A group here means its own sound.
+export type Sound = {
+  readonly id: SourceId | GroupId
+  readonly at: (place: Place, row: Row) => Exclude<Spot, { readonly state: 'nothing heard yet' }>
+}
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
   readonly reverbMissing: readonly SourceId[]        // returns it feeds, not yet heard in solo
@@ -133,6 +140,7 @@ export interface Picture {
     | { readonly kind: 'right now' }                 // while playing with nothing soloed
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   at(place: Place, row: Row): Spot
+  readonly sounds: readonly Sound[]                  // everything at() adds up, one by one, so a look can draw things and not only the total
   details(place: Place, row: Row): Details           // on click
   readonly selected: SourceId | GroupId | 'none'
   readonly moving: SourceId | GroupId | 'none'       // its pan is being dragged: its sound is left out of at()
@@ -141,6 +149,8 @@ export interface Picture {
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
   label(id: SourceId | GroupId): string
+  color(id: SourceId | GroupId): LiveColor
+  pan(id: SourceId | GroupId): PanSetting            // where its slider is in Live now
 }
 
 // What core offers. Every function is pure: the same calls always give the same picture.

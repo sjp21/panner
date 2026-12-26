@@ -108,6 +108,11 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 
 **Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
 
+## Open for the plain view
+Ask the user before building it.
+1. **Parts of the mockup that no walkthrough mentions.** The user likes the mockup's structure. It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. Which belong in the first version? A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
+2. **The mockup's drag handle.** The first version only reads from Live, so a handle could show the pan but not move it.
+
 ## Open for step 2 of `core`
 Found by the review of step 1 on 2026-12-26. Technical, so no need to ask the user.
 1. **Keep the sum of everything else.** `mixdown` works everything out again on each call: about 2 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. A moving slider needs one track redone and the rest kept.

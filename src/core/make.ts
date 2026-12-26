@@ -1,6 +1,6 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
-import type { Bar, Beat, Edit, Energy, Gain, GroupId, Moment, PanSetting, PanStep, Pass, Place, Row, SongDb, SourceId } from './types'
+import type { Bar, Beat, Edit, Energy, Gain, GroupId, LiveColor, Moment, PanSetting, PanStep, Pass, Place, Row, SongDb, SourceId } from './types'
 
 export class OutOfRange extends Error {}
 
@@ -35,6 +35,7 @@ export const beat = zeroOrMore<Beat>()
 export const edit = whole<Edit>(0)
 export const pass = whole<Pass>(0)
 export const moment = zeroOrMore<Moment>()
+export const liveColor = upTo<LiveColor>(0xffffff)
 export const sourceId = name<SourceId>()
 export const groupId = name<GroupId>()
 
