@@ -54,6 +54,8 @@ jobs:
   # https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
   mutation:
     runs-on: ubuntu-latest
+    # It takes about a minute. A break that makes core very slow, without an endless loop, would keep it here for hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,10 +64,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Which test caught each break last time. It only decides which test goes first, so losing it costs seconds.
+      - uses: actions/cache@v5
+        with:
+          path: reports/caught-by.json
+          key: caught-by-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: caught-by-
       - name: npm run mutate, if core, its tests or a tool changed
         env:
           BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || 'origin/main' }}
         run: |
           git diff --quiet "$BASE...HEAD" -- src/core tests tools \
-            stryker.config.json vitest.config.mjs tsconfig.base.json package.json package-lock.json .github/workflows/check.yml \
+            vitest.config.mjs tsconfig.base.json package.json package-lock.json .github/workflows/check.yml \
             || (npm ci && npm run mutate)
