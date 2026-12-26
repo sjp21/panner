@@ -133,6 +133,10 @@ const breaks = [
     says: [`Property '[whole]' is missing`, fix.types] },
   typesOnly('mix-up: a plain number instead of heard or not heard', `void ((x: number): BarState<WholeBar> => x)\n`, `Type 'number' is not assignable to type 'BarState<WholeBar>'`),
 
+  { name: 'view looks inside what core keeps', failing: ['types'],
+    add: { [view]: `void ((model: import('../core/model').Model) => typeof model.known)\n` },
+    says: [`Property 'known' does not exist on type 'Model'`, fix.types] },
+
   // Unused and untyped code
   { name: '7 an export nobody uses, in a file that is used', failing: ['unused code'],
     add: { 'src/view/probe.ts': `export const used = 1\nexport const spare = 2\n`, [view]: `import { used } from './probe'\nvoid used\n` },

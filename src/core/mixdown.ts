@@ -15,7 +15,7 @@ export type Listened = {
 export type Sum = {
   /** Each source averaged over the bars of the section it was heard in, then added. */
   readonly average: Total
-  /** Every bar of the song on its own. */
+  /** Every bar of the song on its own, and of the section if that goes on after the song. */
   readonly bars: ReadonlyMap<Bar, Total>
   readonly anyHeard: boolean
 }
@@ -44,8 +44,8 @@ const placeBar = ({ pieces }: WholeBar, now: Mixers, land: Land): ReadonlyMap<st
     groups: now.groups.map(({ id, mixer }) => ({ effect: noEffect, mixer: inForce(mixer, then.groups.find((group) => group.id === id)?.mixer) })),
   })), land)
 
-/** Adds up sources. Each counts only the bars it was heard in. */
-export function addUp(all: readonly Listened[], from: Bar, to: Bar): Sum {
+/** Adds up sources over a section. Each counts only the bars it was heard in. */
+export function addUp(all: readonly Listened[], from: Bar, to: Bar, songEnd: Bar): Sum {
   const land = lander(livePan)
   const average = new Total()
   const wholeBars = new Map<Bar, Total>()
@@ -56,6 +56,8 @@ export function addUp(all: readonly Listened[], from: Bar, to: Bar): Sum {
     let barsHeard = 0
     for (const [number, { bar }] of bars) {
       const inSection = number >= from && number <= to
+      // Left over from when the song was longer. It can no longer be replayed, so it must not set zero dB.
+      if (number > songEnd && !inSection) continue
       if (inSection) barsHeard++
       const wholeBar = wholeBars.get(number) ?? new Total()
       wholeBars.set(number, wholeBar)

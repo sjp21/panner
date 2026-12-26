@@ -184,7 +184,7 @@ export declare function applyMixers(pieces: readonly Played[], land: Land): Read
 // not moving, so a moving slider needs only its own sound redone.
 export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar }> }
 export type Sum = { readonly average: PlacedSound; readonly bars: ReadonlyMap<Bar, PlacedSound>; readonly anyHeard: boolean }
-export declare function addUp(all: readonly Listened[], from: Bar, to: Bar): Sum
+export declare function addUp(all: readonly Listened[], from: Bar, to: Bar, songEnd: Bar): Sum // leaves out bars after songEnd, unless the section has them
 export declare function mixdown(still: Sum, moved: Sum): Pick<Picture, 'at'>
 
 // Which bars to show. Always whole bars, and at least one.
@@ -241,7 +241,8 @@ export interface Picture {
 }
 
 // What core offers. Every function is pure: the same calls always give the same picture.
-export interface Model { readonly still: () => Sum }  // and all that is known so far: src/core/model.ts. Only core looks inside
+declare const inside: unique symbol                   // not exported, so nothing else can look inside
+export type Model = { readonly [inside]: { readonly still: () => Sum } } // and all that is known so far: src/core/model.ts
 export type Refused = { readonly refused: string }   // says what was wrong with the message
 export declare function start(): Model
 export declare function parse(raw: unknown): FromLive | Refused
@@ -262,14 +263,17 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 `mixers` holds `own` and `groups`. Each group comes with its `id`, so saved sliders are never used for a different group.
 
 ## What `core` expects of `live`
-`core` cannot check these, so a mistake here gives a wrong picture without an error.
-- **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known.
+`core` cannot check most of these, so a mistake here can give a wrong picture without an error.
+- **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known. The same goes for anything added later.
+- **`mixers` names every group** that the source sits in, also one that is off. `core` ignores a measurement whose groups are not the ones in `sources` now.
 - **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, and whenever an automated slider has moved far enough. Within a bar, each stretch starts at exactly the beat where the last one ended.
 - **`edited` comes before** anything measured after that edit. A measurement with an older number is thrown away.
-- **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured.
-- **`pass` goes up** at every start and jump. `playback` is sent when playing starts and stops, before the first measurement.
+- **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured. `core` cannot tell that such a stretch is an old one. Check this when `live` is built.
+- **Something deleted that comes back,** also by an undo, is new to `core`. Send its `mixer moved` again. Its edit number may start again at 0.
+- **`pass` goes up** at every start and jump. `core` drops a half-heard bar at a start, but only `pass` tells it about a jump. `playback` is sent when playing starts and stops, before the first measurement.
 - **`clock`** is sent often, at least once a second. A bar gets the time of the last one.
 - **`send changed`** is also sent when a send goes on or off.
+- **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, and 0.01 to 1000 beats in a bar. Anything past them is refused.
 
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.

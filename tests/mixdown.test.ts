@@ -126,7 +126,7 @@ describe('sliders', () => {
     expect(lit(picture([loud, vocal], 1)).get(spot)).toBeCloseTo(-27, 5)
   })
   test('a group the track has joined since is used as it is now', () => {
-    const vocal: Take = { ...one('vocal', 1000), now: [{}, { faderDb: -6, faderAutomation: 'active' }] }
+    const vocal: Take = { id: 'vocal', now: [{}, { faderDb: -6, faderAutomation: 'active' }], bars: { 1: [{ dots: [center(1000)], then: [{}] }] } }
     expect(lit(picture([loud, vocal], 1)).get(spot)).toBeCloseTo(-6, 5)
   })
   test('a group the track has left is forgotten, and the new one is used as it is now', () => {

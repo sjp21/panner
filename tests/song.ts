@@ -62,36 +62,33 @@ export function send(model: Model, messages: readonly unknown[]): Model {
   }, model)
 }
 
-/** The bars of a take, from start to end. A bar in several stretches is split evenly. */
-const played = ({ id, bars }: Take, groupsOf: (knobs: readonly Knobs[]) => readonly Knobs[]) =>
-  Object.entries(bars).flatMap(([number, stretches]) => {
-    const beat = (stretch: number) => (Number(number) - 1) * 4 + (4 * stretch) / stretches.length
-    return stretches.map(({ dots, then = [{}] }, i) =>
-      ({ ...measuredMessage(id, Number(number), { dots, then: groupsOf(then) }), from: beat(i), to: beat(i + 1) }))
-  })
-
 /** Core after hearing these takes. Every take has groups of its own, even if two takes give them the same name. */
 export function hear(takes: readonly Take[]): Model {
-  const all = takes.map(({ now = [{}], ...take }) => {
-    const groupsOf = ([own = {}, ...groups]: readonly Knobs[]) =>
-      [own, ...groups.map((knobs, i) => ({ ...knobs, group: `${take.id}: ${knobs.group ?? `group ${i + 1}`}` }))]
-    const mixers = mixersMessage(groupsOf(now))
-    return { take, mixers, messages: played({ ...take, now }, groupsOf) }
+  const all = takes.map(({ id, kind = 'track', drawable = 'yes', now = [{}], bars }) => {
+    const mixersOf = ([own = {}, ...groups]: readonly Knobs[]) =>
+      mixersMessage([own, ...groups.map((knobs, i) => ({ ...knobs, group: `${id}: ${knobs.group ?? `group ${i + 1}`}` }))])
+    // Unless the take says so, it was heard in the groups it is in now, with every slider at rest.
+    const atRest = now.map(({ group }) => (group === undefined ? {} : { group }))
+    const heard = Object.entries(bars).map(([number, stretches]) => {
+      // A bar in several stretches is split evenly.
+      const beat = (stretch: number) => (Number(number) - 1) * 4 + (4 * stretch) / stretches.length
+      return stretches.map(({ dots, then = atRest }, i) =>
+        ({ ...measuredMessage(id, Number(number), { dots }), mixers: mixersOf(then), from: beat(i), to: beat(i + 1) }))
+    })
+    return { id, kind, drawable, now: mixersOf(now), heard }
   })
-  const groups = all.flatMap(({ mixers }) => mixers.groups)
+  const groups = [...new Set(all.flatMap(({ now, heard }) => [now, ...heard.flat().map(({ mixers }) => mixers)]).flatMap(({ groups }) => groups.map(({ id }) => id)))]
+  /** The list of sources, with one of them in the groups that it was heard in. */
+  const sources = (moved = '', then: readonly string[] = []) => ({
+    kind: 'sources', groups: groups.map((id) => ({ id, label: id, color: 0 })),
+    list: all.map(({ id, kind, drawable, now }) => ({ ...listed(id), kind, drawable, groups: id === moved ? then : now.groups.map((group) => group.id) })),
+  })
   return send(start(), [
     { kind: 'clock', now: 0 },
     { kind: 'song', end: 400, beatsPerBar: 4, tempo: 120 },
-    {
-      kind: 'sources', groups: groups.map(({ id }) => ({ id, label: id, color: 0 })),
-      list: all.map(({ take: { id, kind = 'track', drawable = 'yes' }, mixers }) =>
-        ({ ...listed(id), kind, drawable, groups: mixers.groups.map((group) => group.id) })),
-    },
-    ...all.flatMap(({ take, mixers }) => [
-      { kind: 'mixer moved', of: take.id, mixer: mixers.own },
-      ...mixers.groups.map(({ id, mixer }) => ({ kind: 'mixer moved', of: id, mixer })),
-    ]),
-    ...all.flatMap(({ messages }) => messages),
+    ...all.flatMap(({ id, now }) => [{ id, mixer: now.own }, ...now.groups].map(({ id, mixer }) => ({ kind: 'mixer moved', of: id, mixer }))),
+    ...all.flatMap(({ id, heard }) => heard.flatMap((bar) => [sources(id, bar[0]?.mixers.groups.map((group) => group.id)), ...bar])),
+    sources(),
   ])
 }
 

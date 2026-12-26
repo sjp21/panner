@@ -116,11 +116,11 @@ Ask the user before building it.
 
 ## Open for step 3 of `core`
 Found while building step 2, on 2026-12-26. Technical, so no need to ask the user.
-1. **A group whose tracks changed.** When a track joins or leaves a group, only the track counts as edited. The group's saved bars then hold different tracks than it has now, so they must not be compared.
+1. **A group whose tracks changed.** When a track joins or leaves a group, or a track in it is deleted, the group itself does not count as edited. The group's saved bars then hold different tracks than it has now, so they must not be compared.
 2. **When a group's bar counts.** See "A group counts only with its tracks" above. Step 2 keeps each group's bars by the same rules as a track's, and does not check its tracks.
 
 ## Open for step 4 of `core`
-1. **Zero dB while playing.** `core` keeps the sum of everything except the slider that moved last. When automation moves two sliders in turn, or a bar is finished, it adds everything up again: about 0.6 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. That is too slow for the moving picture.
+1. **Zero dB while playing.** `core` keeps the sum of everything except the slider that moved last. When automation moves two sliders in turn, or a bar is finished, it adds everything up again: about 0.8 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. That is too slow for the moving picture.
 2. **Group sliders.** Moving one redoes every track in the group, about 0.02 seconds for each track of 100 bars.
 
 ## To look at with a real chorus
@@ -136,6 +136,7 @@ Ask the user; do not guess.
 - **Where a wide sound sits after a pan.** The tool listens before the pan slider, then moves the sound by math. Measuring after the slider can place the part where left and right disagree a little differently. For reverb the middle is 1 pan unit apart at 30R, and the energy is less than 2 units off on average (`tests/repan.test.ts`). The extreme is a sound with one side flipped: its middle is at 40R by math and 31R measured (`studies/wide_sounds.py`). Neither is the one right answer, because such a sound has no exact position. Being exact would mean keeping the wide part separately, which doubles the saved data.
 - Edits to several clips at once may not be noticed.
 - **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one.
+- **Editing a track that cannot be drawn** (Split Stereo Pan, or sent to another track) shows no line, although its reverb on a return is then out of date.
 - **Automated tempo.** Each new tempo counts as an edit to everything, so a song whose tempo moves would always ask for a replay. None of the user's sets has one.
 - **Plugins that delay the sound.** Live lines up tracks with slow plugins, but we do not know whether the sound we listen to arrives late compared with the playback position. If it does, some would be booked to the wrong bar. The user's sets use plugins of this kind, so test it with the Post FX test device.
 - CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.
