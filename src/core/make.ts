@@ -1,6 +1,9 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
-import type { Bar, Beat, Edit, Energy, Gain, GroupId, LiveColor, Moment, PanSetting, PanStep, Pass, Place, Plain, Row, SongDb, SourceId } from './types'
+import type {
+  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, Row, SongDb,
+  SourceId, WholeBar, WholeGroupBar,
+} from './types'
 
 export class OutOfRange extends Error {}
 
@@ -42,3 +45,20 @@ export const groupId = name<GroupId>()
 export const rows: readonly Row[] = Array.from({ length: 60 }, (_, i) => row(i))
 export const steps: readonly PanStep[] = Array.from({ length: 33 }, (_, i) => panStep(i))
 export const places: readonly Place[] = Array.from({ length: 101 }, (_, i) => place(i))
+
+type Measured = Extract<FromLive, { kind: 'measured' }>
+type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
+
+/** Whether these stretches make one good take, from the start of the bar to its end: DESIGN.md, "What counts as heard". */
+const isGoodTake = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) =>
+  parts[0]?.from === bar.from && parts[parts.length - 1]?.to === bar.to && parts.every((part, i) => {
+    const before = parts[i - 1]
+    const goesOn = before === undefined || (part.from === before.to && part.pass === before.pass && part.edit === before.edit)
+    return goesOn && part.soloed.length === 0 && part.mixers.own.on && part.mixers.groups.every(({ mixer }) => mixer.on)
+  })
+const piecesOf = (parts: readonly Piece[]): { readonly pieces: readonly Piece[] } => ({ pieces: parts.map(({ sound, mixers }) => ({ sound, mixers })) })
+
+export const finishBar = (parts: readonly Measured[], bar: BarSpan): WholeBar | 'incomplete' =>
+  isGoodTake(parts, bar) ? piecesOf(parts) as WholeBar : 'incomplete'
+export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): WholeGroupBar | 'incomplete' =>
+  isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'

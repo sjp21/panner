@@ -1,6 +1,6 @@
 # Guardrails plan
 
-Status: **the skeleton is built, and so is step 1 of `core`.** "The skeleton" below says exactly what it is, and where to stop. Run `npm run check` to use the guardrails and `npm run prove` to see each one catch a deliberate mistake.
+Status: **the skeleton is built, and so are steps 1 and 2 of `core`.** "The skeleton" below says exactly what it is, and where to stop. Run `npm run check` to use the guardrails and `npm run prove` to see each one catch a deliberate mistake.
 
 Based on Lauren Tan's idea that enforcement should be ranked by how hard it is to ignore: architecture first, prose last.
 
@@ -108,9 +108,9 @@ Set by the user on 2026-12-25.
 2. **Done:** the skeleton, above.
 3. **`core`,** in four steps agreed by the user on 2026-12-26, one pull request each. A fresh review follows steps 1 and 4.
    1. **Built: sound to picture.** Checks messages, applies each pan and fader once, adds tracks and returns, finds zero dB, averages bars. Tested with the example worked by hand, the levels measured from the user's Live exports, and rules 2, 4, 7, 8, 10, 11, 12 and 17. The types keep rule 3.
-   2. **Next: what has been heard.** Full bars only, edits, replays, solo, on and off, sections, and the lines about what changed. Tested with `fast-check` on random orders of play, edit and solo against the state table in `DESIGN.md`. Rules 1, 9, 16 and 18. Read "Open for step 2 of `core`" in `GAPS.md` first.
-   3. **Groups.** What their effects do, groups inside groups, and a group's own sound. Rules 4, 19 and 20.
-   4. **Selecting and moving.** Outline, spread, LUFS, the three loudest, each sound on its own, the moving picture, and dragging. Rules 21 and 22, and the math half of rule 13.
+   2. **Built: what has been heard.** Full bars only, edits, replays, solo, on and off, sections, and the lines about what changed. Tested with `fast-check` on random orders of play, edit and solo against the state table in `DESIGN.md`. Rules 1, 9, 16 and 18. A solo is only kept out of the picture so far: learning a track's reverb from it is in step 4, with the outline that shows it.
+   3. **Next: groups.** What their effects do, groups inside groups, and a group's own sound. Rules 4, 19 and 20. Read "Open for step 3 of `core`" in `GAPS.md` first.
+   4. **Selecting and moving.** Outline, a track's reverb learned by solo (the second table in `DESIGN.md`, "What counts as heard"), names, colors and pans in `Picture`, spread, LUFS, the three loudest, each sound on its own, the moving picture, and dragging. Rules 21 and 22, and the math half of rule 13.
 4. **A real chorus** from the user, after step 3 of `core`. How to export it from Live still has to be worked out.
 5. **The Post FX test device.** Read "Open for the Post FX test device" in `GAPS.md` first. It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
 6. **A plain view.** It keeps the structure in `WALKTHROUGHS.md` and has no styling worth keeping. Beside it, a second one that only prints text. If both run on the same `Picture` with no change to `core` or `live`, the look can be replaced.

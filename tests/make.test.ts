@@ -1,6 +1,8 @@
 // The special numbers cannot hold a value that makes no sense, wherever it comes from.
-import { expect, test } from 'vitest'
-import { bar, energy, gain, liveColor, panSetting, place, row, songDb } from '../src/core/make'
+import { describe, expect, test } from 'vitest'
+import { bar, beat, energy, finishBar, gain, liveColor, panSetting, place, row, songDb } from '../src/core/make'
+import { parse } from '../src/core/parse'
+import { measuredMessage } from './song'
 
 test.each([
   { name: 'place', make: place, good: [0, 50, 100], bad: [-1, 101, 2.5, NaN], range: 'a whole number from 0 to 100' },
@@ -16,4 +18,33 @@ test.each([
   for (const value of bad) expect(() => make(value)).toThrow(`should be ${range}, not ${value}`)
   // What reading past the end of a list gives. It must not pass for silence.
   expect(() => make(undefined)).toThrow(`should be ${range}, not undefined`)
+})
+
+describe('a whole bar can only be made from one good take', () => {
+  const stretch = (from: number, to: number, { off = 'none', ...more }: { readonly pass?: number; readonly edit?: number; readonly soloed?: readonly string[]; readonly off?: 'own' | 'group' | 'none' } = {}) => {
+    const then = [{ on: off !== 'own' }, { on: off !== 'group' }]
+    const message = parse({ ...measuredMessage('7', 2, { dots: [{ row: 1, step: 16, energy: from + 1 }], then }), from, to, ...more })
+    if (!('kind' in message) || message.kind !== 'measured') throw new Error(JSON.stringify(message))
+    return message
+  }
+  const second = { from: beat(4), to: beat(8) }
+  test('it holds the sound and the sliders of every stretch, in order', () => {
+    const parts = [stretch(4, 5), stretch(5, 8)]
+    expect(finishBar(parts, second)).toEqual({ pieces: parts.map(({ sound, mixers }) => ({ sound, mixers })) })
+  })
+  test.each([
+    { name: 'nothing at all', parts: [] },
+    { name: 'no start', parts: [stretch(5, 8)] },
+    { name: 'no end', parts: [stretch(4, 7)] },
+    { name: 'past the end', parts: [stretch(4, 9)] },
+    { name: 'a gap', parts: [stretch(4, 5), stretch(6, 8)] },
+    { name: 'an overlap', parts: [stretch(4, 6), stretch(5, 8)] },
+    { name: 'two passes', parts: [stretch(4, 5), stretch(5, 8, { pass: 2 })] },
+    { name: 'an edit', parts: [stretch(4, 5), stretch(5, 8, { edit: 1 })] },
+    { name: 'a solo', parts: [stretch(4, 5), stretch(5, 8, { soloed: ['8'] })] },
+    { name: 'a track that is off', parts: [stretch(4, 5, { off: 'own' }), stretch(5, 8)] },
+    { name: 'a group that is off', parts: [stretch(4, 5), stretch(5, 8, { off: 'group' })] },
+  ])('refused: $name', ({ parts }) => {
+    expect(finishBar(parts, second)).toBe('incomplete')
+  })
 })

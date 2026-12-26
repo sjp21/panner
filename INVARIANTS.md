@@ -20,7 +20,7 @@ Things that must always be true, and what enforces each one. The types are in `I
 | 13 | A louder spot is never drawn dimmer than a quieter one, in any section. | Test over the full range | |
 | 14 | Listening never changes the sound, and never adds an undo step. | Check in Live | Switching an input adds undo steps and clicks, so inputs are set once, at setup. |
 | 15 | The tool never changes the set. The user pans in Live, and the tool follows. | Lint rule: no writing to Live; check in Live | |
-| 16 | Soloing never changes the normal picture. | Types and randomized test | During a solo the returns carry only that track, so everyone else's reverb would be lost. |
+| 16 | Soloing never changes the normal picture, or the lines about it. | Types and randomized test | During a solo the returns carry only that track, so everyone else's reverb would be lost. |
 | 17 | Every track that reaches the Master is drawn once, or named if it cannot be drawn. | Randomized test | A track sent into another track would count twice, so it is named instead. |
 | 18 | "Heard" means a whole bar, played in one go. | Types | The average of half a bar would mislead. |
 | 19 | When a group is heard, everything inside it plus its own sound adds up, at each frequency, to what was heard from it. Inside it means its tracks and the own sound of any group within it. This uses the sliders and on/off switches as they were at that moment, and comes before the group's own pan and fader. | Randomized test | Most of the user's tracks go through a group with effects. Without this, the picture would be wrong for them. |

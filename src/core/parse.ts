@@ -64,22 +64,29 @@ const mixers = object((get): Mixers => {
   return { own: get('own', mixer), groups }
 })
 
-// Checked, then rounded the way it will be kept and checked again: a number too big to keep turns into Infinity.
-const energies = list(number((n) => energy(Math.fround(energy(n)))))
+/** Far beyond anything Live can send. Without a limit, a number could be fine here and turn into Infinity once core adds or divides it. */
+const atMost = <T>(limit: number, make: (n: number) => T) => (n: number): T => {
+  const made = make(n)
+  return n > limit ? refuse(`should be at most ${limit}, not ${n}`) : made
+}
+const energies = list(number(atMost(1e30, energy)))
+const time = number(atMost(1e9, beat))
 const sound: Read<RawSound> = (value, name) => {
   const wanted = rows.length * steps.length
   if (Array.isArray(value) && value.length !== wanted) return refuse(`${name} should have ${wanted} numbers, not ${value.length}`)
   return rawSound(energies(value, name))
 }
 
+const moreThanZero = (n: number) => (n > 0 && n < Infinity ? n : refuse(`should be more than 0, not ${n}`))
+
 function stretch(get: Fields): { readonly from: Beat; readonly to: Beat } {
-  const from = get('from', number(beat))
-  const to = get('to', number(beat))
+  const from = get('from', time)
+  const to = get('to', time)
   return to > from ? { from, to } : refuse('to should come after from')
 }
 
 const heard = (get: Fields) => ({
-  edit: get('edit', number(edit)), pass: get('pass', number(pass)), bar: get('bar', number(bar)), ...stretch(get),
+  edit: get('edit', number(edit)), pass: get('pass', number(pass)), bar: get('bar', number(atMost(1e9, bar))), ...stretch(get),
   sound: get('sound', sound), mixers: get('mixers', mixers), soloed: get('soloed', list(anyId)),
 })
 
@@ -142,15 +149,16 @@ const message = object((get): FromLive => {
     case 'send changed':
       return { kind, from: get('from', anyId), to: get('to', id(sourceId)) }
     case 'playback':
-      return { kind, playing: get('playing', yesOrNo), at: get('at', number(beat)) }
+      return { kind, playing: get('playing', yesOrNo), at: get('at', time) }
     case 'selected':
       return { kind, source: get('source', (value, name) => (value === 'none' ? value : anyId(value, name))) }
     case 'clock':
       return { kind, now: get('now', number(moment)) }
     case 'song':
       return {
-        kind, end: get('end', number(beat)),
-        beatsPerBar: get('beatsPerBar', number((n) => (n > 0 && n < Infinity ? n : refuse(`should be more than 0, not ${n}`)))),
+        kind, end: get('end', time),
+        beatsPerBar: get('beatsPerBar', number((n) => (n >= 0.01 && n <= 1000 ? n : refuse(`should be from 0.01 to 1000, not ${n}`)))),
+        tempo: get('tempo', number(moreThanZero)),
       }
     case 'loop brace':
       return { kind, ...stretch(get) }
