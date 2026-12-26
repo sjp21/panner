@@ -22,3 +22,5 @@ With Node 22.12 or later: `npm install`, then `npm run check` runs every check. 
 | `studies/` | The simulations behind the numbers (Python with numpy) |
 | `live-tests/` | Test tones, and two real exports from Live |
 | `index.html`, `color-study.png` | An older mockup, for judging the look only |
+
+Test line, never merged.
