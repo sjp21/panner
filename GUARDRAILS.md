@@ -111,6 +111,9 @@ Set by the user on 2026-12-25.
 5. **The Post FX test device.** Read "Open for the Post FX test device" in `GAPS.md` first. It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
 6. **`view`,** once the user has picked a look.
 
+## When a guardrail changes
+Agreed by the user on 2026-12-26. `main` should refuse a merge until `check` and `guardrail notice` pass; the user sets that on GitHub. A guardrail change merges like any other, but the user is tagged in a comment before it merges and again after, and can have it reverted. `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. The first notice runs from the copy in `main`, so a pull request cannot switch it off. It lists the files. It does not judge whether a rule got looser.
+
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 
 Not yet: scheduled agents, auto-merge or agent teams. Get one agent reliable first.
