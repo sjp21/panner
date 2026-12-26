@@ -67,11 +67,12 @@ describe('only full bars count', () => {
     const heard = send(set, everything(1))
     // It was on its way when the guitar was moved into the group.
     expect(loop(send(heard, [inside, play('guitar', 1, 99, { pass: 2 })]), 1).changed).toEqual(['guitar'])
-    expect(loop(send(heard, [inside, play('guitar', 1, 99, { pass: 2, then: inDrums })]), 1).changed).toEqual([])
+    // Now it does, but the group was not heard with it yet.
+    expect(loop(send(heard, [inside, play('guitar', 1, 99, { pass: 2, then: inDrums })]), 1).changed).toEqual(['drums'])
     // Its group is not mentioned, so nobody knows if that was on.
     expect(level(loop(send(set, [...click(1), play('drum', 1, 10)]), 1), 'drum')).toBe('silent')
     const band = { id: 'band', label: 'Band', color: 0 }
-    const nested = send(set, [sources([click_, listed('drum', { groups: ['drums', 'band'] })], [drums, band]), mixer('band'), ...click(1)])
+    const nested = send(set, [sources([click_, listed('drum', { groups: ['drums', 'band'] })], [drums, band]), mixer('band'), playback(true), ...click(1)])
     const inBand = [{}, { group: 'band' }]
     const drumToo = play('drum', 1, 10, { then: [...inDrums, { group: 'band' }] })
     expect(loop(send(nested, [drumToo, playDrums(1)]), 1).changed).toEqual(['drums', 'band'])
@@ -141,9 +142,9 @@ describe('edits', () => {
     // The outer group can still be heard when only the inner one is off.
     expect(loop(send(nested, [mixer('band'), mixer('drums', { on: false })]), 1).changed).toEqual(['band'])
   })
-  test('moving into or out of a group is an edit to that track in every bar', () => {
+  test('moving into or out of a group is an edit to that track in every bar, and the group it left still has it', () => {
     const moved = send(heard, [sources([click_, { ...guitar, groups: ['drums'] }, { ...drum, groups: [] }, reverb, delay])])
-    for (const bar of [1, 2]) expect(loop(moved, bar).changed).toEqual(['guitar', 'drum'])
+    for (const bar of [1, 2]) expect(loop(moved, bar).changed).toEqual(['guitar', 'drum', 'drums'])
     const inside = send(heard, [
       play('guitar', 1, 50, { to: 2, pass: 2 }), sources([click_, { ...guitar, groups: ['drums'] }, drum, reverb, delay]), play('guitar', 1, 50, { from: 2, pass: 2 }),
     ])

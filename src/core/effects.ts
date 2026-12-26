@@ -32,14 +32,13 @@ export function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], i
     const out = heard.pieces.reduce((sum, { sound }) => steps.reduce((sum, step) => sum + sound.at(row, step), sum), 0)
     const tracks = fromTracks[row] ?? 0
     const into = tracks + (fromGroups[row] ?? 0)
-    // Where nothing went in, there is nothing to compare, so a track that was off then is not turned down.
-    const change = into > 0 ? out / into : out > 0 ? Infinity : 1
+    // Where nothing went in, all of it is the group's own, and a track that was off then is not turned down.
+    const change = into > 0 ? out / into : Infinity
     const boost = Math.min(change, tracks > 0 && tracks >= real ? mostBoost : 1)
     return { boost, left: boost < change ? 1 - boost / change : 0 }
   })
   return {
     boost: (row) => gain(each[row]?.boost),
-    own: soundOfGroup(heard, (sound) => each.every(({ left }) => left === 0) ? 'nothing'
-      : rawSound(rows.flatMap((row) => steps.map((step) => energy(sound.at(row, step) * (each[row]?.left ?? 0)))))),
+    own: soundOfGroup(heard, (sound) => rawSound(rows.flatMap((row) => steps.map((step) => energy(sound.at(row, step) * (each[row]?.left ?? 0)))))),
   }
 }

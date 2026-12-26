@@ -117,8 +117,9 @@ Ask the user before building it.
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
 - **The effect is worked out once,** when the bar is heard, and kept. So a group is never compared with tracks that joined, left or changed later.
-- **Something in the group is moved by hand, switched, deleted or taken out while the bar plays:** that bar of the group does not count. What was known before stays.
-- **A deleted track** names its groups in the "changed" line, for the bars it was heard in. Nothing else would say that it is still in what was heard. A track that joins or leaves a group is named itself.
+- **Something in the group is moved by hand, edited, deleted or taken out while the bar plays,** or is on for only some of it: that bar of the group does not count. What was known before stays. If a track in it was heard anew in that bar, the "changed" line names the group.
+- **A track that is deleted or leaves a group** names the group in the "changed" line, in the bars where the group was heard with it. Nothing else would say that it is still in what was heard.
+- **A track that starts or stops going to another track** counts as leaving or joining its groups.
 - **A group's own sound** disappears when everything in the group is off.
 - **A track that was off when its group was heard** is not turned down or up by that group until the next replay, unless other tracks had sound at the same frequency.
 
@@ -138,7 +139,7 @@ Ask the user; do not guess.
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
 - **Where a wide sound sits after a pan.** The tool listens before the pan slider, then moves the sound by math. Measuring after the slider can place the part where left and right disagree a little differently. For reverb the middle is 1 pan unit apart at 30R, and the energy is less than 2 units off on average (`tests/repan.test.ts`). The extreme is a sound with one side flipped: its middle is at 40R by math and 31R measured (`studies/wide_sounds.py`). Neither is the one right answer, because such a sound has no exact position. Being exact would mean keeping the wide part separately, which doubles the saved data.
 - **Muting only some tracks in a group** leaves the group's own sound as it was until a replay. The same goes for moving a fader in the group. Only a replay shows how the effects react.
-- **A track with Split Stereo Pan in a group** goes into the comparison with its ordinary pan slider, so how much of it went into the group is a guess.
+- **A track with Split Stereo Pan in a group** has to be heard like any other, but it goes into the comparison with its ordinary pan slider, so how much of it went into the group is a guess.
 - **Tracks routed into a group from outside it** count as the group's own sound.
 - Edits to several clips at once may not be noticed.
 - **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one.

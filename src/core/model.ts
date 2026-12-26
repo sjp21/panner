@@ -75,6 +75,8 @@ function groupsAround(m: Known, id: Id): readonly GroupId[] | undefined {
   const source = m.sources.find((source) => isIn(source, id))
   return source && (source.id === id ? source.groups : source.groups.slice(source.groups.findIndex((group) => group === id) + 1))
 }
+/** The groups that its sound really goes through. */
+const through = (source: Source | undefined) => (!source || source.drawable === 'goes to another track' ? [] : source.groups)
 const sameGroups = (one: readonly GroupId[] | undefined, other: readonly GroupId[]) =>
   one?.length === other.length && one.every((id, i) => id === other[i])
 const isOn = ({ own, groups }: Mixers) => own.on && groups.every(({ mixer }) => mixer.on)
@@ -181,13 +183,14 @@ function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const same = before === undefined || reaching(before) === reaching(mixer)
   if (same) return next
   const returns = andBeyond(m.sources.filter((source) => isIn(source, of)).flatMap(({ feeds }) => feeds), m.sources)
-  return countChange(next, [...returns, ...groupsAround(m, of) ?? []])
+  // A group does not need to be told of a switch, because what is measured says whether it was on.
+  return countChange(next, [...returns, ...(before.on === mixer.on ? groupsAround(m, of) ?? [] : [])])
 }
 
 function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
   const isRegrouped = (id: SourceId) => {
     const [before, after] = [m.sources, list].map((sources) => sources.find((source) => source.id === id))
-    return before !== undefined && after !== undefined && !sameGroups(before.groups, after.groups)
+    return before !== undefined && after !== undefined && !sameGroups(through(before), through(after))
   }
   // Returns that lost something, or hear it differently. A group's sends count as those of the tracks in it.
   const affected = m.sources.filter(({ id }) => m.mixers.get(id)?.on).flatMap(({ id, feeds }) => {
@@ -195,16 +198,20 @@ function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
     return isRegrouped(id) ? [...feeds, ...now] : feeds.filter((to) => !now.includes(to))
   })
   const ofSources = markEdited(m.ofSources, isRegrouped, 'all')
-  const isDeleted = ({ id }: Source) => !list.some((source) => source.id === id)
-  // The bar that is playing has some of a track that leaves now.
-  const left = m.sources.flatMap(({ id, groups }) => groups.filter((group) => !list.find((source) => source.id === id)?.groups.includes(group)))
-  // Nothing else would say that a deleted track is still in what was heard of its groups.
-  const ofGroups = m.sources.filter((source) => isDeleted(source) && m.mixers.get(source.id)?.on).reduce((kept, { id, groups }) =>
-    markEdited(kept, (group) => groups.includes(group), [...m.ofSources.bars.get(id)?.keys() ?? []]), m.ofGroups)
+  const nowThrough = (id: SourceId) => through(list.find((source) => source.id === id))
+  // The bar that is playing has some of a track that goes another way from now on.
+  const interrupted = m.sources.flatMap((source) => sameGroups(through(source), nowThrough(source.id)) ? [] : through(source))
+  // A track that left is still in what was heard of the group, unless the group was heard again since, with the track off.
+  const ofGroups = m.sources.flatMap((source) => through(source).filter((group) => !nowThrough(source.id).includes(group)).map((group) => ({ id: source.id, group })))
+    .reduce((kept, { id, group }) => {
+      const heard = kept.bars.get(group)
+      const both = [...m.ofSources.bars.get(id) ?? []].filter(([bar, { pass }]) => pass >= (heard?.get(bar)?.pass ?? Infinity))
+      return markEdited(kept, (id) => id === group, both.map(([bar]) => bar))
+    }, m.ofGroups)
   const has = (listed: readonly (Source | Group)[], id: Id) => listed.some((one) => one.id === id)
   const wasListed = (id: Id) => has([...m.sources, ...m.groups], id)
   return {
-    ...countChange(m, [...andBeyond(affected, [...m.sources, ...list]), ...new Set(left)]), sources: list, groups,
+    ...countChange(m, [...andBeyond(affected, [...m.sources, ...list]), ...new Set(interrupted)]), sources: list, groups,
     // Something that comes back after it was deleted starts again. Its edits are counted from 0, and its sliders have to be sent.
     // Sliders sent ahead of the list are kept. Without them the track would be left out of the picture, and nothing would say so.
     edits: new Map([...m.edits].filter(([id]) => wasListed(id))),
@@ -232,24 +239,26 @@ function finishGroup(m: Known, id: GroupId, beatsPerBar: number, at: Moment): Kn
   const heard = finishGroupBar(take.parts, spanOf(number, beatsPerBar))
   if (heard === 'incomplete' || heardIn(m.ofGroups.bars, id, number, pass)) return m
 
-  /** The groups between something and this group. */
-  const between = (groups: readonly GroupId[]) => groups.slice(0, groups.indexOf(id))
-  const isPlaying = (one: Id, groups: readonly GroupId[]) => {
-    const mixers = mixersOf(m, one, between(groups))
-    return !mixers || isOn(mixers)
+  /** Something in the group, unless it was off all through the bar. If nothing was measured of it, what it is now has to do. */
+  const played = <I extends Id, B>(one: I, groups: readonly GroupId[], { takes, bars }: Kept<I, Measured | GroupMeasured, B>) => {
+    const between = groups.slice(0, groups.indexOf(id))
+    const parts = (takes.get(one)?.parts ?? []).filter((part) => part.bar === number && part.pass === pass)
+    const now = mixersOf(m, one, between)
+    const wasOn = parts.length > 0 ? parts.some(({ mixers: { own, groups } }) => isOn({ own, groups: groups.slice(0, between.length) })) : !now || isOn(now)
+    const bar = heardIn(bars, one, number, pass)
+    return bar || wasOn ? [{ between, bar }] : []
   }
-  const tracks = m.sources.filter((source) => source.groups.includes(id) && source.drawable !== 'goes to another track' && isPlaying(source.id, source.groups))
-    .map(({ id, groups, drawable }) => ({ groups, needed: drawable === 'yes', bar: heardIn(m.ofSources.bars, id, number, pass) }))
-  const innerGroups = m.groups.map((group) => ({ id: group.id, groups: groupsAround(m, group.id) ?? [] }))
-    .filter((group) => group.groups.includes(id) && isPlaying(group.id, group.groups))
-    .map((group) => ({ groups: group.groups, needed: isDrawnGroup(m, group.id), bar: heardIn(m.ofGroups.bars, group.id, number, pass)?.own }))
-  if ([...tracks, ...innerGroups].some(({ needed, bar }) => needed && !bar)) return m
+  const inIt = m.sources.filter((source) => through(source).includes(id))
+  const tracks = inIt.flatMap((source) => played(source.id, source.groups, m.ofSources))
+  const innerGroups = [...new Set(inIt.flatMap(({ groups }) => groups.slice(0, groups.indexOf(id))))]
+    .flatMap((group) => played(group, groupsAround(m, group) ?? [], m.ofGroups)).map(({ between, bar }) => ({ between, bar: bar?.own }))
+  if ([...tracks, ...innerGroups].some(({ bar }) => !bar)) return m
 
   const land = lander(livePan)
   const effectOf = effectsIn(m)
   /** What went into the group, with the sliders as they were then. */
-  const wentIn = (inside: typeof tracks | typeof innerGroups) => inside.flatMap(({ groups, bar }) => [...applyMixers((bar?.pieces ?? []).map(({ sound, mixers }) => ({
-    sound, own: mixers.own, groups: mixers.groups.slice(0, between(groups).length).map(({ id, mixer }) => ({ effect: effectOf(id, number) ?? noEffect, mixer })),
+  const wentIn = (inside: typeof tracks | typeof innerGroups) => inside.flatMap(({ between, bar }) => [...applyMixers((bar?.pieces ?? []).map(({ sound, mixers }) => ({
+    sound, own: mixers.own, groups: mixers.groups.slice(0, between.length).map(({ id, mixer }) => ({ effect: effectOf(id, number) ?? noEffect, mixer })),
   })), land).values()])
   const effect = groupEffect(heard, wentIn(tracks), wentIn(innerGroups))
   return { ...m, ofGroups: { ...m.ofGroups, bars: keep(m.ofGroups.bars, id, number, { bar: effect, at, changes: take.changes, pass }) } }
@@ -291,7 +300,8 @@ function update(m: Known, message: FromLive): Known {
     case 'edited': {
       const isEdited = (id: Id) => id === message.source
       return {
-        ...m, edits: withEntry(m.edits, message.source, edit(Math.max(message.edit, m.edits.get(message.source) ?? 0))),
+        // The bar that is playing has some of it from before the edit, also in its groups.
+        ...countChange(m, groupsAround(m, message.source) ?? []), edits: withEntry(m.edits, message.source, edit(Math.max(message.edit, m.edits.get(message.source) ?? 0))),
         ofSources: markEdited(m.ofSources, isEdited, message.bars), ofGroups: markEdited(m.ofGroups, isEdited, message.bars),
       }
     }
@@ -341,15 +351,20 @@ export function look({ [inside]: { known: m, still } }: Model): Look {
   const groupsOn = drawnGroups(m).filter(({ mixers }) => isOn(mixers))
 
   const isChanged = ({ bars }: { readonly bars: Bars<unknown> }) => heardBars.some((bar) => bars.get(bar)?.state !== 'heard')
+  const allOn: readonly { readonly groups: readonly GroupId[]; readonly bars: Bars<unknown> }[] = [...on.map(({ source: { groups }, bars }) => ({ groups, bars })), ...groupsOn]
+  /** Whether something in the group was heard anew, but the group was not heard with it. */
+  const isBehind = ({ id, bars }: DrawnGroup) => allOn.some((one) =>
+    one.groups.includes(id) && inSection(bars).some(([bar, { pass }]) => (one.bars.get(bar)?.newIn ?? 0) > pass))
   const oldest = (among: readonly { readonly bars: Bars<unknown> }[]) => among.flatMap(({ bars }) => inSection(bars).map(([, { at }]) => at)).sort((a, b) => a - b)[0]
 
   return {
     choices: all,
     shows: { kind: 'average', of: all.chosen, barsHeard: heardBars.length, barsTotal: to - from + 1 },
     at: mixdown(still(), addUp(sounding(m).filter((one) => isIn(one, m.moved)), effectsIn(m), from, to, songEnd(m))).at,
-    changed: [...on.filter(isChanged).map(({ source }) => source.id), ...groupsOn.filter(isChanged).map(({ id }) => id)],
+    changed: [...on.filter(isChanged).map(({ source }) => source.id), ...groupsOn.filter((group) => isChanged(group) || isBehind(group)).map(({ id }) => id)],
     reverbBehind: on.some(({ source: { id }, inSection }) => {
-      const feeding = m.sources.filter(({ feeds }) => andBeyond(feeds, m.sources).has(id)).map((source) => m.ofSources.bars.get(source.id))
+      const feeding = m.sources.filter(({ feeds }) => andBeyond(feeds, m.sources).has(id))
+        .flatMap((source): readonly (Bars<unknown> | undefined)[] => [m.ofSources.bars.get(source.id), ...source.groups.map((group) => m.ofGroups.bars.get(group))])
       return inSection.some(([bar, { changes, pass }]) =>
         // Something new was heard from what feeds it, but not from the return, because the return was off.
         changes !== (m.changes.get(id) ?? 0) || feeding.some((bars) => (bars?.get(bar)?.newIn ?? 0) > pass))

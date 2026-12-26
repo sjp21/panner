@@ -2,7 +2,7 @@
 
 A pan and frequency view for Ableton Live 11: see what is happening across the stereo field, and where a new part would fit.
 
-Status: the design is agreed and tested against Live. The guardrails and the first two of four steps of `core`, the math, are built. Nothing listens to Live or draws yet. What comes next is in `GUARDRAILS.md`, "Order".
+Status: the design is agreed and tested against Live. The guardrails and the first three of four steps of `core`, the math, are built. Nothing listens to Live or draws yet. What comes next is in `GUARDRAILS.md`, "Order".
 
 With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes. GitHub runs it too, whenever a guardrail changes. `npm run mutate` tests the tests for `core`, and also runs there.
 

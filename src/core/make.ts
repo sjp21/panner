@@ -62,9 +62,6 @@ export const finishBar = (parts: readonly Measured[], bar: BarSpan): WholeBar | 
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeBar : 'incomplete'
 export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): WholeGroupBar | 'incomplete' =>
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'
-/** The same whole bar with only some of its sound, or with no pieces if there is none. */
-export const soundOfGroup = (heard: WholeGroupBar, some: (sound: RawSound) => RawSound | 'nothing'): WholeGroupBar =>
-  piecesOf(heard.pieces.flatMap(({ sound, mixers }) => {
-    const own = some(sound)
-    return own === 'nothing' ? [] : [{ sound: own, mixers }]
-  })) as WholeGroupBar
+/** The same whole bar with only some of its sound. */
+export const soundOfGroup = (heard: WholeGroupBar, some: (sound: RawSound) => RawSound): WholeGroupBar =>
+  piecesOf(heard.pieces.map(({ sound, mixers }) => ({ sound: some(sound), mixers }))) as WholeGroupBar

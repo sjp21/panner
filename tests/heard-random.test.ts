@@ -12,11 +12,14 @@ type Thing = (typeof names)[number]
 const thing = fc.constantFrom(...names)
 const bar = fc.integer({ min: 1, max: 3 })
 const amount = fc.integer({ min: 1, max: 400 })
+/** What the effects of the drum group do in one take: how much they turn its tracks up or down, and what they add in a row of its own. */
+const effects = fc.record({ times: fc.constantFrom(0.5, 1, 2), added: amount })
+const addedRow = 40
 const sliders = fc.record({ faderDb: fc.constantFrom(-6, -3, 0), pan: fc.constantFrom(-20, 0, 20) })
 const step = fc.oneof(
-  { weight: 5, arbitrary: fc.record({ do: fc.constant('play'), what: fc.uniqueArray(thing, { minLength: 1 }), bar, amount, stretches: fc.integer({ min: 1, max: 3 }) }) },
-  { weight: 2, arbitrary: fc.record({ do: fc.constant('move while playing'), what: thing, bar, amount, mover: fc.constantFrom('guitar', 'drum'), to: sliders }) },
-  { weight: 5, arbitrary: fc.record({ do: fc.constant('play badly'), what: thing, bar, amount, how: fc.constantFrom('first half', 'second half', 'jump', 'solo', 'off', 'edit', 'late') }) },
+  { weight: 5, arbitrary: fc.record({ do: fc.constant('play'), what: fc.uniqueArray(thing, { minLength: 1 }), bar, amount, effects, stretches: fc.integer({ min: 1, max: 3 }) }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('move while playing'), what: thing, bar, amount, effects, mover: fc.constantFrom('guitar', 'drum'), to: sliders }) },
+  { weight: 5, arbitrary: fc.record({ do: fc.constant('play badly'), what: thing, bar, amount, effects, how: fc.constantFrom('first half', 'second half', 'jump', 'solo', 'off', 'edit', 'late') }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant('stop') }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('edit'), what: thing, bars: fc.oneof(fc.constant('all' as const), fc.uniqueArray(bar)) }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('turn'), what: thing, on: fc.boolean() }) },
@@ -45,13 +48,20 @@ function script(steps: readonly Step[]) {
   // The reverb line. In which bars the reverb is from before a change, and whether what it measures now may be.
   const reverbBehind = new Set<number>()
   let reverbUnsure = false
-  // The same for the drum group, whose tracks may have changed since its last measurement. It doubles whatever it is played.
+  // The same for the drum group, whose tracks may have changed since its last measurement. And what its effects did, and to which tracks.
   let groupUnsure = false
-  const doubled = new Map<number, readonly Thing[]>()
+  const learned = new Map<number, { readonly times: number; readonly tracks: readonly Thing[] }>()
+  let effects: { readonly times: number; readonly added: number } = { times: 1, added: 1 }
 
   const list = () => [click_, { ...guitar, label: `${label}`, groups: grouped ? ['drums'] : [] }, drum, reverb, delay]
   const inGroup = (what: Thing) => what === 'drum' || (what === 'guitar' && grouped)
   const isOn = (what: Thing) => knobs[what].on && (!inGroup(what) || knobs.drums.on)
+  /** A track that leaves the group is still in what was heard of it, unless the group was heard since without the track. */
+  const leaveGroup = (what: Thing) => {
+    groupUnsure = true
+    const inGroupToo = [...table.get(what) ?? []].filter(([bar, { pass }]) => pass >= (table.get('drums')?.get(bar)?.pass ?? Infinity))
+    markEdited('drums', inGroupToo.map(([bar]) => bar))
+  }
   const markEdited = (what: Thing, bars: readonly number[] | 'all') => {
     const heard = table.get(what)
     for (const [bar, was] of heard ?? []) if (bars === 'all' || bars.includes(bar)) heard?.set(bar, { ...was, state: 'edited' })
@@ -71,16 +81,20 @@ function script(steps: readonly Step[]) {
     const all = { edit: edits[what], pass, then, ...more }
     if (what !== 'drums') sent.push(play(what, bar, energy, all))
     else {
-      const [fromDrum, fromGuitar] = [playDrums(bar, all, isOn('drum') ? 2 * energy : 0), play('guitar', bar, grouped && isOn('guitar') ? 2 * energy : 0, all)]
-      sent.push({ ...fromDrum, sound: fromDrum.sound.map((energy, i) => energy + (fromGuitar.sound[i] ?? 0)) })
+      const { times, added } = effects
+      const [fromDrum, fromGuitar] = [playDrums(bar, all, isOn('drum') ? times * energy : 0), play('guitar', bar, grouped && isOn('guitar') ? times * energy : 0, all)]
+      // As much of what is added as this stretch is of the bar.
+      const own = new Map([[addedRow * 33 + 16, (added * ((more.to ?? 4) - (more.from ?? 0))) / 4]])
+      sent.push({ ...fromDrum, sound: fromDrum.sound.map((energy, i) => energy + (fromGuitar.sound[i] ?? 0) + (own.get(i) ?? 0)) })
     }
   }
   /** The group's bar counts once everything in it that is on was heard in the same pass. */
   const finishGroup = (bar: number) => {
     const inIt = (['drum', 'guitar'] as const).filter((name) => inGroup(name) && isOn(name))
     if (!inIt.every((name) => { const heard = table.get(name)?.get(bar); return heard?.state === 'heard' && heard.pass === pass })) return
-    table.get('drums')?.set(bar, { state: 'heard', amount: 0, at: now, pass, newIn: pass })
-    doubled.set(bar, inIt)
+    const was = table.get('drums')?.get(bar)
+    table.get('drums')?.set(bar, { state: 'heard', amount: effects.added, at: now, pass, newIn: was?.state === 'heard' ? was.newIn : pass })
+    learned.set(bar, { times: effects.times, tracks: inIt })
   }
   /** A whole bar, with something that happens after its first stretch. */
   const wholeBar = (what: Thing, bar: number, amount: number, stretches: number, between: () => void) => {
@@ -111,12 +125,13 @@ function script(steps: readonly Step[]) {
     sent.push(mixer(what, next))
     const same = was.on === next.on && (!next.on || (was.faderDb === next.faderDb && was.pan === next.pan))
     if (what !== 'reverb' && !same) reverbChanged()
-    if (inGroup(what) && !same) groupUnsure = true
+    if (inGroup(what) && !same && was.on === next.on) groupUnsure = true
   }
 
   let groupSure = false
   for (const step of steps) {
     now += 10
+    if ('effects' in step) effects = step.effects
     groupSure = false
     pass += 1
     sent = [clock(now)]
@@ -154,10 +169,12 @@ function script(steps: readonly Step[]) {
           sent.push(edited(what, ++edits[what], [bar]))
           part(what, bar, amount, { from: 2 })
           markEdited(what, [bar])
+          if (inGroup(what)) groupUnsure = true
         }
         if (how === 'late') {
           sent.push(edited(what, ++edits[what], []))
           part(what, bar, amount, { edit: edits[what] - 1 })
+          if (inGroup(what)) groupUnsure = true
         } else if (what === 'reverb') reverbUnsure = false
         else if (what === 'drums') groupUnsure = false
         break
@@ -169,6 +186,7 @@ function script(steps: readonly Step[]) {
       case 'edit':
         sent.push(edited(step.what, ++edits[step.what], step.bars))
         markEdited(step.what, step.bars)
+        if (inGroup(step.what)) groupUnsure = true
         break
       case 'turn':
         setKnobs(step.what, { on: step.on })
@@ -184,16 +202,12 @@ function script(steps: readonly Step[]) {
         // It comes back with its number of edits at 0, as after an undo.
         edits[step.what] = 0
         sent.push(sources(list().filter(({ id }) => id !== step.what)), sources(list()), mixer(step.what, knobs[step.what]))
-        // The group still has it in every bar that it was heard in.
-        if (inGroup(step.what)) {
-          if (knobs[step.what].on) markEdited('drums', [...table.get(step.what)?.keys() ?? []])
-          groupUnsure = true
-        }
+        if (inGroup(step.what)) leaveGroup(step.what)
         table.get(step.what)?.clear()
         if (knobs[step.what].on) reverbChanged()
         break
       case 'regroup':
-        if (grouped) groupUnsure = true
+        if (grouped) leaveGroup('guitar')
         grouped = !grouped
         sent.push(sources(list()))
         markEdited('guitar', 'all')
@@ -217,15 +231,17 @@ function script(steps: readonly Step[]) {
     const lit = sounding.flatMap((name): [string, number][] => {
       const { faderDb, pan } = knobs[name]
       const amount = heard(name)?.amount
-      const effect = doubled.get(bar)?.includes(name) ? 10 * Math.log10(2) : 0
+      const effect = learned.get(bar)?.tracks.includes(name) ? 10 * Math.log10(learned.get(bar)?.times ?? 1) : 0
       const db = faderDb + (inGroup(name) ? knobs.drums.faderDb + effect : 0)
       return amount === undefined ? [] : [[`row ${rowOf[name]}, place ${50 + pan}`, 10 * Math.log10(amount / 1000) + db]]
     })
-    const returned = heard('reverb')
-    const newer = (['guitar', 'drum'] as const).some((name) => returned && (heard(name)?.newIn ?? 0) > returned.pass)
+    const [returned, group] = [heard('reverb'), heard('drums')]
+    const own: [string, number][] = group && sounding.some(inGroup) ? [[`row ${addedRow}, place 50`, 10 * Math.log10(group.amount / 1000) + knobs.drums.faderDb]] : []
+    const newer = (['guitar', 'drum', 'drums'] as const).some((name) => returned && (heard(name)?.newIn ?? 0) > returned.pass)
+    const isBehind = (name: Thing) => name === 'drums' && sounding.some((track) => inGroup(track) && group && (heard(track)?.newIn ?? 0) > group.pass)
     return {
-      changed: [...names.filter((name) => isOn(name) && heard(name)?.state !== 'heard'), ...(tempo > 120 ? ['click'] : [])].sort(),
-      lit: new Map([[`row ${rowOf.click}, place 50`, 0], ...lit]),
+      changed: [...names.filter((name) => isOn(name) && (heard(name)?.state !== 'heard' || isBehind(name))), ...(tempo > 120 ? ['click'] : [])].sort(),
+      lit: new Map([[`row ${rowOf.click}, place 50`, 0], ...lit, ...own]),
       reverbBehind: isOn('reverb') && returned !== undefined && (reverbBehind.has(bar) || newer),
       times: [...sounding, ...(sounding.some(inGroup) ? ['drums'] as const : [])].flatMap((name) => heard(name)?.at ?? []),
     }
