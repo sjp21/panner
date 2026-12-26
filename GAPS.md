@@ -105,7 +105,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | The tempo or time signature changes | An edit to everything, in every bar |
 | Pan or volume automation is redrawn | A known limit. The "played" line is the only hint |
 
-**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. This belongs to step 3 of `core`.
+**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`.
 
 **Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
 
@@ -114,10 +114,14 @@ Ask the user before building it.
 1. **Parts of the mockup that no walkthrough mentions.** The user likes the mockup's structure. It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. Which belong in the first version? A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
 2. **The mockup's drag handle.** The first version only reads from Live, so a handle could show the pan but not move it.
 
-## Open for step 3 of `core`
-Found while building step 2, on 2026-12-26. Technical, so no need to ask the user.
-1. **A group whose tracks changed.** When a track joins or leaves a group, or a track in it is deleted, the group itself does not count as edited. The group's saved bars then hold different tracks than it has now, so they must not be compared.
-2. **When a group's bar counts.** See "A group counts only with its tracks" above. Step 2 keeps each group's bars by the same rules as a track's, and does not check its tracks.
+## Decided while building step 3 of `core`
+On 2026-12-26, while the user was away. All of it is easy to change.
+- **The effect is worked out once,** when the bar is heard, and kept. So a group is never compared with tracks that joined, left or changed later.
+- **Something in the group is moved by hand, edited, deleted or taken out while the bar plays,** or is on for only some of it: that bar of the group does not count. What was known before stays. If a track in it was heard anew in that bar, the "changed" line names the group.
+- **A track that is deleted or leaves a group** names the group in the "changed" line, in the bars where the group was heard with it. Nothing else would say that it is still in what was heard.
+- **A track that starts or stops going to another track** counts as leaving or joining its groups.
+- **A group's own sound** disappears when everything in the group is off.
+- **A track that was off when its group was heard** is not turned down or up by that group until the next replay, unless other tracks had sound at the same frequency.
 
 ## Open for step 4 of `core`
 1. **Zero dB while playing.** `core` keeps the sum of everything except the slider that moved last. When automation moves two sliders in turn, or a bar is finished, it adds everything up again: about 0.8 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. That is too slow for the moving picture.
@@ -125,6 +129,7 @@ Found while building step 2, on 2026-12-26. Technical, so no need to ask the use
 
 ## To look at with a real chorus
 - **Wide sounds at the far edges.** A sound spread evenly over the 33 positions comes out about 3 dB louder at 50L and 50R than in between, because the outer positions have a neighbor on one side only.
+- **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
 
 ## Open for the Post FX test device
 Ask the user; do not guess.
@@ -134,6 +139,9 @@ Ask the user; do not guess.
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
 - **Where a wide sound sits after a pan.** The tool listens before the pan slider, then moves the sound by math. Measuring after the slider can place the part where left and right disagree a little differently. For reverb the middle is 1 pan unit apart at 30R, and the energy is less than 2 units off on average (`tests/repan.test.ts`). The extreme is a sound with one side flipped: its middle is at 40R by math and 31R measured (`studies/wide_sounds.py`). Neither is the one right answer, because such a sound has no exact position. Being exact would mean keeping the wide part separately, which doubles the saved data.
+- **Muting only some tracks in a group** leaves the group's own sound as it was until a replay. The same goes for moving a fader in the group. Only a replay shows how the effects react.
+- **A track with Split Stereo Pan in a group** has to be heard like any other, but it goes into the comparison with its ordinary pan slider, so how much of it went into the group is a guess.
+- **Tracks routed into a group from outside it** count as the group's own sound.
 - Edits to several clips at once may not be noticed.
 - **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one.
 - **Editing a track that cannot be drawn** (Split Stereo Pan, or sent to another track) shows no line, although its reverb on a return is then out of date.

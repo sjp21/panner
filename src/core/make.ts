@@ -1,7 +1,7 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
 import type {
-  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, Row, SongDb,
+  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
   SourceId, WholeBar, WholeGroupBar,
 } from './types'
 
@@ -65,3 +65,6 @@ export const finishBar = (parts: readonly Measured[], bar: BarSpan): WholeBar | 
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeBar : 'incomplete'
 export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): WholeGroupBar | 'incomplete' =>
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'
+/** The same whole bar with only some of its sound. */
+export const soundOfGroup = (heard: WholeGroupBar, some: (sound: RawSound) => RawSound): WholeGroupBar =>
+  piecesOf(heard.pieces.map(({ sound, mixers }) => ({ sound: some(sound), mixers }))) as WholeGroupBar

@@ -93,7 +93,7 @@ export type SoloReverb = {
   readonly track: SourceId; readonly onReturn: SourceId; readonly sound: RawSound; readonly [solo]: true
 }
 
-// B is WholeBar for a source and WholeGroupBar for a group.
+// B is WholeBar for a source and GroupEffect for a group.
 export type BarState<B> =
   | { readonly state: 'not heard' }
   | { readonly state: 'heard'; readonly bar: B; readonly at: Moment }
@@ -102,10 +102,10 @@ export type BarState<B> =
 // What a group's effects did in one bar. boost is never above 12 dB, and 0 dB or less where the tracks had no real sound.
 declare const wholeGroup: unique symbol
 export type WholeGroupBar = { readonly pieces: readonly Piece[]; readonly [wholeGroup]: true }
-export type GroupEffect = { boost(row: Row): Gain; readonly own: RawSound }
+export type GroupEffect = { boost(row: Row): Gain; readonly own: WholeGroupBar } // own: the group's own sound, before its mixer
 
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
-export type Through = { readonly effect: GroupEffect; readonly mixer: Mixer }
+export type Through = { readonly effect: Pick<GroupEffect, 'boost'>; readonly mixer: Mixer }
 
 // Which bars to show. Always whole bars, and at least one.
 export type Section =

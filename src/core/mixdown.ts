@@ -1,14 +1,15 @@
-import { energy, gain, rows, songDb, steps } from './make'
+import { noEffect } from './effects'
+import { songDb } from './make'
 import { applyMixers, lander, livePan, type AtOnePan, type Land } from './mixer'
-import { rawSound, Total } from './sound'
-import type { Bar, GroupEffect, Mixer, Mixers, Picture, WholeBar } from './types'
+import { Total } from './sound'
+import type { Bar, GroupEffect, GroupId, Mixer, Mixers, Picture, WholeBar, WholeGroupBar } from './types'
 
-/** A track or a return, with everything heard from it. */
+/** A track, a return or a group's own sound, with everything heard from it. */
 export type Listened = {
   /** As they are now. */
   readonly mixers: Mixers
   /** Only the bars it was heard in. */
-  readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar }>
+  readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar }>
 }
 
 /** Some of the sources added up, so that the ones that stay still need adding only once. */
@@ -20,11 +21,8 @@ export type Sum = {
   readonly anyHeard: boolean
 }
 
-/** For a group that was not heard, so what its effects do is unknown. */
-const noEffect: GroupEffect = {
-  boost: () => gain(1),
-  own: rawSound(rows.flatMap(() => steps.map(() => energy(0)))),
-}
+/** What the effects of a group did in one bar. Nothing if that is not known. */
+export type EffectOf = (group: GroupId, bar: Bar) => Pick<GroupEffect, 'boost'> | undefined
 
 /** A slider that automation moves is used as it was when the sound was heard. Any other is used as it is now. */
 function inForce(now: Mixer, then: Mixer | undefined): Mixer {
@@ -37,15 +35,15 @@ function inForce(now: Mixer, then: Mixer | undefined): Mixer {
 }
 
 /** One bar of a source. A group it has joined since has nothing saved, so that one is used as it is now. */
-const placeBar = ({ pieces }: WholeBar, now: Mixers, land: Land): ReadonlyMap<string, AtOnePan> =>
+const placeBar = ({ pieces }: WholeBar | WholeGroupBar, now: Mixers, effectOf: (group: GroupId) => ReturnType<EffectOf>, land: Land): ReadonlyMap<string, AtOnePan> =>
   applyMixers(pieces.map(({ sound, mixers: then }) => ({
     sound,
     own: inForce(now.own, then.own),
-    groups: now.groups.map(({ id, mixer }) => ({ effect: noEffect, mixer: inForce(mixer, then.groups.find((group) => group.id === id)?.mixer) })),
+    groups: now.groups.map(({ id, mixer }) => ({ effect: effectOf(id) ?? noEffect, mixer: inForce(mixer, then.groups.find((group) => group.id === id)?.mixer) })),
   })), land)
 
 /** Adds up sources over a section. Each counts only the bars it was heard in. */
-export function addUp(all: readonly Listened[], from: Bar, to: Bar, songEnd: Bar): Sum {
+export function addUp(all: readonly Listened[], effectOf: EffectOf, from: Bar, to: Bar, songEnd: Bar): Sum {
   const land = lander(livePan)
   const average = new Total()
   const wholeBars = new Map<Bar, Total>()
@@ -61,7 +59,7 @@ export function addUp(all: readonly Listened[], from: Bar, to: Bar, songEnd: Bar
       if (inSection) barsHeard++
       const wholeBar = wholeBars.get(number) ?? new Total()
       wholeBars.set(number, wholeBar)
-      for (const [pans, sound] of placeBar(bar, mixers, land)) {
+      for (const [pans, sound] of placeBar(bar, mixers, (group) => effectOf(group, number), land)) {
         sound.addTo(wholeBar, 1)
         if (!inSection) continue
         const before = section.get(pans)

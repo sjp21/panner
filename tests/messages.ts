@@ -13,8 +13,8 @@ export function play(id: Name, bar: number, energy: number, { from = 0, to = 4, 
   return { ...measuredMessage(id, bar, stretch), from: (bar - 1) * 4 + from, to: (bar - 1) * 4 + to, ...part }
 }
 export const inDrums = [{}, { group: 'drums' }]
-/** The drum group itself, which is heard only to learn what its effects do. */
-export const playDrums = (bar: number, part: Part = {}) => ({ ...play('drum', bar, 1, part), kind: 'group measured', group: 'drums' })
+/** The drum group itself, heard after its effects. It has none, so it plays what `everything` sends from the drum. */
+export const playDrums = (bar: number, part: Part = {}, energy = 10) => ({ ...play('drum', bar, energy, part), kind: 'group measured', group: 'drums' })
 export const click = (...bars: readonly number[]) => bars.map((bar) => play('click', bar, 1000))
 export const mixer = (of: string, knobs: Knobs = {}) => ({ kind: 'mixer moved', of, mixer: mixerMessage(knobs) })
 export const edited = (source: string, edit: number, bars: readonly number[] | 'all' = 'all') => ({ kind: 'edited', source, edit, bars })

@@ -8,7 +8,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 ## Where things stand
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
 - **Live has been tested** by the user, four times. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. Below that we have no formula yet.
-- **Steps 1 and 2 of `core` are built:** sound to picture, and what has been heard. They have only been tested with made-up sound, made-up messages and measured levels, never with a real mix or with Live. Nothing listens to Live yet, and nothing draws. The next job is step 3: `GUARDRAILS.md`, "Order".
+- **Steps 1 to 3 of `core` are built:** sound to picture, what has been heard, and groups. They have only been tested with made-up sound, made-up messages and measured levels, never with a real mix or with Live. Nothing listens to Live yet, and nothing draws. The next job is trying a real chorus, then step 4: `GUARDRAILS.md`, "Order".
 - `index.html` is a clickable mockup with made-up tracks. The user likes its structure and none of its three looks. The look will be redesigned from scratch after a plain view works: `GUARDRAILS.md`, "Order". Leave the file alone.
 
 ## What worked
