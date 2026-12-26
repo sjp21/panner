@@ -2,14 +2,16 @@
 
 declare const unit: unique symbol
 type Unit<T, Name extends string> = T & { readonly [unit]: Name }
+// Not a number, so that decibels cannot be added at all. inDb in make.ts gives the number, for showing.
+type Level<Name extends string> = { readonly [unit]: Name }
 // Not one of the special types yet. The makers take only these, so that one kind cannot be passed off as another.
 export type Plain<T> = T & { readonly [unit]?: never }
 
 // Amounts
 export type Energy = Unit<number, 'energy'>          // adds up; never below 0
 export type Gain = Unit<number, 'gain'>              // multiplies energy; is not energy
-export type SongDb = Unit<number, 'song dB'>         // 0 is the song's loudest spot; never added
-export type Lufs = Unit<number, 'LUFS'>
+export type SongDb = Level<'song dB'>                // 0 is the song's loudest spot; never added
+export type Lufs = Level<'LUFS'>
 
 // Positions
 export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included

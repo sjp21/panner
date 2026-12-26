@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 
 /**
  * `add` appends to a file, making it if needed. `says` is what the output must contain: the message of the
@@ -19,6 +20,7 @@ const fix = {
   rules: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.',
 }
 const castAdvice = 'Casts hide mistakes. Let TypeScript work the type out'
+const waitingWithCode = 'This test is marked "todo" but has code in it, which never runs'
 const core = 'src/core/types.ts'
 const live = 'src/live/index.ts'
 const view = 'src/view/index.ts'
@@ -106,12 +108,22 @@ const breaks = [
     says: [`Argument of type 'Gain' is not assignable to parameter of type`, fix.types] },
 
   // Levels
-  lintOnly('6a decibels are added and then turned into energy', view,
-    `void ((make: (n: number) => import('../core/types').Energy, a: import('../core/types').SongDb, b: import('../core/types').SongDb) => make(a + b))\n`, 'Do not add song dB values. Add Energy instead'),
-  lintOnly('6b LUFS added with +=', view,
-    `void ((total: number, b: import('../core/types').Lufs) => { total += b; return total })\n`, 'Do not add LUFS values. Add Energy instead'),
+  { name: '6a decibels are added and then turned into energy', failing: ['types', 'lint'],
+    add: { [view]: `void ((make: (n: number) => import('../core/types').Energy, a: import('../core/types').SongDb, b: import('../core/types').SongDb) => make(a + b))\n` },
+    says: [`Operator '+' cannot be applied to types`, 'Got `SongDb`', fix.types] },
+  { name: '6b LUFS added with +=', failing: ['types', 'lint'],
+    add: { [view]: `void ((total: number, b: import('../core/types').Lufs) => { total += b; return total })\n` },
+    says: [`Operator '+=' cannot be applied to types 'number' and 'Lufs'`, fix.types] },
   lintOnly('6c gain added to energy', view,
     `void ((a: import('../core/types').Energy, b: import('../core/types').Gain) => a + b)\n`, 'Do not add gain values. Add Energy instead'),
+
+  ...['SongDb', 'Lufs'].flatMap((unit) => [
+    ['const x: number = a; const y: number = b; return x + y', `Type '${unit}' is not assignable to type 'number'`],
+    ['const add = (x: number, y: number) => x + y; return add(a, b)', `Argument of type '${unit}' is not assignable to parameter of type 'number'`],
+    ['const all: number[] = [a, b]; return all.reduce((sum, n) => sum + n, 0)', `Type '${unit}' is not assignable to type 'number'`],
+    ['return a * 1 + b * 1', 'The left-hand side of an arithmetic operation must be of type'],
+  ].map(([code = '', message = '']) => ({ name: `6d ${unit} turned into plain numbers and added: ${code}`, failing: ['types'],
+    add: { [view]: `void ((a: import('../core/types').${unit}, b: import('../core/types').${unit}) => { ${code} })\n` }, says: [message, fix.types] }))),
 
   // The mix-ups the types in INTERFACE.md exist to stop
   ...[
@@ -182,14 +194,24 @@ const breaks = [
   lintOnly('11f { set } taken out of LiveAPI', live, `void ((api: LiveAPI) => { const { set } = api; return typeof set })\n`, 'Remove ".set" and read with ".get"'),
   { name: '11g a member name worked out while running', failing: ['types', 'lint'],
     add: { [live]: `void ((api: LiveAPI, name: string) => typeof api[name])\n` },
-    says: ['Write the name of the LiveAPI member out', fix.lint] },
+    says: ['Write the name of the member out', fix.lint] },
 
   ...["outlet(0, 'set', 'tempo', 90)", "outlet(0, ['call', 'create_scene', 0])", "messnamed('to-live', 'set', 'tempo', 90)",
     "this.patcher.getnamed('live').message('set', 'tempo', 90)", "const name = 'set'; outlet(0, name, 'tempo', 90)",
   ].map((code) => lintOnly(`11h ${code}`, live, `void (function (this: { patcher: Patcher }) { ${code} })\n`, 'message to a live.object can')),
   ...["(name: string) => { outlet(0, name, 'tempo', 90) }", "(names: string[]) => { outlet(0, names) }",
-    "(...sent: [number, string]) => { outlet(...sent) }", "() => { outlet.apply(null, [0, 'set', 'tempo', 90]) }",
+    "(...sent: [number, string]) => { outlet(...sent) }",
   ].map((code) => lintOnly(`11i a message whose name is not written out: ${code}`, live, `void (${code})\n`, 'Write the message\'s name out as the first thing sent')),
+  ...["outlet.apply(null, [0, 'set', 'tempo', 90])", "const send = outlet; send(0, 'set', 'tempo', 90)", "const send = messnamed; send('to-live', 'set', 'tempo', 90)",
+    "const max = { send: outlet }; max.send(0, 'set', 'tempo', 90)", "new Task(outlet, null, 0, 'set', 'tempo', 90).execute()",
+  ].map((code) => lintOnly(`11j a sender under another name: ${code}`, live, `void (() => { ${code} })\n`, 'Call outlet and messnamed directly, by name')),
+  ...["const send = globalThis['outlet']; send(0, 'set', 'tempo', 90)", `eval("outlet(0, 'set', 'tempo', 90)")`,
+    "const shared = new Global('x'); shared['change'] = ['set', 'tempo', 90]; shared.sendnamed('to-live', 'change')",
+  ].map((code) => lintOnly(`11k a way round the check: ${code}`, live, `void (() => { ${code} })\n`, 'This can send a message to Live that no check sees.')),
+  ...["patcher.newdefault(0, 0, 'live.' + 'remote~')", "patcher.newobject(['live.remote', '~'].join(''))", "outlet(0, 'script', 'newdefault', 'x', 0, 0, 'live.' + 'remote~')",
+  ].map((code) => lintOnly(`11l live.remote~ made under a disguised name: ${code}`, live, `void (() => { ${code} })\n`, 'Place the object in the Max patch by hand')),
+  ...["const name = 'newdefault'; patcher[name](0, 0, 'live.' + 'remote~')", "const name = 'message'; box[name]('set', 'tempo', 90)",
+  ].map((code) => lintOnly(`11m a member name kept in a variable: ${code}`, live, `void (() => { ${code} })\n`, 'Write the name of the member out')),
 
   // The clock and chance
   lintOnly('14a core reads the clock', core, `void (() => Date.now())\n`, 'core never reads a clock.'),
@@ -232,7 +254,13 @@ const breaks = [
     says: ['A test that is switched off cannot fail. Fix the code, or delete the test if it is wrong. Use test.todo', 'Switched off: tests/known-answers.test.ts > one', fix.lint, fix.tests] })),
   ...["test.todo('one', () => { throw new Error('wrong') })", "const options = { todo: true }\ntest('one', options, () => { throw new Error('wrong') })", "const options = { todo: true }\ntest('one', { ...options }, () => { throw new Error('wrong') })",
     "const options = { todo: true }\ntest.each([1])('one', options, () => { throw new Error('wrong') })",
-  ].map((code, i) => lintOnly(`a test switched off: ${code}`, 'tests/known-answers.test.ts', `${code}\n`, i === 0 ? 'A test that is switched off cannot fail.' : 'Write the options of a test out where it is called')),
+  ].map((code, i) => ({ name: `a test switched off: ${code}`, failing: ['lint', 'tests'], add: { 'tests/known-answers.test.ts': `${code}\n` },
+    says: [i === 0 ? 'A test that is switched off cannot fail.' : 'Write the options of a test out where it is called', waitingWithCode, fix.lint, fix.tests] })),
+  ...["const later = test.todo\nlater('one', () => { throw new Error('wrong') })", "const run = test\nconst options = { todo: true }\nrun('one', options, () => { throw new Error('wrong') })",
+    "import { test as run } from 'vitest'\nconst options = { todo: true }\nrun('one', options, () => { throw new Error('wrong') })",
+    "import { describe } from 'vitest'\nconst later = describe.todo\nlater('group', () => { test('one', () => { throw new Error('wrong') }) })",
+  ].map((code) => ({ name: `a waiting test with code in it, where lint cannot see it: ${code}`, failing: ['tests'],
+    add: { 'tests/known-answers.test.ts': `${code}\n` }, says: [waitingWithCode, fix.tests] })),
 ]
 
 // These comments only work on the first line, so they go before what is there.
@@ -253,11 +281,11 @@ void ((level: ProbeEnergy, kind: 'measured' | 'edited', rows: number[]) => {
   outlet(0, 'level', level); outlet(0, level); outlet(0, rows); outlet(0, [kind, 1])
 })
 `,
-  [view]: `import { probeEnergy } from '../core/make'
+  [view]: `import { inDb as probeInDb, probeEnergy } from '../core/make'
 void (['Whole song', 'Loop'] as const)
 void ((a: import('../core/types').Energy) => a + a + probeEnergy(1))
-void ((a: import('../core/types').SongDb, b: import('../core/types').SongDb) => a - b)
-void ((a: import('../core/types').SongDb) => a + ' dB')
+void ((a: import('../core/types').SongDb, b: import('../core/types').SongDb) => a > b || probeInDb(a) < -60)
+void ((a: import('../core/types').SongDb) => \`\${probeInDb(a)} dB\`)
 void (() => document.title + String(Date.now()))
 `,
   'tests/util.ts': `export const probeTwice = (n: number) => 2 * n\n`,
@@ -317,11 +345,13 @@ if (wrong > 0) {
   process.exit(1)
 }
 
-// `npm run prove -- cast` runs only the breaks whose name contains "cast".
-const only = process.argv[2] ?? ''
-const chosen = breaks.filter(({ name }) => name.includes(only))
+// `npm run prove -- cast` runs only the breaks whose name contains "cast". `npm run prove -- --part 2/8` runs the
+// second of eight equal shares, so that GitHub can spread them over several computers.
+const { values: { part }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' } }, allowPositionals: true })
+const [share = 0, shares = 0] = part.split('/').map(Number)
+const chosen = breaks.filter(({ name }, i) => name.includes(only) && i % shares === share - 1)
 if (chosen.length === 0) {
-  console.log(`\nNo break is called "${only}".`)
+  console.log(`\nNo break is called "${only}" in part ${part}.`)
   process.exit(1)
 }
 for (const { name, add, says, failing } of chosen) {
@@ -332,5 +362,5 @@ for (const { name, add, says, failing } of chosen) {
   report(name, problems, `caught by ${failing.join(' and ')}`, result.output)
 }
 
-console.log(wrong === 0 ? `\nAll ${chosen.length} breaks were caught.` : `\n${wrong} of ${chosen.length} breaks were not caught as expected.`)
+console.log(wrong === 0 ? `\nAll ${chosen.length} breaks were caught, of ${breaks.length} in total.` : `\n${wrong} of ${chosen.length} breaks were not caught as expected.`)
 process.exitCode = wrong === 0 ? 0 : 1

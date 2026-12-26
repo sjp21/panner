@@ -26,7 +26,10 @@ const name = <T extends string>() => (text: Plain<string>): T => {
 
 export const energy = zeroOrMore<Energy>()
 export const gain = zeroOrMore<Gain>()
-export const songDb = number<SongDb>('a level', Number.isFinite)
+const level = number('a level', Number.isFinite)
+export const songDb = (n: Plain<number> | undefined) => level(n) as unknown as SongDb
+/** The plain number, for showing a level or placing it on a scale. Never add two of them. */
+export const inDb = (level: SongDb) => level as unknown as number
 
 export const panSetting = number<PanSetting>('from -50 to 50', (n) => n >= -50 && n <= 50)
 export const place = upTo<Place>(100)
