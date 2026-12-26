@@ -35,7 +35,7 @@ test('Doubles at 35L and 35R show as two sounds, not one in the center.', () => 
 test.todo('Pink noise reads level from 20 Hz to 20 kHz. (A 3 dB tilt was nearly added twice.)')
 test.todo('Brightness never falls as level rises.')
 test.todo('A sound with one side flipped does not pile up in the center.')
-test.todo('A bass through a saturated group does not appear where it never was.')
+// "A bass through a saturated group does not appear where it never was." is in groups.test.ts, with the other groups.
 
 test('Unheard data never looks like silence.', () => {
   // The piano was heard in bar 1 and made no sound. Nothing was heard in bar 2.

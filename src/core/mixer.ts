@@ -83,6 +83,14 @@ export class AtOnePan {
     addList(this.#shared, other.#shared)
   }
 
+  /** Adds up each row, wherever its sound is from left to right. */
+  addToRows(total: Float64Array): void {
+    this.#amounts.forEach((amount, spot) => {
+      const row = Math.floor(spot / steps.length)
+      total[row] = (total[row] ?? 0) + amount
+    })
+  }
+
   addTo(total: Total, share: number): void {
     total.addPositions(this.#landing.places, this.#amounts, this.#shared, share)
   }

@@ -73,10 +73,11 @@ describe('only full bars count', () => {
     const band = { id: 'band', label: 'Band', color: 0 }
     const nested = send(set, [sources([click_, listed('drum', { groups: ['drums', 'band'] })], [drums, band]), mixer('band'), ...click(1)])
     const inBand = [{}, { group: 'band' }]
-    expect(loop(send(nested, [playDrums(1)]), 1).changed).toEqual(['drum', 'drums', 'band'])
-    expect(loop(send(nested, [playDrums(1, { then: inBand })]), 1).changed).toEqual(['drum', 'band'])
+    const drumToo = play('drum', 1, 10, { then: [...inDrums, { group: 'band' }] })
+    expect(loop(send(nested, [drumToo, playDrums(1)]), 1).changed).toEqual(['drums', 'band'])
+    expect(loop(send(nested, [drumToo, playDrums(1, { then: inBand })]), 1).changed).toEqual(['band'])
     // The outer group sits in no group itself.
-    expect(loop(send(nested, [{ ...playDrums(1), group: 'band' }]), 1).changed).toEqual(['drum', 'drums'])
+    expect(loop(send(nested, [drumToo, playDrums(1, { then: inBand }), { ...playDrums(1), group: 'band' }]), 1).changed).toEqual([])
   })
   test('a group is not a track, and a track is not a group', () => {
     const mixedUp = send(set, [...click(1), { ...playDrums(1), group: 'guitar' }, { ...play('guitar', 1, 10), source: 'drums' }])
@@ -203,7 +204,8 @@ describe('edits', () => {
   })
   test('something that comes back after it was deleted counts its edits from the start', () => {
     const back = send(heard, [edited('guitar', 5), edited('drums', 5), sources([click_, drum, reverb, delay].map((source) => ({ ...source, groups: [] })), []), sources(), mixer('guitar'), mixer('drums')])
-    expect(loop(send(back, [play('guitar', 1, 100, { pass: 2 }), playDrums(1, { pass: 2 })]), 1).changed).toEqual(['drum'])
+    const again = [playback(true), play('guitar', 1, 100, { pass: 2 }), play('drum', 1, 10, { pass: 2, then: inDrums }), playDrums(1, { pass: 2 })]
+    expect(loop(send(back, again), 1).changed).toEqual([])
     expect(level(loop(send(back, [play('guitar', 1, 100, { pass: 2 })]), 1), 'guitar')).toBe(-10)
     // Something that was there all along keeps its number.
     expect(loop(send(heard, [edited('guitar', 5), sources(), play('guitar', 1, 100, { pass: 2 })]), 1).changed).toEqual(['guitar'])
