@@ -2,6 +2,8 @@
 
 declare const unit: unique symbol
 type Unit<T, Name extends string> = T & { readonly [unit]: Name }
+// Not one of the special types yet. The makers take only these, so that one kind cannot be passed off as another.
+export type Plain<T> = T & { readonly [unit]?: never }
 
 // Amounts
 export type Energy = Unit<number, 'energy'>          // adds up; never below 0
@@ -37,6 +39,8 @@ export type Mixer = {
   readonly faderAutomation: Automation; readonly panAutomation: Automation
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
+// Its own mixer, then one for each group it sits in, innermost first. Named, because a track can change groups.
+export type Mixers = { readonly own: Mixer; readonly groups: readonly { readonly id: GroupId; readonly mixer: Mixer }[] }
 
 export type Group = { readonly id: GroupId; readonly label: string; readonly color: LiveColor }
 export type Source = {
@@ -54,12 +58,12 @@ export type FromLive =
   | { readonly kind: 'measured'; readonly source: SourceId; readonly edit: Edit
       readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat                     // see "The end of a bar" below
       readonly sound: RawSound
-      readonly mixers: readonly Mixer[]                          // as they were then: its own, then its groups
+      readonly mixers: Mixers                                    // as they were then
       readonly soloed: readonly (SourceId | GroupId)[] }         // empty in normal playback
   | { readonly kind: 'group measured'; readonly group: GroupId; readonly edit: Edit
       readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat
       readonly sound: RawSound                                   // after its effects, before its fader
-      readonly mixers: readonly Mixer[]                          // as they were then: its own, then the groups around it
+      readonly mixers: Mixers                                    // as they were then: its own, then the groups around it
       readonly soloed: readonly (SourceId | GroupId)[] }
   | { readonly kind: 'edited'; readonly source: SourceId | GroupId; readonly edit: Edit
       readonly bars: readonly Bar[] | 'all' }
@@ -74,7 +78,7 @@ export type FromLive =
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
 // A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
-export type Piece = { readonly sound: RawSound; readonly mixers: readonly Mixer[] }
+export type Piece = { readonly sound: RawSound; readonly mixers: Mixers }
 // Only finishBar can make a WholeBar, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
 export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }

@@ -58,6 +58,14 @@ describe('zero dB', () => {
   test('leaves out a track that cannot be drawn', () => {
     expect(lit(picture([one('quiet', 10), { ...one('split', 1000), drawable: 'split pan' }], 1)).get(spot)).toBeCloseTo(0, 5)
   })
+  test('counts a return', () => {
+    const reverb: Take = { ...one('reverb', 60, [{}]), kind: 'return' }
+    const guitar: Take = { id: 'guitar', bars: { 1: [{ dots: [center(6, 5)] }] } }
+    expect(differences(lit(picture([guitar, reverb], 1)), new Map([['row 5, place 50', -10], ['row 30, place 50', 0]]))).toEqual([])
+  })
+  test('is still worked out for a sound almost too quiet for a number to hold', () => {
+    expect(lit(picture([loud, one('synth', 1, [{ faderDb: -3230 }])], 1)).get(spot)).toBeCloseTo(-3260, 0)
+  })
   test('counts every stretch of a bar', () => {
     const swept: Take = { id: 'swept', bars: { 1: [{ dots: [center(1)] }, { dots: [center(99)] }] } }
     expect(lit(picture([swept, { ...loud, bars: { 1: [{ dots: [center(10, 5)] }] } }], 1)).get('row 5, place 50')).toBeCloseTo(-10, 5)
@@ -121,6 +129,20 @@ describe('sliders', () => {
     const vocal: Take = { ...one('vocal', 1000), now: [{}, { faderDb: -6, faderAutomation: 'active' }] }
     expect(lit(picture([loud, vocal], 1)).get(spot)).toBeCloseTo(-6, 5)
   })
+  test('a group the track has left is forgotten, and the new one is used as it is now', () => {
+    const vocal: Take = {
+      id: 'vocal', now: [{}, { group: 'B', faderDb: -6, faderAutomation: 'active' }],
+      bars: { 1: [{ dots: [center(1000)], then: [{}, { group: 'A', faderDb: -30 }] }] },
+    }
+    expect(lit(picture([loud, vocal], 1)).get(spot)).toBeCloseTo(-6, 5)
+  })
+  test('a group keeps its own automation when another group is put between', () => {
+    const vocal: Take = {
+      id: 'vocal', now: [{}, { group: 'new', faderDb: -1 }, { group: 'A', faderDb: 0, faderAutomation: 'active' }],
+      bars: { 1: [{ dots: [center(1000)], then: [{}, { group: 'A', faderDb: -30 }] }] },
+    }
+    expect(lit(picture([loud, vocal], 1)).get(spot)).toBeCloseTo(-31, 5)
+  })
   test('the stretches of a bar are added, each with its own sliders', () => {
     const swept: Take = {
       id: 'swept', now: [{ panAutomation: 'active' }],
@@ -154,6 +176,23 @@ describe('gaps between the 33 positions', () => {
     // Positions 16 and 17 sit at places 50 and 53. Each gives 3, spread as 1, 2, 2, 1.
     // That leaves 7 at the first and 3 at the second.
     expect(energies(at({ 16: 10, 17: 6 }))).toEqual(new Map([[50, 8], [51, 2], [52, 2], [53, 4]]))
+  })
+  test('are filled the same when the bar was heard in two stretches', () => {
+    // The same sound as above. Its fader moved while it was heard, but is still now, so that no longer matters.
+    const [low, high] = [16, 17].map((step, i) => ({ dots: [{ row: 30, step, energy: i === 0 ? 10 : 6 }], then: [{ faderDb: -1 - i }] }))
+    if (!low || !high) throw new Error('nothing to test')
+    expect(energies({ id: 'wide', bars: { 1: [low, high] } })).toEqual(new Map([[50, 8], [51, 2], [52, 2], [53, 4]]))
+  })
+  test('are filled the same when only the fader moves from one stretch to the next', () => {
+    // 20 at -3.0103 dB is 10, and 6 at 0 dB is 6.
+    const stretches = [{ dots: [{ row: 30, step: 16, energy: 20 }], then: [{ faderDb: -3.010299957 }] }, { dots: [{ row: 30, step: 17, energy: 6 }] }]
+    expect(energies({ id: 'wide', now: [{ faderAutomation: 'active' }], bars: { 1: stretches } })).toEqual(new Map([[50, 8], [51, 2], [52, 2], [53, 4]]))
+  })
+  test('do not fail for wide sound almost too quiet for a number to hold', () => {
+    const dots = Array.from({ length: 33 }, (_, step) => ({ row: 30, step, energy: 1 }))
+    for (let faderDb = -3229; faderDb <= -3208; faderDb++) {
+      expect(() => picture([loud, { id: 'wide', now: [{ pan: 7, faderDb }], bars: { 1: [{ dots }] } }], 1)).not.toThrow()
+    }
   })
   test('close up when a pan pushes neighbors into one place', () => {
     const pushed = { ...at({ 16: 4, 17: 4 }), now: [{ pan: -50 }] }

@@ -98,6 +98,13 @@ const breaks = [
     add: { [view]: `void ((leftover: number) => 1)\n` },
     says: [`'leftover' is declared but its value is never read`, fix.types] },
 
+  { name: 'mix-up: a pan setting made into a place', failing: ['types'],
+    add: { 'src/core/mixer.ts': `void ((pan: Parameters<PanCurve>[0]) => place(pan))\n` },
+    says: [`Argument of type 'PanSetting' is not assignable to parameter of type`, fix.types] },
+  { name: 'mix-up: a gain made into energy', failing: ['types'],
+    add: { 'src/core/mixer.ts': `void ((amount: Gain) => energy(amount))\n` },
+    says: [`Argument of type 'Gain' is not assignable to parameter of type`, fix.types] },
+
   // Levels
   lintOnly('6a decibels are added and then turned into energy', view,
     `void ((make: (n: number) => import('../core/types').Energy, a: import('../core/types').SongDb, b: import('../core/types').SongDb) => make(a + b))\n`, 'Do not add song dB values. Add Energy instead'),
@@ -181,7 +188,11 @@ const breaks = [
   { name: '14b core reads performance', failing: ['types', 'lint'],
     add: { [core]: `void (() => performance.now())\n` }, says: ['core never reads a clock.', fix.lint] },
   lintOnly('14c core uses Math.random', core, `void (() => Math.random())\n`, 'The same messages must always give the same picture.'),
-  lintOnly('14d core goes round through globalThis', core, `void (() => globalThis.Date.now())\n`, 'core uses no globals from outside.'),
+  ...['globalThis.Date.now()', 'new Intl.DateTimeFormat().format()'].map((code) => lintOnly(`14d core goes round through ${code}`, core,
+    `void (() => ${code})\n`, 'core uses no globals from outside.')),
+  ...['const runtime = Math; return runtime.random()', "const name = 'random'; return Math[name]()", 'const { random } = Math; return random()'].map((code) => lintOnly(`14e core hides Math.random: ${code}`, 'src/core/mixer.ts',
+    `void (() => { ${code} })\n`, 'so that a random number cannot hide behind another name')),
+  lintOnly('14f core imports while running, where the boundary check cannot see it', core, `const file = '../view/index'\nvoid import(file)\n`, 'The boundary check cannot follow an import made while running.'),
 
   // The rest
   { name: '12 CLAUDE.md and AGENTS.md differ', failing: ['same rules'],
@@ -194,12 +205,26 @@ const breaks = [
     says: ['Unexpected .only modifier', fix.tests] },
   ...['process.env', 'globalThis'].map((name) => lintOnly(`a test that looks at what is running it: ${name}`, 'tests/known-answers.test.ts',
     `void (() => typeof ${name})\n`, 'A test must not know what is running it')),
+  ...["import { env } from 'node:process'\nvoid env", "import { env } from 'process'\nvoid env", "void import('node:process')", 'void import.meta', "import { vi } from 'vitest'\nvoid vi.importActual('node:process')"].map((code) => lintOnly(`a test that looks at what is running it: ${code}`,
+    'tests/known-answers.test.ts', `${code}\n`, 'A test must not know what is running it')),
+  { name: 'the test setup passes on what is running the tests', failing: ['lint'],
+    add: { 'tests/setup.ts': `export const inside = insideStryker\n`, 'tests/known-answers.test.ts': `import { inside } from './setup'\nvoid inside\n` },
+    says: ['A test must not know what is running it', fix.lint] },
+  ...['skip', 'fails'].map((option) => ({ name: `a test switched off by named options: ${option}`, failing: ['lint', 'tests'],
+    add: { 'tests/known-answers.test.ts': `const options = { ${option}: true }\ntest('one', options, () => { throw new Error('wrong') })\n` },
+    says: ['Write the options of a test out where it is called', 'Switched off: tests/known-answers.test.ts > one', fix.lint, fix.tests] })),
+  { name: 'a test switched off where lint cannot see it', failing: ['tests'],
+    add: { 'tests/known-answers.test.ts': `const options = { skip: true }\nconst run = test\nrun('one', options, () => { throw new Error('wrong') })\n` },
+    says: ['Switched off: tests/known-answers.test.ts > one', fix.tests] },
   lintOnly('a random test that nobody waits for', 'tests/known-answers.test.ts',
     `import * as random from 'fast-check'\ntest('one', () => { random.assert(random.property(random.nat(), (n) => n >= 0)) })\n`, 'Promises must be awaited'),
   ...["test.skip('one', () => {})", "test['skip']('one', () => {})", "test.skipIf(true)('one', () => {})", "test.runIf(false)('one', () => {})",
     "test.fails('one', () => { throw new Error('wrong') })", "test('one', { skip: true }, () => {})", "test('one', { 'skip': true }, () => {})", "test('one', (context) => { context.skip() })",
-    "test.todo('one', () => { throw new Error('wrong') })",
-  ].map((code) => lintOnly(`a test switched off: ${code}`, 'tests/known-answers.test.ts', `${code}\n`, 'A test that is switched off cannot fail.')),
+  ].map((code) => ({ name: `a test switched off: ${code}`, failing: ['lint', 'tests'], add: { 'tests/known-answers.test.ts': `${code}\n` },
+    says: ['A test that is switched off cannot fail. Fix the code, or delete the test if it is wrong. Use test.todo', 'Switched off: tests/known-answers.test.ts > one', fix.lint, fix.tests] })),
+  ...["test.todo('one', () => { throw new Error('wrong') })", "const options = { todo: true }\ntest('one', options, () => { throw new Error('wrong') })", "const options = { todo: true }\ntest('one', { ...options }, () => { throw new Error('wrong') })",
+    "const options = { todo: true }\ntest.each([1])('one', options, () => { throw new Error('wrong') })",
+  ].map((code, i) => lintOnly(`a test switched off: ${code}`, 'tests/known-answers.test.ts', `${code}\n`, i === 0 ? 'A test that is switched off cannot fail.' : 'Write the options of a test out where it is called')),
 ]
 
 // These comments only work on the first line, so they go before what is there.
@@ -226,6 +251,11 @@ void ((a: import('../core/types').Energy) => a + a + probeEnergy(1))
 void ((a: import('../core/types').SongDb, b: import('../core/types').SongDb) => a - b)
 void ((a: import('../core/types').SongDb) => a + ' dB')
 void (() => document.title + String(Date.now()))
+`,
+  'tests/util.ts': `export const probeTwice = (n: number) => 2 * n\n`,
+  'tests/known-answers.test.ts': `import { probeTwice } from './util'
+const probeBody = () => { expect(probeTwice(2)).toBe(4) }
+test('a test with a name for its body, a time limit, and a helper named like one of Node\\'s', probeBody, 10_000)
 `,
   'src/core/make.ts': `export const probeEnergy = (n: number) => n as import('./types').Energy\n`,
 }

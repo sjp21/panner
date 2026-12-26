@@ -3,7 +3,7 @@ import {
 } from './make'
 import { fromDb } from './mixer'
 import { rawSound } from './sound'
-import type { Beat, FromLive, Gain, Group, GroupId, Mixer, RawSound, Refused, Source, SourceId } from './types'
+import type { Beat, FromLive, Gain, Group, GroupId, Mixer, Mixers, RawSound, Refused, Source, SourceId } from './types'
 
 // The layout is temporary, until the Post FX device settles it: INTERFACE.md, "Messages for now".
 
@@ -58,13 +58,14 @@ const mixer = object((get): Mixer => ({
   faderAutomation: get('faderAutomation', automation),
   panAutomation: get('panAutomation', automation),
 }))
-const mixers: Read<readonly Mixer[]> = (value, name) => {
-  const all = list(mixer)(value, name)
-  return all.length > 0 ? all : refuse(`${name} should start with its own mixer`)
-}
+const mixers = object((get): Mixers => {
+  const groups = get('groups', list(object((get) => ({ id: get('id', id(groupId)), mixer: get('mixer', mixer) }))))
+  if (new Set(groups.map(({ id }) => id)).size < groups.length) refuse('groups should name each group once')
+  return { own: get('own', mixer), groups }
+})
 
-// Rounded the way it will be kept, so that a number too big to keep is refused here.
-const energies = list(number((n) => energy(Math.fround(n))))
+// Checked, then rounded the way it will be kept and checked again: a number too big to keep turns into Infinity.
+const energies = list(number((n) => energy(Math.fround(energy(n)))))
 const sound: Read<RawSound> = (value, name) => {
   const wanted = rows.length * steps.length
   if (Array.isArray(value) && value.length !== wanted) return refuse(`${name} should have ${wanted} numbers, not ${value.length}`)
@@ -100,11 +101,18 @@ function checkSources(list: readonly Source[], groups: readonly Group[]): void {
     if (seen.has(id)) refuse(`${id} is listed twice`)
     seen.add(id)
   }
+  // Live's groups sit inside each other in one way only, so what is around a group is the same for all its tracks.
+  const around = new Map<GroupId, string>()
   for (const source of list) {
     if (new Set(source.groups).size < source.groups.length) refuse(`${source.id} is in the same group twice`)
     for (const id of source.groups) {
       if (!groups.some((group) => group.id === id)) refuse(`${source.id} is in group ${id}, which is not listed`)
     }
+    source.groups.forEach((id, i) => {
+      const outside = JSON.stringify(source.groups.slice(i + 1))
+      if ((around.get(id) ?? outside) !== outside) refuse(`group ${id} sits inside different groups for different tracks`)
+      around.set(id, outside)
+    })
     for (const id of source.feeds) {
       if (!list.some((other) => other.id === id && other.kind === 'return')) refuse(`${source.id} feeds ${id}, which is not a listed return`)
     }

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "mutate": ["src/core/**/*.ts"],
+  "mutate": ["src/core/**/*.{ts,tsx,mts,cts}"],
   "testRunner": "vitest",
   "checkers": ["typescript"],
   "tsconfigFile": "src/core/tsconfig.json",

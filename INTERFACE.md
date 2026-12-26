@@ -62,6 +62,8 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 ```ts
 declare const unit: unique symbol
 type Unit<T, Name extends string> = T & { readonly [unit]: Name }
+// Not one of the special types yet. The makers take only these, so that one kind cannot be passed off as another.
+export type Plain<T> = T & { readonly [unit]?: never }
 
 // Amounts
 export type Energy = Unit<number, 'energy'>          // adds up; never below 0
@@ -97,6 +99,8 @@ export type Mixer = {
   readonly faderAutomation: Automation; readonly panAutomation: Automation
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
+// Its own mixer, then one for each group it sits in, innermost first. Named, because a track can change groups.
+export type Mixers = { readonly own: Mixer; readonly groups: readonly { readonly id: GroupId; readonly mixer: Mixer }[] }
 
 export type Group = { readonly id: GroupId; readonly label: string; readonly color: LiveColor }
 export type Source = {
@@ -114,12 +118,12 @@ export type FromLive =
   | { readonly kind: 'measured'; readonly source: SourceId; readonly edit: Edit
       readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat                     // see "The end of a bar" below
       readonly sound: RawSound
-      readonly mixers: readonly Mixer[]                          // as they were then: its own, then its groups
+      readonly mixers: Mixers                                    // as they were then
       readonly soloed: readonly (SourceId | GroupId)[] }         // empty in normal playback
   | { readonly kind: 'group measured'; readonly group: GroupId; readonly edit: Edit
       readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat
       readonly sound: RawSound                                   // after its effects, before its fader
-      readonly mixers: readonly Mixer[]                          // as they were then: its own, then the groups around it
+      readonly mixers: Mixers                                    // as they were then: its own, then the groups around it
       readonly soloed: readonly (SourceId | GroupId)[] }
   | { readonly kind: 'edited'; readonly source: SourceId | GroupId; readonly edit: Edit
       readonly bars: readonly Bar[] | 'all' }
@@ -134,7 +138,7 @@ export type FromLive =
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
 // A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
-export type Piece = { readonly sound: RawSound; readonly mixers: readonly Mixer[] }
+export type Piece = { readonly sound: RawSound; readonly mixers: Mixers }
 // Only finishBar can make a WholeBar, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
 export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }
@@ -169,9 +173,11 @@ export declare function groupEffect(heard: WholeGroupBar, inside: readonly Place
 
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
 export type Through = { readonly effect: GroupEffect; readonly mixer: Mixer }
-export declare function applyMixers(s: RawSound, own: Mixer, groups: readonly Through[], c: PanCurve): PlacedSound
+// Takes all the pieces of a bar at once. Sound at the same pan is added first, because decision 29 fills gaps with what neighbors share.
+export type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
+export declare function applyMixers(pieces: readonly Played[], c: PanCurve): PlacedSound
 // Built as mixdown: it adds up each bar as it goes, because keeping 10,000 placed bars would take 480 MB.
-export type Listened = { readonly source: Source; readonly mixers: readonly [own: Mixer, ...groups: Mixer[]]; readonly bars: ReadonlyMap<Bar, readonly Piece[]> }
+export type Listened = { readonly source: Source; readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, readonly Piece[]> }
 export declare function mixdown(all: readonly Listened[], from: Bar, to: Bar): Pick<Picture, 'at' | 'cannotShow'>
 
 // Which bars to show. Always whole bars, and at least one.
@@ -245,6 +251,8 @@ Types cannot stop wrong math, or a cast that lies. They also cannot stop decibel
 Temporary, until the Post FX device settles it. Each message is an object with the same names as in `FromLive`, holding only plain numbers, text, true or false, and lists. Two things differ:
 - **`sound`** is one list of 1980 numbers: the 33 positions of the lowest row, from 50L to 50R, then the next row up. Each is the energy added up over the whole stretch, not an average, so the stretches of a bar can simply be added.
 - **A mixer** has `faderDb` instead of `fader`: the level in decibels as Live shows it, or the text `-inf`. `core` turns it into energy, so the unit is never in doubt.
+
+`mixers` holds `own` and `groups`. Each group comes with its `id`, so saved sliders are never used for a different group.
 
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.

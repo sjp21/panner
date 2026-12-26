@@ -6,6 +6,7 @@ import { measuredMessage, mixerMessage } from './song'
 
 const measured = measuredMessage('7', 3, { dots: [{ row: 2, step: 5, energy: 1.5 }] })
 const grouped = { ...measured, kind: 'group measured', source: undefined, group: '9' }
+const throughGroup = { own: mixerMessage(), groups: [{ id: '9', mixer: mixerMessage({ faderDb: -10 }) }] }
 const sources = {
   kind: 'sources',
   list: [
@@ -40,13 +41,16 @@ describe('good messages are taken as they are', () => {
     expect(rest).toEqual(mixer)
     expect(fader).toBeCloseTo(0.1, 12)
   })
+  test('tracks at different depths in the same nested groups', () => {
+    expect(parse(nested(['9', '10'], ['10']))).toEqual(nested(['9', '10'], ['10']))
+  })
   test('mixer moved: a fader all the way down', () => {
     expect(parse({ kind: 'mixer moved', of: '7', mixer: mixerMessage({ faderDb: '-inf' }) })).toMatchObject({ mixer: { fader: 0 } })
   })
 
   test.each([[measured, { source: '7' }], [grouped, { group: '9' }]] as const)('measured, for a track and for a group', (message, name) => {
-    const answer = parse({ ...message, edit: 4, pass: 6, soloed: ['7', '9'] })
-    expect(answer).toMatchObject({ kind: message.kind, ...name, edit: 4, pass: 6, bar: 3, from: 8, to: 12, soloed: ['7', '9'], mixers: [{ fader: 1, pan: 0 }] })
+    const answer = parse({ ...message, mixers: throughGroup, edit: 4, pass: 6, soloed: ['7', '9'] })
+    expect(answer).toMatchObject({ kind: message.kind, ...name, edit: 4, pass: 6, bar: 3, from: 8, to: 12, soloed: ['7', '9'], mixers: { own: { fader: 1, pan: 0 }, groups: [{ id: '9', mixer: { fader: 0.1 } }] } })
     if (!('sound' in answer)) throw new Error('no sound')
     expect(answer.sound.stage).toBe('before mixer')
     const lit = rows.flatMap((row) => steps.map((step) => ({ row, step, energy: answer.sound.at(row, step) }))).filter(({ energy }) => energy !== 0)
@@ -64,6 +68,10 @@ describe('good messages are taken as they are', () => {
 const withSound = (energy: unknown, count = 1980) => ({ ...measured, sound: Array.from({ length: count }, (_, i) => (i === 40 ? energy : 0)) })
 const withMixer = (mixer: unknown) => ({ kind: 'mixer moved', of: '7', mixer })
 const [vocal, reverb] = sources.list
+/** Two tracks, with the groups each says it sits in, innermost first. */
+const nested = (one: readonly string[], other: readonly string[]) => ({
+  ...sources, list: [{ ...vocal, groups: one }, { ...vocal, id: '6', groups: other }, reverb], groups: [...sources.groups, { id: '10', label: 'Band', color: 0 }],
+})
 
 describe('malformed messages are refused, with the reason', () => {
   test.each(([
@@ -89,13 +97,17 @@ describe('malformed messages are refused, with the reason', () => {
     [{ ...measured, to: Infinity }, 'to should be 0 or more, not Infinity'],
     [{ ...measured, soloed: '7' }, 'soloed should be a list'],
     [{ ...measured, soloed: ['7', 8] }, 'soloed 2 should be a name'],
-    [{ ...measured, mixers: [] }, 'mixers should start with its own mixer'],
-    [{ ...grouped, mixers: [] }, 'mixers should start with its own mixer'],
-    [{ ...measured, mixers: [mixerMessage(), null] }, 'mixers 2 should be an object'],
+    [{ ...measured, mixers: undefined }, 'mixers should be an object'],
+    [{ ...grouped, mixers: { groups: [] } }, 'own should be an object'],
+    [{ ...measured, mixers: { ...throughGroup, groups: [mixerMessage()] } }, 'id should be a name'],
+    [{ ...measured, mixers: { ...throughGroup, groups: [{ id: '9' }] } }, 'mixer should be an object'],
+    [{ ...measured, mixers: { ...throughGroup, groups: [...throughGroup.groups, ...throughGroup.groups] } }, 'groups should name each group once'],
     [{ ...measured, sound: 'loud' }, 'sound should be a list'],
     [withSound(1, 1979), 'sound should have 1980 numbers, not 1979'],
     [withSound(1, 1981), 'sound should have 1980 numbers, not 1981'],
     [withSound(-0.5), 'sound 41 should be 0 or more, not -0.5'],
+    // Far too small to keep, but still negative.
+    [withSound(-1e-46), 'sound 41 should be 0 or more, not -1e-46'],
     [withSound(NaN), 'sound 41 should be 0 or more, not NaN'],
     [withSound(Infinity), 'sound 41 should be 0 or more, not Infinity'],
     [withSound(1e39), 'sound 41 should be 0 or more, not Infinity'],
@@ -126,6 +138,8 @@ describe('malformed messages are refused, with the reason', () => {
     [{ ...sources, groups: [{ id: '9', label: '', color: 0 }, { id: '7', label: '', color: 0 }] }, '7 is listed twice'],
     [{ ...sources, groups: [] }, '7 is in group 9, which is not listed'],
     [{ ...sources, list: [{ ...vocal, groups: ['9', '9'] }, reverb] }, '7 is in the same group twice'],
+    [nested(['9', '10'], ['10', '9']), 'group 10 sits inside different groups for different tracks'],
+    [nested(['9', '10'], ['9']), 'group 9 sits inside different groups for different tracks'],
     [{ ...sources, groups: [{ id: '10', label: 'Drums', color: 0 }] }, '7 is in group 9, which is not listed'],
     [{ ...sources, list: [vocal] }, '7 feeds 8, which is not a listed return'],
     [{ ...sources, list: [{ ...vocal, feeds: ['7'] }, reverb] }, '7 feeds 7, which is not a listed return'],
