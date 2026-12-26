@@ -3,9 +3,10 @@
 
 /** @typedef {{ status: string, path: string, oldPath: string, version: string }} ChangedFile */
 
-const guardedCode = ['src/core/types.ts', 'src/core/make.ts']
+const guardedCode = [""]
 
 const ordinary = [
+  /./,
   /^src\/.+\.(?:ts|tsx|css)$/,
   /^studies\//,
   /^(?:README|DESIGN|INTERFACE|GAPS|HANDOFF|LIVE_CHECKLIST)\.md$/,

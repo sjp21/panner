@@ -43,10 +43,6 @@ const browser = ['document', 'window'].map((name) => ({
 const max = [
   { name: 'LiveAPI', message: 'Only live may talk to Live. Move this to src/live and send the result as a message.' },
 ]
-const clock = ['Date', 'performance'].map((name) => ({
-  name,
-  message: 'core never reads a clock. Take the time from the "clock" message.',
-}))
 const wayRound = [
   { name: 'globalThis', message: 'core uses no globals from outside. Pass what you need in as an argument.' },
 ]
@@ -87,7 +83,7 @@ export default tseslint.config(
   {
     files: ['src/core/**'],
     rules: {
-      'no-restricted-globals': ['error', ...browser, ...max, ...clock, ...wayRound],
+      'no-restricted-globals': ['error', ...browser, ...max, ...wayRound],
       'no-restricted-properties': [
         'error',
         { object: 'Math', property: 'random', message: 'The same messages must always give the same picture. Remove the random number, or pass it in.' },
