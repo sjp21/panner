@@ -129,6 +129,7 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 
 ## To look at with a real chorus
 - **Wide sounds at the far edges.** A sound spread evenly over the 33 positions comes out about 3 dB louder at 50L and 50R than in between, because the outer positions have a neighbor on one side only.
+- **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
 
 ## Open for the Post FX test device
 Ask the user; do not guess.
