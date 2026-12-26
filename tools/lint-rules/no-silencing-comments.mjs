@@ -1,7 +1,7 @@
 import { ESLintUtils } from '@typescript-eslint/utils'
 
-// ESLint's own switch-off comments, TypeScript's, and the tags that make knip skip an export.
-const silencers = /eslint-(?:disable|enable)[\w-]*|@ts-(?:ignore|expect-error|nocheck)|@(?:public|beta|alias)\b/
+// The switch-off comments of ESLint, TypeScript and Stryker, and the tags that make knip skip an export.
+const silencers = /eslint-(?:disable|enable)[\w-]*|@ts-(?:ignore|expect-error|nocheck)|@(?:public|beta|alias)\b|\bStryker\s+(?:disable|restore)\b/
 
 export const noSilencingComments = ESLintUtils.RuleCreator.withoutDocs({
   meta: {

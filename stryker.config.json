@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate": ["src/core/**/*.{ts,tsx,mts,cts}"],
+  "testRunner": "vitest",
+  "checkers": ["typescript"],
+  "tsconfigFile": "src/core/tsconfig.json",
+  "reporters": ["progress-append-only"],
+  "timeoutMS": 120000,
+  "tempDirName": "reports/stryker"
+}

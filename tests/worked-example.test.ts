@@ -1,6 +1,7 @@
 // "Example worked by hand" from WALKTHROUGHS.md. The numbers were written down before any math exists.
 // Rows count from 0 at 20 Hz, six to an octave. Places count from 0 at 50L to 100 at 50R, so C is 50.
 import { describe, expect, test } from 'vitest'
+import { differences, lit, picture, type Take } from './song'
 
 type Sound = {
   readonly name: string
@@ -87,9 +88,44 @@ describe('the example agrees with its own working', () => {
   })
 })
 
-// The real first test of the math. It waits for core, which is the next step.
+// The real first test of the math. A position here is one of 33, so C is 16, 25L is 8 and 25R is 24.
+const stepOf: Readonly<Record<number, number>> = { 25: 8, 50: 16, 75: 24 }
+const takes = (sounds: readonly Sound[]): readonly Take[] =>
+  sounds.map(({ name, row, energy, places, pan, faderDb }) => {
+    const heard = (amount: number) =>
+      [{ dots: places.map((place) => ({ row, step: stepOf[place] ?? NaN, energy: amount })) }]
+    const kind = name === 'Reverb return' ? 'return' : 'track'
+    return { id: name, kind, now: [{ pan, faderDb }], bars: { 1: heard(energy[0]), 2: heard(energy[1]) } }
+  })
+/** The answers are given to a tenth of a decibel. Any spot that is lit and has no answer here is a mistake. */
+const rounded = (shown: Map<string, number>) => new Map([...shown].map(([spot, db]) => [spot, Math.round(db * 10) / 10]))
+const expected = (list: readonly { row: number; place: number; db: number }[]) =>
+  new Map(list.map(({ row, place, db }) => [`row ${row}, place ${place}`, db]))
+
 describe('core gives the answers worked out by hand', () => {
-  test.todo('bar 1, bar 2 and the average of both, at every spot, with silence everywhere else')
-  test.todo('bar 1 after the guitar moves to 35R')
-  test.todo('a sound only in the left channel, at pan 50L, C and 50R')
+  test.each([
+    { name: 'bar 1', from: 1, to: 1, pick: 'bar1' },
+    { name: 'bar 2', from: 2, to: 2, pick: 'bar2' },
+    { name: 'the average of both', from: 1, to: 2, pick: 'average' },
+  ] as const)('$name, at every spot, with silence everywhere else', ({ from, to, pick }) => {
+    const want = expected(answers.map((answer) => ({ ...answer, db: answer[pick] })))
+    expect(differences(rounded(lit(picture(takes(song), from, to))), want)).toEqual([])
+  })
+
+  test('bar 1 after the guitar moves to 35R', () => {
+    const untouched = answers.filter(({ place }) => place !== 75).map((answer) => ({ ...answer, db: answer.bar1 }))
+    const want = expected([...untouched, ...barOneAfterMove])
+    expect(differences(rounded(lit(picture(takes(guitarAt35R), 1))), want)).toEqual([])
+  })
+
+  // Energy 10 on another row at C gives something to measure against: 0 dB is 10 or 20, whichever is louder.
+  test.each([
+    { pan: -50, want: [['row 32, place 0', 0], ['row 8, place 50', -3]] },
+    { pan: 0, want: [['row 32, place 0', 0], ['row 8, place 50', 0]] },
+    { pan: 50, want: [['row 8, place 50', 0]] },
+  ] as const)('a sound only in the left channel, at pan $pan', ({ pan, want }) => {
+    const left = { id: 'left', now: [{ pan }], bars: { 1: [{ dots: [{ row: 32, step: 0, energy: 10 }] }] } }
+    const center = { id: 'center', bars: { 1: [{ dots: [{ row: 8, step: 16, energy: 10 }] }] } }
+    expect(differences(rounded(lit(picture([left, center], 1))), new Map(want))).toEqual([])
+  })
 })

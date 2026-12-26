@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-25. Where things stand, and what was learned on the way. For what to build, start with `CLAUDE.md` or `AGENTS.md`.
+Updated 2026-12-26. Where things stand, and what was learned on the way. For what to build, start with `CLAUDE.md` or `AGENTS.md`.
 
 ## Goal
 A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right) by frequency (bottom to top), so the user can see what is where and find the best place for a new part among about 100 tracks.
@@ -8,7 +8,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 ## Where things stand
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
 - **Live has been tested** by the user, four times. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. Below that we have no formula yet.
-- **No product code exists.** The skeleton and its checks are built. The next job is `core`: `GUARDRAILS.md`, "Order".
+- **Step 1 of `core` is built:** sound to picture. It has only been tested with made-up sound and measured levels, never with a real mix. Nothing listens to Live yet, and nothing draws. The next job is step 2: `GUARDRAILS.md`, "Order".
 - `index.html` is a clickable mockup with made-up tracks, for judging the look. The user has not picked a look. A separate design session changes it; leave it alone.
 
 ## What worked

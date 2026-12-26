@@ -1,6 +1,6 @@
 # What we do not know yet
 
-Updated 2026-12-25, before any product code. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
+Updated 2026-12-26. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
 
 ## What the user's sets show
 Four Live 11.3.43 set files were read for counts only: two indie pop songs, one EDM track, and a stems session that is left out here because it is not a normal mix. "Playing" means switched on, with clips.
@@ -65,12 +65,13 @@ For each moment and frequency, check how well left and right agree. The part tha
 |---|---|---|
 | Mono, center | 100% | 100% |
 | One side flipped | 100% | 21% |
-| Right side 5 ms late | 97% | 58% |
-| Two unrelated sides | 34% | 22% |
+| Right side 5 ms late | 97% | 60% |
+| Two unrelated sides | 34% | 27% |
 | Mono at 35R | Stays at 35R | Stays at 35R |
 
-- How: take the phase difference between left and right in one moment and frequency. The share that agrees is `(1 + cos(difference)) / 2`. Of the rest, the part both sides have in common is spread evenly over the 33 steps, and the excess goes to the louder side's edge. That keeps the left and right totals exact. Script: `studies/wide_sounds.py`.
-- It needs no extra saved data, and moving a pan by math stays exact (within 0.02 dB).
+- How: take the phase difference between left and right in one moment and frequency. The share that agrees is `(1 + cos(difference)) / 2`. The rest is spread evenly around the spot its balance points to, as far each way as there is room: across the whole width for a spot at C, and not at all at 50R. Script: `studies/wide_sounds.py`.
+- **Changed on 2026-12-26.** The rule before this spread what both sides share across the whole width and sent the excess to the far edge. It drew a bright line at 50L and 50R for any reverb, even at C: 6 to 7 dB brighter than anything between them. With the new rule the edges are 2 to 4 dB darker than the brightest spot between them. Found while checking Codex's review.
+- It needs no extra saved data, and moving a pan by math keeps the level right (within 0.05 dB). Where the wide part sits is less exact: see "Known limits".
 - Reverb will look wider than in the mockup.
 
 ### 4. Clips: watch only the one being edited
@@ -87,18 +88,34 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 
 Set files and audio are private. Record only counts and measurements, and never commit them.
 
-## Open for `core`
-Found by a review on 2026-12-25. None of it affects the skeleton. Except for 6, do not guess; ask the user.
+## Settled for `core`
+Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, and to the paragraph under the table as part of the plan for `core`. The details are in `DESIGN.md`.
 
-1. **A track moves into or out of a group.** Its sound then goes through different effects, but no document says what the picture does. Suggestion: treat it as an edit in every bar, so the track is listed until replayed.
-2. **Where the outline is drawn.** Suggestion: start with the mockup's 22 dB below the track's own loudest spot, and judge it on a real chorus.
-3. **Wide sounds could look like stripes.** Sound is kept at 33 positions but drawn at 101, so two of every three places would be empty, and hover would say "silent" there. Suggestion: fill in between the positions when drawing and for hover. That would change "Everywhere else: silent" in the worked example, so the user has to agree.
-4. **LUFS.** Nothing that is measured carries it. It could perhaps be worked out from the 60 rows if their energy is tied to full scale. That is a **guess**; nobody has tried it.
-5. **Turning on a track that was never heard.** By the rule in `DESIGN.md` the line says "Changed since you played it", though nothing changed. Is that wording fine?
-6. **Between two of the 101 places,** a dry sound goes to the nearest one, so a tone at 31L lights only 31L. Halves go away from the center, as Live's own display does (30.5L shows as 31L).
-7. **Moving a group's or a return's pan.** The walkthrough only says what happens for a track: its color drops out and its outline stays. Suggestion: the same for a return, and for a group with everything in it.
-8. **A group inside a group.** The inner group's own sound, such as frequencies its saturation adds, reaches the outer group too. Does it count as real sound when the outer group turns something up? By rule 20 in `INVARIANTS.md` only tracks count, but `groupEffect` in `INTERFACE.md` cannot tell the two apart.
-9. **Where a group's own sound sits, left to right.** Its amount at each frequency is settled, its position is not. Suggestion: spread it the way the group itself was heard at that frequency.
+| Question | Answer |
+|---|---|
+| A track moves into or out of a group | Counts as an edit in every bar |
+| Where the outline is drawn | 22 dB below the track's own loudest spot, to be judged on a real chorus |
+| 33 positions kept, 101 drawn | Filled between two neighbors only when both have sound, so the worked example does not change |
+| LUFS | Worked out from the 60 rows. Within 1 dB on six made-up steady sounds |
+| Between two of the 101 places | A dry sound goes to the nearest one. Halves go away from the center, as Live's own display does (30.5L shows as 31L) |
+| Moving a group's or a return's pan | Same as a track. For a group, everything in it |
+| A group inside a group | Only tracks count as real sound, not the inner group's own |
+| Where a group's own sound sits, left to right | Spread the way the group itself was heard at that frequency |
+| Reverb on a return is behind after a pan, fader, send or on/off change | A fixed line says so |
+| The tempo or time signature changes | An edit to everything, in every bar |
+| Pan or volume automation is redrawn | A known limit. The "played" line is the only hint |
+
+**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. This belongs to step 3 of `core`.
+
+**Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
+
+## Open for step 2 of `core`
+Found by the review of step 1 on 2026-12-26. Technical, so no need to ask the user.
+1. **Keep the sum of everything else.** `mixdown` works everything out again on each call: about 2 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. A moving slider needs one track redone and the rest kept.
+2. **Let `mixdown` take only a `WholeBar`.** Until `finishBar` exists it takes plain pieces, and TypeScript accepts a `measured` message as one. So nothing yet stops half a bar, or a solo, from being passed in. Add the break to `npm run prove`.
+
+## To look at with a real chorus
+- **Wide sounds at the far edges.** A sound spread evenly over the 33 positions comes out about 3 dB louder at 50L and 50R than in between, because the outer positions have a neighbor on one side only.
 
 ## Open for the Post FX test device
 Ask the user; do not guess.
@@ -107,6 +124,7 @@ Ask the user; do not guess.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
+- **Where a wide sound sits after a pan.** The tool listens before the pan slider, then moves the sound by math. Measuring after the slider can place the part where left and right disagree a little differently. For reverb the middle is 1 pan unit apart at 30R, and the energy is less than 2 units off on average (`tests/repan.test.ts`). The extreme is a sound with one side flipped: its middle is at 40R by math and 31R measured (`studies/wide_sounds.py`). Neither is the one right answer, because such a sound has no exact position. Being exact would mean keeping the wide part separately, which doubles the saved data.
 - Edits to several clips at once may not be noticed.
 - **Plugins that delay the sound.** Live lines up tracks with slow plugins, but we do not know whether the sound we listen to arrives late compared with the playback position. If it does, some would be booked to the wrong bar. The user's sets use plugins of this kind, so test it with the Post FX test device.
 - CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.

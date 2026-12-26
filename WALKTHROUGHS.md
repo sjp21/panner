@@ -1,17 +1,17 @@
 # Walkthroughs
 
-Status: **signed off by the user on 2026-12-25.** Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
+Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 agreed that day. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
 
 ## 1. Opening a set
 You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.
 
 ## 2. Hearing a section
-You choose Loop (bars 29-36) and press play. The picture moves with the music, smoothed over about one second. Each bar counts once it has played all the way through. You stop, and the picture becomes the average of those 8 bars. A line in a fixed place says "Played just now".
+You choose Loop (bars 29-36) and press play. The picture moves with the music, smoothed over about one second. Each bar counts once it has played all the way through. You stop, and the picture becomes the average of those 8 bars. A line in a fixed place says "Played just now. Plugin knob and automation changes since then may not show." (The second sentence: 2026-12-26.)
 - Start halfway through bar 29 and that bar does not count yet. The line adds "7 of 8 bars heard".
 - The line is about the whole picture, never one track or spot. If only some bars are replayed, it still shows the oldest one.
 
 ## 3. Moving a pan
-You move the guitar to 35R with Live's own pan slider. The tool never changes your set; it follows. The guitar moves in the picture at once, with no replay. Its reverb on a return only catches up when you replay.
+You move the guitar to 35R with Live's own pan slider. The tool never changes your set; it follows. The guitar moves in the picture at once, with no replay. Its reverb on a return only catches up when you replay, and a fixed line says so: "Reverb is from before your last change. Replay to update." (The line: 2026-12-26.)
 
 ## 4. Editing a clip
 You trim a vocal clip in bar 31. The picture does not change, but a highlighted line appears: "Changed since you played it: vocal. Replay to update." You replay bar 31 and the line goes away.
@@ -20,14 +20,15 @@ You trim a vocal clip in bar 31. The picture does not change, but a highlighted 
 - A track you just added or recorded is listed the same way until it has been heard.
 - If you edit while bar 31 is playing, that take is thrown away.
 - Adding or removing a device counts as a change in every bar.
-- Turning a plugin's knobs, or switching a device off, is not noticed. The "Played 20 min ago" line is the only hint.
+- Moving a track into or out of a group counts as a change to it in every bar. Changing the tempo or the time signature counts as a change to everything, in every bar. (2026-12-26.)
+- Turning a plugin's knobs, switching a device off, or redrawing pan or volume automation is not noticed. The "Played 20 min ago" line is the only hint. (Automation: 2026-12-26.)
 - A new fade counts too. Live only hints at fades, so dragging a clip's edge and putting it back may also list the track.
 
 ## 5. Seeing one track with its reverb
 You select the vocal. The outline shows the vocal alone and says "reverb on Return A not included". You solo it and play the loop once. The outline now includes its reverb. The main picture does not change, during the solo or after.
 
 ## 6. Turning a track off
-You turn the synth off. It leaves the picture at once. The return keeps the synth's reverb until you replay. You turn the synth back on and it returns, with no replay needed for bars it was already heard in.
+You turn the synth off. It leaves the picture at once. The return keeps the synth's reverb until you replay, and the line from walkthrough 3 says so. You turn the synth back on and it returns, with no replay needed for bars it was already heard in.
 
 ## 7. Hover and click
 Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
@@ -51,6 +52,8 @@ You close and reopen it. Everything is empty again, as in walkthrough 1.
 ## While you move a pan
 While you move a track's pan in Live, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. Live does not say when you let go, so the tool waits until the slider has been still for one second. A pan moved by its automation is not a drag, so the track stays in the picture.
 
+**A return or a group works the same way.** While you move a group's pan, everything in the group loses its color. (2026-12-26.)
+
 **While you move a fader,** zero dB also holds still, then updates once. The track keeps its color, because its loudness is what you are changing. Turning a track on or off updates zero dB at once.
 
 ## Details
@@ -59,8 +62,8 @@ While you move a track's pan in Live, its color drops out and only its outline m
 - A track's average uses only the bars it was heard in.
 
 ## Known limits
-- Changes inside any device or plugin are not noticed until you replay.
-- After you move a track, turn it off or change its send, its reverb on a return stays as it was until you replay. The tool does not say so.
+- Changes inside any device or plugin, and redrawn pan or volume automation, are not noticed until you replay.
+- After you move a track, turn it off or change its send, its reverb on a return stays as it was until you replay. A fixed line says so (2026-12-26).
 - If a group has compression or saturation, its reaction to a pan move only shows after you replay.
 - The picture shows the mix before the Master's own effects.
 - Songs that change time signature partway are not supported at first. The bar numbers could be wrong.
