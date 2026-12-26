@@ -223,7 +223,7 @@ export declare function choose(m: Model, section: Section): Model
 export declare function look(m: Model): Picture
 ```
 
-Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. That check is not saved in the repo.
+Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. The ones that need no function are saved in `npm run prove`.
 
 Types cannot stop wrong math, or a cast that lies. They also cannot stop decibels being added and the plain number then turned into energy. Those need the tests, Live, and the lint rules in `GUARDRAILS.md`.
 

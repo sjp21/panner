@@ -1,6 +1,6 @@
 # Guardrails plan
 
-Status: **agreed, not built.** The next job is the skeleton. "The skeleton" below says exactly what it is, and where to stop.
+Status: **the skeleton is built.** "The skeleton" below says exactly what it is, and where to stop. Run `npm run check` to use the guardrails and `npm run prove` to see each one catch a deliberate mistake.
 
 Based on Lauren Tan's idea that enforcement should be ranked by how hard it is to ignore: architecture first, prose last.
 
@@ -72,12 +72,12 @@ Do not add `fast-check` yet: nothing uses it, so the unused-code check would fai
 - **Boundaries:** turn on `tsPreCompilationDeps`, or `dependency-cruiser` does not see `import type`. Use the `err-long` report, or your fix message is not shown.
 - **`document` in `core`:** TypeScript's own message says to add the browser types, which is the wrong fix. Add a lint rule with the right advice for `document`, `window`, `LiveAPI`, `Date`, `performance` and `Math.random`. TypeScript allows the clock and random numbers, so lint is the only thing that stops them.
 - **Adding decibels:** types are not enough. `a + b` is a plain number, so it slips through any function that turns a number into energy. Write a small lint rule that reads types and refuses `+` and `+=` on `SongDb`, `Lufs` or `Gain`.
-- **Unused code:** nothing uses the types yet, so list `src/core/types.ts` as a starting point (`entry`) for `knip`, with the two `index.ts` files. An unused type in that one file is then not caught, and that is accepted. Everywhere else it is.
-- **Switched-off errors:** set `noInlineConfig`, and allow no warnings. Ban `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`, and also `@public`, which silences `knip`.
+- **Unused code:** nothing uses the types yet, so list `src/core/types.ts` as a starting point (`entry`) for `knip`, with the two `index.ts` files. An unused type in that one file is then not caught, and that is accepted. Everywhere else it is, but only with `includeEntryExports`: without it, `knip` skips the two `index.ts` files as well.
+- **Switched-off errors:** set `noInlineConfig`, and allow no warnings. Ban `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`, and also `@public`, which silences `knip`. Ban `test.skip` and the other ways to switch off a test, but allow `test.todo` with only a name.
 - **Casts:** ban `as`, `<Type>value`, `!` and functions that return `x is Type` everywhere, except `as const`. The one exception is `src/core/make.ts`, where `core` will later make the special types. Name it in the rule, but do not create it.
-- **Writing to Live:** in `src/live`, refuse any use of `.set`, any `.call` other than `str_for_value`, and the text `live.remote~`. `.call` can change the set too.
+- **Writing to Live:** in `src/live`, refuse any use of `.set`, any `.call` other than `str_for_value`, and the text `live.remote~`. `.call` can change the set too. So can a `set` or `call` message sent to a `live.object`, so refuse those in `outlet`, `messnamed` and `.message`, and any message whose name is not written out. Lint cannot see inside a Max patch, so that part needs a check in Live.
 
-**Prove it.** Write a script, `npm run prove`, that breaks each rule on purpose, one at a time, and checks that `npm run check` fails. Work in a temporary copy, so the repo stays as it was. For each break:
+**Prove it.** Write a script, `npm run prove` (GitHub also runs it when a guardrail changes), that breaks each rule on purpose, one at a time, and checks that `npm run check` fails. Work in a temporary copy, so the repo stays as it was. For each break:
 - Check for the message of the rule that should catch it, not just for a failure. A new file that nothing imports also fails the unused-code check, which would hide a rule that does not work.
 - Check that the output says how to fix it.
 
@@ -105,8 +105,8 @@ First check that the untouched copy passes. At least these breaks:
 ## Order
 Set by the user on 2026-12-25.
 1. **Done:** two tests, a spike and a combined pass in Live (`LIVE_CHECKLIST.md`); the design corrected from them; `WALKTHROUGHS.md` signed off.
-2. **Next:** the skeleton, above. The user is having several agents build it separately, each on its own branch from `main`, to test whether these documents are enough.
-3. **`core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`, read by `studies/live_curves.py`. Then the state table in `DESIGN.md` as a discriminated union, tested with `fast-check` on random orders of play, edit and solo. Read "Open for `core`" in `GAPS.md` first.
+2. **Done:** the skeleton, above. The user is having several agents build it separately, each on its own branch from `main`, to test whether these documents are enough.
+3. **Next: `core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`, read by `studies/live_curves.py`. Then the state table in `DESIGN.md` as a discriminated union, tested with `fast-check` on random orders of play, edit and solo. Read "Open for `core`" in `GAPS.md` first.
 4. **A real chorus** from the user, once `core` can read it.
 5. **The Post FX test device.** Read "Open for the Post FX test device" in `GAPS.md` first. It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
 6. **`view`,** once the user has picked a look.

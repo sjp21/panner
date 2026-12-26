@@ -1,0 +1,57 @@
+// Runs every check, even when one fails, and says how to fix each kind of failure.
+import { spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+
+/** @typedef {{ ok: boolean, output: string }} Result */
+
+/**
+ * @param {string} command
+ * @returns {Promise<Result>}
+ */
+function run(command) {
+  return new Promise((resolve) => {
+    const child = spawn(command, { shell: true, env: { ...process.env, PATH: `node_modules/.bin:${process.env.PATH}` } })
+    let output = ''
+    child.stdout.on('data', (chunk) => (output += String(chunk)))
+    child.stderr.on('data', (chunk) => (output += String(chunk)))
+    child.on('close', (code) => { resolve({ ok: code === 0, output }) })
+  })
+}
+
+/** @returns {Promise<Result>} */
+async function types() {
+  const results = await Promise.all(
+    ['src/core', 'src/live', 'src/view', 'tests', '.'].map((folder) => run(`tsc -p ${folder}`)),
+  )
+  return { ok: results.every((result) => result.ok), output: results.map((result) => result.output).join('') }
+}
+
+/** @returns {Promise<Result>} */
+async function sameRules() {
+  const [claude, agents] = await Promise.all([readFile('CLAUDE.md', 'utf8'), readFile('AGENTS.md', 'utf8')])
+  return claude === agents ? { ok: true, output: '' } : { ok: false, output: 'CLAUDE.md and AGENTS.md differ.\n' }
+}
+
+const parts = [
+  { name: 'types', work: types(), fix: 'Make the code match the types. If a name is missing, the code is in the wrong folder: do not add types to a tsconfig.' },
+  { name: 'lint', work: run('eslint . --max-warnings 0'), fix: 'Follow the advice in each message above. Do not switch a rule off.' },
+  { name: 'boundaries', work: run('depcruise src --config .dependency-cruiser.mjs --output-type err-long'), fix: 'Move the code to the folder that is allowed to use it. See "Boundaries" in CLAUDE.md.' },
+  { name: 'unused code', work: run('knip'), fix: 'Delete what is listed, or use it. Do not add it to knip.json.' },
+  { name: 'tests', work: run('vitest run --reporter=verbose'), fix: 'Fix the code, not the expected answer. The answers come from WALKTHROUGHS.md.' },
+  { name: 'same rules', work: sameRules(), fix: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.' },
+]
+
+const failed = []
+for (const { name, work, fix } of parts) {
+  const { ok, output } = await work
+  console.log(`\n== ${name}: ${ok ? 'passed' : 'FAILED'}`)
+  if (output.trim() !== '') console.log(output.trim())
+  if (!ok) failed.push(`${name}: ${fix}`)
+}
+
+if (failed.length > 0) {
+  console.log(`\nFAILED. How to fix:\n${failed.map((line) => `- ${line}`).join('\n')}`)
+  process.exitCode = 1
+} else {
+  console.log('\nAll checks passed.')
+}
