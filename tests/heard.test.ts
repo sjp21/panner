@@ -52,6 +52,7 @@ describe('only full bars count', () => {
     { name: 'in three stretches', take: [play('guitar', 1, 5, { to: 1 }), play('guitar', 1, 3, { from: 1, to: 3.5 }), play('guitar', 1, 2, { from: 3.5 })] },
     { name: 'after a false start', take: [play('guitar', 1, 7, { to: 2 }), play('guitar', 1, 10, { pass: 2 })] },
     { name: 'while something else is edited', take: [play('guitar', 1, 5, { to: 2 }), edited('drum', 1), play('guitar', 1, 5, { from: 2 })] },
+    { name: 'while the tracks are put in another order', take: [play('guitar', 1, 5, { to: 2 }), sources([delay, reverb, drum, guitar, click_]), play('guitar', 1, 5, { from: 2 })] },
     { name: 'after a bar that was cut short', take: [play('guitar', 2, 7, { to: 2 }), play('guitar', 1, 10)] },
   ])('counts: $name', ({ take }) => {
     expect(heardGuitar(take)).toBe(-20)
