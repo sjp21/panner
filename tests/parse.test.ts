@@ -10,10 +10,10 @@ const throughGroup = { own: mixerMessage(), groups: [{ id: '9', mixer: mixerMess
 const sources = {
   kind: 'sources',
   list: [
-    { id: '7', label: 'Vocal', kind: 'track', groups: ['9'], feeds: ['8'], drawable: 'yes' },
-    { id: '8', label: 'A-Reverb', kind: 'return', groups: [], feeds: [], drawable: 'split pan' },
+    { id: '7', label: 'Vocal', color: 0xff8800, kind: 'track', groups: ['9'], feeds: ['8'], drawable: 'yes' },
+    { id: '8', label: 'A-Reverb', color: 0, kind: 'return', groups: [], feeds: [], drawable: 'split pan' },
   ],
-  groups: [{ id: '9', label: 'Voices' }],
+  groups: [{ id: '9', label: 'Voices', color: 0xffffff }],
 }
 
 describe('good messages are taken as they are', () => {
@@ -70,7 +70,7 @@ const withMixer = (mixer: unknown) => ({ kind: 'mixer moved', of: '7', mixer })
 const [vocal, reverb] = sources.list
 /** Two tracks, with the groups each says it sits in, innermost first. */
 const nested = (one: readonly string[], other: readonly string[]) => ({
-  ...sources, list: [{ ...vocal, groups: one }, { ...vocal, id: '6', groups: other }, reverb], groups: [...sources.groups, { id: '10', label: 'Band' }],
+  ...sources, list: [{ ...vocal, groups: one }, { ...vocal, id: '6', groups: other }, reverb], groups: [...sources.groups, { id: '10', label: 'Band', color: 0 }],
 })
 
 describe('malformed messages are refused, with the reason', () => {
@@ -131,13 +131,16 @@ describe('malformed messages are refused, with the reason', () => {
     [{ ...sources, list: [{ ...vocal, kind: 'master' }, reverb] }, 'kind should be one of: track, return'],
     [{ ...sources, list: [{ ...vocal, drawable: 'no' }, reverb] }, 'drawable should be one of: yes, split pan, goes to another track'],
     [{ ...sources, list: [{ ...vocal, label: null }, reverb] }, 'label should be text'],
+    [{ ...sources, list: [{ ...vocal, color: undefined }, reverb] }, 'color should be a number'],
+    [{ ...sources, list: [{ ...vocal, color: 0x1000000 }, reverb] }, 'color should be a whole number from 0 to 16777215, not 16777216'],
+    [{ ...sources, groups: [{ id: '9', label: 'Voices', color: '#ff8800' }] }, 'color should be a number'],
     [{ ...sources, list: [vocal, reverb, vocal] }, '7 is listed twice'],
-    [{ ...sources, groups: [{ id: '9', label: '' }, { id: '7', label: '' }] }, '7 is listed twice'],
+    [{ ...sources, groups: [{ id: '9', label: '', color: 0 }, { id: '7', label: '', color: 0 }] }, '7 is listed twice'],
     [{ ...sources, groups: [] }, '7 is in group 9, which is not listed'],
     [{ ...sources, list: [{ ...vocal, groups: ['9', '9'] }, reverb] }, '7 is in the same group twice'],
     [nested(['9', '10'], ['10', '9']), 'group 10 sits inside different groups for different tracks'],
     [nested(['9', '10'], ['9']), 'group 9 sits inside different groups for different tracks'],
-    [{ ...sources, groups: [{ id: '10', label: 'Drums' }] }, '7 is in group 9, which is not listed'],
+    [{ ...sources, groups: [{ id: '10', label: 'Drums', color: 0 }] }, '7 is in group 9, which is not listed'],
     [{ ...sources, list: [vocal] }, '7 feeds 8, which is not a listed return'],
     [{ ...sources, list: [{ ...vocal, feeds: ['7'] }, reverb] }, '7 feeds 7, which is not a listed return'],
 

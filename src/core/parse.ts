@@ -1,5 +1,5 @@
 import {
-  bar, beat, edit, energy, gain, groupId, moment, OutOfRange, panSetting, pass, rows, sourceId, steps,
+  bar, beat, edit, energy, gain, groupId, liveColor, moment, OutOfRange, panSetting, pass, rows, sourceId, steps,
 } from './make'
 import { fromDb } from './mixer'
 import { rawSound } from './sound'
@@ -83,10 +83,11 @@ const heard = (get: Fields) => ({
   sound: get('sound', sound), mixers: get('mixers', mixers), soloed: get('soloed', list(anyId)),
 })
 
-const group = object((get): Group => ({ id: get('id', id(groupId)), label: get('label', text) }))
+const group = object((get): Group => ({ id: get('id', id(groupId)), label: get('label', text), color: get('color', number(liveColor)) }))
 const source = object((get): Source => ({
   id: get('id', id(sourceId)),
   label: get('label', text),
+  color: get('color', number(liveColor)),
   kind: get('kind', oneOf(['track', 'return'])),
   groups: get('groups', list(id(groupId))),
   feeds: get('feeds', list(id(sourceId))),

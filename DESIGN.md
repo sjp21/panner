@@ -28,7 +28,7 @@ How they work:
 9. **Time:** while playing, show the current moment, smoothed over about one second. Single hits are much louder than a bar's average, so unsmoothed they would run off the top of the scale (`studies/moving_picture.py`). When stopped, show the average of the selected section.
 10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only. The line starts at 22 dB below the track's own loudest spot, to be judged on a real chorus (2026-12-26). Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
 11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
-12. **It must look good and read at a glance.** Feedback on the first one-view mockup (2026-12-25): the green, gold and red look ugly, and the view does not give an intuitive picture of what is going on in the song. The look is open again; the loudness scale and pan by frequency layout are not.
+12. **It must look good and read at a glance.** The user likes the structure: the layout, moving around it, and what it shows. They do not like how any version looks. On 2026-12-26: "the colors and graphics are super ugly and look like a software from the early 90s." Changing colors three times did not fix it.
 13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
 14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Confirmed in Live on 2026-12-25: with a track soloed and its sends off, the reverb return went quiet. Tested with post-fader sends only.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
@@ -48,6 +48,7 @@ How they work:
 28. **TypeScript,** in three parts: `live`, `core` and `view`. See "Where each part runs".
 29. **Gaps between positions are filled only where both neighbors have sound** (2026-12-26). Sound is kept at 33 positions and drawn at 101. The amount two neighbors share is spread evenly between them. A dry sound stays one thin line, and no energy is added. Tried on made-up sounds only: the empty stripes go, some unevenness stays.
 30. **LUFS is worked out from the 60 rows** (2026-12-26). Within 1 dB on six made-up steady sounds; real music is untested.
+31. **The look comes last and is redesigned from scratch** (2026-12-26). A plain, unstyled view comes first, so the information can be judged without the graphics. Nothing outside `view` may depend on how things are drawn: `INTERFACE.md`, "Keeping the look replaceable". Decisions 2 and 3, and "Colors" below, hold until then. A new look may propose changing them, and the user decides.
 
 How this feels to use: `WALKTHROUGHS.md`. What passes between the parts: `INTERFACE.md`.
 
@@ -180,7 +181,7 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 3. Sound on Sound's sweep test: sweep a new part left to right and leave it where it sounds loudest. The picture should show the most room in the same places.
 
 ## Open questions
-- **Which look.** The mockup offers three on the same data: Heatmap (blue to rose to cream, color means loudness), Sounds (each track a shape in its Live color, brighter when louder), Columns (meter-like). Sounds would change decision 2, since color would mean the track. Known weak points: supporting tracks blend together in Heatmap and Columns; in Sounds, unrelated tracks can share a color, wide quiet tracks make vague dark patches, and drawing is slower; at phone width the names cover much of the picture.
+- **The look.** The user turned down all three looks in the mockup, Heatmap, Sounds and Columns, on 2026-12-26. Do not pick one or build on them. When it is time: start from screenshots of things whose look the user likes, use a real song, and agree on one still image before building it.
 - Final color cutoffs, on a real set.
 - Whether the outline's 22 dB looks right on a real chorus.
 - Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.
@@ -190,7 +191,7 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 - Name.
 
 ## Order of work
-1. Updated mockup, with made-up data. Done; the user still has to pick a look.
+1. Updated mockup, with made-up data. Done. The user likes its structure, not its look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
 3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
 4. The user signed off `WALKTHROUGHS.md`. The skeleton and step 1 of `core` are built. **Next: step 2 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".

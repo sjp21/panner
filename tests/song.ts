@@ -59,7 +59,7 @@ function measured(id: string, bar: number, stretch: Stretch): { readonly bar: Ba
 const mixers = (knobs: readonly Knobs[]): Mixers => measured('any', 1, { dots: [], then: knobs }).piece.mixers
 
 function source({ id, kind = 'track', drawable = 'yes' }: Take): Source {
-  const answer = parse({ kind: 'sources', groups: [], list: [{ id, label: id, kind, drawable, groups: [], feeds: [] }] })
+  const answer = parse({ kind: 'sources', groups: [], list: [{ id, label: id, color: 0, kind, drawable, groups: [], feeds: [] }] })
   if (!('kind' in answer) || answer.kind !== 'sources' || !answer.list[0]) throw new Error(JSON.stringify(answer))
   return answer.list[0]
 }

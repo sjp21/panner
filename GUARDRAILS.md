@@ -110,10 +110,12 @@ Set by the user on 2026-12-25.
    1. **Built: sound to picture.** Checks messages, applies each pan and fader once, adds tracks and returns, finds zero dB, averages bars. Tested with the example worked by hand, the levels measured from the user's Live exports, and rules 2, 4, 7, 8, 10, 11, 12 and 17. The types keep rule 3.
    2. **Next: what has been heard.** Full bars only, edits, replays, solo, on and off, sections, and the lines about what changed. Tested with `fast-check` on random orders of play, edit and solo against the state table in `DESIGN.md`. Rules 1, 9, 16 and 18. Read "Open for step 2 of `core`" in `GAPS.md` first.
    3. **Groups.** What their effects do, groups inside groups, and a group's own sound. Rules 4, 19 and 20.
-   4. **Selecting and moving.** Outline, spread, LUFS, the three loudest, the moving picture, and dragging. Rule 21, and the math half of rule 13.
+   4. **Selecting and moving.** Outline, spread, LUFS, the three loudest, each sound on its own, the moving picture, and dragging. Rules 21 and 22, and the math half of rule 13.
 4. **A real chorus** from the user, after step 3 of `core`. How to export it from Live still has to be worked out.
 5. **The Post FX test device.** Read "Open for the Post FX test device" in `GAPS.md` first. It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
-6. **`view`,** once the user has picked a look.
+6. **A plain view.** It keeps the structure in `WALKTHROUGHS.md` and has no styling worth keeping. Beside it, a second one that only prints text. If both run on the same `Picture` with no change to `core` or `live`, the look can be replaced.
+7. **Is the picture useful?** Try it on pan decisions the user has already made in real songs, before any styling.
+8. **The look,** redesigned from scratch (`DESIGN.md`, decision 31). Design it on a real song: messages from Live saved to a file and played back through `parse`, so Live need not be open. That is a tool for developers, not a feature: decision 16 stands. Such files hold track names, so keep them outside the repo.
 
 ## Testing the tests
 Agreed by the user on 2026-12-26. Tests that cannot fail are the easiest slop to miss, so three things check them:
