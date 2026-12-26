@@ -1,12 +1,19 @@
 // The set that the tests of what counts as heard play in, and short ways to write the messages Live would send about it.
-import { start, type Look } from '../src/core/model'
-import { listed, lit, measuredMessage, mixerMessage, send, type Knobs, type Stretch } from './song'
+import { groupId, sourceId } from '../src/core/make'
+import { start } from '../src/core/model'
+import type { Picture } from '../src/core/types'
+import { listed, lit, measuredMessage, mixerMessage, send, soundMessage, type Dot, type Knobs, type Stretch } from './song'
 
 // Each one has a row to itself, so what is lit tells whose sound it is. The click is so loud that it is always 0 dB.
 export const rowOf = { click: 50, guitar: 30, drum: 20, synth: 25, reverb: 10, delay: 5 }
 type Name = keyof typeof rowOf
 export type Part = { readonly edit?: number; readonly pass?: number; readonly from?: number; readonly to?: number; readonly soloed?: readonly string[]; readonly then?: readonly Knobs[] }
 
+/** What core calls it. The drums are the only group. */
+export const named = (id: string) => (id === 'drums' ? groupId(id) : sourceId(id))
+
+/** One message with any sound: a whole bar of a source, unless `part` says otherwise. */
+export const playSound = (id: Name, bar: number, dots: readonly Dot[], part: Part = {}) => ({ ...play(id, bar, 0, part), sound: soundMessage(dots) })
 /** One message: a whole bar of a source, unless `part` says otherwise. `from` and `to` are beats within the bar. */
 export function play(id: Name, bar: number, energy: number, { from = 0, to = 4, then = [{}], ...part }: Part = {}) {
   const stretch: Stretch = { dots: [{ row: rowOf[id], step: 16, energy }], then }
@@ -31,13 +38,14 @@ export const drums = { id: 'drums', label: 'Drums', color: 0 }
 export const sources = (list: readonly object[] = [click_, guitar, drum, reverb, delay], groups: readonly object[] = [drums]) => ({ kind: 'sources', list, groups })
 
 /** A set with nothing heard yet. */
-export const set = send(start(), [clock(100), song(), sources(), ...['click', 'guitar', 'drum', 'reverb', 'delay', 'drums'].map((id) => mixer(id))])
+export const newSet = () => send(start(), [clock(100), song(), sources(), ...['click', 'guitar', 'drum', 'reverb', 'delay', 'drums'].map((id) => mixer(id))])
+export const set = newSet()
 /** Everything heard in these bars, each source at an energy of 10, which is 20 dB below the click. */
 export const everything = (...bars: readonly number[]) => bars.flatMap((bar) => [
   ...click(bar), play('guitar', bar, 10), play('drum', bar, 10, { then: inDrums }), play('reverb', bar, 10), play('delay', bar, 10), playDrums(bar),
 ])
 /** How loud a source is in the picture, or that it is not there. All of them are at C. */
-export const level = (shown: Pick<Look, 'at'>, id: Name) => {
+export const level = (shown: Pick<Picture, 'at'>, id: Name) => {
   const at = lit(shown).get(`row ${rowOf[id]}, place 50`)
   return at === undefined ? 'silent' : Math.round(at * 100) / 100
 }

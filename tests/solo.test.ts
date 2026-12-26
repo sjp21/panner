@@ -1,0 +1,238 @@
+// A track's reverb, learned by solo: WALKTHROUGHS.md 5, and the second table in DESIGN.md, "What counts as heard".
+import * as fc from 'fast-check'
+import { describe, expect, test } from 'vitest'
+import { inLufs, places, rows } from '../src/core/make'
+import type { Model } from '../src/core/model'
+import type { Picture } from '../src/core/types'
+import {
+  click_, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, play, playback, playSound, reverb, rowOf, set, song, sources, type Part,
+} from './messages'
+import { differences, listed, lit, loop, send, type Dot } from './song'
+
+const at = (row: number, energy: number, step = 16): Dot => ({ row, step, energy })
+const outline = (shown: Picture, id = 'guitar') => {
+  const found = shown.track(named(id))
+  if (found === 'not heard') throw new Error(`${id} was not heard`)
+  const inside = rows.flatMap((row) => places.filter((place) => found.outline.at(place, row) === 'inside').map((place) => `row ${row}, place ${place}`))
+  return { inside, missing: found.outline.reverbMissing }
+}
+/** The guitar feeds the reverb, and the reverb feeds the delay. All of them are 10 in every normal bar. */
+const heard = send(set, [playback(true), ...everything(1, 2), playback(false)])
+const own = `row ${rowOf.guitar}, place 50`
+const inReverb = `row ${rowOf.reverb}, place 50`
+const inDelay = `row ${rowOf.delay}, place 50`
+
+/** One bar with something soloed. The returns then play only its reverb: 5 and 3, unless said otherwise. */
+const solo = (bar: number, who: string | readonly string[] = 'guitar', { reverb = 5, delay = 3, ...part }: Part & { readonly reverb?: number; readonly delay?: number } = {}) => {
+  const all = { pass: 2, soloed: typeof who === 'string' ? [who] : who, ...part }
+  return [play('guitar', bar, 10, all), play('reverb', bar, reverb, all), play('delay', bar, delay, all)]
+}
+const soloed = (...messages: readonly object[]) => send(heard, [playback(true), ...messages, playback(false)])
+const bothMissing = { inside: [own], missing: ['reverb', 'delay'] }
+const bothLearned = { inside: [inDelay, inReverb, own], missing: [] }
+
+test('walkthrough 5: seeing one track with its reverb', () => {
+  const before = loop(heard, 1)
+  expect(outline(before)).toEqual(bothMissing)
+  const during = send(heard, [playback(true), ...solo(1)])
+  for (const shown of [loop(during, 1), loop(soloed(...solo(1)), 1)]) {
+    expect(outline(shown)).toEqual(bothLearned)
+    // The normal picture still has everyone's reverb.
+    expect(level(shown, 'reverb')).toBe(-20)
+    expect(differences(lit(shown), lit(before))).toEqual([])
+    expect([shown.changed, shown.reverbBehind]).toEqual([[], false])
+  }
+})
+
+describe('what the outline does with it', () => {
+  test('a return that was silent in the solo is learned too', () => {
+    expect(outline(loop(soloed(...solo(1, 'guitar', { delay: 0 })), 1))).toEqual({ inside: [inReverb, own], missing: [] })
+  })
+  test('one return can be learned without the other', () => {
+    const [, onReverb] = solo(1)
+    expect(onReverb && outline(loop(soloed(onReverb), 1))).toEqual({ inside: [inReverb, own], missing: ['delay'] })
+  })
+  test('it is the average of the bars it was learned in', () => {
+    // 21 dB below the guitar in bar 1, and silent in bar 2, so 24 on average.
+    const once = solo(1, 'guitar', { reverb: 10 ** -1.1, delay: 0 })
+    const model = soloed(...once)
+    expect(outline(loop(model, 1)).inside).toEqual([inReverb, own])
+    expect(outline(loop(model, 1, 2)).inside).toEqual([inReverb, own])
+    expect(outline(loop(soloed(...once, ...solo(2, 'guitar', { reverb: 0, delay: 0 })), 1, 2)).inside).toEqual([own])
+    expect(outline(loop(model, 2))).toEqual(bothMissing)
+  })
+  test('the pan and fader of the return count', () => {
+    const model = soloed(...solo(1))
+    expect(outline(loop(send(model, [mixer('reverb', { pan: 20 })]), 1)).inside).toEqual([inDelay, `row ${rowOf.reverb}, place 70`, own])
+    expect(outline(loop(send(model, [mixer('reverb', { faderDb: -20 })]), 1)).inside).toEqual([inDelay, own])
+    // An automated one is used as it was when the reverb was heard, in every stretch.
+    const automated = mixer('reverb', { panAutomation: 'active' })
+    const stretches = [-20, 20].flatMap((pan, i) => solo(1, 'guitar', { from: 2 * i, to: 2 * i + 2, then: [{ pan }] }).slice(1, 2))
+    expect(outline(loop(send(soloed(...stretches), [automated]), 1)).inside).toEqual([`row ${rowOf.reverb}, place 30`, `row ${rowOf.reverb}, place 70`, own])
+  })
+  test('a return that is off adds nothing, and nothing is missing', () => {
+    expect(outline(loop(send(soloed(...solo(1)), [mixer('reverb', { on: false })]), 1))).toEqual({ inside: [inDelay, own], missing: [] })
+    expect(outline(loop(send(heard, [mixer('reverb', { on: false })]), 1))).toEqual({ inside: [own], missing: ['delay'] })
+  })
+  test('the spread has it, and LUFS does not', () => {
+    const wide = { ...play('reverb', 1, 0, { pass: 2, soloed: ['guitar'] }), sound: playSound('reverb', 1, [at(10, 5, 0), at(10, 5, 32)]).sound }
+    const [before, after] = [loop(heard, 1), loop(soloed(wide), 1)].map((shown) => shown.track(named('guitar')))
+    if (!before || !after || before === 'not heard' || after === 'not heard' || before.loudness === 'silent' || after.loudness === 'silent') throw new Error('nothing to test')
+    expect([before.spread, after.spread]).toEqual([{ from: 50, to: 50 }, { from: 0, to: 100 }])
+    expect(inLufs(after.loudness)).toBe(inLufs(before.loudness))
+  })
+  test('a group has the reverb of each track in it', () => {
+    expect(outline(loop(heard, 1), 'drums').missing).toEqual(['reverb', 'delay'])
+    const drumSolo = { pass: 2, soloed: ['drum'] }
+    const model = soloed(play('drum', 1, 10, { ...drumSolo, then: inDrums }), play('reverb', 1, 5, drumSolo), play('delay', 1, 3, drumSolo))
+    expect(outline(loop(model, 1), 'drums')).toEqual({ inside: [inDelay, inReverb, `row ${rowOf.drum}, place 50`], missing: [] })
+    expect(outline(loop(model, 1))).toEqual(bothMissing)
+    // With a second track in the group, its reverb is still missing.
+    const two = send(model, [sources([click_, guitar, drum, listed('hat', { groups: ['drums'], feeds: ['reverb'] }), reverb, delay]), mixer('hat'), { ...play('drum', 1, 10, { then: inDrums }), source: 'hat' }])
+    expect(outline(loop(two, 1), 'drums')).toEqual({ inside: [inDelay, inReverb, `row ${rowOf.drum}, place 50`], missing: ['reverb', 'delay'] })
+  })
+  test('a return has its own on the return after it', () => {
+    expect(outline(loop(heard, 1), 'reverb')).toEqual({ inside: [inReverb], missing: ['delay'] })
+    expect(outline(loop(heard, 1), 'delay')).toEqual({ inside: [inDelay], missing: [] })
+  })
+})
+
+describe('what is not learned', () => {
+  const [half, rest] = [{ to: 2 }, { from: 2 }]
+  test.each([
+    { name: 'something else is soloed too', messages: solo(1, ['guitar', 'drum']) },
+    { name: 'a group is soloed', messages: solo(1, 'drums') },
+    { name: 'another track is soloed', messages: solo(1, 'drum') },
+    { name: 'nothing is soloed', messages: solo(1, []) },
+    { name: 'the solo starts partway', messages: [...solo(1, [], half), ...solo(1, 'guitar', rest)] },
+    { name: 'the solo ends partway', messages: [...solo(1, 'guitar', half), ...solo(1, [], rest)] },
+    { name: 'the solo moves to another track partway', messages: [...solo(1, 'guitar', half), ...solo(1, 'drum', rest)] },
+    { name: 'only part of the bar plays', messages: solo(1, 'guitar', rest) },
+    { name: 'playback jumps', messages: [...solo(1, 'guitar', half), ...solo(1, 'guitar', { ...rest, pass: 3 })] },
+    { name: 'playback stops', messages: [...solo(1, 'guitar', half), playback(false), playback(true), ...solo(1, 'guitar', rest)] },
+    { name: 'the returns are off', messages: solo(1, 'guitar', { then: [{ on: false }] }) },
+    { name: 'the track is edited partway', messages: [...solo(1, 'guitar', half), edited('guitar', 1, [1]), ...solo(1, 'guitar', { ...rest })] },
+    { name: 'its send changes partway', messages: [...solo(1, 'guitar', half), { kind: 'send changed', from: 'guitar', to: 'reverb' }, ...solo(1, 'guitar', rest)] },
+    { name: 'the track is edited partway, and the first half comes in late', messages: [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)] },
+  ])('$name', ({ messages }) => {
+    expect(outline(loop(soloed(...messages), 1))).toEqual(bothMissing)
+  })
+  test('the bar after an edit is learned again', () => {
+    const late = [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)]
+    expect(outline(loop(soloed(...late, ...solo(1, 'guitar', { pass: 3 })), 1))).toEqual(bothLearned)
+    // An edit while the song stands still spoils nothing.
+    expect(outline(loop(send(heard, [edited('guitar', 1, [2]), playback(true), ...solo(1)]), 1))).toEqual(bothLearned)
+    // Nor does one that was made before the solo, while the song played.
+    expect(outline(loop(soloed(edited('guitar', 1, [2]), ...solo(2, []), ...solo(1)), 1))).toEqual(bothLearned)
+  })
+})
+
+describe('what makes it unlearned, or leaves it', () => {
+  const model = soloed(...solo(1))
+  const relisted = (more: object) => sources([click_, { ...guitar, ...more }, drum, reverb, delay])
+  const onlyReverb = { inside: [inReverb, own], missing: ['delay'] }
+  test.each([
+    { name: 'the track is edited', messages: [edited('guitar', 1)], want: bothMissing },
+    { name: 'the track is edited in this bar', messages: [edited('guitar', 1, [1])], want: bothMissing },
+    { name: 'the track is edited in another bar', messages: [edited('guitar', 1, [2])], want: bothLearned },
+    { name: 'another track is edited', messages: [edited('drum', 1), edited('drums', 1)], want: bothLearned },
+    { name: 'its send changes', messages: [{ kind: 'send changed', from: 'guitar', to: 'reverb' }], want: bothMissing },
+    { name: 'its send to the second return changes', messages: [{ kind: 'send changed', from: 'guitar', to: 'delay' }], want: onlyReverb },
+    { name: 'the send of the first return to the second changes', messages: [{ kind: 'send changed', from: 'reverb', to: 'delay' }], want: onlyReverb },
+    { name: 'the send of another track changes', messages: [{ kind: 'send changed', from: 'drum', to: 'reverb' }], want: bothLearned },
+    { name: 'a device is added to the second return', messages: [edited('delay', 1)], want: onlyReverb },
+    // The second return hears it through the first.
+    { name: 'a device is added to the first return', messages: [edited('reverb', 1)], want: bothMissing },
+    { name: 'the tempo changes', messages: [song({ tempo: 90 })], want: bothMissing },
+    { name: 'its pan and fader move', messages: [mixer('guitar', { pan: 1, faderDb: -1 }), mixer('guitar')], want: bothLearned },
+    { name: 'it is turned off and on', messages: [mixer('guitar', { on: false }), mixer('guitar')], want: bothLearned },
+    { name: 'it is renamed', messages: [relisted({ label: 'Lead' })], want: bothLearned },
+    { name: 'it goes into a group', messages: [relisted({ groups: ['drums'] })], want: bothMissing },
+    { name: 'it no longer feeds the return', messages: [relisted({ feeds: [] })], want: { inside: [own], missing: [] } },
+    { name: 'it feeds the return again', messages: [relisted({ feeds: [] }), relisted({})], want: bothMissing },
+    { name: 'the bar is played without a solo', messages: [playback(true), play('reverb', 1, 7, { pass: 3 }), play('delay', 1, 7, { pass: 3 })], want: bothLearned },
+    { name: 'it is soloed again', messages: [playback(true), ...solo(1, 'guitar', { reverb: 0, pass: 3 })], want: { inside: [inDelay, own], missing: [] } },
+    { name: 'another track is soloed', messages: [playback(true), ...solo(1, 'drum', { reverb: 0, delay: 0, pass: 3 })], want: bothLearned },
+    { name: 'the second return is deleted', messages: [sources([click_, guitar, drum, { ...reverb, feeds: [] }])], want: { inside: [inReverb, own], missing: [] } },
+    { name: 'the second return comes back', messages: [sources([click_, guitar, drum, { ...reverb, feeds: [] }]), sources(), mixer('delay')], want: onlyReverb },
+    { name: 'it is deleted and comes back', messages: [sources([click_, drum, reverb, delay]), sources(), mixer('guitar'), playback(true), play('guitar', 1, 10, { pass: 3 })], want: bothMissing },
+  ])('$name', ({ messages, want }) => {
+    expect(outline(loop(model, 1))).toEqual(bothLearned)
+    expect(outline(loop(send(model, messages), 1))).toEqual(want)
+  })
+  test('a device or a send on the group a track sits in', () => {
+    const drumSolo = { pass: 2, soloed: ['drum'] }
+    const learned = soloed(play('reverb', 1, 5, drumSolo), play('delay', 1, 3, drumSolo))
+    const drumAt = `row ${rowOf.drum}, place 50`
+    expect(outline(loop(learned, 1), 'drum')).toEqual({ inside: [inDelay, inReverb, drumAt], missing: [] })
+    for (const message of [edited('drums', 1), { kind: 'send changed', from: 'drums', to: 'reverb' }]) {
+      expect(outline(loop(send(learned, [message]), 1), 'drum')).toEqual({ inside: [drumAt], missing: ['reverb', 'delay'] })
+    }
+  })
+})
+
+test('random orders of soloing, editing and moving give what the table says', async () => {
+  const tracks = ['guitar', 'drum'] as const
+  const returns = ['reverb', 'delay'] as const
+  const track = fc.constantFrom(...tracks)
+  const onReturn = fc.constantFrom(...returns)
+  const bar = fc.constantFrom(1, 2)
+  // Only this spot of the return sounds, so the outline tells which solo it comes from.
+  const place = fc.constantFrom(0, 8, 16, 24, 32)
+  const step = fc.oneof(
+    { weight: 6, arbitrary: fc.record({ do: fc.constant('solo'), who: track, bar, place, how: fc.constantFrom('whole', 'whole', 'whole', 'halves', 'with another', 'starts late', 'ends early') }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('edit track'), who: track, bars: fc.oneof(fc.constant('all' as const), fc.uniqueArray(bar)) }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('edit return'), onReturn }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('send'), who: track, onReturn }) },
+    { weight: 2, arbitrary: fc.record({ do: fc.constant('move'), who: track, pan: fc.integer({ min: -50, max: 50 }) }) },
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('play') , bar }) },
+  )
+  const twoTracks = send(heard, [sources([click_, guitar, { ...listed('drum', { feeds: ['delay', 'reverb'] }) }, { ...reverb, feeds: [] }, delay]), mixer('drum'), play('drum', 1, 10), play('drum', 2, 10)])
+  const feeds = { guitar: ['reverb'], drum: ['reverb', 'delay'] }
+  await fc.assert(fc.property(fc.array(step, { minLength: 1, maxLength: 20 }), (steps) => {
+    const learned = new Map<string, number>()
+    const forget = (who: string, back: string, bars: readonly number[]) => { for (const bar of bars) learned.delete(`${who} ${back} ${bar}`) }
+    let [pass, edit] = [10, 0]
+    // A known one first, so that there is always something to find.
+    const known = { do: 'solo', who: 'drum', bar: 1, place: 8, how: 'whole' } as const
+    const messages = [known, ...steps].flatMap((step): object[] => {
+      pass++
+      switch (step.do) {
+        case 'solo': {
+          const { who, bar, place, how } = step
+          const parts: Part[] = how === 'whole' ? [{ soloed: [who] }]
+            : how === 'halves' ? [{ to: 2, soloed: [who] }, { from: 2, soloed: [who] }]
+            : how === 'with another' ? [{ soloed: [...tracks] }]
+            : how === 'starts late' ? [{ to: 2 }, { from: 2, soloed: [who] }]
+            : [{ to: 2, soloed: [who] }, { from: 2 }]
+          if (how === 'whole' || how === 'halves') for (const back of feeds[who]) learned.set(`${who} ${back} ${bar}`, place)
+          return [playback(true), ...parts.flatMap((part) => returns.map((back) => ({ ...playSound(back, bar, [at(rowOf[back], 5, place)], { ...part, edit, pass }) }))), playback(false)]
+        }
+        case 'edit track':
+          for (const back of returns) forget(step.who, back, step.bars === 'all' ? [1, 2] : step.bars)
+          return [edited(step.who, ++edit, step.bars)]
+        case 'edit return':
+          for (const who of tracks) forget(who, step.onReturn, [1, 2])
+          return [edited(step.onReturn, ++edit)]
+        case 'send':
+          forget(step.who, step.onReturn, [1, 2])
+          return [{ kind: 'send changed', from: step.who, to: step.onReturn }]
+        case 'move':
+          return [mixer(step.who, { pan: step.pan })]
+        case 'play':
+          return [playback(true), ...returns.map((back) => play(back, step.bar, 9, { pass, edit })), playback(false)]
+      }
+    })
+    const model: Model = send(twoTracks, messages)
+    for (const bar of [1, 2]) {
+      const shown = loop(model, bar)
+      for (const who of tracks) {
+        const { inside, missing } = outline(shown, who)
+        const backs = feeds[who].map((back) => ({ back, place: learned.get(`${who} ${back} ${bar}`) }))
+        const want = backs.flatMap(({ back, place }) => (place === undefined ? [] : [`row ${back === 'reverb' ? rowOf.reverb : rowOf.delay}, place ${Math.round((place * 100) / 32)}`]))
+        expect(new Set(inside.filter((spot) => !spot.startsWith(`row ${rowOf[who]},`)))).toEqual(new Set(want))
+        expect(new Set(missing)).toEqual(new Set(backs.filter(({ place }) => place === undefined).map(({ back }) => back)))
+      }
+    }
+  }))
+})

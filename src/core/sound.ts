@@ -1,20 +1,67 @@
 import { energy, places, rows, steps } from './make'
-import type { Energy, Place, PlacedSound, RawSound, Row } from './types'
+import type { Energy, PanStep, Place, PlacedSound, RawSound, Row } from './types'
 
 /** Sound as Live sends it: the 33 positions of the lowest row, then the next row up. */
-export function rawSound(values: readonly Energy[]): RawSound {
-  const kept = Float32Array.from(values)
-  return { stage: 'before mixer', at: (row, step) => energy(kept[row * steps.length + step]) }
+class Kept implements RawSound {
+  readonly stage = 'before mixer'
+  readonly amounts: Float32Array
+
+  constructor(amounts: Float32Array) {
+    this.amounts = amounts
+  }
+  at(row: Row, step: PanStep): Energy {
+    return energy(this.amounts[row * steps.length + step])
+  }
+}
+export const rawSound = (values: readonly Energy[]): RawSound => new Kept(Float32Array.from(values))
+
+/** All of a sound as one list. Asking for each spot on its own takes several times as long, and a big song has 20 million. */
+export const amountsIn = (sound: RawSound): ArrayLike<number> =>
+  sound instanceof Kept ? sound.amounts : rows.flatMap((row) => steps.map((step) => sound.at(row, step)))
+
+/** Some of one sound and some of another. */
+export function mixed(one: RawSound, ofOne: number, other: RawSound, ofOther: number): RawSound {
+  const [from, more] = [amountsIn(one), amountsIn(other)]
+  return new Kept(Float32Array.from(from, (amount, i) => amount * ofOne + (more[i] ?? 0) * ofOther))
 }
 
 /** Two stretches of the same sound, one after the other. */
-export const joined = (one: RawSound, next: RawSound): RawSound =>
-  rawSound(rows.flatMap((row) => steps.map((step) => energy(one.at(row, step) + next.at(row, step)))))
+export const joined = (one: RawSound, next: RawSound): RawSound => mixed(one, 1, next, 1)
+
+/** The same sound, with each row turned up or down. */
+export const turned = (sound: RawSound, level: (row: Row) => number): RawSound => {
+  const levels = rows.map(level)
+  return new Kept(Float32Array.from(amountsIn(sound), (amount, i) => amount * (levels[Math.floor(i / steps.length)] ?? 0)))
+}
 
 /** Adds each number in one list to the same one in another. */
 export function addList(to: Float64Array, from: Float64Array): void {
   // A plain loop, because a big song goes through it 40 million times. With forEach the picture took much longer.
   for (let spot = 0; spot < to.length; spot++) to[spot] = (to[spot] ?? 0) + (from[spot] ?? 0)
+}
+
+/** The outer two positions stand for less width than the others. An even sound has this much of what the others have there: DESIGN.md, decision 24. */
+const outerShare = 2 / 3
+const last = steps.length - 1
+/** How much a position gives to each gap next to it, of what it shares over that gap. */
+const given = (step: number) => (step === 0 || step === last ? outerShare : 0.5)
+
+/** Where the 33 positions of a sound end up, and how the gap on the left of each one is filled. */
+export type Placing = { readonly places: readonly Place[]; readonly gaps: ReturnType<typeof gapsBetween> }
+/**
+ * What two neighbors share is spread evenly over the gap between them, half from each, with half as much at its two ends,
+ * because the next gap adds the other half. At 50L and 50R there is no next gap, so the outer position gives all that it
+ * shares, and its end gets a whole part.
+ */
+export function gapsBetween(at: readonly Place[]) {
+  const list = (of: (step: number) => number) => Float64Array.from(at, (_, step) => of(step))
+  const leftEnd = (step: number) => (step === 1 ? 1 : 0.5)
+  const rightEnd = (step: number) => (step === last ? 1 : 0.5)
+  const between = (step: number) => Math.max(0, (at[step] ?? 0) - (at[step - 1] ?? 0) - 1)
+  return {
+    leftEnds: list(leftEnd), rightEnds: list(rightEnd), gives: list(given),
+    each: list((step) => (given(step - 1) + given(step)) / (leftEnd(step) + between(step) + rightEnd(step))),
+  }
 }
 
 /** Adds up energy, spot by spot. It starts out silent. */
@@ -28,27 +75,31 @@ export class Total implements PlacedSound {
 
   /**
    * Adds sound kept at the 33 positions, each at its own place. Positions are further apart than places, so wide sound
-   * would show as stripes. What two neighbors share is spread evenly over the gap between them, half from each, with
-   * half as much at its two ends. A dry sound has no neighbors and stays thin.
+   * would show as stripes. What two neighbors share, which `evenWith` says, is spread over the gap between them. A dry
+   * sound has no neighbors and stays thin.
    */
-  addPositions(at: readonly Place[], amounts: Float64Array, sharedWithLeft: Float64Array, share: number): void {
+  addPositions({ places: at, gaps }: Placing, amounts: Float64Array, sharedWithLeft: Float64Array, share: number): void {
+    const { leftEnds, rightEnds, each, gives } = gaps
     // Plain loops, because this is where most of the time goes: a big song has 10,000 bars to place.
     const total = this.#energy
     let position = 0
-    for (const row of rows) {
-      const start = row * places.length
+    for (let start = 0; start < total.length; start += places.length) {
       let left = start
-      for (let step = 0; step < at.length; step++) {
+      let shared = 0
+      for (let step = 0; step <= last; step++) {
         const spot = start + (at[step] ?? 0)
-        const shared = sharedWithLeft[position] ?? 0
-        const sharedWithRight = sharedWithLeft[position + 1] ?? 0
-        // At the smallest numbers there are, half of a number can round up, which would leave less than nothing.
-        const alone = Math.max(0, (amounts[position] ?? 0) - shared / 2 - sharedWithRight / 2)
-        const each = shared / Math.max(1, spot - left)
-        total[spot] = (total[spot] ?? 0) + (alone + each / 2) * share
-        total[left] = (total[left] ?? 0) + (each / 2) * share
-        for (let between = left + 1; between < spot; between++) total[between] = (total[between] ?? 0) + each * share
+        const sharedWithRight = step === last ? 0 : sharedWithLeft[position + 1] ?? 0
+        // Rounding can make this a trace less than nothing.
+        const alone = Math.max(0, (amounts[position] ?? 0) - (shared + sharedWithRight) * (gives[step] ?? 0))
+        total[spot] = (total[spot] ?? 0) + alone * share
+        if (shared > 0) {
+          const part = shared * (each[step] ?? 0) * share
+          total[left] = (total[left] ?? 0) + part * (leftEnds[step] ?? 0)
+          total[spot] = (total[spot] ?? 0) + part * (rightEnds[step] ?? 0)
+          for (let between = left + 1; between < spot; between++) total[between] = (total[between] ?? 0) + part
+        }
         left = spot
+        shared = sharedWithRight
         position++
       }
     }
@@ -59,6 +110,22 @@ export class Total implements PlacedSound {
   }
 
   loudest(): Energy {
-    return energy(this.#energy.reduce((loudest, amount) => Math.max(loudest, amount), 0))
+    let loudest = 0
+    for (let spot = 0; spot < this.#energy.length; spot++) loudest = Math.max(loudest, this.#energy[spot] ?? 0)
+    return energy(loudest)
+  }
+
+  /** The energy in each row, or at each place. */
+  addedUp(by: 'row' | 'place'): readonly number[] {
+    const sums = Array.from({ length: by === 'row' ? rows.length : places.length }, () => 0)
+    this.#energy.forEach((amount, spot) => {
+      const i = by === 'row' ? Math.floor(spot / places.length) : spot % places.length
+      sums[i] = (sums[i] ?? 0) + amount
+    })
+    return sums
   }
 }
+
+/** How much a position has in common with the one on its left, as a full share: what each of them would have if the sound were even. */
+export const evenWith = (left: number, amount: number, step: number): number =>
+  step === 0 ? 0 : Math.min(step === 1 ? left / outerShare : left, step === last ? amount / outerShare : amount)

@@ -1,6 +1,7 @@
 // What counts as heard: the state table in DESIGN.md, and what WALKTHROUGHS.md says about replays, solo and the lines.
 // Random orders of all of it are in heard-random.test.ts. Everything goes in as messages and is judged by what core shows.
 import { describe, expect, test } from 'vitest'
+import { place, row } from '../src/core/make'
 import { choose, look, receive, start, type Model } from '../src/core/model'
 import { parse } from '../src/core/parse'
 import {
@@ -418,7 +419,8 @@ describe('core does no more work than it has to', () => {
   /** How many sounds have to be read again to look at this. */
   const readsFor = (sounds: readonly ReturnType<typeof counted>[], model: Model) => {
     const before = sounds.map(({ reads }) => reads())
-    look(model)
+    // Looking on its own reads nothing. Asking what is at a spot does.
+    look(model).at(place(50), row(0))
     return sounds.filter(({ reads }, i) => reads() !== before[i]).length
   }
   test('stretches with the same sliders are kept as one', () => {
@@ -433,7 +435,7 @@ describe('core does no more work than it has to', () => {
     const heard = sounds.reduce((model, { message }) => receive(model, message), set)
     const first = send(heard, [mixer('guitar', { faderDb: -1 })])
     expect(readsFor(sounds, first)).toBe(3)
-    const same = [mixer('guitar', { faderDb: -2 }), clock(300), playback(true), play('guitar', 2, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
+    const same = [mixer('guitar', { faderDb: -2 }), clock(300), play('guitar', 2, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
     expect(readsFor(sounds, send(first, same))).toBe(1)
   })
 })

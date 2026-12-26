@@ -153,7 +153,7 @@ export declare function finishBar(parts: readonly Measured[], span: BarSpan): Wh
 // be stored as that return's normal sound.
 declare const solo: unique symbol
 export type SoloReverb = {
-  readonly track: SourceId; readonly onReturn: SourceId; readonly sound: RawSound; readonly [solo]: true
+  readonly track: SourceId; readonly onReturn: SourceId; readonly pieces: readonly Piece[]; readonly [solo]: true
 }
 export declare function finishSoloBar(parts: readonly Measured[], span: BarSpan): SoloReverb | 'not a solo' | 'incomplete'
 
@@ -169,7 +169,8 @@ export type WholeGroupBar = { readonly pieces: readonly Piece[]; readonly [whole
 type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 // Refuses the same things as finishBar.
 export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
-export type GroupEffect = { boost(row: Row): Gain; readonly own: WholeGroupBar } // own: the group's own sound, before its mixer
+// own: the group's own sound, before its mixer. left: how much of what is heard from the group that is, from 0 to 1.
+export type GroupEffect = { boost(row: Row): Gain; left(row: Row): Gain; readonly own: WholeGroupBar }
 // What went in: the tracks, and apart from them the own sound of the groups inside it, because only tracks count as real sound.
 export declare function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], innerGroups: readonly AtOnePan[]): GroupEffect
 
@@ -215,16 +216,17 @@ export type Sound = {
 }
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
-  readonly reverbMissing: readonly SourceId[]        // returns it feeds, not yet heard in solo
+  readonly reverbMissing: readonly SourceId[]        // returns it reaches whose reverb is not in it, because no solo has taught it yet
 }
 export type Details = {
   readonly spot: Spot
   readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] // three at most. A group here means its own sound
 }
+// The outline and the spread have the reverb that a solo taught, and go by the average of the section, also while playing.
 export type TrackDetails = {
   readonly outline: Outline
-  readonly spread: { readonly from: Place; readonly to: Place }                      // middle 80% of its energy
-  readonly loudness: Lufs
+  readonly spread: { readonly from: Place; readonly to: Place } | 'silent'           // middle 80% of its energy
+  readonly loudness: Lufs | 'silent'                 // without that reverb: of the section, or of the last 3 seconds while playing
 }
 export interface Picture {
   readonly choices: Choices
@@ -232,18 +234,19 @@ export interface Picture {
     | { readonly kind: 'right now' }                 // while playing with nothing soloed
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   at(place: Place, row: Row): Spot
-  readonly sounds: readonly Sound[]                  // everything at() adds up, one by one, so a look can draw things and not only the total
+  readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
   details(place: Place, row: Row): Details           // on click
   readonly selected: SourceId | GroupId | 'none'
-  readonly moving: SourceId | GroupId | 'none'       // its pan is being dragged: its sound is left out of at()
+  readonly moving: readonly (SourceId | GroupId)[]   // the user is moving their pans in Live: their sound is left out of at()
   track(id: SourceId | GroupId): TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
   readonly reverbBehind: boolean                     // the reverb line: a return was heard before the last change to what feeds it
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
+  // These three fail for something that is not in the set, so ask only about what this picture names.
   label(id: SourceId | GroupId): string
   color(id: SourceId | GroupId): LiveColor
-  pan(id: SourceId | GroupId): PanSetting            // where its slider is in Live now
+  pan(id: SourceId | GroupId): PanSetting | 'not known yet' // where its slider is in Live now
 }
 
 // What core offers. Every function is pure: the same calls always give the same picture.

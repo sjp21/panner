@@ -1,7 +1,8 @@
-import { energy, gain, rows, soundOfGroup, steps } from './make'
+import type { Known } from './known'
+import { gain, rows, soundOfGroup, steps } from './make'
 import type { AtOnePan } from './mixer'
-import { rawSound } from './sound'
-import type { GroupEffect, WholeGroupBar } from './types'
+import { amountsIn, turned } from './sound'
+import type { Bar, GroupEffect, GroupId, Row, WholeGroupBar } from './types'
 
 // Both are first guesses, tried in studies/group_effects.py: DESIGN.md, decision 22.
 /** 12 dB. */
@@ -10,7 +11,12 @@ const mostBoost = 10 ** 1.2
 const realSound = 1e-4
 
 /** For a group whose effects are not known yet. */
-export const noEffect = { boost: () => gain(1) }
+export const noEffect = { boost: () => gain(1), left: () => gain(0) }
+
+/** What the effects of a group did in one bar. Nothing if that is not known. */
+export type EffectOf = (group: GroupId, bar: Bar) => GroupEffect | undefined
+/** What each group's effects did in each bar, as far as it was heard. */
+export const effectsIn = (m: Known): EffectOf => (group, bar) => m.ofGroups.bars.get(group)?.get(bar)?.bar
 
 /** The energy in each row, wherever it is from left to right. */
 function inRows(sounds: readonly AtOnePan[]): Float64Array {
@@ -28,8 +34,9 @@ export function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], i
   const fromTracks = inRows(tracks)
   const fromGroups = inRows(innerGroups)
   const real = Math.max(...fromTracks) * realSound
+  const sounds = heard.pieces.map(({ sound }) => amountsIn(sound))
   const each = rows.map((row) => {
-    const out = heard.pieces.reduce((sum, { sound }) => steps.reduce((sum, step) => sum + sound.at(row, step), sum), 0)
+    const out = sounds.reduce((sum, amounts) => steps.reduce((sum, step) => sum + (amounts[row * steps.length + step] ?? 0), sum), 0)
     const tracks = fromTracks[row] ?? 0
     const into = tracks + (fromGroups[row] ?? 0)
     // Where nothing went in, all of it is the group's own, and a track that was off then is not turned down.
@@ -37,8 +44,6 @@ export function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], i
     const boost = Math.min(change, tracks > 0 && tracks >= real ? mostBoost : 1)
     return { boost, left: boost < change ? 1 - boost / change : 0 }
   })
-  return {
-    boost: (row) => gain(each[row]?.boost),
-    own: soundOfGroup(heard, (sound) => rawSound(rows.flatMap((row) => steps.map((step) => energy(sound.at(row, step) * (each[row]?.left ?? 0)))))),
-  }
+  const left = (row: Row) => gain(each[row]?.left)
+  return { boost: (row) => gain(each[row]?.boost), left, own: soundOfGroup(heard, (sound) => turned(sound, left)) }
 }
