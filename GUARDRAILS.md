@@ -1,6 +1,6 @@
 # Guardrails plan
 
-Status: **the skeleton is built.** "The skeleton" below says exactly what it is, and where to stop. Run `npm run check` to use the guardrails and `npm run prove` to see each one catch a deliberate mistake.
+Status: **the skeleton is built, and so is step 1 of `core`.** "The skeleton" below says exactly what it is, and where to stop. Run `npm run check` to use the guardrails and `npm run prove` to see each one catch a deliberate mistake.
 
 Based on Lauren Tan's idea that enforcement should be ranked by how hard it is to ignore: architecture first, prose last.
 
@@ -66,7 +66,7 @@ The first thing to build. It holds no product behavior: it is the place where pr
 7. The eight known-answer tests from section 3, in `tests/`, word for word, as `test.todo`. They must show as waiting, never as passed. Vitest only prints their names with `--reporter=verbose`.
 
 **Tools:** npm, Node 22.12 or later, TypeScript 5.9, ESLint with `typescript-eslint`, `dependency-cruiser`, Vitest, and `knip` for unused code. Commit the lockfile. These were installed and run together on 2026-12-25. TypeScript is 5.9 because it converts to ES5 for Max, and `typescript-eslint` did not support 6.1 or later in December 2026. `npm install typescript` alone gives 7, so ask for 5.9.
-Do not add `fast-check` yet: nothing uses it, so the unused-code check would fail. It comes with `core`.
+`fast-check` and Stryker came with `core`: see "Testing the tests".
 
 **Settings that are easy to get wrong.** Each was tried:
 - **Boundaries:** turn on `tsPreCompilationDeps`, or `dependency-cruiser` does not see `import type`. Use the `err-long` report, or your fix message is not shown.
@@ -105,16 +105,30 @@ First check that the untouched copy passes. At least these breaks:
 ## Order
 Set by the user on 2026-12-25.
 1. **Done:** two tests, a spike and a combined pass in Live (`LIVE_CHECKLIST.md`); the design corrected from them; `WALKTHROUGHS.md` signed off.
-2. **Done:** the skeleton, above. The user is having several agents build it separately, each on its own branch from `main`, to test whether these documents are enough.
-3. **Next: `core`,** starting with the example worked by hand in `WALKTHROUGHS.md` as the first test. Two real exports from Live are the next tests: `live-tests/pan-result.flac` and `live-tests/fader-group-result.flac`, read by `studies/live_curves.py`. Then the state table in `DESIGN.md` as a discriminated union, tested with `fast-check` on random orders of play, edit and solo. Read "Open for `core`" in `GAPS.md` first.
-4. **A real chorus** from the user, once `core` can read it.
+2. **Done:** the skeleton, above.
+3. **`core`,** in four steps agreed by the user on 2026-12-26, one pull request each. A fresh review follows steps 1 and 4.
+   1. **Built: sound to picture.** Checks messages, applies each pan and fader once, adds tracks and returns, finds zero dB, averages bars. Tested with the example worked by hand, the levels measured from the user's Live exports, and rules 2, 4, 7, 8, 10, 11, 12 and 17. The types keep rule 3.
+   2. **Next: what has been heard.** Full bars only, edits, replays, solo, on and off, sections, and the lines about what changed. Tested with `fast-check` on random orders of play, edit and solo against the state table in `DESIGN.md`. Rules 1, 9, 16 and 18. Read "Open for step 2 of `core`" in `GAPS.md` first.
+   3. **Groups.** What their effects do, groups inside groups, and a group's own sound. Rules 4, 19 and 20.
+   4. **Selecting and moving.** Outline, spread, LUFS, the three loudest, each sound on its own, the moving picture, and dragging. Rules 21 and 22, and the math half of rule 13.
+4. **A real chorus** from the user, after step 3 of `core`. How to export it from Live still has to be worked out.
 5. **The Post FX test device.** Read "Open for the Post FX test device" in `GAPS.md` first. It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound.
-6. **`view`,** once the user has picked a look.
+6. **A plain view.** It keeps the structure in `WALKTHROUGHS.md` and has no styling worth keeping. Beside it, a second one that only prints text. If both run on the same `Picture` with no change to `core` or `live`, the look can be replaced.
+7. **Is the picture useful?** Try it on pan decisions the user has already made in real songs, before any styling.
+8. **The look,** redesigned from scratch (`DESIGN.md`, decision 31). Design it on a real song: messages from Live saved to a file and played back through `parse`, so Live need not be open. That is a tool for developers, not a feature: decision 16 stands. Such files hold track names, so keep them outside the repo.
+
+## Testing the tests
+Agreed by the user on 2026-12-26. Tests that cannot fail are the easiest slop to miss, so three things check them:
+- **Random cases:** `fast-check` tries each invariant on 100 random mixes, the same ones every run. Every mix also holds a known sound that has to show up. Wait for each one with `await`, or it cannot fail; lint refuses it otherwise.
+- **Small breaks:** `npm run mutate` uses Stryker to break `core` in hundreds of small ways, one at a time, and checks that a test notices. It takes minutes, so it runs on GitHub, as the check called `mutation`, when `core` or its tests changed.
+- **Bug fixes** show the new test failing on the old code and passing on the new. This is a rule, not a check.
+
+**The score:** 90% of the breaks have to be caught. Do not write brittle tests just to reach it. From 85% up, a break that no test could ever notice does not count, once it is listed with its reason in `tools/harmless-breaks.mjs`. That file is a guardrail, so the user is tagged when it changes. Name the listed breaks in the pull request too. Under 85% fails whatever the list says, and an entry that no longer applies fails until it is taken off.
 
 ## When a guardrail changes
 Agreed by the user on 2026-12-26, and made stricter by the user the same day: **a change to a rule, a check or a signed-off promise waits until the user approves it on GitHub.** Only the user approves. An agent never does, even though it uses the user's account.
 
-- `main` should refuse a merge until `check`, `guardrail notice` and `guardrail approval` pass. The user sets that on GitHub, with an environment called `guardrails` that has the user as its only required reviewer. Without that environment `guardrail notice` fails, so nothing slips through.
+- `main` refuses a merge until `check` and `guardrail notice` pass. `guardrail approval` and `mutation` should be added; the user sets that on GitHub. Approval also needs an environment there called `guardrails` that has the user as its only required reviewer. Without that environment `guardrail notice` fails, so nothing slips through.
 - `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. `src/core/types.ts` and `src/core/make.ts` count, but only tag the user and do not wait.
 - The user is tagged on every pull request that changes a guardrail, also one aimed at another branch, and again after it merges. Approval is asked for once it is aimed at `main`, and again after each new push.
 - Both run from the copy in `main`, so a pull request cannot switch them off. The notice lists the files. It does not judge whether a rule got looser.

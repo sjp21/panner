@@ -22,4 +22,25 @@ jobs:
           BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || 'origin/main' }}
         run: |
           git diff --quiet "$BASE...HEAD" -- .github tools src/core/types.ts knip.json package.json package-lock.json \
-            vitest.config.mjs eslint.config.mjs .dependency-cruiser.mjs ':(glob)**/tsconfig*.json' || npm run prove
+            vitest.config.mjs stryker.config.json eslint.config.mjs .dependency-cruiser.mjs ':(glob)**/tsconfig*.json' || npm run prove
+
+  # Always starts, and finishes at once when nothing here changed. main may require it, and GitHub blocks a merge
+  # for good when a required check is skipped as a whole:
+  # https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: npm run mutate, if core or its tests changed
+        env:
+          BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || 'origin/main' }}
+        run: |
+          git diff --quiet "$BASE...HEAD" -- src/core tests tools/mutate.mjs tools/judge-breaks.mjs tools/harmless-breaks.mjs \
+            stryker.config.json vitest.config.mjs tsconfig.base.json package.json package-lock.json .github/workflows/check.yml \
+            || (npm ci && npm run mutate)

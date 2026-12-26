@@ -2,6 +2,8 @@
 
 declare const unit: unique symbol
 type Unit<T, Name extends string> = T & { readonly [unit]: Name }
+// Not one of the special types yet. The makers take only these, so that one kind cannot be passed off as another.
+export type Plain<T> = T & { readonly [unit]?: never }
 
 // Amounts
 export type Energy = Unit<number, 'energy'>          // adds up; never below 0
@@ -23,6 +25,7 @@ export type GroupId = Unit<string, 'group'>          // heard only to learn its 
 export type Edit = Unit<number, 'edit'>              // goes up each time a source is edited
 export type Moment = Unit<number, 'moment'>          // milliseconds since 1970, for "played 20 min ago"
 export type Pass = Unit<number, 'pass'>              // goes up each time playback starts or jumps
+export type LiveColor = Unit<number, 'Live color'>   // the user's own color in Live, 0xRRGGBB. A fact, not a look
 
 // Sound before and after the mixer are different types, so pan cannot be applied twice.
 // at() always answers: a step that does not exist cannot be asked for.
@@ -36,11 +39,14 @@ export type Mixer = {
   readonly faderAutomation: Automation; readonly panAutomation: Automation
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
+// Its own mixer, then one for each group it sits in, innermost first. Named, because a track can change groups.
+export type Mixers = { readonly own: Mixer; readonly groups: readonly { readonly id: GroupId; readonly mixer: Mixer }[] }
 
-export type Group = { readonly id: GroupId; readonly label: string }
+export type Group = { readonly id: GroupId; readonly label: string; readonly color: LiveColor }
 export type Source = {
   readonly id: SourceId
   readonly label: string
+  readonly color: LiveColor
   readonly kind: 'track' | 'return'
   readonly groups: readonly GroupId[]                // innermost first
   readonly feeds: readonly SourceId[]                // returns it reaches, by its own sends or its groups'
@@ -52,12 +58,12 @@ export type FromLive =
   | { readonly kind: 'measured'; readonly source: SourceId; readonly edit: Edit
       readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat                     // see "The end of a bar" below
       readonly sound: RawSound
-      readonly mixers: readonly Mixer[]                          // as they were then: its own, then its groups
+      readonly mixers: Mixers                                    // as they were then
       readonly soloed: readonly (SourceId | GroupId)[] }         // empty in normal playback
   | { readonly kind: 'group measured'; readonly group: GroupId; readonly edit: Edit
       readonly pass: Pass; readonly bar: Bar; readonly from: Beat; readonly to: Beat
       readonly sound: RawSound                                   // after its effects, before its fader
-      readonly mixers: readonly Mixer[]                          // as they were then: its own, then the groups around it
+      readonly mixers: Mixers                                    // as they were then: its own, then the groups around it
       readonly soloed: readonly (SourceId | GroupId)[] }
   | { readonly kind: 'edited'; readonly source: SourceId | GroupId; readonly edit: Edit
       readonly bars: readonly Bar[] | 'all' }
@@ -72,7 +78,7 @@ export type FromLive =
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
 // A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
-export type Piece = { readonly sound: RawSound; readonly mixers: readonly Mixer[] }
+export type Piece = { readonly sound: RawSound; readonly mixers: Mixers }
 // Only finishBar can make a WholeBar, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
 export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }
@@ -114,6 +120,11 @@ export type Spot =
   | { readonly state: 'nothing heard yet' }
   | { readonly state: 'silent' }
   | { readonly state: 'heard'; readonly level: SongDb }
+// One sound on its own, on the same scale as the whole picture. A group here means its own sound.
+export type Sound = {
+  readonly id: SourceId | GroupId
+  readonly at: (place: Place, row: Row) => Exclude<Spot, { readonly state: 'nothing heard yet' }>
+}
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
   readonly reverbMissing: readonly SourceId[]        // returns it feeds, not yet heard in solo
@@ -133,6 +144,7 @@ export interface Picture {
     | { readonly kind: 'right now' }                 // while playing with nothing soloed
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   at(place: Place, row: Row): Spot
+  readonly sounds: readonly Sound[]                  // everything at() adds up, one by one, so a look can draw things and not only the total
   details(place: Place, row: Row): Details           // on click
   readonly selected: SourceId | GroupId | 'none'
   readonly moving: SourceId | GroupId | 'none'       // its pan is being dragged: its sound is left out of at()
@@ -141,6 +153,8 @@ export interface Picture {
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
   label(id: SourceId | GroupId): string
+  color(id: SourceId | GroupId): LiveColor
+  pan(id: SourceId | GroupId): PanSetting            // where its slider is in Live now
 }
 
 // What core offers. Every function is pure: the same calls always give the same picture.
