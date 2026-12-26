@@ -1,8 +1,15 @@
 // Runs every check, even when one fails, and says how to fix each kind of failure.
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
 /** @typedef {{ ok: boolean, output: string }} Result */
+
+// Without the tools every check fails, and the advice below would be about code that is fine.
+if (!existsSync('node_modules')) {
+  console.log("The project's tools are not installed. Run `npm ci`, then try again.")
+  process.exit(1)
+}
 
 /**
  * @param {string} command

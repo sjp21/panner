@@ -302,12 +302,13 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
 /**
  * @param {Record<string, string>} add
  * @param {[file: string, text: string]} [top]
+ * @param {boolean} [installed]
  */
-function checkCopy(add, top) {
+function checkCopy(add, top, installed = true) {
   const copy = mkdtempSync(join(tmpdir(), 'panner-prove-'))
   try {
     for (const file of files) cpSync(file, join(copy, file))
-    symlinkSync(join(process.cwd(), 'node_modules'), join(copy, 'node_modules'))
+    if (installed) symlinkSync(join(process.cwd(), 'node_modules'), join(copy, 'node_modules'))
     for (const [file, text] of Object.entries(add)) appendFileSync(join(copy, file), text)
     if (top) writeFileSync(join(copy, top[0]), top[1] + readFileSync(join(copy, top[0]), 'utf8'))
     const { status, stdout, stderr } = spawnSync('npm', ['run', 'check'], { cwd: copy, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } })
@@ -345,6 +346,13 @@ if (wrong > 0) {
   process.exit(1)
 }
 
+const bare = checkCopy({}, undefined, false)
+report('the tools are not installed', [
+  ...(bare.status === 0 ? ['npm run check passed.'] : []),
+  ...(bare.flat.includes('Run `npm ci`, then try again.') ? [] : ['Not in the output: Run `npm ci`, then try again.']),
+  ...(bare.failing.length > 0 ? [`No check should run. Failed: ${bare.failing.join(', ')}.`] : []),
+], 'says to install them', bare.output)
+
 // `npm run prove -- cast` runs only the breaks whose name contains "cast". `npm run prove -- --part 2/8` runs the
 // second of eight equal shares, so that GitHub can spread them over several computers.
 const { values: { part }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' } }, allowPositionals: true })
@@ -362,5 +370,5 @@ for (const { name, add, says, failing } of chosen) {
   report(name, problems, `caught by ${failing.join(' and ')}`, result.output)
 }
 
-console.log(wrong === 0 ? `\nAll ${chosen.length} breaks were caught, of ${breaks.length} in total.` : `\n${wrong} of ${chosen.length} breaks were not caught as expected.`)
+console.log(wrong === 0 ? `\nAll ${chosen.length} breaks were caught, of ${breaks.length} in total.` : `\n${wrong} of the ${chosen.length + 1} results above are wrong.`)
 process.exitCode = wrong === 0 ? 0 : 1
