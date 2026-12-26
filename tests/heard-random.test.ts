@@ -1,0 +1,273 @@
+// Random orders of everything the state table in DESIGN.md lists, against a record of what the table says.
+import * as fc from 'fast-check'
+import { expect, test } from 'vitest'
+import { choose, look, type Model } from '../src/core/model'
+import {
+  click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, play, playDrums, playback, reverb, rowOf, set, song, sources, type Part,
+} from './messages'
+import { differences, lit, loop, send } from './song'
+
+const names = ['guitar', 'drum', 'reverb', 'drums'] as const
+type Thing = (typeof names)[number]
+const thing = fc.constantFrom(...names)
+const bar = fc.integer({ min: 1, max: 3 })
+const amount = fc.integer({ min: 1, max: 900 })
+const sliders = fc.record({ faderDb: fc.constantFrom(-6, -3, 0), pan: fc.constantFrom(-20, 0, 20) })
+const step = fc.oneof(
+  { weight: 5, arbitrary: fc.record({ do: fc.constant('play'), what: fc.uniqueArray(thing, { minLength: 1 }), bar, amount, stretches: fc.integer({ min: 1, max: 3 }) }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('move while playing'), what: thing, bar, amount, mover: fc.constantFrom('guitar', 'drum'), to: sliders }) },
+  { weight: 5, arbitrary: fc.record({ do: fc.constant('play badly'), what: thing, bar, amount, how: fc.constantFrom('first half', 'second half', 'jump', 'solo', 'off', 'edit', 'late') }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('stop') }) },
+  { weight: 3, arbitrary: fc.record({ do: fc.constant('edit'), what: thing, bars: fc.oneof(fc.constant('all' as const), fc.uniqueArray(bar)) }) },
+  { weight: 3, arbitrary: fc.record({ do: fc.constant('turn'), what: thing, on: fc.boolean() }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('move'), what: thing, to: sliders }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('send'), from: fc.constantFrom('guitar', 'drum') }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('delete and bring back'), what: fc.constantFrom('guitar', 'drum') }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('regroup') }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('rename') }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('tempo') }) },
+)
+type Step = typeof step extends fc.Arbitrary<infer S> ? S : never
+type Sliders = { readonly on: boolean; readonly faderDb: number; readonly pan: number }
+/** `pass` is when it was last heard, and `newIn` when that was last something new. */
+type Expected = { readonly state: 'heard' | 'edited'; readonly amount: number; readonly at: number; readonly pass: number; readonly newIn: number }
+
+/** Plays the part of Live, and keeps its own record of what the documents say should come of it. */
+function script(steps: readonly Step[]) {
+  const table = new Map<Thing, Map<number, Expected>>(names.map((name) => [name, new Map()]))
+  const knobs: Record<Thing, Sliders> = {
+    guitar: { on: true, faderDb: 0, pan: 0 }, drum: { on: true, faderDb: 0, pan: 0 }, reverb: { on: true, faderDb: 0, pan: 0 }, drums: { on: true, faderDb: 0, pan: 0 },
+  }
+  const edits: Record<Thing, number> = { guitar: 0, drum: 0, reverb: 0, drums: 0 }
+  const steppedMessages: { readonly sent: object[]; readonly playing: boolean }[] = []
+  let sent: object[] = []
+  let [pass, now, tempo, label, grouped, playing] = [1, 1000, 120, 0, false, false]
+  // The reverb line. In which bars the reverb is from before a change, and whether what it measures now may be.
+  const reverbBehind = new Set<number>()
+  let reverbUnsure = false
+
+  const list = () => [click_, { ...guitar, label: `${label}`, groups: grouped ? ['drums'] : [] }, drum, reverb, delay]
+  const inGroup = (what: Thing) => what === 'drum' || (what === 'guitar' && grouped)
+  const isOn = (what: Thing) => knobs[what].on && (!inGroup(what) || knobs.drums.on)
+  const markEdited = (what: Thing, bars: readonly number[] | 'all') => {
+    const heard = table.get(what)
+    for (const [bar, was] of heard ?? []) if (bars === 'all' || bars.includes(bar)) heard?.set(bar, { ...was, state: 'edited' })
+  }
+  const reverbChanged = () => {
+    for (const bar of [1, 2, 3]) reverbBehind.add(bar)
+    reverbUnsure = true
+  }
+  const start = () => {
+    if (!playing) reverbUnsure = false
+    playing = true
+    sent.push(playback(true))
+  }
+  /** One message, with the switches as they are. */
+  const part = (what: Thing, bar: number, energy: number, more: Part = {}) => {
+    const then = [{ on: knobs[what].on }, ...(inGroup(what) ? [{ group: 'drums', on: knobs.drums.on }] : [])]
+    const all = { edit: edits[what], pass, then, ...more }
+    sent.push(what === 'drums' ? playDrums(bar, all) : play(what, bar, energy, all))
+  }
+  /** A whole bar, with something that happens after its first stretch. */
+  const wholeBar = (what: Thing, bar: number, amount: number, stretches: number, between: () => void) => {
+    const unsure = reverbUnsure
+    const beat = (i: number) => (4 * i) / stretches
+    part(what, bar, amount / stretches, { from: beat(0), to: beat(1) })
+    if (what === 'reverb') reverbUnsure = false
+    if (what === 'reverb' && isOn(what) && !unsure) reverbBehind.delete(bar)
+    if (what === 'reverb' && isOn(what) && unsure) reverbBehind.add(bar)
+    between()
+    for (let i = 1; i < stretches; i++) part(what, bar, amount / stretches, { from: beat(i), to: beat(i + 1) })
+    if (what === 'reverb' && stretches > 1) reverbUnsure = false
+    if (!isOn(what)) return
+    const was = table.get(what)?.get(bar)
+    table.get(what)?.set(bar, { state: 'heard', amount, at: now, pass, newIn: was?.state === 'heard' ? was.newIn : pass })
+  }
+  const setKnobs = (what: Thing, change: Partial<Sliders>) => {
+    const was = knobs[what]
+    // The pan of a group would move the tracks in it, which other tests cover.
+    const next = { ...was, ...change, ...(what === 'drums' ? { pan: 0 } : {}) }
+    knobs[what] = next
+    sent.push(mixer(what, next))
+    const same = was.on === next.on && (!next.on || (was.faderDb === next.faderDb && was.pan === next.pan))
+    if (what !== 'reverb' && !same) reverbChanged()
+  }
+
+  for (const step of steps) {
+    now += 10
+    pass += 1
+    sent = [clock(now)]
+    switch (step.do) {
+      case 'play':
+        start()
+        for (const what of step.what) wholeBar(what, step.bar, step.amount, step.stretches, () => undefined)
+        break
+      case 'move while playing':
+        start()
+        wholeBar(step.what, step.bar, step.amount, 2, () => { setKnobs(step.mover, step.to) })
+        break
+      case 'play badly': {
+        const { what, bar, amount, how } = step
+        start()
+        if (how === 'first half') part(what, bar, amount, { to: 2 })
+        if (how === 'second half') part(what, bar, amount, { from: 2 })
+        if (how === 'jump') {
+          part(what, bar, amount, { to: 2 })
+          pass++
+          part(what, bar, amount, { from: 2 })
+        }
+        if (how === 'solo') {
+          part(what, bar, amount, { to: 2 })
+          part(what, bar, amount, { from: 2, soloed: ['guitar'] })
+        }
+        if (how === 'off') {
+          part(what, bar, amount, { to: 2, then: [{ on: false }, ...(inGroup(what) ? [{ group: 'drums' }] : [])] })
+          part(what, bar, amount, { from: 2 })
+        }
+        if (how === 'edit') {
+          part(what, bar, amount, { to: 2 })
+          sent.push(edited(what, ++edits[what], [bar]))
+          part(what, bar, amount, { from: 2 })
+          markEdited(what, [bar])
+        }
+        if (how === 'late') {
+          sent.push(edited(what, ++edits[what], []))
+          part(what, bar, amount, { edit: edits[what] - 1 })
+        } else if (what === 'reverb') reverbUnsure = false
+        break
+      }
+      case 'stop':
+        playing = false
+        sent.push(playback(false))
+        break
+      case 'edit':
+        sent.push(edited(step.what, ++edits[step.what], step.bars))
+        markEdited(step.what, step.bars)
+        break
+      case 'turn':
+        setKnobs(step.what, { on: step.on })
+        break
+      case 'move':
+        setKnobs(step.what, step.to)
+        break
+      case 'send':
+        sent.push({ kind: 'send changed', from: step.from, to: 'reverb' })
+        reverbChanged()
+        break
+      case 'delete and bring back':
+        // It comes back with its number of edits at 0, as after an undo.
+        edits[step.what] = 0
+        sent.push(sources(list().filter(({ id }) => id !== step.what)), sources(list()), mixer(step.what, knobs[step.what]))
+        table.get(step.what)?.clear()
+        if (knobs[step.what].on) reverbChanged()
+        break
+      case 'regroup':
+        grouped = !grouped
+        sent.push(sources(list()))
+        markEdited('guitar', 'all')
+        if (knobs.guitar.on) reverbChanged()
+        break
+      case 'rename':
+        label++
+        sent.push(sources(list().reverse()))
+        break
+      case 'tempo':
+        sent.push(song({ tempo: ++tempo }))
+        for (const name of names) markEdited(name, 'all')
+    }
+    steppedMessages.push({ sent, playing })
+  }
+
+  /** What the documents say this bar should look like. The click was heard in every bar, so an unheard bar is always named. */
+  const expected = (bar: number) => {
+    const heard = (name: Thing) => table.get(name)?.get(bar)
+    const sounding = (['guitar', 'drum', 'reverb'] as const).filter(isOn)
+    const lit = sounding.flatMap((name): [string, number][] => {
+      const { faderDb, pan } = knobs[name]
+      const amount = heard(name)?.amount
+      const db = faderDb + (inGroup(name) ? knobs.drums.faderDb : 0)
+      return amount === undefined ? [] : [[`row ${rowOf[name]}, place ${50 + pan}`, 10 * Math.log10(amount / 1000) + db]]
+    })
+    const returned = heard('reverb')
+    const newer = (['guitar', 'drum'] as const).some((name) => returned && (heard(name)?.newIn ?? 0) > returned.pass)
+    return {
+      changed: [...names.filter((name) => isOn(name) && heard(name)?.state !== 'heard'), ...(tempo > 120 ? ['click'] : [])].sort(),
+      lit: new Map([[`row ${rowOf.click}, place 50`, 0], ...lit]),
+      reverbBehind: isOn('reverb') && returned !== undefined && (reverbBehind.has(bar) || newer),
+      times: sounding.flatMap((name) => heard(name)?.at ?? []),
+    }
+  }
+  return { steps: steppedMessages, messages: steppedMessages.flatMap(({ sent }) => sent), expected }
+}
+
+/** The click is heard in all three bars, long before anything else, and the delay never. */
+const before = send(set, [mixer('delay', { on: false }), clock(500), ...click(1, 2, 3)])
+const steps = fc.array(step, { minLength: 1, maxLength: 25 })
+const everyBar = (model: Model) => [1, 2, 3].map((bar) => ({ bar, picture: loop(model, bar) }))
+
+test('rules 1, 9 and 18: any order of playing, editing and moving gives what the state table says', async () => {
+  await fc.assert(fc.property(steps, (steps) => {
+    const { messages, expected } = script(steps)
+    const model = send(before, messages)
+    for (const { bar, picture } of everyBar(model)) {
+      const want = expected(bar)
+      expect({ bar, changed: [...picture.changed].sort(), reverbBehind: picture.reverbBehind, oldest: picture.oldest })
+        .toEqual({ bar, changed: want.changed, reverbBehind: want.reverbBehind, oldest: 500 })
+      expect(differences(lit(picture), want.lit)).toEqual([])
+      // With the click off, the oldest of the others. With everything off, it is the click again.
+      expect(loop(send(model, [mixer('click', { on: false })]), bar).oldest).toBe(want.times.length > 0 ? Math.min(...want.times) : 500)
+    }
+  }))
+})
+
+test('rule 16: a solo never changes the picture or the lines', async () => {
+  const solo = fc.record({ after: fc.nat(), what: thing, bar, amount })
+  await fc.assert(fc.property(steps, fc.array(solo, { minLength: 1, maxLength: 5 }), (steps, solos) => {
+    const { steps: all, messages } = script(steps)
+    const withSolos = all.flatMap(({ sent, playing }, i) => [
+      ...sent,
+      // The solo plays through whole bars, of every source. Its edit number is high, so only the solo can be why it does not count.
+      ...solos.filter(({ after }) => after % all.length === i).flatMap(({ what, bar, amount }) => {
+        const heard = [...everything(bar), play('guitar', bar, amount), play('guitar', bar, amount, { then: inDrums }), play('reverb', bar, amount)]
+          .map((message) => ({ ...message, pass: 1e6 + i, edit: 1e6, soloed: [what] }))
+        // While the song plays, or with a start and a stop of its own.
+        return playing ? heard : [playback(true), ...heard, playback(false)]
+      }),
+    ])
+    const soloed = everyBar(send(before, withSolos))
+    everyBar(send(before, messages)).forEach(({ picture }, i) => {
+      const other = soloed[i]?.picture
+      if (!other) throw new Error('nothing to test')
+      expect(level(picture, 'click')).toBe(0)
+      expect(differences(lit(other), lit(picture))).toEqual([])
+      expect([other.changed, other.reverbBehind, other.oldest]).toEqual([picture.changed, picture.reverbBehind, picture.oldest])
+    })
+  }))
+})
+
+test('looking often gives the same picture as looking once', async () => {
+  // core keeps the sum of what is not moving, so this is where a sum kept for too long would show.
+  const section = fc.record({ after: fc.nat(), kind: fc.constantFrom('loop', 'whole song'), from: bar })
+  await fc.assert(fc.property(steps, fc.array(section, { maxLength: 6 }), (steps, sections) => {
+    const { steps: all } = script(steps)
+    const walk = (seen: (model: Model) => void) => all.reduce((model, { sent }, i) => {
+      const chosen = sections.filter(({ after }) => after % all.length === i)
+        .reduce((model, { kind, from }) => choose(send(model, [{ kind: 'loop brace', from: (from - 1) * 4, to: from * 4 }]), { kind }), model)
+      seen(chosen)
+      return sent.reduce((model: Model, message) => {
+        const next = send(model, [message])
+        seen(next)
+        return next
+      }, chosen)
+    }, before)
+    const often = walk(look)
+    // Choosing the same section again makes core add everything up from the start.
+    const [first, ...others] = [choose(often, look(often).choices.chosen.section), often, walk(() => undefined)].map((model) => look(model))
+    if (!first) throw new Error('nothing to test')
+    expect(level(first, 'click')).toBe(0)
+    for (const { at, ...lines } of others) {
+      expect({ ...lines, at: first.at }).toEqual(first)
+      expect(differences(lit({ at }), lit(first))).toEqual([])
+    }
+  }))
+})

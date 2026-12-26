@@ -1,8 +1,8 @@
 // Tests the tests: makes small breaks in core, one at a time, and checks that a test notices each one.
-// Takes minutes, so it runs on GitHub when core or its tests change, and not before a push.
+// Takes about ten minutes, so it runs on GitHub when core or its tests change, and not before a push.
 // `npm run mutate -- src/core/sound.ts` breaks only that file.
 import { Stryker } from '@stryker-mutator/core'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, globSync, readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { harmless } from './harmless-breaks.mjs'
 import { judge } from './judge-breaks.mjs'
@@ -23,7 +23,12 @@ function between(lines, start, end) {
 }
 
 const only = process.argv.slice(2)
-const results = await new Stryker(only.length > 0 ? { mutate: only } : {}).runMutationTest()
+const files = only.length > 0 ? only : globSync('src/core/**/*.{ts,tsx,mts,cts}')
+/** @type {Awaited<ReturnType<Stryker['runMutationTest']>>} */
+const results = []
+// One file at a time, because Stryker slows down every file it is given, for each break in any of them.
+// `related` is off in stryker.config.json, so a file that no test uses counts as missed instead of stopping the run.
+for (const file of files) results.push(...await new Stryker({ mutate: [file] }).runMutationTest())
 
 /** @param {string[]} statuses */
 const withStatus = (...statuses) => results.filter(({ status }) => statuses.includes(status))

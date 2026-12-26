@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "mutate": ["src/core/**/*.{ts,tsx,mts,cts}"],
   "testRunner": "vitest",
+  "vitest": { "related": false },
   "checkers": ["typescript"],
   "tsconfigFile": "src/core/tsconfig.json",
   "reporters": ["progress-append-only"],
