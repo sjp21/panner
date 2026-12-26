@@ -79,8 +79,8 @@ Every track, return and group has one of three states in every bar: **not heard*
 | What happens | Not learned | Learned |
 |---|---|---|
 | The bar plays all the way through with only this track soloed | Learned | Learned, new data |
-| Anything else is soloed too, or the solo starts or ends partway through the bar | Same | Same |
-| The track is edited, its send changes, or a device is added to or removed from the return | Same | Not learned |
+| Anything else is soloed too, the solo starts or ends partway through the bar, or the track or a return on the way is off for any of it | Same | Same |
+| The track is edited, its send changes, a device is added to or removed from the return, the track moves into or out of a group, or a return on the way is added or deleted | Same | Not learned |
 | The track's pan or fader moves | Same | Same |
 | Deleted, or the set closes | Gone | Gone |
 

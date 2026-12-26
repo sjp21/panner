@@ -1,7 +1,7 @@
 import { isPanned, panned } from './drag'
 import { effectsIn } from './effects'
 import {
-  barsOf, drawn, drawnGroups, isIn, isOn, sounding, type Bars, type DrawnGroup, type Id, type Known,
+  barsOf, drawn, drawnGroups, isIn, isOn, secondsPerBar, sounding, type Bars, type DrawnGroup, type Id, type Known,
 } from './known'
 import { loudness, weighed } from './loudness'
 import { songDb } from './make'
@@ -28,7 +28,6 @@ const added = (sounds: readonly Total[]): Total => {
   for (const sound of sounds) total.addAll(sound)
   return total
 }
-const secondsPerBar = ({ song }: Known) => (song ? (song.beatsPerBar * 60) / song.tempo : 1)
 
 /** What a sound is on average in the section. */
 function averageOf(m: Known, memory: Memory, name: string, one: Listened): Total {
@@ -61,7 +60,7 @@ const rightNow = (m: Known, memory: Memory): readonly Part[] => sounding(m).flat
   const recent = m.recent.get(id)
   if (!recent) return []
   const { sound, bar, filled } = recent
-  const share = secondsPerBar(m) / filled
+  const share = (m.song ? secondsPerBar(m.song) : 1) / filled
   return [{ id, groups, sound: () => memory.moments.get(id, [sound, JSON.stringify(mixers), share, bar, ...m.groups.map((group) => m.ofGroups.bars.get(group.id))], () => {
     const total = new Total()
     for (const one of throughMixers(m, id, sound, mixers, bar, lander(livePan))) one.addTo(total, share)
@@ -69,6 +68,7 @@ const rightNow = (m: Known, memory: Memory): readonly Part[] => sounding(m).flat
   }) }]
 })
 
+const add = (numbers: readonly number[]) => numbers.reduce((sum, one) => sum + one, 0)
 const heardIn = (bars: Bars<unknown>, from: Bar, to: Bar) => [...bars].filter(([bar]) => bar >= from && bar <= to)
 
 /** The outline, the spread and the loudness of a track or a return, or of everything in a group. */
@@ -93,8 +93,11 @@ function trackDetails(m: Known, memory: Memory, id: Id, isNow: boolean): TrackDe
   }
   const all = added([...alone, ...learned])
   const eachSecond = isNow
-    ? on.reduce((sum, { id }) => { const recent = m.recent.get(id); return sum + (recent ? lately(recent) : 0) }, 0)
-    : weighed(added(alone).addedUp('row')) / secondsPerBar(m)
+    ? add(sounding(m).filter((one) => isIn(one, id) && isOn(one.mixers)).map((one) => { const recent = m.recent.get(one.id); return recent ? lately(recent) : 0 }))
+    : add(on.map(({ bars }, i) => {
+      const lasted = heardIn(bars, from, to).map(([, { seconds }]) => seconds)
+      return (weighed(alone[i]?.addedUp('row') ?? []) * lasted.length) / add(lasted)
+    }))
   const outline: Outline = { at: outlineOf(all), reverbMissing: m.sources.map((source) => source.id).filter((id) => missing.has(id)) }
   return { outline, spread: spreadOf(all), loudness: loudness(eachSecond) }
 }
@@ -148,8 +151,10 @@ export function pictureOf(m: Known, memory: Memory): Picture {
     const sounds = shown.map(({ sound }) => sound())
     return memory.totals.get('all', sounds, () => added(sounds))
   })
-  // While the user moves a slider, zero dB holds still. Before anything was heard in full there is none, so the loudest spot has to do.
-  const zero = once(() => Math.log10(zeroDb(m.drag === 'none' ? m : m.drag.before, memory) || total().loudest()))
+  // While the user moves a slider, zero dB holds still. If nothing was heard in full before the move, what was heard since counts, with the
+  // sliders as they were. Before anything was heard in full at all, the loudest spot has to do.
+  const still = m.drag === 'none' ? m : m.drag.before
+  const zero = once(() => Math.log10(zeroDb(still, memory) || zeroDb({ ...m, mixers: still.mixers }, memory) || total().loudest()))
   const spotIn = (sound: Total): Sound['at'] => (place, row) => {
     const energy = sound.at(row, place)
     return energy === 0 ? { state: 'silent' } : { state: 'heard', level: songDb(10 * (Math.log10(energy) - zero())) }

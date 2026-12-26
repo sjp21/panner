@@ -320,12 +320,14 @@ test('looking often gives the same picture as looking once', async () => {
     const touch = (model: Model) => { const shown = look(model); shown.sounds.forEach(({ at }) => at(place(50), row(0))); for (const name of names) shown.track(named(name)) }
     const ask = (model: Model) => { const shown = look(model); return { shown, spots: lit(shown), sounds: shown.sounds.map((sound) => [sound.id, [...lit(sound)]]) } }
     // Each walk starts with a set of its own, because two that come from the same one share what core remembers.
-    const [often, once] = [walk(touch), walk(() => undefined)].map((model) => ask(atRest(model)))
-    if (!often || !once) throw new Error('nothing to test')
-    expect(level(once.shown, 'click')).toBe(0)
-    expect(differences(often.spots, once.spots)).toEqual([])
-    expect(often.sounds).toEqual(once.sounds)
-    for (const line of ['choices', 'shows', 'changed', 'reverbBehind', 'oldest', 'cannotShow', 'selected', 'moving'] as const) expect(often.shown[line]).toEqual(once.shown[line])
-    for (const name of [...names, 'delay', 'click']) expect(widthOf(often.shown, name)).toEqual(widthOf(once.shown, name))
+    const [oftenLeft, onceLeft] = [walk(touch), walk(() => undefined)]
+    expect(level(look(atRest(onceLeft)), 'click')).toBe(0)
+    // As it was left, which may be while the song plays or a slider moves, and then at rest.
+    for (const [often, once] of [[ask(oftenLeft), ask(onceLeft)], [ask(atRest(oftenLeft)), ask(atRest(onceLeft))]] as const) {
+      expect(differences(often.spots, once.spots)).toEqual([])
+      expect(often.sounds).toEqual(once.sounds)
+      for (const line of ['choices', 'shows', 'changed', 'reverbBehind', 'oldest', 'cannotShow', 'selected', 'moving'] as const) expect(often.shown[line]).toEqual(once.shown[line])
+      for (const name of [...names, 'delay', 'click']) expect(widthOf(often.shown, name)).toEqual(widthOf(once.shown, name))
+    }
   }))
 })

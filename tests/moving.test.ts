@@ -167,6 +167,24 @@ describe('what happens during a move', () => {
   })
 })
 
+test('a slider that already moves when the first bar is heard does not change zero dB either', () => {
+  // Both play evenly. Before the move, the guitar is 10 dB above the click.
+  const half = (bar: number, part: { readonly from?: number; readonly to?: number }) => [play('click', bar, 500, part), play('guitar', bar, 5000, part)]
+  let model = send(set, [playback(true), ...half(1, { to: 2 })])
+  const frame = (now: number, faderDb: number, messages: readonly object[] = []) => {
+    model = send(model, [clock(now), mixer('guitar', { faderDb }), ...messages])
+    return [level(look(model), 'click'), level(look(model), 'guitar')]
+  }
+  // No bar is full yet, so the loudest spot right now is 0 dB.
+  expect(frame(900, -3)).toEqual([-7, 0])
+  // From here on, one is. It counts with the fader as it was before the move.
+  expect(frame(1700, -6, half(1, { from: 2 }))).toEqual([-10, -6])
+  expect(frame(2500, 6, half(2, { to: 2 }))).toEqual([-10, 6])
+  expect(frame(3300, -20)).toEqual([-10, -20])
+  model = send(model, [clock(4300)])
+  expect([level(look(model), 'click'), level(look(model), 'guitar')]).toEqual([0, -10])
+})
+
 test('walkthrough 9: placing a new part', () => {
   const recorded = send(loudGuitar, [
     sources([click_, guitar, drum, reverb, delay, listed('synth')], [drums]), mixer('synth'), playback(true), play('synth', 1, 10, { pass: 2 }), playback(false), { kind: 'selected', source: 'synth' },

@@ -15,6 +15,8 @@ export type Heard<B> = Exclude<BarState<B>, { state: 'not heard' }> & {
   readonly pass: Pass
   /** The pass in which this bar was last something new, and not a repeat of what was already heard. */
   readonly newIn: Pass
+  /** How long the bar lasted then. */
+  readonly seconds: number
 }
 /** What was heard of the bar that is playing. */
 export type Take<M> = { readonly parts: readonly M[]; readonly changes: number }
@@ -22,9 +24,11 @@ export type Bars<B> = ReadonlyMap<Bar, Heard<B>>
 /** What is kept for each source, or for each group. A bar that is missing was not heard. */
 export type Kept<I, M, B> = { readonly takes: ReadonlyMap<I, Take<M>>; readonly bars: ReadonlyMap<I, Bars<B>> }
 
-/** What a return played while only one track was soloed, by that track, then by return. */
+/** What each return played while only one track was soloed. */
+export type ByReturn = ReadonlyMap<SourceId, ReadonlyMap<Bar, { readonly bar: SoloReverb }>>
 export type Reverbs = {
-  readonly learned: ReadonlyMap<SourceId, ReadonlyMap<SourceId, ReadonlyMap<Bar, { readonly bar: SoloReverb }>>>
+  /** By the track that was soloed. */
+  readonly learned: ReadonlyMap<SourceId, ByReturn>
   /** Changed while the song plays, since the last measurement of that return. So the next one may still be from before. */
   readonly unsure: readonly { readonly track: SourceId; readonly onReturn: SourceId; readonly bars: readonly Bar[] | 'all' }[]
 }
@@ -98,6 +102,8 @@ export function andBeyond(returns: readonly SourceId[], sources: readonly Source
   for (const id of reached) for (const { feeds } of sources.filter((source) => source.id === id)) feeds.forEach((next) => reached.add(next))
   return reached
 }
+
+export const secondsPerBar = ({ beatsPerBar, tempo }: Song) => (beatsPerBar * 60) / tempo
 
 /** Everything of the song, and the part of it that is shown. */
 export function barsOf(m: Known): { readonly from: Bar; readonly to: Bar; readonly songEnd: Bar } {

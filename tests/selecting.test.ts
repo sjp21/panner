@@ -110,11 +110,14 @@ describe('LUFS', () => {
     expect(shown(heard, 1, 3)).toBe(-3)
     expect(lufs(loop(heard, 2), 'guitar')).toBe('silent')
   })
-  test('goes with the fader, and with how long a bar lasts', () => {
+  test('goes with the fader, and with how long the bar lasted when it was heard', () => {
     expect(shown(send(heard, [mixer('guitar', { faderDb: -6 })]), 1)).toBe(-6)
-    expect(shown(send(heard, [song({ tempo: 60 })]), 1)).toBe(-3)
-    // Half as long, so 3 dB louder. The loop then has two bars, and the second one is silent.
-    expect(shown(send(heard, [song({ beatsPerBar: 2 })]), 1)).toBe(0)
+    // Another tempo changes nothing until a replay, which then takes twice as long for the same sound.
+    const slower = send(heard, [song({ tempo: 60 })])
+    expect(shown(slower, 1)).toBe(0)
+    expect(shown(send(slower, [playSound('guitar', 1, inBar(tone.rows), { pass: 2 })]), 1)).toBe(-3)
+    // The loop then has two bars, and the second one is silent.
+    expect(shown(send(heard, [song({ beatsPerBar: 2 })]), 1)).toBe(-3)
   })
   test('of a group is that of everything in it', () => {
     const kit = send(set, [

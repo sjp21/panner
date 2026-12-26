@@ -400,7 +400,7 @@ describe('sections', () => {
 
 test('the biggest numbers that core accepts do not make it fail', () => {
   const guitarAt = (part: Part) => play('guitar', 1, 1e30, { then: [{ faderDb: 6 }], ...part })
-  const loud = send(set, [mixer('guitar', { faderDb: 6 }), guitarAt({ to: 2 }), guitarAt({ from: 2 })])
+  const loud = send(set, [mixer('guitar', { faderDb: 6 }), clock(2000), guitarAt({ to: 2 }), guitarAt({ from: 2 })])
   expect(level(look(loud), 'guitar')).toBe(0)
   const long = look(send(loud, [song({ end: 1e9, beatsPerBar: 0.01 }), { kind: 'loop brace', from: 0, to: 1e9 }]))
   expect([long.choices.wholeSong.to, long.choices.loop.to]).toEqual([1e11, 1e11])

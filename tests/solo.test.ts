@@ -117,6 +117,8 @@ describe('what is not learned', () => {
     { name: 'the returns are off', messages: solo(1, 'guitar', { then: [{ on: false }] }) },
     { name: 'the track is edited partway', messages: [...solo(1, 'guitar', half), edited('guitar', 1, [1]), ...solo(1, 'guitar', { ...rest })] },
     { name: 'its send changes partway', messages: [...solo(1, 'guitar', half), { kind: 'send changed', from: 'guitar', to: 'reverb' }, ...solo(1, 'guitar', rest)] },
+    { name: 'it goes into a group partway', messages: [...solo(1, 'guitar', half), sources([click_, { ...guitar, groups: ['drums'] }, drum, reverb, delay]), ...solo(1, 'guitar', rest)] },
+    { name: 'it is turned on partway', messages: [mixer('guitar', { on: false }), ...solo(1, 'guitar', half), mixer('guitar'), ...solo(1, 'guitar', rest)] },
     { name: 'the track is edited partway, and the first half comes in late', messages: [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)] },
   ])('$name', ({ messages }) => {
     expect(outline(loop(soloed(...messages), 1))).toEqual(bothMissing)
@@ -127,6 +129,15 @@ describe('what is not learned', () => {
   })
   test('a track that is off teaches nothing', () => {
     expect(outline(loop(send(heard, [mixer('guitar', { on: false }), playback(true), ...solo(1), playback(false), mixer('guitar')]), 1))).toEqual(bothMissing)
+  })
+  test('what comes through a return that is off', () => {
+    const off = mixer('reverb', { on: false })
+    const unheard = { reverb: 0, delay: 0 }
+    expect(outline(loop(soloed(off, ...solo(1, 'guitar', { ...unheard, then: [{ on: false }] }), mixer('reverb')), 1))).toEqual(bothMissing)
+    // On again partway through the bar.
+    const [, , delayHalf] = solo(1, 'guitar', { ...half, delay: 0 })
+    const [, , delayRest] = solo(1, 'guitar', rest)
+    expect(delayHalf && delayRest && outline(loop(soloed(off, delayHalf, mixer('reverb'), delayRest), 1))).toEqual(bothMissing)
   })
   test('the bar after an edit is learned again', () => {
     const late = [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)]
@@ -165,11 +176,19 @@ describe('what makes it unlearned, or leaves it', () => {
     { name: 'it is soloed again', messages: [playback(true), ...solo(1, 'guitar', { reverb: 0, pass: 3 })], want: { inside: [inDelay, own], missing: [] } },
     { name: 'another track is soloed', messages: [playback(true), ...solo(1, 'drum', { reverb: 0, delay: 0, pass: 3 })], want: bothLearned },
     { name: 'the second return is deleted', messages: [sources([click_, guitar, drum, { ...reverb, feeds: [] }])], want: { inside: [inReverb, own], missing: [] } },
+    { name: 'the return in between is deleted', messages: [sources([click_, { ...guitar, feeds: ['delay'] }, { ...drum, feeds: [] }, delay])], want: { inside: [own], missing: ['delay'] } },
+    { name: 'it also feeds the second return directly', messages: [relisted({ feeds: ['reverb', 'delay'] })], want: onlyReverb },
     { name: 'the second return comes back', messages: [sources([click_, guitar, drum, { ...reverb, feeds: [] }]), sources(), mixer('delay')], want: onlyReverb },
     { name: 'it is deleted and comes back', messages: [sources([click_, drum, reverb, delay]), sources(), mixer('guitar'), playback(true), play('guitar', 1, 10, { pass: 3 })], want: bothMissing },
   ])('$name', ({ messages, want }) => {
     expect(outline(loop(model, 1))).toEqual(bothLearned)
     expect(outline(loop(send(model, messages), 1))).toEqual(want)
+  })
+  test('a return in between is deleted, and the track still feeds the next one directly', () => {
+    const both = { ...guitar, feeds: ['reverb', 'delay'] }
+    const learned = send(heard, [sources([click_, both, drum, reverb, delay]), playback(true), ...solo(1), playback(false)])
+    expect(outline(loop(learned, 1))).toEqual(bothLearned)
+    expect(outline(loop(send(learned, [sources([click_, { ...guitar, feeds: ['delay'] }, { ...drum, feeds: [] }, delay])]), 1))).toEqual({ inside: [own], missing: ['delay'] })
   })
   test('a device or a send on the group a track sits in', () => {
     const drumSolo = { pass: 2, soloed: ['drum'] }

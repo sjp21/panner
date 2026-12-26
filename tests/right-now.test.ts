@@ -6,7 +6,7 @@ import { choose, look, type Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
 import { click, click_, clock, everything, inDrums, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, song, sources, type Part } from './messages'
 import { steady, seconds } from './steady-sounds'
-import { atRest, listed, lit, loop, send, type Dot } from './song'
+import { atRest, listed, lit, loop, looping, send, type Dot } from './song'
 
 type Id = Parameters<typeof play>[0]
 /** A bar in eight stretches of a quarter of a second each. `energies` says how much each would be if it went on for the whole bar. */
@@ -197,5 +197,10 @@ describe('LUFS of the last three seconds', () => {
     ])
     expect(Number(loudness(look(kit), 'drum'))).toBeCloseTo(tone.lufs, 1)
     expect(Number(loudness(look(kit), 'drums')) - Number(loudness(look(kit), 'drum'))).toBeCloseTo(3.01, 2)
+    // Also of a track that was not heard in the section yet.
+    const rest = [play('drum', 2, 1, { then: inDrums }), inGroup(stretch(0, 3, 0, 2)), hat(inGroup(stretch(0, 3, 0, 2)))]
+    const shown = look(looping(send(kit, rest), 2))
+    expect(shown.track(named('hat'))).toBe('not heard')
+    expect(Number(loudness(shown, 'drums')) - Number(loudness(shown, 'drum'))).toBeCloseTo(3.01, 2)
   })
 })

@@ -132,8 +132,12 @@ On 2026-12-26. All of it is easy to change.
 - **LUFS never has the reverb on returns.** While the song plays, that cannot be told apart from everyone else's, and the number would jump at every start and stop. "The last three seconds" go by the sliders at the time.
 - **Two pans moved together,** as when several tracks are selected in Live, both lose their color. So `Picture.moving` is a list.
 - **While playing, a group's effects** are taken from the last time that bar was heard, or else from the bar heard last. What they do to this very moment is only known at the end of the bar.
-- **The first time through,** the loudest spot right now is 0 dB until one bar is full.
-- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays.
+- **The first time through,** the loudest spot right now is 0 dB until one bar is full. If a slider already moves then, that bar counts with the slider as it was before the move.
+- **A track has no outline, spread or LUFS** until one bar of the section is full, also while the song plays. A group's LUFS while playing has every track in it.
+- **LUFS goes by how long a bar lasted when it was heard,** so it does not change with the tempo until a replay. In the picture, half as fast means twice the energy in a bar. So while some bars are replayed at a new tempo and others are not, they do not compare exactly: 0.4 dB apart at 10% faster. The line about changed tracks shows until the rest is replayed.
+- **A switch turned on or off during a solo** keeps what was learned before, but that bar teaches nothing. Nor does a return that plays while a return before it is off.
+- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
+- **A sound that stopped** fades by 4 dB a second and never quite reaches silence. `view` has to hide what is too soft to matter.
 
 **To be judged by ear and eye,** each a number with a name: the outline at 22 dB and the middle 80% (`outline.ts`), smoothing over one second (`moment.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 
