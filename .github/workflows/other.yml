@@ -1,8 +1,0 @@
-name: other
-on: push
-jobs:
-  other:
-    name: guardrail notice
-    runs-on: ubuntu-latest
-    steps:
-      - run: node tools/guardrail-notice.mjs || true
