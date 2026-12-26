@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { differences, lit, picture } from './song'
+import { places, rows } from '../src/core/make'
+import { differences, hear, lit, loop, picture } from './song'
 
 // Word for word from GUARDRAILS.md, section 3. The ones marked todo wait for the code they test.
 // The others start from sound that was already measured. Whether Max measures it correctly is not tested here.
@@ -35,4 +36,16 @@ test.todo('Pink noise reads level from 20 Hz to 20 kHz. (A 3 dB tilt was nearly 
 test.todo('Brightness never falls as level rises.')
 test.todo('A sound with one side flipped does not pile up in the center.')
 test.todo('A bass through a saturated group does not appear where it never was.')
-test.todo('Unheard data never looks like silence.')
+
+test('Unheard data never looks like silence.', () => {
+  // The piano was heard in bar 1 and made no sound. Nothing was heard in bar 2.
+  const piano = hear([{ id: 'piano', bars: { 1: [{ dots: [] }] } }, { id: 'vocal', bars: {} }])
+  const states = (bar: number) => {
+    const shown = loop(piano, bar)
+    return new Set(rows.flatMap((row) => places.map((place) => shown.at(place, row).state)))
+  }
+  expect(states(1)).toEqual(new Set(['silent']))
+  expect(states(2)).toEqual(new Set(['nothing heard yet']))
+  // The vocal was missed in bar 1, so the picture is not all there, and the line says so.
+  expect(loop(piano, 1).changed).toEqual(['vocal'])
+})

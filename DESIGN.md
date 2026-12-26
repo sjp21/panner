@@ -194,4 +194,4 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 1. Updated mockup, with made-up data. Done. The user likes its structure, not its look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
 3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
-4. The user signed off `WALKTHROUGHS.md`. The skeleton and step 1 of `core` are built. **Next: step 2 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".
+4. The user signed off `WALKTHROUGHS.md`. The skeleton and steps 1 and 2 of `core` are built. **Next: step 3 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".

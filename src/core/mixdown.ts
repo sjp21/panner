@@ -1,19 +1,24 @@
 import { energy, gain, rows, songDb, steps } from './make'
-import { applyMixers, livePan } from './mixer'
+import { applyMixers, lander, livePan, type AtOnePan, type Land } from './mixer'
 import { rawSound, Total } from './sound'
-import type { Bar, GroupEffect, Mixer, Mixers, Picture, Piece, Source } from './types'
+import type { Bar, GroupEffect, Mixer, Mixers, Picture, WholeBar } from './types'
 
 /** A track or a return, with everything heard from it. */
 export type Listened = {
-  readonly source: Source
   /** As they are now. */
   readonly mixers: Mixers
   /** Only the bars it was heard in. */
-  readonly bars: ReadonlyMap<Bar, readonly Piece[]>
+  readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar }>
 }
 
-/** The part of the picture that needs nothing but sound. */
-export type Mixdown = Pick<Picture, 'at' | 'cannotShow'>
+/** Some of the sources added up, so that the ones that stay still need adding only once. */
+export type Sum = {
+  /** Each source averaged over the bars of the section it was heard in, then added. */
+  readonly average: Total
+  /** Every bar of the song on its own. */
+  readonly bars: ReadonlyMap<Bar, Total>
+  readonly anyHeard: boolean
+}
 
 /** For a group that was not heard, so what its effects do is unknown. */
 const noEffect: GroupEffect = {
@@ -32,46 +37,59 @@ function inForce(now: Mixer, then: Mixer | undefined): Mixer {
 }
 
 /** One bar of a source. A group it has joined since has nothing saved, so that one is used as it is now. */
-function placeBar(pieces: readonly Piece[], now: Mixers): Total {
-  return applyMixers(pieces.map(({ sound, mixers: then }) => ({
+const placeBar = ({ pieces }: WholeBar, now: Mixers, land: Land): ReadonlyMap<string, AtOnePan> =>
+  applyMixers(pieces.map(({ sound, mixers: then }) => ({
     sound,
     own: inForce(now.own, then.own),
     groups: now.groups.map(({ id, mixer }) => ({ effect: noEffect, mixer: inForce(mixer, then.groups.find((group) => group.id === id)?.mixer) })),
-  })), livePan)
-}
+  })), land)
 
-/**
- * Adds up everything that reaches the Master and averages it over a section. Each source counts only the bars it was
- * heard in. Zero dB is the loudest spot in any single bar of the whole song, so sections can be compared.
- */
-export function mixdown(all: readonly Listened[], from: Bar, to: Bar): Mixdown {
+/** Adds up sources. Each counts only the bars it was heard in. */
+export function addUp(all: readonly Listened[], from: Bar, to: Bar): Sum {
+  const land = lander(livePan)
   const average = new Total()
   const wholeBars = new Map<Bar, Total>()
   let anyHeard = false
-
-  for (const { source, mixers, bars } of all) {
-    if (source.drawable !== 'yes') continue
-    const inSection = (bar: Bar) => bar >= from && bar <= to
-    const barsHeard = [...bars.keys()].filter(inSection).length
-    anyHeard ||= barsHeard > 0
-    for (const [bar, pieces] of bars) {
-      const wholeBar = wholeBars.get(bar) ?? new Total()
-      wholeBars.set(bar, wholeBar)
-      const placed = placeBar(pieces, mixers)
-      wholeBar.addAll(placed, 1)
-      if (inSection(bar)) average.addAll(placed, 1 / barsHeard)
+  for (const { mixers, bars } of all) {
+    // Added up before it is placed, which is much quicker than placing each bar here too.
+    const section = new Map<string, AtOnePan>()
+    let barsHeard = 0
+    for (const [number, { bar }] of bars) {
+      const inSection = number >= from && number <= to
+      if (inSection) barsHeard++
+      const wholeBar = wholeBars.get(number) ?? new Total()
+      wholeBars.set(number, wholeBar)
+      for (const [pans, sound] of placeBar(bar, mixers, land)) {
+        sound.addTo(wholeBar, 1)
+        if (!inSection) continue
+        const before = section.get(pans)
+        if (before) before.addBar(sound)
+        else section.set(pans, sound)
+      }
     }
+    for (const sound of section.values()) sound.addTo(average, 1 / barsHeard)
+    anyHeard ||= barsHeard > 0
   }
+  return { average, bars: wholeBars, anyHeard }
+}
 
-  const zero = Math.max(...[...wholeBars.values()].map((wholeBar) => wholeBar.loudest()))
-
+/** The picture of two sums together. Zero dB is the loudest spot in any single bar of the whole song, so sections can be compared. */
+export function mixdown(still: Sum, moved: Sum): Pick<Picture, 'at'> {
+  const both = (one: Total | undefined, other: Total | undefined) => {
+    const total = new Total()
+    if (one) total.addAll(one)
+    if (other) total.addAll(other)
+    return total
+  }
+  const average = both(still.average, moved.average)
+  const numbers = new Set([...still.bars.keys(), ...moved.bars.keys()])
+  const zero = Math.max(...[...numbers].map((bar) => both(still.bars.get(bar), moved.bars.get(bar)).loudest()))
   return {
     at: (place, row) => {
-      if (!anyHeard) return { state: 'nothing heard yet' }
+      if (!still.anyHeard && !moved.anyHeard) return { state: 'nothing heard yet' }
       const level = average.at(row, place)
       // An average can pass zero dB, when loud sounds that never met in one bar share a spot.
       return level === 0 ? { state: 'silent' } : { state: 'heard', level: songDb(10 * (Math.log10(level) - Math.log10(zero))) }
     },
-    cannotShow: all.flatMap(({ source }) => (source.drawable === 'yes' ? [] : [{ source: source.id, why: source.drawable }])),
   }
 }

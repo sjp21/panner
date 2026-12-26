@@ -114,10 +114,14 @@ Ask the user before building it.
 1. **Parts of the mockup that no walkthrough mentions.** The user likes the mockup's structure. It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. Which belong in the first version? A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
 2. **The mockup's drag handle.** The first version only reads from Live, so a handle could show the pan but not move it.
 
-## Open for step 2 of `core`
-Found by the review of step 1 on 2026-12-26. Technical, so no need to ask the user.
-1. **Keep the sum of everything else.** `mixdown` works everything out again on each call: about 2 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. A moving slider needs one track redone and the rest kept.
-2. **Let `mixdown` take only a `WholeBar`.** Until `finishBar` exists it takes plain pieces, and TypeScript accepts a `measured` message as one. So nothing yet stops half a bar, or a solo, from being passed in. Add the break to `npm run prove`.
+## Open for step 3 of `core`
+Found while building step 2, on 2026-12-26. Technical, so no need to ask the user.
+1. **A group whose tracks changed.** When a track joins or leaves a group, only the track counts as edited. The group's saved bars then hold different tracks than it has now, so they must not be compared.
+2. **When a group's bar counts.** See "A group counts only with its tracks" above. Step 2 keeps each group's bars by the same rules as a track's, and does not check its tracks.
+
+## Open for step 4 of `core`
+1. **Zero dB while playing.** `core` keeps the sum of everything except the slider that moved last. When automation moves two sliders in turn, or a bar is finished, it adds everything up again: about 0.6 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. That is too slow for the moving picture.
+2. **Group sliders.** Moving one redoes every track in the group, about 0.02 seconds for each track of 100 bars.
 
 ## To look at with a real chorus
 - **Wide sounds at the far edges.** A sound spread evenly over the 33 positions comes out about 3 dB louder at 50L and 50R than in between, because the outer positions have a neighbor on one side only.
@@ -131,5 +135,7 @@ Ask the user; do not guess.
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
 - **Where a wide sound sits after a pan.** The tool listens before the pan slider, then moves the sound by math. Measuring after the slider can place the part where left and right disagree a little differently. For reverb the middle is 1 pan unit apart at 30R, and the energy is less than 2 units off on average (`tests/repan.test.ts`). The extreme is a sound with one side flipped: its middle is at 40R by math and 31R measured (`studies/wide_sounds.py`). Neither is the one right answer, because such a sound has no exact position. Being exact would mean keeping the wide part separately, which doubles the saved data.
 - Edits to several clips at once may not be noticed.
+- **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one.
+- **Automated tempo.** Each new tempo counts as an edit to everything, so a song whose tempo moves would always ask for a replay. None of the user's sets has one.
 - **Plugins that delay the sound.** Live lines up tracks with slow plugins, but we do not know whether the sound we listen to arrives late compared with the playback position. If it does, some would be booked to the wrong bar. The user's sets use plugins of this kind, so test it with the Post FX test device.
 - CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.

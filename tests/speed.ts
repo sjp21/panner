@@ -1,24 +1,22 @@
 // How long the picture takes to work out for a big song: 100 tracks, 100 bars.
 // Run with: npx rolldown tests/speed.ts --platform node --file /tmp/speed.mjs && node /tmp/speed.mjs
-import { bar } from '../src/core/make'
-import { mixdown, type Listened } from '../src/core/mixdown'
-import { listen } from './song'
+import { look, type Model } from '../src/core/model'
+import { hear, mixerMessage, send } from './song'
 
 // Every row and position holds sound, which is the slowest a song can be.
 const dots = Array.from({ length: 60 * 33 }, (_, i) => ({ row: Math.floor(i / 33), step: i % 33, energy: 1 + (i % 7) }))
 const bars = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, [{ dots }]]))
-const heard = listen({ id: 'track', now: [{ pan: 20 }, { pan: -10 }], bars })
-const song = Array.from({ length: 100 }, () => heard)
+const song = hear(Array.from({ length: 100 }, (_, i) => ({ id: `track ${i}`, now: [{ pan: i / 2 }, { pan: -10 }], bars })))
 
-function typical(name: string, runs: number, tracks: readonly Listened[]) {
-  const times = Array.from({ length: runs }, () => {
-    const start = performance.now()
-    mixdown(tracks, bar(1), bar(100))
-    return performance.now() - start
-  }).sort((a, b) => a - b)
-  console.log(`${name}: ${(times[Math.floor(runs / 2)] ?? NaN).toFixed(1)} ms`)
+function time(name: string, model: Model) {
+  const start = performance.now()
+  look(model)
+  console.log(`${name}: ${(performance.now() - start).toFixed(1)} ms`)
+  return model
 }
+const move = (model: Model, pan: number, id = 'track 7') => send(model, [{ kind: 'mixer moved', of: id, mixer: mixerMessage({ pan }) }])
 
-// core cannot yet work out one track and keep the rest. That is for step 2: GAPS.md, "Open for step 2 of core".
-typical('one track on its own', 9, song.slice(0, 1))
-typical('all 100 tracks', 1, song)
+let model = time('all of it, twice so that it runs at full speed', song)
+model = time('a slider starts to move', move(model, 1))
+for (const pan of [2, 3, 4, 5]) model = time('the same slider moves on', move(model, pan))
+time('another slider starts to move', move(model, 1, 'track 8'))

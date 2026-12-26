@@ -27,7 +27,7 @@ describe('good messages are taken as they are', () => {
     { kind: 'selected', source: '7' },
     { kind: 'selected', source: 'none' },
     { kind: 'clock', now: 1798243200000 },
-    { kind: 'song', end: 320, beatsPerBar: 3.5 },
+    { kind: 'song', end: 320, beatsPerBar: 3.5, tempo: 93.5 },
     { kind: 'loop brace', from: 0, to: 0.25 },
   ])('$kind', (message) => {
     expect(parse(message)).toEqual(message)
@@ -152,9 +152,11 @@ describe('malformed messages are refused, with the reason', () => {
     [{ kind: 'playback', playing: true, at: -1 }, 'at should be 0 or more, not -1'],
     [{ kind: 'selected' }, 'source should be a name'],
     [{ kind: 'clock', now: -1 }, 'now should be 0 or more, not -1'],
-    [{ kind: 'song', end: -1, beatsPerBar: 4 }, 'end should be 0 or more, not -1'],
-    [{ kind: 'song', end: 1, beatsPerBar: 0 }, 'beatsPerBar should be more than 0, not 0'],
-    [{ kind: 'song', end: 1, beatsPerBar: Infinity }, 'beatsPerBar should be more than 0, not Infinity'],
+    [{ kind: 'song', end: -1, beatsPerBar: 4, tempo: 120 }, 'end should be 0 or more, not -1'],
+    [{ kind: 'song', end: 1, beatsPerBar: 0, tempo: 120 }, 'beatsPerBar should be more than 0, not 0'],
+    [{ kind: 'song', end: 1, beatsPerBar: Infinity, tempo: 120 }, 'beatsPerBar should be more than 0, not Infinity'],
+    [{ kind: 'song', end: 1, beatsPerBar: 4 }, 'tempo should be a number'],
+    [{ kind: 'song', end: 1, beatsPerBar: 4, tempo: 0 }, 'tempo should be more than 0, not 0'],
     [{ kind: 'loop brace', from: 4, to: 4 }, 'to should come after from'],
   ] satisfies [unknown, string][]).map(([message, refused]) => ({ message, refused })))('$refused', ({ message, refused }) => {
     expect(parse(message)).toEqual({ refused })

@@ -72,6 +72,8 @@ const sound: Read<RawSound> = (value, name) => {
   return rawSound(energies(value, name))
 }
 
+const moreThanZero = (n: number) => (n > 0 && n < Infinity ? n : refuse(`should be more than 0, not ${n}`))
+
 function stretch(get: Fields): { readonly from: Beat; readonly to: Beat } {
   const from = get('from', number(beat))
   const to = get('to', number(beat))
@@ -150,7 +152,8 @@ const message = object((get): FromLive => {
     case 'song':
       return {
         kind, end: get('end', number(beat)),
-        beatsPerBar: get('beatsPerBar', number((n) => (n > 0 && n < Infinity ? n : refuse(`should be more than 0, not ${n}`)))),
+        beatsPerBar: get('beatsPerBar', number(moreThanZero)),
+        tempo: get('tempo', number(moreThanZero)),
       }
     case 'loop brace':
       return { kind, ...stretch(get) }

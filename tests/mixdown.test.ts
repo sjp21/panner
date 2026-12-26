@@ -177,6 +177,17 @@ describe('gaps between the 33 positions', () => {
     // That leaves 7 at the first and 3 at the second.
     expect(energies(at({ 16: 10, 17: 6 }))).toEqual(new Map([[50, 8], [51, 2], [52, 2], [53, 4]]))
   })
+  test('are filled with what two neighbors share on average', () => {
+    // The same sound in two bars of four, so half of it.
+    const { bars: { 1: wide = [] } } = at({ 16: 10, 17: 6 })
+    const shown = lit(picture([loud, { id: 'wide', bars: { 1: wide, 2: [{ dots: [] }], 3: wide, 4: [{ dots: [] }] } }], 1, 4))
+    const want = [[50, 4], [51, 1], [52, 1], [53, 2]].map(([place = 0, energy = 0]): [string, number] => [`row 30, place ${place}`, 10 * Math.log10(energy / 1000)])
+    expect(differences(shown, new Map([...onlyLoud, ...want]))).toEqual([])
+  })
+  test('do not reach from the far right of one row to the far left of the next', () => {
+    const edges: Take = { id: 'edges', bars: { 1: [{ dots: [{ row: 30, step: 32, energy: 10 }, { row: 31, step: 0, energy: 10 }] }] } }
+    expect(differences(lit(picture([loud, edges], 1)), new Map([...onlyLoud, ['row 30, place 100', -20], ['row 31, place 0', -20]]))).toEqual([])
+  })
   test('are filled the same when the bar was heard in two stretches', () => {
     // The same sound as above. Its fader moved while it was heard, but is still now, so that no longer matters.
     const [low, high] = [16, 17].map((step, i) => ({ dots: [{ row: 30, step, energy: i === 0 ? 10 : 6 }], then: [{ faderDb: -1 - i }] }))

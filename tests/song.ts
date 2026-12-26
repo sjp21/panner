@@ -1,9 +1,8 @@
 // Builds what core is given, by sending it messages the way Live will. The tests never make core's types themselves.
-import { bar, places, rows } from '../src/core/make'
-import type { Listened, Mixdown } from '../src/core/mixdown'
-import { mixdown } from '../src/core/mixdown'
+import { places, rows } from '../src/core/make'
+import { choose, look, receive, start, type Look, type Model } from '../src/core/model'
 import { parse } from '../src/core/parse'
-import type { Bar, Mixers, Piece, Source } from '../src/core/types'
+import type { Picture, Source } from '../src/core/types'
 
 /** Energy at one of the 60 rows and one of the 33 positions, before pan. Position 0 is 50L, 16 is C, 32 is 50R. */
 export type Dot = { readonly row: number; readonly step: number; readonly energy: number }
@@ -50,35 +49,61 @@ export const measuredMessage = (id: string, bar: number, { dots, then = [{}] }: 
   sound: soundMessage(dots), mixers: mixersMessage(then), soloed: [],
 })
 
-function measured(id: string, bar: number, stretch: Stretch): { readonly bar: Bar; readonly piece: Piece } {
-  const answer = parse(measuredMessage(id, bar, stretch))
-  if (!('kind' in answer) || answer.kind !== 'measured') throw new Error(JSON.stringify(answer))
-  return { bar: answer.bar, piece: { sound: answer.sound, mixers: answer.mixers } }
+/** A track or a return as Live lists it. */
+export const listed = (id: string, more: Partial<Pick<Source, 'kind' | 'label' | 'drawable'>> & { readonly groups?: readonly string[]; readonly feeds?: readonly string[] } = {}) =>
+  ({ id, label: id, color: 0, kind: 'track', groups: [], feeds: [], drawable: 'yes', ...more })
+
+/** Hands core messages one after another, checked first, the way they will arrive from Live. */
+export function send(model: Model, messages: readonly unknown[]): Model {
+  return messages.reduce((model: Model, raw) => {
+    const message = parse(raw)
+    if ('refused' in message) throw new Error(message.refused)
+    return receive(model, message)
+  }, model)
 }
 
-const mixers = (knobs: readonly Knobs[]): Mixers => measured('any', 1, { dots: [], then: knobs }).piece.mixers
+/** The bars of a take, from start to end. A bar in several stretches is split evenly. */
+const played = ({ id, bars }: Take, groupsOf: (knobs: readonly Knobs[]) => readonly Knobs[]) =>
+  Object.entries(bars).flatMap(([number, stretches]) => {
+    const beat = (stretch: number) => (Number(number) - 1) * 4 + (4 * stretch) / stretches.length
+    return stretches.map(({ dots, then = [{}] }, i) =>
+      ({ ...measuredMessage(id, Number(number), { dots, then: groupsOf(then) }), from: beat(i), to: beat(i + 1) }))
+  })
 
-function source({ id, kind = 'track', drawable = 'yes' }: Take): Source {
-  const answer = parse({ kind: 'sources', groups: [], list: [{ id, label: id, color: 0, kind, drawable, groups: [], feeds: [] }] })
-  if (!('kind' in answer) || answer.kind !== 'sources' || !answer.list[0]) throw new Error(JSON.stringify(answer))
-  return answer.list[0]
+/** Core after hearing these takes. Every take has groups of its own, even if two takes give them the same name. */
+export function hear(takes: readonly Take[]): Model {
+  const all = takes.map(({ now = [{}], ...take }) => {
+    const groupsOf = ([own = {}, ...groups]: readonly Knobs[]) =>
+      [own, ...groups.map((knobs, i) => ({ ...knobs, group: `${take.id}: ${knobs.group ?? `group ${i + 1}`}` }))]
+    const mixers = mixersMessage(groupsOf(now))
+    return { take, mixers, messages: played({ ...take, now }, groupsOf) }
+  })
+  const groups = all.flatMap(({ mixers }) => mixers.groups)
+  return send(start(), [
+    { kind: 'clock', now: 0 },
+    { kind: 'song', end: 400, beatsPerBar: 4, tempo: 120 },
+    {
+      kind: 'sources', groups: groups.map(({ id }) => ({ id, label: id, color: 0 })),
+      list: all.map(({ take: { id, kind = 'track', drawable = 'yes' }, mixers }) =>
+        ({ ...listed(id), kind, drawable, groups: mixers.groups.map((group) => group.id) })),
+    },
+    ...all.flatMap(({ take, mixers }) => [
+      { kind: 'mixer moved', of: take.id, mixer: mixers.own },
+      ...mixers.groups.map(({ id, mixer }) => ({ kind: 'mixer moved', of: id, mixer })),
+    ]),
+    ...all.flatMap(({ messages }) => messages),
+  ])
 }
 
-export const listen = ({ now = [{}], ...take }: Take): Listened => ({
-  source: source(take),
-  mixers: mixers(now),
-  bars: new Map(Object.entries(take.bars).map(([number, stretches]) => {
-    const heard = stretches.map((stretch) => measured(take.id, Number(number), stretch))
-    return [bar(Number(number)), heard.map(({ piece }) => piece)]
-  })),
-})
+/** What core shows with the loop brace around these bars and Loop chosen. */
+export const loop = (model: Model, from: number, to = from): Look =>
+  look(choose(send(model, [{ kind: 'loop brace', from: (from - 1) * 4, to: to * 4 }]), { kind: 'loop' }))
 
 /** The picture of these takes, over a range of bars. */
-export const picture = (takes: readonly Take[], from: number, to = from): Mixdown =>
-  mixdown(takes.map(listen), bar(from), bar(to))
+export const picture = (takes: readonly Take[], from: number, to = from): Look => loop(hear(takes), from, to)
 
 /** Every spot that is not silent, as "row 8, place 50" with its level in dB below the loudest spot. */
-export function lit(shown: Mixdown): Map<string, number> {
+export function lit(shown: Pick<Picture, 'at'>): Map<string, number> {
   const found = new Map<string, number>()
   for (const row of rows) {
     for (const place of places) {
