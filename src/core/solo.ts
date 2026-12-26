@@ -45,12 +45,11 @@ export function forgetRewired(before: Known, m: Known, isRegrouped: (id: SourceI
     const [was, is] = [feedsOf(before, id), feedsOf(m, id)]
     return [...was, ...is].filter((to) => !was.includes(to) || !is.includes(to)).map((to) => ({ id, to }))
   })
-  const forgotten = forget(m, (source) => {
+  // A track that was deleted is forgotten when it comes back, because everything it feeds is then new.
+  return forget(m, (source) => {
     const path = andBeyond([source.id], both)
     return isRegrouped(source.id) ? heardOn(m, source) : andBeyond(rewired.filter(({ id }) => path.has(id)).map(({ to }) => to), both)
   }, 'all')
-  const isListed = (id: SourceId) => m.sources.some((source) => source.id === id)
-  return { ...forgotten, reverbs: { ...forgotten.reverbs, learned: new Map([...forgotten.reverbs.learned].filter(([track]) => isListed(track))) } }
 }
 
 /** Whether this may have been measured before the last change, although it came after it. Without it, its bar has a hole, so it is not learned. */

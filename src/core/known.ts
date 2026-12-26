@@ -26,7 +26,7 @@ export type Kept<I, M, B> = { readonly takes: ReadonlyMap<I, Take<M>>; readonly 
 
 /** What each return played while only one track was soloed. */
 export type ByReturn = ReadonlyMap<SourceId, ReadonlyMap<Bar, { readonly bar: SoloReverb }>>
-export type Reverbs = {
+type Reverbs = {
   /** By the track that was soloed. */
   readonly learned: ReadonlyMap<SourceId, ByReturn>
   /** Changed while the song plays, since the last measurement of that return. So the next one may still be from before. */

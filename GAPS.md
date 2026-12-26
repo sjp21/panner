@@ -149,7 +149,7 @@ On 2026-12-26. All of it is easy to change.
 | The same slider moves on | 0.03 | 0.02 |
 | The moving picture, for each frame | | 0.02 to 0.03, plus 0.05 to take in a stretch of every track |
 | The same with all 100 sounds asked about one by one | | 0.03 |
-| Letting go of a slider, or turning a track off | about 1 second | 0.4, once |
+| Letting go of a slider, or turning a track off | about 1 second | 0.4 to 0.6, once |
 | The average after a stop | about 0.8 | 0.3, once |
 
 So the moving picture can be redrawn about 10 to 20 times a second in the biggest set. Nothing was measured in Max's own browser, which is older.

@@ -132,12 +132,19 @@ describe('what is not learned', () => {
   })
   test('what comes through a return that is off', () => {
     const off = mixer('reverb', { on: false })
-    const unheard = { reverb: 0, delay: 0 }
-    expect(outline(loop(soloed(off, ...solo(1, 'guitar', { ...unheard, then: [{ on: false }] }), mixer('reverb')), 1))).toEqual(bothMissing)
+    // The delay is on, but silent, because it only hears the reverb.
+    const [, , silent] = solo(1, 'guitar', { delay: 0 })
+    expect(silent && outline(loop(send(heard, [off, playback(true), silent, playback(false), mixer('reverb')]), 1))).toEqual(bothMissing)
+    // A return after it that is off takes nothing away from the reverb itself.
+    const [, onReverb] = solo(1)
+    expect(onReverb && outline(loop(send(heard, [mixer('delay', { on: false }), playback(true), onReverb, playback(false), mixer('delay')]), 1))).toEqual({ inside: [inReverb, own], missing: ['delay'] })
     // On again partway through the bar.
     const [, , delayHalf] = solo(1, 'guitar', { ...half, delay: 0 })
     const [, , delayRest] = solo(1, 'guitar', rest)
     expect(delayHalf && delayRest && outline(loop(soloed(off, delayHalf, mixer('reverb'), delayRest), 1))).toEqual(bothMissing)
+  })
+  test('but a fader that moves partway changes nothing', () => {
+    expect(outline(loop(soloed(...solo(1, 'guitar', half), mixer('guitar', { faderDb: -1 }), ...solo(1, 'guitar', rest)), 1))).toEqual(bothLearned)
   })
   test('the bar after an edit is learned again', () => {
     const late = [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)]
