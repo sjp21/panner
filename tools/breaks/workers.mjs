@@ -19,15 +19,16 @@ const ask = (worker, task) => new Promise((done, failed) => {
 
 /**
  * @param {number} processors
- * @param {readonly string[]} core
- * @param {readonly string[]} tests
+ * @param {ReadonlyMap<string, string>} coreTexts every file of core, by its path
+ * @param {ReadonlyMap<string, string>} testTexts every file with tests, by its path
  */
-export function startWorkers(processors, core, tests) {
-  const workers = Array.from({ length: Math.max(2, processors) }, () => new Worker(new URL('worker.mjs', import.meta.url)))
+export function startWorkers(processors, coreTexts, testTexts) {
+  const core = [...coreTexts.keys()]
+  const workers = Array.from({ length: Math.max(2, processors) }, () => new Worker(new URL('worker.mjs', import.meta.url), { workerData: new Map([...coreTexts, ...testTexts]) }))
   // Half of them run the tests on good code. The others get ready for the questions about types.
   const half = Math.ceil(workers.length / 2)
   /** @type {Promise<Measured>[]} */
-  const measuring = workers.slice(0, half).map((worker, share) => ask(worker, { do: 'measure', files: tests, share, of: half }))
+  const measuring = workers.slice(0, half).map((worker, share) => ask(worker, { do: 'measure', core, files: [...testTexts.keys()], share, of: half }))
   // They are waited for in tryAll. Without this, a failure before that would stop Node with a worse message.
   for (const one of measuring) one.catch(() => undefined)
 
