@@ -62,14 +62,16 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 ```ts
 declare const unit: unique symbol
 type Unit<T, Name extends string> = T & { readonly [unit]: Name }
+// Not a number, so that decibels cannot be added at all. inDb in make.ts gives the number, for showing.
+type Level<Name extends string> = { readonly [unit]: Name }
 // Not one of the special types yet. The makers take only these, so that one kind cannot be passed off as another.
 export type Plain<T> = T & { readonly [unit]?: never }
 
 // Amounts
 export type Energy = Unit<number, 'energy'>          // adds up; never below 0
 export type Gain = Unit<number, 'gain'>              // multiplies energy; is not energy
-export type SongDb = Unit<number, 'song dB'>         // 0 is the song's loudest spot; never added
-export type Lufs = Unit<number, 'LUFS'>
+export type SongDb = Level<'song dB'>                // 0 is the song's loudest spot; never added
+export type Lufs = Level<'LUFS'>
 
 // Positions
 export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included
@@ -253,7 +255,7 @@ export declare function look(m: Model): Picture     // only part of it until ste
 
 Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. The ones that need no function are saved in `npm run prove`.
 
-Types cannot stop wrong math, or a cast that lies. They also cannot stop decibels being added and the plain number then turned into energy. Those need the tests, Live, and the lint rules in `GUARDRAILS.md`.
+Types cannot stop wrong math, or a cast that lies. Decibels cannot be added, unless code first asks for the plain number with `inDb`, which is easy to spot. A gain has to stay a number, because it multiplies energy, so only lint stops it being added. The rest needs the tests, Live, and the lint rules in `GUARDRAILS.md`.
 
 ## Messages for now
 Temporary, until the Post FX device settles it. Each message is an object with the same names as in `FromLive`, holding only plain numbers, text, true or false, and lists. Two things differ:

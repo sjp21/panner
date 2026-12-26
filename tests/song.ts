@@ -1,5 +1,5 @@
 // Builds what core is given, by sending it messages the way Live will. The tests never make core's types themselves.
-import { places, rows } from '../src/core/make'
+import { inDb, places, rows } from '../src/core/make'
 import { choose, look, receive, start, type Look, type Model } from '../src/core/model'
 import { parse } from '../src/core/parse'
 import type { Picture, Source } from '../src/core/types'
@@ -106,7 +106,7 @@ export function lit(shown: Pick<Picture, 'at'>): Map<string, number> {
     for (const place of places) {
       const spot = shown.at(place, row)
       if (spot.state === 'nothing heard yet') throw new Error('nothing heard yet')
-      if (spot.state === 'heard') found.set(`row ${row}, place ${place}`, spot.level)
+      if (spot.state === 'heard') found.set(`row ${row}, place ${place}`, inDb(spot.level))
     }
   }
   return found
