@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module'
 import tseslint from 'typescript-eslint'
 import { liveOnlyReads } from './tools/lint-rules/live-only-reads.mjs'
 import { noAddingLevels } from './tools/lint-rules/no-adding-levels.mjs'
@@ -34,6 +35,11 @@ const skippedTests = [
   { selector: 'CallExpression > ObjectExpression > Property:matches([key.name=/^(skip|todo|fails)$/], [key.value=/^(skip|todo|fails)$/])', message: switchedOff },
   // A test.todo with a body never runs it.
   { selector: 'CallExpression[callee.property.name="todo"][arguments.length>1]', message: switchedOff },
+  // Options with a name, or spread out of something with a name, could hide a "todo". tools/no-skipped-tests.mjs sees the rest.
+  {
+    selector: 'CallExpression[callee.name=/^(test|it|describe|suite)$/][arguments.length>2] > :matches(ObjectExpression:has(> SpreadElement), :not(ObjectExpression, ArrowFunctionExpression, FunctionExpression)):nth-child(2)',
+    message: 'Write the options of a test out where it is called, so that everyone can see whether it runs.',
+  },
 ]
 
 const browser = ['document', 'window'].map((name) => ({
@@ -47,14 +53,24 @@ const clock = ['Date', 'performance'].map((name) => ({
   name,
   message: 'core never reads a clock. Take the time from the "clock" message.',
 }))
-const wayRound = [
-  { name: 'globalThis', message: 'core uses no globals from outside. Pass what you need in as an argument.' },
+const wayRound = ['globalThis', 'Intl', 'eval', 'Function', 'WeakRef', 'FinalizationRegistry'].map((name) => ({
+  name,
+  message: 'core uses no globals from outside. Pass what you need in as an argument.',
+}))
+const hidden = [
+  { selector: 'ImportExpression', message: 'The boundary check cannot follow an import made while running. Import it at the top of the file.' },
+  {
+    selector: ':matches(:not(MemberExpression) > Identifier[name="Math"], MemberExpression[computed=true] > Identifier[name="Math"])',
+    message: 'Write Math.something out in full, so that a random number cannot hide behind another name.',
+  },
 ]
 
-const aroundTheCheck = ['process', 'globalThis', 'global'].map((name) => ({
-  name,
-  message: 'A test must not know what is running it, or it could pass or fail for the wrong reason. Remove this.',
-}))
+const knowsTheRunner = 'A test must not know what is running it, or it could pass or fail for the wrong reason. Remove this.'
+const aroundTheCheck = ['process', 'globalThis', 'global'].map((name) => ({ name, message: knowsTheRunner }))
+const runnerInTests = [
+  { selector: 'MetaProperty', message: knowsTheRunner },
+  { selector: 'ImportExpression', message: knowsTheRunner },
+]
 
 export default tseslint.config(
   // Copies that Stryker makes while it runs. Git ignores them too.
@@ -87,14 +103,21 @@ export default tseslint.config(
     files: ['tests/**'],
     rules: {
       'no-restricted-properties': ['error', ...skippers],
-      'no-restricted-syntax': ['error', ...casts, ...promises, ...skippedTests],
+      'no-restricted-syntax': ['error', ...casts, ...promises, ...skippedTests, ...runnerInTests],
     },
   },
-  { files: ['tests/**'], ignores: ['tests/setup.ts'], rules: { 'no-restricted-globals': ['error', ...aroundTheCheck] } },
-  { files: ['src/core/make.ts'], rules: { 'no-restricted-syntax': ['error', ...promises] } },
+  {
+    files: ['tests/**'],
+    ignores: ['tests/setup.ts'],
+    rules: {
+      'no-restricted-globals': ['error', ...aroundTheCheck],
+      'no-restricted-imports': ['error', { patterns: [{ group: ['node:*', ...builtinModules], message: knowsTheRunner }] }],
+    },
+  },
   {
     files: ['src/core/**'],
     rules: {
+      'no-restricted-syntax': ['error', ...casts, ...promises, ...hidden],
       'no-restricted-globals': ['error', ...browser, ...max, ...clock, ...wayRound],
       'no-restricted-properties': [
         'error',
@@ -102,6 +125,7 @@ export default tseslint.config(
       ],
     },
   },
+  { files: ['src/core/make.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden] } },
   { files: ['src/view/**'], rules: { 'no-restricted-globals': ['error', ...max] } },
   {
     files: ['src/live/**'],

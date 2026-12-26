@@ -1,5 +1,6 @@
 // Rule 7: moving a track by math gives the same picture as really panning it and listening again.
 // The expected answers were measured from re-panned audio, not worked out by core.
+// They go by the balance of left and right alone. Where the two disagree, positions are less exact: GAPS.md, "Known limits".
 import { describe, expect, test } from 'vitest'
 import { places } from '../src/core/make'
 import { repanned } from './repan-audio'

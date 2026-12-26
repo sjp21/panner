@@ -1,12 +1,12 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
-import type { Bar, Beat, Edit, Energy, Gain, GroupId, Moment, PanSetting, PanStep, Pass, Place, Row, SongDb, SourceId } from './types'
+import type { Bar, Beat, Edit, Energy, Gain, GroupId, Moment, PanSetting, PanStep, Pass, Place, Plain, Row, SongDb, SourceId } from './types'
 
 export class OutOfRange extends Error {}
 
 const number = <T extends number>(range: string, fits: (n: number) => boolean) =>
   // A list read past its end gives undefined. That is refused too, not taken as silence.
-  (n: number | undefined): T => {
+  (n: Plain<number> | undefined): T => {
     if (n === undefined || !fits(n)) throw new OutOfRange(`should be ${range}, not ${n}`)
     return n as T
   }
@@ -15,7 +15,7 @@ const whole = <T extends number>(from: number) => number<T>(`a whole number from
 const upTo = <T extends number>(last: number) =>
   number<T>(`a whole number from 0 to ${last}`, (n) => Number.isInteger(n) && n >= 0 && n <= last)
 
-const name = <T extends string>() => (text: string): T => {
+const name = <T extends string>() => (text: Plain<string>): T => {
   // Live's ids are numbers, so no real one is lost: "none" is what the "selected" message says when nothing is.
   if (text === '' || text === 'none') throw new OutOfRange('should be a name')
   return text as T

@@ -37,7 +37,7 @@ const parts = [
   { name: 'lint', work: run('eslint . --max-warnings 0'), fix: 'Follow the advice in each message above. Do not switch a rule off.' },
   { name: 'boundaries', work: run('depcruise src --config .dependency-cruiser.mjs --output-type err-long'), fix: 'Move the code to the folder that is allowed to use it. See "Boundaries" in CLAUDE.md.' },
   { name: 'unused code', work: run('knip'), fix: 'Delete what is listed, or use it. Do not add it to knip.json.' },
-  { name: 'tests', work: run('vitest run --reporter=verbose'), fix: 'Fix the code, not the expected answer. The answers come from WALKTHROUGHS.md.' },
+  { name: 'tests', work: run('vitest run'), fix: 'Fix the code, not the expected answer. The answers come from WALKTHROUGHS.md.' },
   { name: 'same rules', work: sameRules(), fix: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.' },
 ]
 

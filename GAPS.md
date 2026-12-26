@@ -70,7 +70,7 @@ For each moment and frequency, check how well left and right agree. The part tha
 | Mono at 35R | Stays at 35R | Stays at 35R |
 
 - How: take the phase difference between left and right in one moment and frequency. The share that agrees is `(1 + cos(difference)) / 2`. Of the rest, the part both sides have in common is spread evenly over the 33 steps, and the excess goes to the louder side's edge. That keeps the left and right totals exact. Script: `studies/wide_sounds.py`.
-- It needs no extra saved data, and moving a pan by math stays exact (within 0.02 dB).
+- It needs no extra saved data, and moving a pan by math keeps the left and right levels exact (within 0.02 dB). Where the wide part sits is less exact: see "Known limits".
 - Reverb will look wider than in the mockup.
 
 ### 4. Clips: watch only the one being edited
@@ -111,7 +111,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 ## Open for step 2 of `core`
 Found by the review of step 1 on 2026-12-26. Technical, so no need to ask the user.
 1. **Keep the sum of everything else.** `mixdown` works everything out again on each call: about 2 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. A moving slider needs one track redone and the rest kept.
-2. **Saved sliders do not say which group they belong to.** They are matched by order. If a track with an automated group is moved to another group, the wrong saved value is used until it is replayed. The "changed" line does list it.
+2. **Let `mixdown` take only a `WholeBar`.** Until `finishBar` exists it takes plain pieces, and TypeScript accepts a `measured` message as one. So nothing yet stops half a bar, or a solo, from being passed in. Add the break to `npm run prove`.
 
 ## To look at with a real chorus
 - **Wide sounds at the far edges.** A sound spread evenly over the 33 positions comes out about 3 dB louder at 50L and 50R than in between, because the outer positions have a neighbor on one side only.
@@ -123,6 +123,7 @@ Ask the user; do not guess.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
+- **Where a wide sound sits after a pan.** The tool listens before the pan slider, then moves the sound by math. Measuring after the slider would give the same level in each speaker, but could place the part where left and right disagree further out. With the pan at 30R (`studies/wide_sounds.py`), the middle of a reverb is at 40R by math and 43R measured afterwards. The extreme is a sound with one side flipped: 40R and 49R, with 5% and 81% of it at the far right. Neither is the one right answer, because such a sound has no exact position. Being exact would mean keeping the wide part separately.
 - Edits to several clips at once may not be noticed.
 - **Plugins that delay the sound.** Live lines up tracks with slow plugins, but we do not know whether the sound we listen to arrives late compared with the playback position. If it does, some would be booked to the wrong bar. The user's sets use plugins of this kind, so test it with the Post FX test device.
 - CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.

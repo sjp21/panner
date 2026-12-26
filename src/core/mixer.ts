@@ -36,7 +36,9 @@ function spread(from: Place, to: Place): readonly Share[] {
 }
 
 /** Where each of the 33 positions ends up, how much louder its sound gets, and the gap to the one on its left. */
-function land(left: number, right: number): readonly Landing[] {
+function land(pans: readonly ReturnType<PanCurve>[]): readonly Landing[] {
+  const left = pans.reduce((product, pan) => product * pan.left, 1)
+  const right = pans.reduce((product, pan) => product * pan.right, 1)
   let before: Place | undefined
   return steps.map((step) => {
     const onRight = rightShare(step / 32) * right
@@ -48,31 +50,52 @@ function land(left: number, right: number): readonly Landing[] {
   })
 }
 
-/** Applies each pan and fader once: its own, then for each group it sits in, that group's effect and mixer. */
-export function applyMixers(sound: RawSound, own: Mixer, groups: readonly Through[], curve: PanCurve): Total {
-  let left = 1
-  let right = 1
-  for (const mixer of [own, ...groups.map((group) => group.mixer)]) {
-    const pan = curve(mixer.pan)
-    const level = mixer.on ? mixer.fader : 0
-    left *= pan.left * level
-    right *= pan.right * level
+/** A stretch of a bar, with the mixers it goes through: its own, then for each group it sits in, that group's. */
+type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
+
+/** Sound at one pan, before the gaps are filled: 33 positions for the lowest row, then the next row up. */
+type AtOnePan = { readonly landings: readonly Landing[]; readonly amounts: Float64Array }
+
+/**
+ * Applies each pan and fader once, and each group's effect. Sound at the same pan is added up before the gaps are
+ * filled, so it makes no difference how many stretches it was heard in.
+ */
+export function applyMixers(pieces: readonly Played[], curve: PanCurve): Total {
+  const byPan = new Map<string, AtOnePan>()
+  for (const { sound, own, groups } of pieces) {
+    const mixers = [own, ...groups.map((group) => group.mixer)]
+    const pans = mixers.map((mixer) => mixer.pan)
+    const level = mixers.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
+    const atPan = byPan.get(pans.join()) ?? { landings: land(pans.map(curve)), amounts: new Float64Array(rows.length * steps.length) }
+    byPan.set(pans.join(), atPan)
+    const { landings, amounts } = atPan
+    for (const row of rows) {
+      const boost = groups.reduce((product, { effect }) => product * effect.boost(row), level)
+      for (const { step, gain } of landings) {
+        const spot = row * steps.length + step
+        amounts[spot] = (amounts[spot] ?? 0) + sound.at(row, step) * gain * boost
+      }
+    }
   }
-  const landings = land(left, right)
 
   const total = new Total()
+  for (const { landings, amounts } of byPan.values()) fillGaps(landings, amounts, total)
+  return total
+}
+
+/**
+ * Positions are kept further apart than places, so wide sound would show as stripes. What two neighbors have in
+ * common is spread over the gap between them, half from each. A dry sound has no neighbors and stays thin.
+ */
+function fillGaps(landings: readonly Landing[], amounts: Float64Array, total: Total): void {
   for (const row of rows) {
-    const boost = groups.reduce((product, { effect }) => product * effect.boost(row), 1)
-    const amounts = landings.map(({ step, gain }) => energy(sound.at(row, step) * gain * boost))
-    // Positions are kept further apart than places, so wide sound would show as stripes. What two neighbors have
-    // in common is spread over the gap between them, half from each. A dry sound has no neighbors and stays thin.
+    const inRow = amounts.subarray(row * steps.length, (row + 1) * steps.length)
     landings.forEach(({ place, gap }, i) => {
-      const amount = energy(amounts[i])
-      const toLeft = Math.min(amount, amounts[i - 1] ?? 0) / 2
-      const toRight = Math.min(amount, amounts[i + 1] ?? 0) / 2
+      const amount = inRow[i] ?? 0
+      const toLeft = Math.min(amount, inRow[i - 1] ?? 0) / 2
+      const toRight = Math.min(amount, inRow[i + 1] ?? 0) / 2
       total.add(row, place, energy(amount - toLeft - toRight))
       if (toLeft > 0) for (const { place, share } of gap) total.add(row, place, energy(2 * toLeft * share))
     })
   }
-  return total
 }

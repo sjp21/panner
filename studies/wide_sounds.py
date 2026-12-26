@@ -21,6 +21,10 @@ def rev(x):
 V=rev(a);G=g(35);cases={'mono, centre':(a,a),'mono, 35R':(G[0]*a,G[1]*a),'one side flipped':(a,-a),'right side 5 ms late':(a,np.roll(a,240)),'right side 15 ms late':(a,np.roll(a,720)),'two unrelated sides':(a,b),'reverb only':(V[0],V[1]),'35R plus some reverb':(G[0]*a+.3*V[0],G[1]*a+.3*V[1])}
 def repan(h,p):
     gl,gr=g(p);t=(pos+50)/100*np.pi/2;return 10*np.log10((h*((gl*np.cos(t))**2+(gr*np.sin(t))**2)).sum())
+def moved(h,p):
+    t=(pos+50)/100*np.pi/2;l,q=h*(g(p)[0]*np.cos(t))**2,h*(g(p)[1]*np.sin(t))**2;return np.arctan2(np.sqrt(q),np.sqrt(l))/(np.pi/2)*100-50,l+q
+def where(x,e): c=np.cumsum(e)-e/2;return f'{[round(float(v)) for v in np.interp([.1,.5,.9],c/e.sum(),x)]} {100*e[-1]/e.sum():.0f}%'
 for nme,(L,R) in cases.items():
     h0,h1=spread(L,R,0),spread(L,R,1);gl,gr=g(30);tr=10*np.log10(sum((abs(st(z,4096))**2).sum() for z in(gl*L,gr*R)))
     print(f' {nme:24s} {str(pc(h0)):18s} -> {str(pc(h1)):18s} within 3 steps of centre {100*h0[13:20].sum()/h0.sum():3.0f}% -> {100*h1[13:20].sum()/h1.sum():3.0f}% | re-panned to 30R, energy error {repan(h1,30)-tr:+.2f} dB')
+    by_math,measured=moved(h1,30),(pos,spread(gl*L,gr*R,1));print(f'{"":26s}10/50/90% position at 30R, and share at 50R: by math {where(*by_math)}, measured after the pan {where(*measured)}')

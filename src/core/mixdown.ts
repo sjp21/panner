@@ -1,13 +1,13 @@
 import { energy, gain, rows, songDb, steps } from './make'
 import { applyMixers, livePan } from './mixer'
 import { rawSound, Total } from './sound'
-import type { Bar, GroupEffect, Mixer, Picture, Piece, Source } from './types'
+import type { Bar, GroupEffect, Mixer, Mixers, Picture, Piece, Source } from './types'
 
 /** A track or a return, with everything heard from it. */
 export type Listened = {
   readonly source: Source
-  /** As they are now: its own, then its groups', innermost first. */
-  readonly mixers: readonly [own: Mixer, ...groups: Mixer[]]
+  /** As they are now. */
+  readonly mixers: Mixers
   /** Only the bars it was heard in. */
   readonly bars: ReadonlyMap<Bar, readonly Piece[]>
 }
@@ -31,9 +31,13 @@ function inForce(now: Mixer, then: Mixer | undefined): Mixer {
   }
 }
 
-function placePiece({ sound, mixers: then }: Piece, [own, ...groups]: Listened['mixers']): Total {
-  const around = groups.map((group, i) => ({ effect: noEffect, mixer: inForce(group, then[i + 1]) }))
-  return applyMixers(sound, inForce(own, then[0]), around, livePan)
+/** One bar of a source. A group it has joined since has nothing saved, so that one is used as it is now. */
+function placeBar(pieces: readonly Piece[], now: Mixers): Total {
+  return applyMixers(pieces.map(({ sound, mixers: then }) => ({
+    sound,
+    own: inForce(now.own, then.own),
+    groups: now.groups.map(({ id, mixer }) => ({ effect: noEffect, mixer: inForce(mixer, then.groups.find((group) => group.id === id)?.mixer) })),
+  })), livePan)
 }
 
 /**
@@ -53,11 +57,9 @@ export function mixdown(all: readonly Listened[], from: Bar, to: Bar): Mixdown {
     for (const [bar, pieces] of bars) {
       const wholeBar = wholeBars.get(bar) ?? new Total()
       wholeBars.set(bar, wholeBar)
-      for (const piece of pieces) {
-        const placed = placePiece(piece, mixers)
-        wholeBar.addAll(placed, 1)
-        if (inSection(bar)) average.addAll(placed, 1 / barsHeard)
-      }
+      const placed = placeBar(pieces, mixers)
+      wholeBar.addAll(placed, 1)
+      if (inSection(bar)) average.addAll(placed, 1 / barsHeard)
     }
   }
 
@@ -68,7 +70,7 @@ export function mixdown(all: readonly Listened[], from: Bar, to: Bar): Mixdown {
       if (!anyHeard) return { state: 'nothing heard yet' }
       const level = average.at(row, place)
       // An average can pass zero dB, when loud sounds that never met in one bar share a spot.
-      return level === 0 ? { state: 'silent' } : { state: 'heard', level: songDb(10 * Math.log10(level / zero)) }
+      return level === 0 ? { state: 'silent' } : { state: 'heard', level: songDb(10 * (Math.log10(level) - Math.log10(zero))) }
     },
     cannotShow: all.flatMap(({ source }) => (source.drawable === 'yes' ? [] : [{ source: source.id, why: source.drawable }])),
   }
