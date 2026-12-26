@@ -172,6 +172,10 @@ describe('groups inside groups', () => {
     // 8 belongs to the inner group and 16 to the outer.
     expectEnergies(send(heard, [mixer('drums', { faderDb: -10 })]), [[20, 50, 10], [30, 50, 16.8]])
   })
+  test("silent tracks are not real sound either, so the inner group's own sound is not turned up", () => {
+    const heard = send(nested, [track('snare', [], {}, drums), track('hat', []), playDrums([at(30, 8)]), bus([at(30, 24)])])
+    expectEnergies(send(heard, [mixer('drums', { faderDb: -10 })]), [[30, 50, 16.8]])
+  })
   test('the outer group waits for the inner one', () => {
     const tracks = [track('snare', [at(20, 100)], {}, drums), track('hat', [])]
     const inner = playDrums([at(20, 50)])
@@ -312,6 +316,10 @@ describe("when a group's bar counts", () => {
     const two = send(set, [...tracks(), bus(halved), track('kick', [], { bar: 2 }), bus([], { bar: 2 })])
     const deleted = send(two, [sources([kick])])
     expect(loop(deleted, 1).changed).toEqual(['bus'])
+    // A group it was not in has nothing to do with it.
+    const lead = listed('lead', { groups: ['band'] })
+    const other = [sources([kick, hat, lead], ['bus', 'band']), mixer('lead'), mixer('band'), message('lead', [], [{}, { group: 'band' }], {}), { ...bus([]), group: 'band' }]
+    expect(loop(send(two, [...stopped(...other.slice(0, 3)), ...other.slice(3), sources([kick, lead], ['bus', 'band'])]), 1).changed).toEqual(['bus'])
     // The same if it was turned off first, or taken out of the group first.
     expect(loop(send(two, [mixer('hat', { on: false }), sources([kick])]), 1).changed).toEqual(['bus'])
     const outside = send(two, [sources([kick, listed('hat')])])
@@ -330,6 +338,13 @@ describe("when a group's bar counts", () => {
     const [first, second, group] = [track('kick', [at(10, 100)]), track('hat', [at(10, 100)]), bus([at(10, 100)])]
     expect(changed(send(split, [first, group]))).toEqual(['bus'])
     for (const order of [[first, second, group], [first, group, second]]) expectEnergies(send(split, order), [[10, 50, 50]])
+  })
+  test('a track that was turned off some time before does not have to be measured', () => {
+    // In the next bar, or in the same bar after a jump.
+    for (const later of [{ bar: 2 }, { pass: 2 }]) {
+      const heard = send(set, [...tracks(), bus(halved), mixer('hat', { on: false }), track('kick', [at(10, 100)], later), bus([at(10, 20)], later)])
+      expectEnergies(heard, [[10, 50, 20]], later.bar)
+    }
   })
   test('a track that goes to another track never reaches the group', () => {
     const elsewhere = sources([kick, { ...hat, drawable: 'goes to another track' }])
@@ -398,6 +413,18 @@ describe('any mix through any effects', () => {
   })
 })
 
+test('moving one slider and then another keeps what the first one did', () => {
+  const heard = send(set, [track('kick', [at(10, 100)]), track('hat', [at(40, 10)]), bus([at(10, 100), at(40, 10), at(30, 20)])])
+  const kickMoved = send(heard, [mixer('kick', { faderDb: -10 })])
+  expectEnergies(kickMoved, [[10, 50, 10], [30, 50, 20], [40, 50, 10]])
+  // `loop` sends a loop brace, which makes core add everything up again, so this looks at the whole song.
+  const whole = (model: Model) => lit(look(model))
+  expect(whole(kickMoved).size).toBe(4)
+  const hatMoved = send(kickMoved, [mixer('hat', { faderDb: -10 })])
+  const fresh = send(heard, [mixer('kick', { faderDb: -10 }), mixer('hat', { faderDb: -10 })])
+  expect(differences(whole(hatMoved), whole(fresh))).toEqual([])
+  expect(differences(whole(hatMoved), new Map([...whole(kickMoved)].map(([spot, db]) => [spot, spot.startsWith('row 40') ? db - 10 : db])))).toEqual([])
+})
 test('the first look at a set with groups, before anything is heard', () => {
   expect(look(send(start(), [clock(1), song(), sources([kick, hat])])).changed).toEqual([])
 })

@@ -190,7 +190,7 @@ function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
 function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
   const isRegrouped = (id: SourceId) => {
     const [before, after] = [m.sources, list].map((sources) => sources.find((source) => source.id === id))
-    return before !== undefined && after !== undefined && !sameGroups(through(before), through(after))
+    return !sameGroups(through(before), through(after))
   }
   // Returns that lost something, or hear it differently. A group's sends count as those of the tracks in it.
   const affected = m.sources.filter(({ id }) => m.mixers.get(id)?.on).flatMap(({ id, feeds }) => {
@@ -244,7 +244,7 @@ function finishGroup(m: Known, id: GroupId, beatsPerBar: number, at: Moment): Kn
     const between = groups.slice(0, groups.indexOf(id))
     const parts = (takes.get(one)?.parts ?? []).filter((part) => part.bar === number && part.pass === pass)
     const now = mixersOf(m, one, between)
-    const wasOn = parts.length > 0 ? parts.some(({ mixers: { own, groups } }) => isOn({ own, groups: groups.slice(0, between.length) })) : !now || isOn(now)
+    const wasOn = parts.length > 0 ? parts.some(({ mixers }) => isOn(mixers)) : !now || isOn(now)
     const bar = heardIn(bars, one, number, pass)
     return bar || wasOn ? [{ between, bar }] : []
   }
