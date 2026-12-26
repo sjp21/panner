@@ -37,6 +37,6 @@ A blank picture would pass rules 8 to 13, 16, 20 and 21. Each of those tests mus
 ## What this settles about the data
 It is kept only while the set is open. Keep each track, bar and frequency row as **energy spread over 33 evenly spaced pan steps, including exact 50L, C and 50R, measured before the mixer**. `studies/repan_by_math.py` re-panned a reverby guitar this way and matched re-panning the audio: energy equal within 0.001 dB, positions within about 0.2 pan units.
 
-About 20 million values for 100 tracks and 100 bars, so roughly 20 MB at one byte each, more than the "few MB" assumed earlier.
+About 20 million values for 100 tracks and 100 bars, so roughly 80 MB. `core` keeps four bytes for each, which is simple and exact. One byte each would be 20 MB, if memory turns out to be a problem.
 
 Limits: one simulated sound, and pan treated as left and right gains. That is right for Live's normal pan: the curve was measured on 2026-12-25 (see `DESIGN.md`) and does not mix the channels. Split Stereo Pan mode mixes the two channels, so rule 7 may not hold there.

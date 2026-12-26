@@ -16,7 +16,8 @@ const upTo = <T extends number>(last: number) =>
   number<T>(`a whole number from 0 to ${last}`, (n) => Number.isInteger(n) && n >= 0 && n <= last)
 
 const name = <T extends string>() => (text: string): T => {
-  if (text === '') throw new OutOfRange('should be a name')
+  // Live's ids are numbers, so no real one is lost: "none" is what the "selected" message says when nothing is.
+  if (text === '' || text === 'none') throw new OutOfRange('should be a name')
   return text as T
 }
 

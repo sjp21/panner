@@ -51,6 +51,11 @@ const wayRound = [
   { name: 'globalThis', message: 'core uses no globals from outside. Pass what you need in as an argument.' },
 ]
 
+const aroundTheCheck = ['process', 'globalThis', 'global'].map((name) => ({
+  name,
+  message: 'A test must not know what is running it, or it could pass or fail for the wrong reason. Remove this.',
+}))
+
 export default tseslint.config(
   // Copies that Stryker makes while it runs. Git ignores them too.
   { ignores: ['reports/'] },
@@ -85,6 +90,7 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', ...casts, ...promises, ...skippedTests],
     },
   },
+  { files: ['tests/**'], ignores: ['tests/setup.ts'], rules: { 'no-restricted-globals': ['error', ...aroundTheCheck] } },
   { files: ['src/core/make.ts'], rules: { 'no-restricted-syntax': ['error', ...promises] } },
   {
     files: ['src/core/**'],

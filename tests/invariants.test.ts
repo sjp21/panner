@@ -78,12 +78,13 @@ test('rule 12: everything louder by the same amount gives the same picture', asy
   }))
 })
 
-test('rule 17: every track is drawn once, or named if it cannot be drawn', async () => {
+test('rule 17: every track and return is drawn once, or named if it cannot be drawn', async () => {
   const drawable = fc.constantFrom('yes', 'split pan', 'goes to another track')
+  const kind = fc.constantFrom('track', 'return')
   // Each track gets a row of its own, so its place in the picture gives it away.
-  await fc.assert(fc.property(fc.uniqueArray(fc.record({ row: fc.integer({ min: 0, max: 58 }), drawable }), { selector: ({ row }) => row, maxLength: 20 }), (tracks) => {
-    const takes = tracks.map(({ row, drawable }): Take => ({
-      id: `track on row ${row}`, drawable, bars: { 2: [{ dots: [{ row, step: 16, energy: 1e8 }] }] },
+  await fc.assert(fc.property(fc.uniqueArray(fc.record({ row: fc.integer({ min: 0, max: 58 }), drawable, kind }), { selector: ({ row }) => row, maxLength: 20 }), (tracks) => {
+    const takes = tracks.map(({ row, drawable, kind }): Take => ({
+      id: `track on row ${row}`, drawable, kind, bars: { 2: [{ dots: [{ row, step: 16, energy: 1e8 }] }] },
     }))
     const shown = picture([known, ...takes], 1, 3)
     const named = tracks.filter(({ drawable }) => drawable !== 'yes')

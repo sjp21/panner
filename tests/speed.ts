@@ -19,5 +19,6 @@ function typical(name: string, runs: number, tracks: readonly Listened[]) {
   console.log(`${name}: ${(times[Math.floor(runs / 2)] ?? NaN).toFixed(1)} ms`)
 }
 
-typical('one track, as while its slider moves', 9, song.slice(0, 1))
+// core cannot yet work out one track and keep the rest. That is for step 2: GAPS.md, "Open for step 2 of core".
+typical('one track on its own', 9, song.slice(0, 1))
 typical('all 100 tracks', 1, song)

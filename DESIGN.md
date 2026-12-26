@@ -97,7 +97,7 @@ Blend of Sound on Sound and iZotope. Sources disagree on the edges.
 ## Scaling
 - Frequency axis: logarithmic. 60 rows, each 1/6 octave.
 - Loudness: energy per 1/6-octave row, in dB. **Do not add a 3 dB per octave tilt.** Octave-based rows already flatten pink noise (checked numerically), so a tilt would count it twice.
-- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared.
+- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared. An average can still pass it by a little, when loud sounds that never met in one bar share a spot.
 - Brightness rises by even perceived steps per dB, and never drops as level rises. The brightest green meets the dimmest gold.
 - The popover shows measured dB, counted down from the loudest spot like the color key. It will not exactly match Spectrum, which measures different-sized slices.
 

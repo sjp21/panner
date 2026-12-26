@@ -107,8 +107,8 @@ Set by the user on 2026-12-25.
 1. **Done:** two tests, a spike and a combined pass in Live (`LIVE_CHECKLIST.md`); the design corrected from them; `WALKTHROUGHS.md` signed off.
 2. **Done:** the skeleton, above.
 3. **`core`,** in four steps agreed by the user on 2026-12-26, one pull request each. A fresh review follows steps 1 and 4.
-   1. **Built: sound to picture.** Checks messages, applies each pan and fader once, adds tracks and returns, finds zero dB, averages bars. Tested with the example worked by hand, the levels measured from the user's Live exports, and rules 2, 3, 4, 7, 8, 10, 11, 12 and 17.
-   2. **Next: what has been heard.** Full bars only, edits, replays, solo, on and off, sections, and the lines about what changed. Tested with `fast-check` on random orders of play, edit and solo against the state table in `DESIGN.md`. Rules 1, 9, 16 and 18.
+   1. **Built: sound to picture.** Checks messages, applies each pan and fader once, adds tracks and returns, finds zero dB, averages bars. Tested with the example worked by hand, the levels measured from the user's Live exports, and rules 2, 4, 7, 8, 10, 11, 12 and 17. The types keep rule 3.
+   2. **Next: what has been heard.** Full bars only, edits, replays, solo, on and off, sections, and the lines about what changed. Tested with `fast-check` on random orders of play, edit and solo against the state table in `DESIGN.md`. Rules 1, 9, 16 and 18. Read "Open for step 2 of `core`" in `GAPS.md` first.
    3. **Groups.** What their effects do, groups inside groups, and a group's own sound. Rules 4, 19 and 20.
    4. **Selecting and moving.** Outline, spread, LUFS, the three loudest, the moving picture, and dragging. Rule 21, and the math half of rule 13.
 4. **A real chorus** from the user, after step 3 of `core`. How to export it from Live still has to be worked out.
@@ -124,7 +124,7 @@ Agreed by the user on 2026-12-26. Tests that cannot fail are the easiest slop to
 **The score:** 90% of the breaks have to be caught. Do not write brittle tests just to reach it. From 85% up, a break that no test could ever notice does not count, once it is listed with its reason in `tools/harmless-breaks.mjs`. That file is a guardrail, so the user is tagged when it changes. Name the listed breaks in the pull request too. Under 85% fails whatever the list says, and an entry that no longer applies fails until it is taken off.
 
 ## When a guardrail changes
-Agreed by the user on 2026-12-26. `main` should refuse a merge until `check` and `guardrail notice` pass; the user sets that on GitHub. A guardrail change merges like any other, but the user is tagged in a comment before it merges and again after, and can have it reverted. `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. The first notice runs from the copy in `main`, so a pull request cannot switch it off. It lists the files. It does not judge whether a rule got looser.
+Agreed by the user on 2026-12-26. `main` refuses a merge until `check` and `guardrail notice` pass. `mutation` should be added once step 1 of `core` is in `main`; the user sets that on GitHub. A guardrail change merges like any other, but the user is tagged in a comment before it merges and again after, and can have it reverted. `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. The first notice runs from the copy in `main`, so a pull request cannot switch it off. It lists the files. It does not judge whether a rule got looser.
 
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 

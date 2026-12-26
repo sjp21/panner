@@ -192,6 +192,8 @@ const breaks = [
   { name: 'a leftover test.only', failing: ['tests'],
     add: { 'tests/known-answers.test.ts': `test.only('one', () => {})\n` },
     says: ['Unexpected .only modifier', fix.tests] },
+  ...['process.env', 'globalThis'].map((name) => lintOnly(`a test that looks at what is running it: ${name}`, 'tests/known-answers.test.ts',
+    `void (() => typeof ${name})\n`, 'A test must not know what is running it')),
   lintOnly('a random test that nobody waits for', 'tests/known-answers.test.ts',
     `import * as random from 'fast-check'\ntest('one', () => { random.assert(random.property(random.nat(), (n) => n >= 0)) })\n`, 'Promises must be awaited'),
   ...["test.skip('one', () => {})", "test['skip']('one', () => {})", "test.skipIf(true)('one', () => {})", "test.runIf(false)('one', () => {})",

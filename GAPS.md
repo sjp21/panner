@@ -88,7 +88,7 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 Set files and audio are private. Record only counts and measurements, and never commit them.
 
 ## Settled for `core`
-Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26. The details are in `DESIGN.md`.
+Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, and to the paragraph under the table as part of the plan for `core`. The details are in `DESIGN.md`.
 
 | Question | Answer |
 |---|---|
@@ -107,6 +107,14 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26. T
 **A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. This belongs to step 3 of `core`.
 
 **Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
+
+## Open for step 2 of `core`
+Found by the review of step 1 on 2026-12-26. Technical, so no need to ask the user.
+1. **Keep the sum of everything else.** `mixdown` works everything out again on each call: about 2 seconds for 100 tracks and 100 bars full of sound, on a cloud computer. A moving slider needs one track redone and the rest kept.
+2. **Saved sliders do not say which group they belong to.** They are matched by order. If a track with an automated group is moved to another group, the wrong saved value is used until it is replayed. The "changed" line does list it.
+
+## To look at with a real chorus
+- **Wide sounds at the far edges.** A sound spread evenly over the 33 positions comes out about 3 dB louder at 50L and 50R than in between, because the outer positions have a neighbor on one side only.
 
 ## Open for the Post FX test device
 Ask the user; do not guess.

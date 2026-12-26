@@ -52,6 +52,20 @@ describe('zero dB', () => {
   test('counts what the tracks make together', () => {
     expect(lit(picture([one('a', 50), one('b', 50), { ...loud, bars: { 1: [{ dots: [center(10, 5)] }] } }], 1)).get('row 5, place 50')).toBeCloseTo(-10, 5)
   })
+  test('leaves out a track that is off', () => {
+    expect(lit(picture([one('quiet', 10), one('off', 1000, [{ on: false }])], 1)).get(spot)).toBeCloseTo(0, 5)
+  })
+  test('leaves out a track that cannot be drawn', () => {
+    expect(lit(picture([one('quiet', 10), { ...one('split', 1000), drawable: 'split pan' }], 1)).get(spot)).toBeCloseTo(0, 5)
+  })
+  test('counts every stretch of a bar', () => {
+    const swept: Take = { id: 'swept', bars: { 1: [{ dots: [center(1)] }, { dots: [center(99)] }] } }
+    expect(lit(picture([swept, { ...loud, bars: { 1: [{ dots: [center(10, 5)] }] } }], 1)).get('row 5, place 50')).toBeCloseTo(-10, 5)
+  })
+  test('can be passed by an average, when loud sounds that never met in one bar share a spot', () => {
+    const inBar = (id: string, bar: number): Take => ({ id, bars: { [bar]: [{ dots: [center(100)] }] } })
+    expect(lit(picture([inBar('verse', 1), inBar('chorus', 2)], 1, 2)).get(spot)).toBeCloseTo(3.01, 2)
+  })
   test('does not add up different bars', () => {
     const song: Take = { id: 'song', bars: { 1: [{ dots: [center(10)] }], 2: [{ dots: [center(10)] }] } }
     expect(lit(picture([song], 1, 2)).get(spot)).toBeCloseTo(0, 5)
@@ -76,6 +90,25 @@ describe('sliders', () => {
     { name: 'automation taken over by hand: where it is now', now: { panAutomation: 'overridden', faderAutomation: 'overridden' }, want: ['row 30, place 40', -30] },
   ] as const)('$name', ({ now, want }) => {
     expect(differences(lit(picture([loud, moved(now)], 1)), new Map([['row 5, place 50', 0], want]))).toEqual([])
+  })
+  test('groups inside groups: every one counts once', () => {
+    // -3, then -10, then -4.
+    const drum = one('drum', 1000, [{ faderDb: -3 }, { faderDb: -10 }, { faderDb: -4 }])
+    expect(lit(picture([loud, drum], 1)).get(spot)).toBeCloseTo(-17, 5)
+    // At 50L the inner group leaves nothing on the right, so the outer one cannot bring it back.
+    const panned = one('drum', 1000, [{}, { pan: -50 }, { pan: 50 }])
+    expect(differences(lit(picture([loud, panned], 1)), onlyLoud)).toEqual([])
+  })
+  test('groups inside groups: each keeps its own automation', () => {
+    const drum: Take = {
+      id: 'drum', now: [{}, { faderDb: -1, faderAutomation: 'active' }, { faderDb: -2, faderAutomation: 'active' }],
+      bars: { 1: [{ dots: [center(1000)], then: [{ faderDb: -30 }, { faderDb: -5 }, { faderDb: -8 }] }] },
+    }
+    expect(lit(picture([loud, drum], 1)).get(spot)).toBeCloseTo(-13, 5)
+  })
+  test("a return's own pan and fader count too", () => {
+    const reverb: Take = { ...one('reverb', 1000, [{ pan: 20, faderDb: -10 }]), kind: 'return' }
+    expect(differences(lit(picture([loud, reverb], 1)), new Map([...onlyLoud, ['row 30, place 70', -10]]))).toEqual([])
   })
   test('each slider in the chain keeps its own automation', () => {
     const vocal: Take = {

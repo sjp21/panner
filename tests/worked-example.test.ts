@@ -94,7 +94,8 @@ const takes = (sounds: readonly Sound[]): readonly Take[] =>
   sounds.map(({ name, row, energy, places, pan, faderDb }) => {
     const heard = (amount: number) =>
       [{ dots: places.map((place) => ({ row, step: stepOf[place] ?? NaN, energy: amount })) }]
-    return { id: name, now: [{ pan, faderDb }], bars: { 1: heard(energy[0]), 2: heard(energy[1]) } }
+    const kind = name === 'Reverb return' ? 'return' : 'track'
+    return { id: name, kind, now: [{ pan, faderDb }], bars: { 1: heard(energy[0]), 2: heard(energy[1]) } }
   })
 /** The answers are given to a tenth of a decibel. Any spot that is lit and has no answer here is a mistake. */
 const rounded = (shown: Map<string, number>) => new Map([...shown].map(([spot, db]) => [spot, Math.round(db * 10) / 10]))

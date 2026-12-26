@@ -45,8 +45,10 @@ const object = <T>(read: (get: Fields) => T): Read<T> => (value, name) =>
 /** A track, return or group. Which one it is, only the list of sources can say. */
 const anyId = id<SourceId | GroupId>(sourceId)
 
+// Live's own formula for its fader, 40 * (number - 0.85), gives 6.000000000000001 at the very top.
+const top = 6 + 1e-9
 const fader: Read<Gain> = (value, name) =>
-  value === '-inf' ? gain(0) : number((db) => (db > -Infinity && db <= 6 ? fromDb(db) : refuse(`should be 6 or less, not ${db}`)))(value, name)
+  value === '-inf' ? gain(0) : number((db) => (db > -Infinity && db <= top ? fromDb(db) : refuse(`should be 6 or less, not ${db}`)))(value, name)
 
 const automation = oneOf(['none', 'active', 'overridden'])
 const mixer = object((get): Mixer => ({
@@ -90,7 +92,7 @@ const source = object((get): Source => ({
   drawable: get('drawable', oneOf(['yes', 'split pan', 'goes to another track'])),
 }))
 
-/** Something listed twice would be drawn twice, and something missing would be left out without a word. */
+/** Something listed twice would count twice, and something missing would be left out without a word. */
 function checkSources(list: readonly Source[], groups: readonly Group[]): void {
   const seen = new Set<string>()
   for (const { id } of [...list, ...groups]) {
@@ -98,6 +100,7 @@ function checkSources(list: readonly Source[], groups: readonly Group[]): void {
     seen.add(id)
   }
   for (const source of list) {
+    if (new Set(source.groups).size < source.groups.length) refuse(`${source.id} is in the same group twice`)
     for (const id of source.groups) {
       if (!groups.some((group) => group.id === id)) refuse(`${source.id} is in group ${id}, which is not listed`)
     }

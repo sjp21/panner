@@ -12,7 +12,7 @@ Status: **agreed, ready to build from.** What it should feel like to use is in `
 2. **Nothing is remembered after closing the set.** Play the song through once after reopening. Live gives each track an ID, but [does not save it](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), and the tool cannot know what changed while it was away.
 3. **The user's reverb is mostly on returns.** See the next section.
 4. **Solo teaches the tool a track's reverb.**
-5. **Out of date is all or nothing.** Two fixed lines, no graying: what changed, and how long ago it was played.
+5. **Out of date is all or nothing.** Three fixed lines, no graying: what changed, how long ago it was played, and when the reverb is behind (the third: 2026-12-26).
 
 ## Reverb on returns
 A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. Live allows both answers: returns can be listened to, and a solo leaves only that track in the return (`LIVE_CHECKLIST.md`, B and H).
@@ -162,6 +162,7 @@ type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 // Refuses the same things as finishBar.
 export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
 export type GroupEffect = { boost(row: Row): Gain; readonly own: RawSound }
+// Step 3 has to change this. Only tracks count as real sound, and this list cannot tell a track from an inner group's own sound.
 export declare function groupEffect(heard: WholeGroupBar, inside: readonly PlacedSound[]): GroupEffect
 
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.

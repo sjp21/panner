@@ -45,6 +45,12 @@ test.each([6, -6, -12, -24, -40])('the fader at %d dB', (faderDb) => {
   expectSides([{ faderDb }], [faderDb, faderDb])
 })
 
+test('the fader at the very top, worked out with the formula in INTERFACE.md', () => {
+  // A computer makes this 6.000000000000001.
+  const faderDb = 40 * (1 - 0.85)
+  expectSides([{ faderDb }], [6, 6])
+})
+
 test('the fader all the way down', () => {
   expectSides([{ faderDb: '-inf' }], ['silent', 'silent'])
 })
