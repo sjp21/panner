@@ -3,8 +3,26 @@ on: push
 permissions:
   contents: read
 jobs:
-  check:
+  everything:
+    name: npm run check
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  # Takes long, so eight computers each try a share of the mistakes. It is skipped when only documents or studies
+  # changed. If git cannot tell, it runs.
+  prove:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -14,14 +32,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run check
-      # Takes minutes, so it is skipped when only documents or studies changed. If git cannot tell, it runs.
       - name: npm run prove, if more than documents changed
         env:
           BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || 'origin/main' }}
         run: |
-          git diff --quiet "$BASE...HEAD" -- . ':(exclude)*.md' ':(exclude)studies' || npm run prove
+          git diff --quiet "$BASE...HEAD" -- . ':(exclude)*.md' ':(exclude)studies' \
+            || (npm ci && npm run prove -- --part ${{ matrix.part }}/${{ strategy.job-total }})
+
+  # main requires this name. It always runs, because GitHub counts a skipped check as passed.
+  check:
+    needs: [everything, prove]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULTS" = "success success"
+        env:
+          RESULTS: ${{ needs.everything.result }} ${{ needs.prove.result }}
 
   # Always starts, and finishes at once when nothing here changed. main may require it, and GitHub blocks a merge
   # for good when a required check is skipped as a whole:

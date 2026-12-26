@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 
 /**
  * `add` appends to a file, making it if needed. `says` is what the output must contain: the message of the
@@ -336,11 +337,13 @@ if (wrong > 0) {
   process.exit(1)
 }
 
-// `npm run prove -- cast` runs only the breaks whose name contains "cast".
-const only = process.argv[2] ?? ''
-const chosen = breaks.filter(({ name }) => name.includes(only))
+// `npm run prove -- cast` runs only the breaks whose name contains "cast". `npm run prove -- --part 2/8` runs the
+// second of eight equal shares, so that GitHub can spread them over several computers.
+const { values: { part }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' } }, allowPositionals: true })
+const [share = 0, shares = 0] = part.split('/').map(Number)
+const chosen = breaks.filter(({ name }, i) => name.includes(only) && i % shares === share - 1)
 if (chosen.length === 0) {
-  console.log(`\nNo break is called "${only}".`)
+  console.log(`\nNo break is called "${only}" in part ${part}.`)
   process.exit(1)
 }
 for (const { name, add, says, failing } of chosen) {
@@ -351,5 +354,5 @@ for (const { name, add, says, failing } of chosen) {
   report(name, problems, `caught by ${failing.join(' and ')}`, result.output)
 }
 
-console.log(wrong === 0 ? `\nAll ${chosen.length} breaks were caught.` : `\n${wrong} of ${chosen.length} breaks were not caught as expected.`)
+console.log(wrong === 0 ? `\nAll ${chosen.length} breaks were caught, of ${breaks.length} in total.` : `\n${wrong} of ${chosen.length} breaks were not caught as expected.`)
 process.exitCode = wrong === 0 ? 0 : 1
