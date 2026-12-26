@@ -52,6 +52,8 @@ const wayRound = [
 ]
 
 export default tseslint.config(
+  // Copies that Stryker makes while it runs. Git ignores them too.
+  { ignores: ['reports/'] },
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   {
     files: ['**/*.{ts,tsx,mts,cts,mjs}'],

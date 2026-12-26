@@ -143,6 +143,8 @@ const breaks = [
   { name: '9d @ts-nocheck', add: {}, says: ['Delete "@ts-nocheck" and fix what it hides.', fix.lint], failing: ['lint'] },
   ...['@public', '@beta', '@alias'].map((tag, i) => lintOnly(`9${'efg'.charAt(i)} ${tag}`, view,
     `/** ${tag} */\nexport const n = 1\n`, `Delete "${tag}" and fix what it hides.`)),
+  ...['Stryker disable all', 'Stryker disable next-line EqualityOperator: harmless', 'Stryker restore all'].map((comment) => lintOnly(`9h ${comment}`, core,
+    `// ${comment}\n`, `Delete "${comment.split(' ').slice(0, 2).join(' ')}" and fix what it hides.`)),
 
   // Casts and empty promises
   lintOnly('10a as', core, `void ((n: number) => n as Energy)\n`, castAdvice),
@@ -190,6 +192,8 @@ const breaks = [
   { name: 'a leftover test.only', failing: ['tests'],
     add: { 'tests/known-answers.test.ts': `test.only('one', () => {})\n` },
     says: ['Unexpected .only modifier', fix.tests] },
+  lintOnly('a random test that nobody waits for', 'tests/known-answers.test.ts',
+    `import * as random from 'fast-check'\ntest('one', () => { random.assert(random.property(random.nat(), (n) => n >= 0)) })\n`, 'Promises must be awaited'),
   ...["test.skip('one', () => {})", "test['skip']('one', () => {})", "test.skipIf(true)('one', () => {})", "test.runIf(false)('one', () => {})",
     "test.fails('one', () => { throw new Error('wrong') })", "test('one', { skip: true }, () => {})", "test('one', { 'skip': true }, () => {})", "test('one', (context) => { context.skip() })",
     "test.todo('one', () => { throw new Error('wrong') })",

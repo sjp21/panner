@@ -1,0 +1,130 @@
+// What the documents say about averages, zero dB, automation, tracks that are off, and unheard bars.
+import { describe, expect, test } from 'vitest'
+import { place, row } from '../src/core/make'
+import { differences, lit, picture, type Knobs, type Take } from './song'
+
+const center = (energy: number, row = 30) => ({ row, step: 16, energy })
+const one = (id: string, energy: number, now: readonly Knobs[] = [{}]): Take => ({ id, now, bars: { 1: [{ dots: [center(energy)] }] } })
+const loud: Take = { id: 'loud', bars: { 1: [{ dots: [center(1000, 5)] }] } }
+const onlyLoud = new Map([['row 5, place 50', 0]])
+const spot = 'row 30, place 50'
+
+describe('nothing heard is not the same as silence', () => {
+  test('nothing in the section was heard', () => {
+    const shown = picture([one('drums', 10)], 2, 3)
+    expect(shown.at(place(50), row(30))).toEqual({ state: 'nothing heard yet' })
+  })
+  test('an empty song', () => {
+    expect(picture([], 1).at(place(50), row(30))).toEqual({ state: 'nothing heard yet' })
+  })
+  test('heard, and there was no sound', () => {
+    expect(picture([{ id: 'quiet', bars: { 1: [{ dots: [] }] } }], 1).at(place(50), row(30))).toEqual({ state: 'silent' })
+  })
+  test('one track heard is enough, wherever it is in the list', () => {
+    const late: Take = { id: 'late', bars: { 3: [{ dots: [center(10)] }] } }
+    for (const takes of [[late, one('early', 10)], [one('early', 10), late]]) {
+      expect(lit(picture(takes, 1)).get(spot)).toBe(0)
+    }
+  })
+  test('a track that cannot be drawn does not count as heard', () => {
+    expect(picture([{ ...one('split', 10), drawable: 'split pan' }], 1).at(place(50), row(30))).toEqual({ state: 'nothing heard yet' })
+  })
+})
+
+describe('averages', () => {
+  test('use only the bars a track was heard in', () => {
+    // Heard in two of three bars, 10 and 30, so 20. The loud track sets zero dB at 1000 in bar 1.
+    const drums: Take = { id: 'drums', bars: { 1: [{ dots: [center(10)] }], 3: [{ dots: [center(30)] }] } }
+    expect(lit(picture([loud, drums], 1, 3)).get(spot)).toBeCloseTo(-16.99, 2)
+  })
+  test('leave out bars on either side of the section', () => {
+    const drums: Take = { id: 'drums', bars: Object.fromEntries([1, 2, 3, 4].map((bar) => [bar, [{ dots: [center(10 ** bar / 10)] }]])) }
+    // Bars 2 and 3 hold 10 and 100, so 55. Zero dB is bar 4, at 1000.
+    expect(lit(picture([drums], 2, 3)).get(spot)).toBeCloseTo(-12.6, 1)
+  })
+})
+
+describe('zero dB', () => {
+  test('is the loudest spot in any single bar of the whole song, not only the section', () => {
+    const song: Take = { id: 'song', bars: { 1: [{ dots: [center(1)] }], 9: [{ dots: [center(100)] }] } }
+    expect(lit(picture([song], 1)).get(spot)).toBeCloseTo(-20, 5)
+  })
+  test('counts what the tracks make together', () => {
+    expect(lit(picture([one('a', 50), one('b', 50), { ...loud, bars: { 1: [{ dots: [center(10, 5)] }] } }], 1)).get('row 5, place 50')).toBeCloseTo(-10, 5)
+  })
+  test('does not add up different bars', () => {
+    const song: Take = { id: 'song', bars: { 1: [{ dots: [center(10)] }], 2: [{ dots: [center(10)] }] } }
+    expect(lit(picture([song], 1, 2)).get(spot)).toBeCloseTo(0, 5)
+  })
+})
+
+describe('sliders', () => {
+  test('a track that is off leaves the picture', () => {
+    expect(differences(lit(picture([loud, one('synth', 10, [{ on: false }])], 1)), onlyLoud)).toEqual([])
+  })
+  test('so does a track in a group that is off', () => {
+    expect(differences(lit(picture([loud, one('synth', 10, [{}, { on: false }])], 1)), onlyLoud)).toEqual([])
+  })
+
+  // Heard at 25R and -10 dB. The slider now says 10L and -20 dB.
+  const moved = (now: Knobs): Take =>
+    ({ id: 'vocal', now: [{ pan: -10, faderDb: -20, ...now }], bars: { 1: [{ dots: [center(100)], then: [{ pan: 25, faderDb: -10 }] }] } })
+  test.each([
+    { name: 'no automation: where the sliders are now', now: {}, want: ['row 30, place 40', -30] },
+    { name: 'automated pan: where it was then', now: { panAutomation: 'active' }, want: ['row 30, place 75', -30] },
+    { name: 'automated fader: where it was then', now: { faderAutomation: 'active' }, want: ['row 30, place 40', -20] },
+    { name: 'automation taken over by hand: where it is now', now: { panAutomation: 'overridden', faderAutomation: 'overridden' }, want: ['row 30, place 40', -30] },
+  ] as const)('$name', ({ now, want }) => {
+    expect(differences(lit(picture([loud, moved(now)], 1)), new Map([['row 5, place 50', 0], want]))).toEqual([])
+  })
+  test('each slider in the chain keeps its own automation', () => {
+    const vocal: Take = {
+      id: 'vocal', now: [{ faderDb: -20 }, { faderDb: 0, faderAutomation: 'active' }],
+      bars: { 1: [{ dots: [center(1000)], then: [{ faderDb: -3 }, { faderDb: -7 }] }] },
+    }
+    expect(lit(picture([loud, vocal], 1)).get(spot)).toBeCloseTo(-27, 5)
+  })
+  test('a group the track has joined since is used as it is now', () => {
+    const vocal: Take = { ...one('vocal', 1000), now: [{}, { faderDb: -6, faderAutomation: 'active' }] }
+    expect(lit(picture([loud, vocal], 1)).get(spot)).toBeCloseTo(-6, 5)
+  })
+  test('the stretches of a bar are added, each with its own sliders', () => {
+    const swept: Take = {
+      id: 'swept', now: [{ panAutomation: 'active' }],
+      bars: { 1: [{ dots: [center(10)], then: [{ pan: -20 }] }, { dots: [center(10)], then: [{ pan: 20 }] }, { dots: [center(10)], then: [{ pan: 20 }] }] },
+    }
+    const want = new Map([['row 5, place 50', 0], ['row 30, place 30', -20], ['row 30, place 70', -16.98970004]])
+    expect(differences(lit(picture([loud, swept], 1)), want)).toEqual([])
+  })
+})
+
+describe('places', () => {
+  // Live shows 30.5 as 31, 10.25 as 10 and 49.5 as 50.
+  test.each([[-30.5, 19], [30.5, 81], [-10.25, 40], [10.25, 60], [-49.5, 0], [49.5, 100], [-0.5, 49], [0.5, 51], [0.4, 50], [-30.4, 20]])(
+    'a dry sound at %d lights place %d only', (pan, place) => {
+      expect([...lit(picture([one('dry', 1, [{ pan }])], 1)).keys()]).toEqual([`row 30, place ${place}`])
+    })
+})
+
+describe('gaps between the 33 positions', () => {
+  const at = (levels: Record<number, number>): Take =>
+    ({ id: 'wide', bars: { 1: [{ dots: Object.entries(levels).map(([step, energy]) => ({ row: 30, step: Number(step), energy })) }] } })
+  // Row 5 is at energy 1000, so energy = 1000 * 10 ** (dB / 10).
+  const energies = (take: Take) => new Map([...lit(picture([loud, take], 1))].filter(([name]) => name !== 'row 5, place 50')
+    .map(([name, db]) => [Number(name.split('place ')[1]), Math.round(1000 * 10 ** (db / 10) * 1e4) / 1e4]))
+
+  test('are left empty next to silence', () => {
+    // Positions 8, 10 and 12, with nothing at 9 and 11.
+    expect(energies(at({ 8: 4, 10: 4, 12: 4 }))).toEqual(new Map([[25, 4], [31, 4], [37, 4]]))
+  })
+  test('are filled with what two neighbors share', () => {
+    // Positions 16 and 17 sit at places 50 and 53. Each gives 3, spread as 1, 2, 2, 1.
+    // That leaves 7 at the first and 3 at the second.
+    expect(energies(at({ 16: 10, 17: 6 }))).toEqual(new Map([[50, 8], [51, 2], [52, 2], [53, 4]]))
+  })
+  test('close up when a pan pushes neighbors into one place', () => {
+    const pushed = { ...at({ 16: 4, 17: 4 }), now: [{ pan: -50 }] }
+    const total = [...energies(pushed)]
+    expect(total.map(([place]) => place)).toEqual([0])
+  })
+})

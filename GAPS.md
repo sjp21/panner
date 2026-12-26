@@ -1,6 +1,6 @@
 # What we do not know yet
 
-Updated 2026-12-25, before any product code. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
+Updated 2026-12-26. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
 
 ## What the user's sets show
 Four Live 11.3.43 set files were read for counts only: two indie pop songs, one EDM track, and a stems session that is left out here because it is not a normal mix. "Playing" means switched on, with clips.
@@ -87,18 +87,26 @@ None of the sets has one. Whole song and Loop cover how the user works today.
 
 Set files and audio are private. Record only counts and measurements, and never commit them.
 
-## Open for `core`
-Found by a review on 2026-12-25. None of it affects the skeleton. Except for 6, do not guess; ask the user.
+## Settled for `core`
+Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26. The details are in `DESIGN.md`.
 
-1. **A track moves into or out of a group.** Its sound then goes through different effects, but no document says what the picture does. Suggestion: treat it as an edit in every bar, so the track is listed until replayed.
-2. **Where the outline is drawn.** Suggestion: start with the mockup's 22 dB below the track's own loudest spot, and judge it on a real chorus.
-3. **Wide sounds could look like stripes.** Sound is kept at 33 positions but drawn at 101, so two of every three places would be empty, and hover would say "silent" there. Suggestion: fill in between the positions when drawing and for hover. That would change "Everywhere else: silent" in the worked example, so the user has to agree.
-4. **LUFS.** Nothing that is measured carries it. It could perhaps be worked out from the 60 rows if their energy is tied to full scale. That is a **guess**; nobody has tried it.
-5. **Turning on a track that was never heard.** By the rule in `DESIGN.md` the line says "Changed since you played it", though nothing changed. Is that wording fine?
-6. **Between two of the 101 places,** a dry sound goes to the nearest one, so a tone at 31L lights only 31L. Halves go away from the center, as Live's own display does (30.5L shows as 31L).
-7. **Moving a group's or a return's pan.** The walkthrough only says what happens for a track: its color drops out and its outline stays. Suggestion: the same for a return, and for a group with everything in it.
-8. **A group inside a group.** The inner group's own sound, such as frequencies its saturation adds, reaches the outer group too. Does it count as real sound when the outer group turns something up? By rule 20 in `INVARIANTS.md` only tracks count, but `groupEffect` in `INTERFACE.md` cannot tell the two apart.
-9. **Where a group's own sound sits, left to right.** Its amount at each frequency is settled, its position is not. Suggestion: spread it the way the group itself was heard at that frequency.
+| Question | Answer |
+|---|---|
+| A track moves into or out of a group | Counts as an edit in every bar |
+| Where the outline is drawn | 22 dB below the track's own loudest spot, to be judged on a real chorus |
+| 33 positions kept, 101 drawn | Filled between two neighbors only when both have sound, so the worked example does not change |
+| LUFS | Worked out from the 60 rows. Within 1 dB on six made-up steady sounds |
+| Between two of the 101 places | A dry sound goes to the nearest one. Halves go away from the center, as Live's own display does (30.5L shows as 31L) |
+| Moving a group's or a return's pan | Same as a track. For a group, everything in it |
+| A group inside a group | Only tracks count as real sound, not the inner group's own |
+| Where a group's own sound sits, left to right | Spread the way the group itself was heard at that frequency |
+| Reverb on a return is behind after a pan, fader, send or on/off change | A fixed line says so |
+| The tempo or time signature changes | An edit to everything, in every bar |
+| Pan or volume automation is redrawn | A known limit. The "played" line is the only hint |
+
+**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. This belongs to step 3 of `core`.
+
+**Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
 
 ## Open for the Post FX test device
 Ask the user; do not guess.

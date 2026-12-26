@@ -23,7 +23,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 - During a solo, the tool records **only** that reverb. A return measured then must never replace the normal one, or the picture would lose everyone else's reverb.
 - If a return has a compressor or saturation, a solo will not sound exactly like the full mix.
 
-**Moving one track changes the return a little.** The return catches up at the next replay, and the tool does not say so. In a simulation with 12 tracks feeding one reverb (`studies/return_after_move.py`), moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
+**Moving one track changes the return a little.** The return catches up at the next replay. Until then a fixed line says "Reverb is from before your last change. Replay to update." (decided 2026-12-26; `Picture` gets a field for it in step 2 of `core`). In a simulation with 12 tracks feeding one reverb (`studies/return_after_move.py`), moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
 
 ## The rest, in plain words
 | Question | Answer | Sure? |
@@ -37,7 +37,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Which track is "selected"? | The last one selected in Live, except the Master and the tool's own track, which keep the previous one. A group shows its tracks combined | Shown in Live: Live reports all of these |
 | What counts as an edit? | A value that really changed. Live often repeats values that did not | Shown in Live |
 | A fade? | Live only hints at it, by repeating a clip's edges with no change. That counts as an edit to the clip. Dragging an edge and putting it back would also count | One run only |
-| Knobs inside devices? | Not watched in the first version; replay after a change. One line for the whole picture says how old it is, such as "played 20 min ago". It goes by the oldest sound in the picture, and never splits by track or by spot | Decided by the user: all or nothing |
+| Knobs inside devices? | Not watched in the first version; replay after a change. The same goes for redrawn automation. One line for the whole picture says how old it is: "Played 20 min ago. Plugin knob and automation changes since then may not show." It goes by the oldest sound in the picture, and never splits by track or by spot | Decided by the user: all or nothing |
 | Devices added or removed? | Watched. It takes one watcher per track | Shown in Live |
 | Which clips are watched? | Each track says when clips are added, moved or removed. When any track's clips change, all clip lists are read again. Trims, gain and fades are watched only on the clicked clip, because one set has almost 5,000 clips. Edits to several clips at once may be missed | Shown in Live for single clips |
 | Where does the song end? | At the end of the last clip, not at Live's song length | Shown in Live |
@@ -51,7 +51,8 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Decided |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
 | How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; a wide sound came within about 0.2 pan units (`studies/repan_by_math.py`) | One simulated sound only |
-| How do messages travel? | As plain numbers and text, because `core` runs in a separate process. Their exact layout is decided with the Post FX device. `core` checks each one and builds the types below, or refuses it | Decided |
+| The tempo or time signature changes? | Everything counts as edited in every bar until it is replayed (2026-12-26). `'song'` gets the tempo in step 2 of `core` | Not tested in Live |
+| How do messages travel? | As plain numbers and text, because `core` runs in a separate process. The layout under "Messages for now" is temporary. The real one is decided with the Post FX device. `core` checks each one and builds the types below, or refuses it | Decided |
 | How does `core` know the time? | Only from a message. It never reads a clock, so the same messages always give the same picture | Decided |
 | How often does listening report? | Left open. A report covers any stretch within one bar, so the math does not care | **Guess:** depends on CPU |
 
@@ -166,7 +167,9 @@ export declare function groupEffect(heard: WholeGroupBar, inside: readonly Place
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
 export type Through = { readonly effect: GroupEffect; readonly mixer: Mixer }
 export declare function applyMixers(s: RawSound, own: Mixer, groups: readonly Through[], c: PanCurve): PlacedSound
-export declare function mix(all: readonly PlacedSound[]): PlacedSound
+// Built as mixdown: it adds up each bar as it goes, because keeping 10,000 placed bars would take 480 MB.
+export type Listened = { readonly source: Source; readonly mixers: readonly [own: Mixer, ...groups: Mixer[]]; readonly bars: ReadonlyMap<Bar, readonly Piece[]> }
+export declare function mixdown(all: readonly Listened[], from: Bar, to: Bar): Pick<Picture, 'at' | 'cannotShow'>
 
 // Which bars to show. Always whole bars, and at least one.
 export type Section =
@@ -227,6 +230,11 @@ Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: corr
 
 Types cannot stop wrong math, or a cast that lies. They also cannot stop decibels being added and the plain number then turned into energy. Those need the tests, Live, and the lint rules in `GUARDRAILS.md`.
 
+## Messages for now
+Temporary, until the Post FX device settles it. Each message is an object with the same names as in `FromLive`, holding only plain numbers, text, true or false, and lists. Two things differ:
+- **`sound`** is one list of 1980 numbers: the 33 positions of the lowest row, from 50L to 50R, then the next row up. Each is the energy added up over the whole stretch, not an average, so the stretches of a bar can simply be added.
+- **A mixer** has `faderDb` instead of `fader`: the level in decibels as Live shows it, or the text `-inf`. `core` turns it into energy, so the unit is never in doubt.
+
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.
 
@@ -249,6 +257,8 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 21, 22 Counting once, group effects | `cannotShow`, `GroupEffect`, `Through` |
 | 23, 24 Two windows, wide sounds | Inside listening; `RawSound` is the same either way |
 | 28 Three parts | The folders, not a type |
+| 29 Filling between positions | Inside `applyMixers` |
+| 30 LUFS from the rows | `TrackDetails.loudness` |
 
 ## Small print
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`. Levels above 0 are possible; `view` gives them the top color.

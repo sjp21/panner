@@ -1,0 +1,156 @@
+import {
+  bar, beat, edit, energy, gain, groupId, moment, OutOfRange, panSetting, pass, rows, sourceId, steps,
+} from './make'
+import { fromDb } from './mixer'
+import { rawSound } from './sound'
+import type { Beat, FromLive, Gain, Group, GroupId, Mixer, RawSound, Refused, Source, SourceId } from './types'
+
+// The layout is temporary, until the Post FX device settles it: INTERFACE.md, "Messages for now".
+
+type Read<T> = (value: unknown, name: string) => T
+type Fields = <T>(key: string, read: Read<T>) => T
+
+const kinds = [
+  'measured', 'group measured', 'edited', 'mixer moved', 'sources', 'send changed', 'playback', 'selected', 'clock',
+  'song', 'loop brace',
+] as const
+
+const refuse = (reason: string): never => {
+  throw new OutOfRange(reason)
+}
+
+/** Puts the name of the field in front of the reason, as in "pan should be from -50 to 50, not 51". */
+function named<T>(name: string, make: () => T): T {
+  try {
+    return make()
+  } catch (error) {
+    if (error instanceof OutOfRange) throw new OutOfRange(`${name} ${error.message}`)
+    throw error
+  }
+}
+
+const number = <T>(make: (n: number) => T): Read<T> => (value, name) =>
+  typeof value === 'number' ? named(name, () => make(value)) : refuse(`${name} should be a number`)
+const id = <T>(make: (text: string) => T): Read<T> => (value, name) =>
+  typeof value === 'string' ? named(name, () => make(value)) : refuse(`${name} should be a name`)
+const text: Read<string> = (value, name) => (typeof value === 'string' ? value : refuse(`${name} should be text`))
+const yesOrNo: Read<boolean> = (value, name) => (typeof value === 'boolean' ? value : refuse(`${name} should be true or false`))
+const oneOf = <T extends string>(options: readonly T[]): Read<T> => (value, name) =>
+  options.find((option) => option === value) ?? refuse(`${name} should be one of: ${options.join(', ')}`)
+const list = <T>(read: Read<T>): Read<readonly T[]> => (value, name) =>
+  Array.isArray(value) ? Array.from(value, (item: unknown, i) => read(item, `${name} ${i + 1}`)) : refuse(`${name} should be a list`)
+const object = <T>(read: (get: Fields) => T): Read<T> => (value, name) =>
+  typeof value === 'object' && value !== null ? read((key, field) => field(Reflect.get(value, key), key)) : refuse(`${name} should be an object`)
+
+/** A track, return or group. Which one it is, only the list of sources can say. */
+const anyId = id<SourceId | GroupId>(sourceId)
+
+const fader: Read<Gain> = (value, name) =>
+  value === '-inf' ? gain(0) : number((db) => (db > -Infinity && db <= 6 ? fromDb(db) : refuse(`should be 6 or less, not ${db}`)))(value, name)
+
+const automation = oneOf(['none', 'active', 'overridden'])
+const mixer = object((get): Mixer => ({
+  on: get('on', yesOrNo),
+  fader: get('faderDb', fader),
+  pan: get('pan', number(panSetting)),
+  faderAutomation: get('faderAutomation', automation),
+  panAutomation: get('panAutomation', automation),
+}))
+const mixers: Read<readonly Mixer[]> = (value, name) => {
+  const all = list(mixer)(value, name)
+  return all.length > 0 ? all : refuse(`${name} should start with its own mixer`)
+}
+
+// Rounded the way it will be kept, so that a number too big to keep is refused here.
+const energies = list(number((n) => energy(Math.fround(n))))
+const sound: Read<RawSound> = (value, name) => {
+  const wanted = rows.length * steps.length
+  if (Array.isArray(value) && value.length !== wanted) return refuse(`${name} should have ${wanted} numbers, not ${value.length}`)
+  return rawSound(energies(value, name))
+}
+
+function stretch(get: Fields): { readonly from: Beat; readonly to: Beat } {
+  const from = get('from', number(beat))
+  const to = get('to', number(beat))
+  return to > from ? { from, to } : refuse('to should come after from')
+}
+
+const heard = (get: Fields) => ({
+  edit: get('edit', number(edit)), pass: get('pass', number(pass)), bar: get('bar', number(bar)), ...stretch(get),
+  sound: get('sound', sound), mixers: get('mixers', mixers), soloed: get('soloed', list(anyId)),
+})
+
+const group = object((get): Group => ({ id: get('id', id(groupId)), label: get('label', text) }))
+const source = object((get): Source => ({
+  id: get('id', id(sourceId)),
+  label: get('label', text),
+  kind: get('kind', oneOf(['track', 'return'])),
+  groups: get('groups', list(id(groupId))),
+  feeds: get('feeds', list(id(sourceId))),
+  drawable: get('drawable', oneOf(['yes', 'split pan', 'goes to another track'])),
+}))
+
+/** Something listed twice would be drawn twice, and something missing would be left out without a word. */
+function checkSources(list: readonly Source[], groups: readonly Group[]): void {
+  const seen = new Set<string>()
+  for (const { id } of [...list, ...groups]) {
+    if (seen.has(id)) refuse(`${id} is listed twice`)
+    seen.add(id)
+  }
+  for (const source of list) {
+    for (const id of source.groups) {
+      if (!groups.some((group) => group.id === id)) refuse(`${source.id} is in group ${id}, which is not listed`)
+    }
+    for (const id of source.feeds) {
+      if (!list.some((other) => other.id === id && other.kind === 'return')) refuse(`${source.id} feeds ${id}, which is not a listed return`)
+    }
+  }
+}
+
+const message = object((get): FromLive => {
+  const kind = get('kind', oneOf(kinds))
+  switch (kind) {
+    case 'measured':
+      return { kind, source: get('source', id(sourceId)), ...heard(get) }
+    case 'group measured':
+      return { kind, group: get('group', id(groupId)), ...heard(get) }
+    case 'edited':
+      return {
+        kind, source: get('source', anyId), edit: get('edit', number(edit)),
+        bars: get('bars', (value, name) => (value === 'all' ? value : list(number(bar))(value, name))),
+      }
+    case 'mixer moved':
+      return { kind, of: get('of', anyId), mixer: get('mixer', mixer) }
+    case 'sources': {
+      const all = get('list', list(source))
+      const groups = get('groups', list(group))
+      checkSources(all, groups)
+      return { kind, list: all, groups }
+    }
+    case 'send changed':
+      return { kind, from: get('from', anyId), to: get('to', id(sourceId)) }
+    case 'playback':
+      return { kind, playing: get('playing', yesOrNo), at: get('at', number(beat)) }
+    case 'selected':
+      return { kind, source: get('source', (value, name) => (value === 'none' ? value : anyId(value, name))) }
+    case 'clock':
+      return { kind, now: get('now', number(moment)) }
+    case 'song':
+      return {
+        kind, end: get('end', number(beat)),
+        beatsPerBar: get('beatsPerBar', number((n) => (n > 0 && n < Infinity ? n : refuse(`should be more than 0, not ${n}`)))),
+      }
+    case 'loop brace':
+      return { kind, ...stretch(get) }
+  }
+})
+
+/** Checks a message from Live and gives it core's types, or refuses it and says why. */
+export function parse(raw: unknown): FromLive | Refused {
+  try {
+    return message(raw, 'message')
+  } catch (error) {
+    if (error instanceof OutOfRange) return { refused: error.message }
+    throw error
+  }
+}

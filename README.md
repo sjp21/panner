@@ -2,9 +2,9 @@
 
 A pan and frequency view for Ableton Live 11: see what is happening across the stereo field, and where a new part would fit.
 
-Status: the design is agreed and tested against Live. The skeleton and its guardrails are built, but no product code exists yet. The next step is `core`, in `GUARDRAILS.md`, "Order".
+Status: the design is agreed and tested against Live. The guardrails and the first of four steps of `core`, the math, are built. Nothing listens to Live or draws yet. What comes next is in `GUARDRAILS.md`, "Order".
 
-With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes. GitHub runs it too, whenever a guardrail changes.
+With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes. GitHub runs it too, whenever a guardrail changes. `npm run mutate` tests the tests for `core`, and also runs there.
 
 | File | What it holds |
 |---|---|
@@ -17,7 +17,7 @@ With Node 22.12 or later: `npm install`, then `npm run check` runs every check. 
 | `GAPS.md` | What the user's sets show, the agreed fixes, and what is still unknown |
 | `LIVE_CHECKLIST.md` | What was tested in Live, and the results |
 | `HANDOFF.md` | Where things stand, and what did not work |
-| `src/` | `live`, `core` and `view`: the types, and otherwise empty |
+| `src/` | `core`: the types and the math so far. `live` and `view` are empty |
 | `tests/`, `tools/` | The tests, and the checks with their own lint rules |
 | `studies/` | The simulations behind the numbers (Python with numpy) |
 | `live-tests/` | Test tones, and two real exports from Live |
