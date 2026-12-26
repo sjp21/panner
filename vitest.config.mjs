@@ -18,6 +18,8 @@ const insideStryker = process.env['STRYKER_MUTATOR_WORKER'] !== undefined
 
 export default defineConfig({
   test: {
+    // Fails a test marked "todo" that has code in it.
+    runner: './tools/no-code-in-todos.mjs',
     include: ['tests/**/*.test.ts'], setupFiles: ['tests/setup.ts'], reporters: ['verbose', noSkippedTests],
     // The random tests take 2 seconds here and up to 7 on GitHub, where Vitest's usual 5 made them fail.
     testTimeout: 30_000,

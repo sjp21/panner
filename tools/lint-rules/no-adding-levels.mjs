@@ -1,7 +1,8 @@
 import { ESLintUtils } from '@typescript-eslint/utils'
 import ts from 'typescript'
 
-const levels = new Set(['song dB', 'LUFS', 'gain'])
+// Decibels are not numbers, so the types refuse to add them. A gain has to be one, because it multiplies energy.
+const levels = new Set(['gain'])
 
 /**
  * The unit a type from src/core/types.ts carries, if it is one that must not be added.
