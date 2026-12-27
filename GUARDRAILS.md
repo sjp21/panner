@@ -81,7 +81,9 @@ The first thing to build. It holds no product behavior: it is the place where pr
 - Check for the message of the rule that should catch it, not just for a failure. A new file that nothing imports also fails the unused-code check, which would hide a rule that does not work.
 - Check that the output says how to fix it.
 
-First check that the untouched copy passes. At least these breaks:
+First check that the untouched copy passes. That one, and any break that changes a setting or a tool, gets the real tools. For the others the real `npm run check` runs too, but the tools it calls stay loaded between breaks, in `tools/prove/`, and look again only at the files that a break can change. After changing `tools/prove/` or updating a tool, run `npm run prove -- --real` once, here or in a cloud thread. It starts the real tools for every break, takes over an hour, and has to give the same result.
+
+At least these breaks:
 
 | # | Break |
 |---|---|
