@@ -1,9 +1,10 @@
 // Breaks every guardrail on purpose, one at a time, in a temporary copy, and checks that `npm run check` catches it.
-import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { execFileSync, spawn } from 'node:child_process'
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { availableParallelism, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { limit, loadTools, makeListening } from './prove/tools.mjs'
 
 /**
  * `add` appends to a file, making it if needed. `says` is what the output must contain: the message of the
@@ -296,30 +297,60 @@ test('a test with a name for its body, a time limit, and a helper named like one
   'src/core/make.ts': `export const probeEnergy = (n: number) => n as import('./types').Energy\n`,
 }
 
+// `npm run prove -- cast` runs only the breaks whose name contains "cast". `npm run prove -- --part 2/8` runs the
+// second of eight equal shares. `npm run prove -- --real` starts the real tools again for every break. That takes over an
+// hour, and shows that the loaded ones give the same answers.
+const { values: { part, real }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' }, real: { type: 'boolean', default: false } }, allowPositionals: true })
+const [share = 0, shares = 0] = part.split('/').map(Number)
+const chosen = breaks.filter(({ name }, i) => name.includes(only) && i % shares === share - 1)
+if (chosen.length === 0) {
+  console.log(`\nNo break is called "${only}" in part ${part}.`)
+  process.exit(1)
+}
+
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
   .trim().split('\n').filter((file) => !/\.(?:png|flac|wav)$/.test(file))
+const work = realpathSync(mkdtempSync(join(tmpdir(), 'panner-prove-')))
+/** @type {Set<import('node:child_process').ChildProcess>} */
+const running = new Set()
+process.on('exit', () => {
+  for (const { pid } of running) if (pid) process.kill(-pid, 'SIGKILL')
+  rmSync(work, { recursive: true, force: true, maxRetries: 10 })
+})
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { process.exit(1) })
+let copies = 0
 
 /**
+ * A clean copy with one mistake in it.
  * @param {Record<string, string>} add
  * @param {[file: string, text: string]} [top]
- * @param {boolean} [installed]
+ * @param {string} [tools] the node_modules to use, if any
  */
-function checkCopy(add, top, installed = true) {
-  const copy = mkdtempSync(join(tmpdir(), 'panner-prove-'))
-  try {
-    for (const file of files) cpSync(file, join(copy, file))
-    if (installed) symlinkSync(join(process.cwd(), 'node_modules'), join(copy, 'node_modules'))
-    for (const [file, text] of Object.entries(add)) appendFileSync(join(copy, file), text)
-    if (top) writeFileSync(join(copy, top[0]), top[1] + readFileSync(join(copy, top[0]), 'utf8'))
-    const { status, stdout, stderr } = spawnSync('npm', ['run', 'check'], { cwd: copy, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } })
-    // The boundary report wraps long lines, so compare with every gap as one space.
-    const output = stdout + stderr
-    const flat = output.replace(/\s+/g, ' ')
-    return { status, output, flat, failing: [...output.matchAll(/^== (.+): FAILED$/gm)].map((match) => match[1]) }
-  } finally {
-    rmSync(copy, { recursive: true, force: true })
-  }
+function makeCopy(add, top, tools) {
+  const copy = join(work, `copy-${copies++}`)
+  for (const file of files) cpSync(file, join(copy, file))
+  if (tools) symlinkSync(tools, join(copy, 'node_modules'))
+  for (const [file, text] of Object.entries(add)) appendFileSync(join(copy, file), text)
+  if (top) writeFileSync(join(copy, top[0]), top[1] + readFileSync(join(copy, top[0]), 'utf8'))
+  return { copy, names: [...new Set([...Object.keys(add), ...(top ? [top[0]] : [])])] }
 }
+
+/** @typedef {{ status: number | null, output: string, flat: string, failing: (string | undefined)[] }} Result */
+/** Runs the real command. @param {string} copy @returns {Promise<Result>} */
+const check = (copy) => new Promise((resolve, reject) => {
+  // In a group of its own, so that stopping early stops everything it started.
+  const child = spawn('npm', ['run', 'check'], { cwd: copy, env: { ...process.env, NO_COLOR: '1' }, detached: true })
+  running.add(child)
+  let output = ''
+  child.stdout.on('data', (chunk) => { output += String(chunk) })
+  child.stderr.on('data', (chunk) => { output += String(chunk) })
+  child.on('error', reject)
+  child.on('close', (status) => {
+    running.delete(child)
+    // The boundary report wraps long lines, so compare with every gap as one space.
+    resolve({ status, output, flat: output.replace(/\s+/g, ' '), failing: [...output.matchAll(/^== (.+): FAILED$/gm)].map((match) => match[1]) })
+  })
+})
 
 let wrong = 0
 /**
@@ -337,38 +368,65 @@ function report(name, problems, good, output) {
   console.log(`WRONG  ${name}\n       ${problems.join('\n       ')}\n${output}`)
 }
 
-for (const [name, add] of /** @type {const} */ ([['the untouched copy', {}], ['what the rules must allow', allowed]])) {
-  const { status, output } = checkCopy(add)
-  report(name, status === 0 ? [] : ['It should pass.'], 'passes', output)
-}
-if (wrong > 0) {
+const stopIfWrong = () => {
+  if (wrong === 0) return
   console.log('\nStopped: nothing below would mean anything.')
   process.exit(1)
 }
 
-const bare = checkCopy({}, undefined, false)
+// The real tools check the untouched copy. After that, loaded ones work out only what each mistake changes. They wait until
+// it is done, because its tests have time limits.
+const listening = makeListening(work)
+const { copy: clean } = makeCopy({}, undefined, listening.folder)
+const untouched = await check(clean)
+report('the untouched copy', untouched.status === 0 ? [] : ['It should pass.'], 'passes', untouched.output)
+stopIfWrong()
+const tools = real ? undefined : loadTools(work, clean, listening.read(clean, untouched.output))
+// The real tools keep two processors busy.
+const inTurn = limit(Math.ceil(availableParallelism() / (real ? 2 : 1)))
+
+/** Runs the real command, with answers from the loaded tools. @param {Record<string, string>} add @param {[file: string, text: string]} [top] */
+async function checkCopy(add, top) {
+  const { copy, names } = makeCopy(add, top)
+  // A change to the settings or the tools can change anything, so that needs the real tools.
+  const loaded = names.every((name) => /^(?:src|tests)\/.+\.m?ts$|\.md$/.test(name)) ? tools : undefined
+  symlinkSync(loaded?.standIns ?? resolve('node_modules'), join(copy, 'node_modules'))
+  await loaded?.answer(copy, names)
+  const result = await inTurn(() => check(copy))
+  for (const place of [copy, `${copy}.answers`]) rmSync(place, { recursive: true, force: true })
+  return result
+}
+
+/** @param {Break} item @param {Result} result */
+function problemsOf({ says, failing }, result) {
+  const problems = says.filter((text) => !result.flat.includes(text)).map((text) => `Not in the output: ${text}`)
+  if (result.status === 0) problems.push('npm run check passed.')
+  if (result.failing.join() !== failing.join()) problems.push(`Should fail: ${failing.join(', ')}. Failed: ${result.failing.join(', ')}.`)
+  return problems
+}
+/** When a tool breaks down, that is reported with the break it happened at. @param {Parameters<typeof checkCopy>} given */
+const safely = (...given) => checkCopy(...given).catch((/** @type {unknown} */ error) => {
+  const output = error instanceof Error ? error.stack ?? error.message : String(error)
+  return /** @type {Result} */ ({ status: null, output, flat: output, failing: [] })
+})
+const [permitted, ...results] = [safely(allowed), ...chosen.map(({ name, add }) => safely(add, onTop[name]))]
+
+const { status, output } = await permitted
+report('what the rules must allow', status === 0 ? [] : ['It should pass.'], 'passes', output)
+stopIfWrong()
+
+const bare = await check(makeCopy({}).copy)
 report('the tools are not installed', [
   ...(bare.status === 0 ? ['npm run check passed.'] : []),
   ...(bare.flat.includes('Run `npm ci`, then try again.') ? [] : ['Not in the output: Run `npm ci`, then try again.']),
   ...(bare.failing.length > 0 ? [`No check should run. Failed: ${bare.failing.join(', ')}.`] : []),
 ], 'says to install them', bare.output)
 
-// `npm run prove -- cast` runs only the breaks whose name contains "cast". `npm run prove -- --part 2/8` runs the
-// second of eight equal shares, so that GitHub can spread them over several computers.
-const { values: { part }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' } }, allowPositionals: true })
-const [share = 0, shares = 0] = part.split('/').map(Number)
-const chosen = breaks.filter(({ name }, i) => name.includes(only) && i % shares === share - 1)
-if (chosen.length === 0) {
-  console.log(`\nNo break is called "${only}" in part ${part}.`)
-  process.exit(1)
+for (const [i, result] of results.entries()) {
+  const item = chosen[i]
+  if (item) report(item.name, problemsOf(item, await result), `caught by ${item.failing.join(' and ')}`, (await result).output)
 }
-for (const { name, add, says, failing } of chosen) {
-  const result = checkCopy(add, onTop[name])
-  const problems = says.filter((text) => !result.flat.includes(text)).map((text) => `Not in the output: ${text}`)
-  if (result.status === 0) problems.push('npm run check passed.')
-  if (result.failing.join() !== failing.join()) problems.push(`Should fail: ${failing.join(', ')}. Failed: ${result.failing.join(', ')}.`)
-  report(name, problems, `caught by ${failing.join(' and ')}`, result.output)
-}
+tools?.stop()
 
 console.log(wrong === 0 ? `\nAll ${chosen.length} breaks were caught, of ${breaks.length} in total.` : `\n${wrong} of the ${chosen.length + 1} results above are wrong.`)
 process.exitCode = wrong === 0 ? 0 : 1
