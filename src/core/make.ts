@@ -1,8 +1,8 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
 import type {
-  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
-  SourceId, WholeBar, WholeGroupBar,
+  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
+  SoloReverb, SourceId, WholeBar, WholeGroupBar,
 } from './types'
 
 export class OutOfRange extends Error {}
@@ -30,6 +30,9 @@ const level = number('a level', Number.isFinite)
 export const songDb = (n: Plain<number> | undefined) => level(n) as unknown as SongDb
 /** The plain number, for showing a level or placing it on a scale. Never add two of them. */
 export const inDb = (level: SongDb) => level as unknown as number
+export const lufs = (n: Plain<number> | undefined) => level(n) as unknown as Lufs
+/** The plain number, for showing it. */
+export const inLufs = (loudness: Lufs) => loudness as unknown as number
 
 export const panSetting = number<PanSetting>('from -50 to 50', (n) => n >= -50 && n <= 50)
 export const place = upTo<Place>(100)
@@ -52,19 +55,24 @@ export const places: readonly Place[] = Array.from({ length: 101 }, (_, i) => pl
 type Measured = Extract<FromLive, { kind: 'measured' }>
 type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 
-/** Whether these stretches make one good take, from the start of the bar to its end: DESIGN.md, "What counts as heard". */
-const isGoodTake = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) =>
+/** Whether these stretches go from the start of the bar to its end in one go, with the source on: DESIGN.md, "What counts as heard". */
+const isWholeBar = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) =>
   parts[0]?.from === bar.from && parts[parts.length - 1]?.to === bar.to && parts.every((part, i) => {
     const before = parts[i - 1]
     const goesOn = before === undefined || (part.from === before.to && part.pass === before.pass && part.edit === before.edit)
-    return goesOn && part.soloed.length === 0 && part.mixers.own.on && part.mixers.groups.every(({ mixer }) => mixer.on)
+    return goesOn && part.mixers.own.on && part.mixers.groups.every(({ mixer }) => mixer.on)
   })
+const isGoodTake = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) => isWholeBar(parts, bar) && parts.every((part) => part.soloed.length === 0)
 const piecesOf = (parts: readonly Piece[]): { readonly pieces: readonly Piece[] } => ({ pieces: parts.map(({ sound, mixers }) => ({ sound, mixers })) })
 
 export const finishBar = (parts: readonly Measured[], bar: BarSpan): WholeBar | 'incomplete' =>
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeBar : 'incomplete'
 export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): WholeGroupBar | 'incomplete' =>
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'
+/** What a return played while only this track was soloed. */
+export const finishSoloBar = (track: SourceId, onReturn: SourceId, parts: readonly Measured[], bar: BarSpan): SoloReverb | 'incomplete' =>
+  isWholeBar(parts, bar) && parts.every(({ soloed }) => soloed.length === 1 && soloed[0] === track)
+    ? { track, onReturn, ...piecesOf(parts) } as SoloReverb : 'incomplete'
 /** The same whole bar with only some of its sound. */
 export const soundOfGroup = (heard: WholeGroupBar, some: (sound: RawSound) => RawSound): WholeGroupBar =>
   piecesOf(heard.pieces.map(({ sound, mixers }) => ({ sound: some(sound), mixers }))) as WholeGroupBar

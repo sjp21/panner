@@ -1,11 +1,13 @@
 // Random orders of everything the state table in DESIGN.md lists, against a record of what the table says.
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { place, row } from '../src/core/make'
 import { choose, look, type Model } from '../src/core/model'
+import type { Picture } from '../src/core/types'
 import {
-  click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, play, playDrums, playback, reverb, rowOf, set, song, sources, type Part,
+  click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, set, song, sources, type Part,
 } from './messages'
-import { differences, lit, loop, send } from './song'
+import { atRest, differences, lit, loop, send } from './song'
 
 const names = ['guitar', 'drum', 'reverb', 'drums'] as const
 type Thing = (typeof names)[number]
@@ -250,7 +252,8 @@ function script(steps: readonly Step[]) {
 }
 
 /** The click is heard in all three bars, long before anything else, and the delay never. */
-const before = send(set, [mixer('delay', { on: false }), clock(500), ...click(1, 2, 3)])
+const opening = [mixer('delay', { on: false }), clock(500), ...click(1, 2, 3)]
+const before = send(set, opening)
 const steps = fc.array(step, { minLength: 1, maxLength: 25 })
 const everyBar = (model: Model) => [1, 2, 3].map((bar) => ({ bar, picture: loop(model, bar) }))
 
@@ -294,8 +297,12 @@ test('rule 16: a solo never changes the picture or the lines', async () => {
   }))
 })
 
+const widthOf = (shown: Picture, name: string) => {
+  const found = shown.track(named(name))
+  return found === 'not heard' ? found : [found.spread, found.loudness, found.outline.reverbMissing]
+}
 test('looking often gives the same picture as looking once', async () => {
-  // core keeps the sum of what is not moving, so this is where a sum kept for too long would show.
+  // core remembers what it worked out for the last picture, so this is where something remembered for too long would show.
   const section = fc.record({ after: fc.nat(), kind: fc.constantFrom('loop', 'whole song'), from: bar })
   await fc.assert(fc.property(steps, fc.array(section, { maxLength: 6 }), (steps, sections) => {
     const { steps: all } = script(steps)
@@ -308,15 +315,19 @@ test('looking often gives the same picture as looking once', async () => {
         seen(next)
         return next
       }, chosen)
-    }, before)
-    const often = walk(look)
-    // Choosing the same section again makes core add everything up from the start.
-    const [first, ...others] = [choose(often, look(often).choices.chosen.section), often, walk(() => undefined)].map((model) => look(model))
-    if (!first) throw new Error('nothing to test')
-    expect(level(first, 'click')).toBe(0)
-    for (const { at, ...lines } of others) {
-      expect({ ...lines, at: first.at }).toEqual(first)
-      expect(differences(lit({ at }), lit(first))).toEqual([])
+    }, send(newSet(), opening))
+    // Any question makes core work out all of what it is about.
+    const touch = (model: Model) => { const shown = look(model); shown.sounds.forEach(({ at }) => at(place(50), row(0))); for (const name of names) shown.track(named(name)) }
+    const ask = (model: Model) => { const shown = look(model); return { shown, spots: lit(shown), sounds: shown.sounds.map((sound) => [sound.id, [...lit(sound)]]) } }
+    // Each walk starts with a set of its own, because two that come from the same one share what core remembers.
+    const [oftenLeft, onceLeft] = [walk(touch), walk(() => undefined)]
+    expect(level(look(atRest(onceLeft)), 'click')).toBe(0)
+    // As it was left, which may be while the song plays or a slider moves, and then at rest.
+    for (const [often, once] of [[ask(oftenLeft), ask(onceLeft)], [ask(atRest(oftenLeft)), ask(atRest(onceLeft))]] as const) {
+      expect(differences(often.spots, once.spots)).toEqual([])
+      expect(often.sounds).toEqual(once.sounds)
+      for (const line of ['choices', 'shows', 'changed', 'reverbBehind', 'oldest', 'cannotShow', 'selected', 'moving'] as const) expect(often.shown[line]).toEqual(once.shown[line])
+      for (const name of [...names, 'delay', 'click']) expect(widthOf(often.shown, name)).toEqual(widthOf(once.shown, name))
     }
   }))
 })

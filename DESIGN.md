@@ -40,14 +40,14 @@ How they work:
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
 22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means within 40 dB of the loudest row of the group's tracks added together. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound, spread left to right the way the group itself was heard at that frequency. For a group inside a group, only tracks count as real sound, not the inner group's own (both 2026-12-26). Confirmed in Live: a group can be heard after its effects and before its fader.
 23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
-24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread evenly around where it is heard, as far as there is room. Nothing is sent to the far edges just for being wide (2026-12-26).
+24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread evenly around where it is heard, as far as there is room. Nothing is sent to the far edges just for being wide (2026-12-26). Of the 33 positions, 50L and 50R each get two thirds of what every other position gets, because they stand for two of the 101 places that are drawn, and the others for about three. Otherwise wide sound is about 2.5 dB too bright at 50L and 50R, as a real chorus showed (2026-12-26, chosen by the user). The two thirds belong to the listening step, which is not built yet.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
 
 26. **The tool only reads.** It never changes the set: the user pans in Live and the tool follows. This is permanent, not only for the first version. No undo steps, no automation touched.
 27. **What is selected:** a track or return shows its own outline, a group shows its tracks combined, and the Master or the tool's own track keeps the previous selection.
 28. **TypeScript,** in three parts: `live`, `core` and `view`. See "Where each part runs".
-29. **Gaps between positions are filled only where both neighbors have sound** (2026-12-26). Sound is kept at 33 positions and drawn at 101. The amount two neighbors share is spread evenly between them. A dry sound stays one thin line, and no energy is added. Tried on made-up sounds only: the empty stripes go, some unevenness stays.
-30. **LUFS is worked out from the 60 rows** (2026-12-26). Within 1 dB on six made-up steady sounds; real music is untested.
+29. **Gaps between positions are filled only where both neighbors have sound** (2026-12-26). Sound is kept at 33 positions and drawn at 101. The amount two neighbors share is spread evenly between them. A dry sound stays one thin line, and no energy is added. At 50L and 50R, two thirds count as a full share (24). The empty stripes go. Some unevenness stays: up to 1.3 dB, because some gaps are three places wide and others four. On a real chorus, 50L and 50R came within 0.4 dB of the places next to them.
+30. **LUFS is worked out from the 60 rows** (2026-12-26). Within 1 dB is the promise. On six made-up steady sounds it was within 0.05 dB (`studies/loudness_from_rows.py`); real music is untested.
 31. **The look comes last and is redesigned from scratch** (2026-12-26). A plain, unstyled view comes first, so the information can be judged without the graphics. Nothing outside `view` may depend on how things are drawn: `INTERFACE.md`, "Keeping the look replaceable". Decisions 2 and 3, and "Colors" below, hold until then. A new look may propose changing them, and the user decides.
 
 How this feels to use: `WALKTHROUGHS.md`. What passes between the parts: `INTERFACE.md`.
@@ -79,8 +79,8 @@ Every track, return and group has one of three states in every bar: **not heard*
 | What happens | Not learned | Learned |
 |---|---|---|
 | The bar plays all the way through with only this track soloed | Learned | Learned, new data |
-| Anything else is soloed too, or the solo starts or ends partway through the bar | Same | Same |
-| The track is edited, its send changes, or a device is added to or removed from the return | Same | Not learned |
+| Anything else is soloed too, the solo starts or ends partway through the bar, or the track or a return on the way is off for any of it | Same | Same |
+| The track is edited, its send changes, a device is added to or removed from the return, the track moves into or out of a group, or a return on the way is added or deleted | Same | Not learned |
 | The track's pan or fader moves | Same | Same |
 | Deleted, or the set closes | Gone | Gone |
 
@@ -196,4 +196,4 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 1. Updated mockup, with made-up data. Done. The user likes its structure, not its look.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
 3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
-4. The user signed off `WALKTHROUGHS.md`. The skeleton and steps 1 to 3 of `core` are built. **Next: a real chorus, then step 4 of `core`.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".
+4. The user signed off `WALKTHROUGHS.md`. The skeleton and `core` are built, and one real chorus was tried. **Next: the Post FX test device.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".

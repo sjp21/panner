@@ -1,28 +1,17 @@
-import { noEffect } from './effects'
-import { songDb } from './make'
-import { applyMixers, lander, livePan, type AtOnePan, type Land } from './mixer'
+import { noEffect, type EffectOf } from './effects'
+import { applyMixers, AtOnePan, lander, livePan, type Land } from './mixer'
 import { Total } from './sound'
-import type { Bar, GroupEffect, GroupId, Mixer, Mixers, Picture, WholeBar, WholeGroupBar } from './types'
+import type { Bar, GroupEffect, GroupId, Mixer, Mixers, SoloReverb, WholeBar, WholeGroupBar } from './types'
 
-/** A track, a return or a group's own sound, with everything heard from it. */
+/** Of what is known of a group, only its own sound can be heard, because its tracks are there already. */
+type Listenable = WholeBar | WholeGroupBar | SoloReverb | GroupEffect
+/** A track, a return, a group's own sound, or a reverb learned by solo, with everything heard from it. */
 export type Listened = {
   /** As they are now. */
   readonly mixers: Mixers
   /** Only the bars it was heard in. */
-  readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar }>
+  readonly bars: ReadonlyMap<Bar, { readonly bar: Listenable }>
 }
-
-/** Some of the sources added up, so that the ones that stay still need adding only once. */
-export type Sum = {
-  /** Each source averaged over the bars of the section it was heard in, then added. */
-  readonly average: Total
-  /** Every bar of the song on its own, and of the section if that goes on after the song. */
-  readonly bars: ReadonlyMap<Bar, Total>
-  readonly anyHeard: boolean
-}
-
-/** What the effects of a group did in one bar. Nothing if that is not known. */
-export type EffectOf = (group: GroupId, bar: Bar) => Pick<GroupEffect, 'boost'> | undefined
 
 /** A slider that automation moves is used as it was when the sound was heard. Any other is used as it is now. */
 function inForce(now: Mixer, then: Mixer | undefined): Mixer {
@@ -35,61 +24,66 @@ function inForce(now: Mixer, then: Mixer | undefined): Mixer {
 }
 
 /** One bar of a source. A group it has joined since has nothing saved, so that one is used as it is now. */
-const placeBar = ({ pieces }: WholeBar | WholeGroupBar, now: Mixers, effectOf: (group: GroupId) => ReturnType<EffectOf>, land: Land): ReadonlyMap<string, AtOnePan> =>
-  applyMixers(pieces.map(({ sound, mixers: then }) => ({
+const placeBar = (bar: Listenable, now: Mixers, effectOf: (group: GroupId) => ReturnType<EffectOf>, land: Land, spare?: AtOnePan): ReadonlyMap<string, AtOnePan> =>
+  applyMixers(('own' in bar ? bar.own : bar).pieces.map(({ sound, mixers: then }) => ({
     sound,
     own: inForce(now.own, then.own),
     groups: now.groups.map(({ id, mixer }) => ({ effect: effectOf(id) ?? noEffect, mixer: inForce(mixer, then.groups.find((group) => group.id === id)?.mixer) })),
-  })), land)
+  })), land, spare)
 
-/** Adds up sources over a section. Each counts only the bars it was heard in. */
-export function addUp(all: readonly Listened[], effectOf: EffectOf, from: Bar, to: Bar, songEnd: Bar): Sum {
+/** Adds up a sound over the bars of a section that it was heard in, as an average. */
+export function average({ mixers, bars }: Listened, effectOf: EffectOf, from: Bar, to: Bar): Total {
   const land = lander(livePan)
-  const average = new Total()
-  const wholeBars = new Map<Bar, Total>()
-  let anyHeard = false
-  for (const { mixers, bars } of all) {
-    // Added up before it is placed, which is much quicker than placing each bar here too.
-    const section = new Map<string, AtOnePan>()
-    let barsHeard = 0
-    for (const [number, { bar }] of bars) {
-      const inSection = number >= from && number <= to
-      // Left over from when the song was longer. It can no longer be replayed, so it must not set zero dB.
-      if (number > songEnd && !inSection) continue
-      if (inSection) barsHeard++
-      const wholeBar = wholeBars.get(number) ?? new Total()
-      wholeBars.set(number, wholeBar)
-      for (const [pans, sound] of placeBar(bar, mixers, (group) => effectOf(group, number), land)) {
-        sound.addTo(wholeBar, 1)
-        if (!inSection) continue
-        const before = section.get(pans)
-        if (before) before.addBar(sound)
-        else section.set(pans, sound)
-      }
+  // Added up before it is placed, which is much quicker than placing each bar.
+  const section = new Map<string, AtOnePan>()
+  let barsHeard = 0
+  for (const [number, { bar }] of bars) {
+    if (number < from || number > to) continue
+    barsHeard++
+    for (const [pans, sound] of placeBar(bar, mixers, (group) => effectOf(group, number), land)) {
+      const before = section.get(pans)
+      if (before) before.addBar(sound)
+      else section.set(pans, sound)
     }
-    for (const sound of section.values()) sound.addTo(average, 1 / barsHeard)
-    anyHeard ||= barsHeard > 0
   }
-  return { average, bars: wholeBars, anyHeard }
+  const total = new Total()
+  for (const sound of section.values()) sound.addTo(total, 1 / barsHeard)
+  return total
 }
 
-/** The picture of two sums together. Zero dB is the loudest spot in any single bar of the whole song, so sections can be compared. */
-export function mixdown(still: Sum, moved: Sum): Pick<Picture, 'at'> {
-  const both = (one: Total | undefined, other: Total | undefined) => {
-    const total = new Total()
-    if (one) total.addAll(one)
-    if (other) total.addAll(other)
-    return total
+/** The loudest spot of one bar, with everything that was heard in it. */
+export function loudestIn(number: Bar, all: readonly Listened[], effectOf: EffectOf, land: Land): number {
+  const total = new Total()
+  const spare = new AtOnePan(land([]))
+  for (const { mixers, bars } of all) {
+    const heard = bars.get(number)
+    if (heard) for (const sound of placeBar(heard.bar, mixers, (group) => effectOf(group, number), land, spare).values()) sound.addTo(total, 1)
   }
-  const average = both(still.average, moved.average)
-  const numbers = new Set([...still.bars.keys(), ...moved.bars.keys()])
-  const zero = Math.max(...[...numbers].map((bar) => both(still.bars.get(bar), moved.bars.get(bar)).loudest()))
-  return {
-    at: (place, row) => {
-      if (!still.anyHeard && !moved.anyHeard) return { state: 'nothing heard yet' }
-      const level = average.at(row, place)
-      // An average can pass zero dB, when loud sounds that never met in one bar share a spot.
-      return level === 0 ? { state: 'silent' } : { state: 'heard', level: songDb(10 * (Math.log10(level) - Math.log10(zero))) }
-    },
+  return total.loudest()
+}
+
+/** The sliders that matter to what was heard, as text. One that automation moves does not, because every bar has its own. */
+export function slidersInUse({ mixers: { own, groups }, bars }: Listened): string {
+  const inUse = ({ on, fader, pan, faderAutomation, panAutomation }: Mixer, isSaved: () => boolean) =>
+    [on, faderAutomation === 'active' && isSaved() ? 'saved' : fader, panAutomation === 'active' && isSaved() ? 'saved' : pan]
+  // A group that it was not in yet has nothing saved, so then that slider does matter.
+  const isSaved = (id: GroupId) => [...bars.values()].every(({ bar }) =>
+    ('own' in bar ? bar.own : bar).pieces.every(({ mixers }) => mixers.groups.some((group) => group.id === id)))
+  return JSON.stringify([inUse(own, () => true), ...groups.map(({ id, mixer }) => [id, ...inUse(mixer, () => isSaved(id))])])
+}
+
+/**
+ * The last answer for each name. It is given again as long as everything it was worked out from is the very same, so it
+ * can never be an old one. This is what makes the picture quick enough to follow a slider.
+ */
+export class Remembered<T> {
+  readonly #answers = new Map<string, { readonly from: readonly unknown[]; readonly answer: T }>()
+
+  get(name: string, from: readonly unknown[], work: () => T): T {
+    const last = this.#answers.get(name)
+    if (last && last.from.length === from.length && last.from.every((one, i) => one === from[i])) return last.answer
+    const answer = work()
+    this.#answers.set(name, { from, answer })
+    return answer
   }
 }

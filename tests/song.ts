@@ -1,6 +1,6 @@
 // Builds what core is given, by sending it messages the way Live will. The tests never make core's types themselves.
 import { inDb, places, rows } from '../src/core/make'
-import { choose, look, receive, start, type Look, type Model } from '../src/core/model'
+import { choose, look, receive, start, type Model } from '../src/core/model'
 import { parse } from '../src/core/parse'
 import type { Picture, Source } from '../src/core/types'
 
@@ -30,7 +30,7 @@ export type Take = {
   readonly bars: Readonly<Record<number, readonly Stretch[]>>
 }
 
-function soundMessage(dots: readonly Dot[]): number[] {
+export function soundMessage(dots: readonly Dot[]): number[] {
   const sound = Array.from({ length: 60 * 33 }, () => 0)
   for (const { row, step, energy } of dots) sound[row * 33 + step] = energy
   return sound
@@ -92,12 +92,18 @@ export function hear(takes: readonly Take[]): Model {
   ])
 }
 
-/** What core shows with the loop brace around these bars and Loop chosen. */
-export const loop = (model: Model, from: number, to = from): Look =>
-  look(choose(send(model, [{ kind: 'loop brace', from: (from - 1) * 4, to: to * 4 }]), { kind: 'loop' }))
+/** The song has stopped, and every slider has been still for long enough. */
+export const atRest = (model: Model): Model => send(model, [{ kind: 'playback', playing: false, at: 0 }, { kind: 'clock', now: 1e12 }])
+
+/** The same model, with the loop brace around these bars and Loop chosen. */
+export const looping = (model: Model, from: number, to = from): Model =>
+  choose(send(model, [{ kind: 'loop brace', from: (from - 1) * 4, to: to * 4 }]), { kind: 'loop' })
+
+/** The average that core shows for these bars, at rest. */
+export const loop = (model: Model, from: number, to = from): Picture => look(looping(atRest(model), from, to))
 
 /** The picture of these takes, over a range of bars. */
-export const picture = (takes: readonly Take[], from: number, to = from): Look => loop(hear(takes), from, to)
+export const picture = (takes: readonly Take[], from: number, to = from): Picture => loop(hear(takes), from, to)
 
 /** Every spot that is not silent, as "row 8, place 50" with its level in dB below the loudest spot. */
 export function lit(shown: Pick<Picture, 'at'>): Map<string, number> {

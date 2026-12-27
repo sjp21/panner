@@ -1,5 +1,5 @@
 import { gain, place, rows, steps } from './make'
-import { addList, type Total } from './sound'
+import { addList, amountsIn, evenWith, gapsBetween, type Placing, type Total } from './sound'
 import type { Gain, Mixer, PanCurve, PanSetting, Place, RawSound, Row, Through } from './types'
 
 const quarterTurn = Math.PI / 2
@@ -27,14 +27,15 @@ function nearestPlace(position: number): Place {
 }
 
 /** Where each of the 33 positions ends up, and how much louder its sound gets. */
-type Landing = { readonly places: readonly Place[]; readonly gains: readonly Gain[] }
+type Landing = Placing & { readonly gains: readonly Gain[] }
 
 function land(pans: readonly ReturnType<PanCurve>[]): Landing {
   const left = pans.reduce((product, pan) => product * pan.left, 1)
   const right = pans.reduce((product, pan) => product * pan.right, 1)
   const sides = steps.map((step) => ({ onLeft: rightShare((32 - step) / 32) * left, onRight: rightShare(step / 32) * right }))
+  const places = sides.map(({ onLeft, onRight }) => nearestPlace(Math.atan2(Math.sqrt(onRight), Math.sqrt(onLeft)) / quarterTurn))
   return {
-    places: sides.map(({ onLeft, onRight }) => nearestPlace(Math.atan2(Math.sqrt(onRight), Math.sqrt(onLeft)) / quarterTurn)),
+    places, gaps: gapsBetween(places),
     gains: sides.map(({ onLeft, onRight }) => gain(onLeft + onRight)),
   }
 }
@@ -55,7 +56,7 @@ type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: 
 
 /** All the sound at one pan, at the 33 positions of the lowest row, then the next row up. */
 export class AtOnePan {
-  readonly #landing: Landing
+  #landing: Landing
   readonly #amounts = new Float64Array(rows.length * steps.length)
   /** How much of it each position has in common with the one on its left. */
   readonly #shared = new Float64Array(rows.length * steps.length)
@@ -64,14 +65,26 @@ export class AtOnePan {
     this.#landing = landing
   }
 
+  /** Starts again, at another pan. Making a new one for each of 10,000 bars takes longer than filling it. */
+  reuse(landing: Landing): this {
+    this.#landing = landing
+    this.#amounts.fill(0)
+    return this
+  }
+
   add(sound: RawSound, level: (row: Row) => number): void {
+    // Plain loops here too, for the same reason as in addPositions.
+    const from = amountsIn(sound)
+    const { gains } = this.#landing
     let spot = 0
     for (const row of rows) {
       const inRow = level(row)
-      for (const step of steps) {
-        this.#amounts[spot] = (this.#amounts[spot] ?? 0) + sound.at(row, step) * (this.#landing.gains[step] ?? 0) * inRow
-        const left = step === 0 ? 0 : this.#amounts[spot - 1] ?? 0
-        this.#shared[spot] = Math.min(left, this.#amounts[spot] ?? 0)
+      let left = 0
+      for (let step = 0; step < steps.length; step++) {
+        const amount = (this.#amounts[spot] ?? 0) + (from[spot] ?? 0) * (gains[step] ?? 0) * inRow
+        this.#amounts[spot] = amount
+        this.#shared[spot] = evenWith(left, amount, step)
+        left = amount
         spot++
       }
     }
@@ -92,7 +105,7 @@ export class AtOnePan {
   }
 
   addTo(total: Total, share: number): void {
-    total.addPositions(this.#landing.places, this.#amounts, this.#shared, share)
+    total.addPositions(this.#landing, this.#amounts, this.#shared, share)
   }
 }
 
@@ -100,13 +113,13 @@ export class AtOnePan {
  * Applies each pan and fader once, and each group's effect. Sound at the same pan is added up before its gaps are
  * filled, so it makes no difference how many stretches it was heard in. The names are the pans.
  */
-export function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan> {
+export function applyMixers(pieces: readonly Played[], land: Land, spare?: AtOnePan): ReadonlyMap<string, AtOnePan> {
   const byPan = new Map<string, AtOnePan>()
   for (const { sound, own, groups } of pieces) {
     const mixers = [own, ...groups.map((group) => group.mixer)]
     const pans = mixers.map((mixer) => mixer.pan)
     const level = mixers.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
-    const atPan = byPan.get(pans.join()) ?? new AtOnePan(land(pans))
+    const atPan = byPan.get(pans.join()) ?? (byPan.size === 0 && spare ? spare.reuse(land(pans)) : new AtOnePan(land(pans)))
     byPan.set(pans.join(), atPan)
     atPan.add(sound, (row) => groups.reduce((product, { effect }) => product * effect.boost(row), level))
   }

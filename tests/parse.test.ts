@@ -161,6 +161,8 @@ describe('malformed messages are refused, with the reason', () => {
     [{ kind: 'song', end: 1, beatsPerBar: 4 }, 'tempo should be a number'],
     [{ kind: 'song', end: 1, beatsPerBar: 4, tempo: 0 }, 'tempo should be more than 0, not 0'],
     [{ kind: 'song', end: 1, beatsPerBar: 4, tempo: Infinity }, 'tempo should be more than 0, not Infinity'],
+    [{ kind: 'song', end: 1, beatsPerBar: 4, tempo: 0.009 }, 'tempo should be from 0.01 to 100000, not 0.009'],
+    [{ kind: 'song', end: 1, beatsPerBar: 4, tempo: 100_001 }, 'tempo should be from 0.01 to 100000, not 100001'],
     [{ kind: 'loop brace', from: 4, to: 4 }, 'to should come after from'],
   ] satisfies [unknown, string][]).map(([message, refused]) => ({ message, refused })))('$refused', ({ message, refused }) => {
     expect(parse(message)).toEqual({ refused })

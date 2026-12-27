@@ -135,6 +135,7 @@ Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test se
 7. **The position also moves while stopped,** when the user clicks around. It only means playback while Live says it is playing.
 
 ### Not tested
+- Soloing a return that feeds another return: whether the second one then plays only what comes from the first
 - Jumping to another spot during playback
 - Pan or volume automation
 - Moving a clip to another track

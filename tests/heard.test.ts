@@ -1,6 +1,7 @@
 // What counts as heard: the state table in DESIGN.md, and what WALKTHROUGHS.md says about replays, solo and the lines.
 // Random orders of all of it are in heard-random.test.ts. Everything goes in as messages and is judged by what core shows.
 import { describe, expect, test } from 'vitest'
+import { place, row } from '../src/core/make'
 import { choose, look, receive, start, type Model } from '../src/core/model'
 import { parse } from '../src/core/parse'
 import {
@@ -399,7 +400,7 @@ describe('sections', () => {
 
 test('the biggest numbers that core accepts do not make it fail', () => {
   const guitarAt = (part: Part) => play('guitar', 1, 1e30, { then: [{ faderDb: 6 }], ...part })
-  const loud = send(set, [mixer('guitar', { faderDb: 6 }), guitarAt({ to: 2 }), guitarAt({ from: 2 })])
+  const loud = send(set, [mixer('guitar', { faderDb: 6 }), clock(2000), guitarAt({ to: 2 }), guitarAt({ from: 2 })])
   expect(level(look(loud), 'guitar')).toBe(0)
   const long = look(send(loud, [song({ end: 1e9, beatsPerBar: 0.01 }), { kind: 'loop brace', from: 0, to: 1e9 }]))
   expect([long.choices.wholeSong.to, long.choices.loop.to]).toEqual([1e11, 1e11])
@@ -418,7 +419,8 @@ describe('core does no more work than it has to', () => {
   /** How many sounds have to be read again to look at this. */
   const readsFor = (sounds: readonly ReturnType<typeof counted>[], model: Model) => {
     const before = sounds.map(({ reads }) => reads())
-    look(model)
+    // Looking on its own reads nothing. Asking what is at a spot does.
+    look(model).at(place(50), row(0))
     return sounds.filter(({ reads }, i) => reads() !== before[i]).length
   }
   test('stretches with the same sliders are kept as one', () => {
@@ -433,7 +435,62 @@ describe('core does no more work than it has to', () => {
     const heard = sounds.reduce((model, { message }) => receive(model, message), set)
     const first = send(heard, [mixer('guitar', { faderDb: -1 })])
     expect(readsFor(sounds, first)).toBe(3)
-    const same = [mixer('guitar', { faderDb: -2 }), clock(300), playback(true), play('guitar', 2, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
+    const same = [mixer('guitar', { faderDb: -2 }), clock(300), play('guitar', 2, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
     expect(readsFor(sounds, send(first, same))).toBe(1)
   })
+  test('a slider that its automation moves needs nothing added up again, because every bar has its own', () => {
+    const knobs = { panAutomation: 'active', faderAutomation: 'active' } as const
+    const heard = [play('guitar', 1, 10, { then: [{ pan: 20, faderDb: -10 }] }), play('delay', 1, 10)].map(counted)
+    const model = send(heard.reduce((model, { message }) => receive(model, message), set), [...click(1), mixer('guitar', knobs)])
+    expect(readsFor(heard, model)).toBe(2)
+    const moved = send(model, [mixer('guitar', { ...knobs, pan: -20 }), mixer('guitar', { ...knobs, pan: -20, faderDb: -3 })])
+    expect(readsFor(heard, moved)).toBe(0)
+    expect(lit(look(moved)).get('row 30, place 70')).toBeCloseTo(-30, 5)
+  })
+})
+
+describe('what core remembers is not used for too long', () => {
+  /** The picture after each message, with a look at it after every one. */
+  const looks = (model: Model, messages: readonly unknown[]) => messages.map((message) => { model = send(model, [message]); return lit(look(model)) })
+  test('zero dB when the effects of a group become known', () => {
+    // The drum is the loudest there is. The group is heard after it, and makes it ten times as loud.
+    const seen = looks(send(set, click(1)), [play('drum', 1, 10_000, { then: inDrums }), playDrums(1, {}, 100_000)])
+    expect(seen.map((spots) => [spots.get('row 50, place 50'), spots.get('row 20, place 50')].map((db) => Math.round(db ?? NaN)))).toEqual([[-10, 0], [-20, 0]])
+  })
+  test('zero dB of each bar when the effects in only one of them change', () => {
+    const heard = send(set, [...click(1, 2), ...[1, 2].flatMap((bar) => [play('drum', bar, 10_000, { then: inDrums }), playDrums(bar, {}, 10_000)])])
+    const [first, louder] = looks(heard, [clock(300), playDrums(2, { pass: 2 }, 1)]).map((spots) => Math.round(spots.get('row 50, place 50') ?? NaN))
+    expect([first, louder]).toEqual([-10, -10])
+    const [, again] = looks(heard, [play('drum', 2, 10_000, { pass: 2, then: inDrums }), playDrums(2, { pass: 2 }, 100_000)]).map((spots) => Math.round(spots.get('row 50, place 50') ?? NaN))
+    expect(again).toBe(-20)
+  })
+  test('the automated slider of a group that the track was not in yet when it was heard', () => {
+    // Nothing is saved for that group, so it is used as it is now. The track was in another group for only some of it.
+    const knobs = (faderDb: number, pan: number) => mixer('drums', { faderDb, pan, faderAutomation: 'active', panAutomation: 'active' })
+    const inBoth = [{}, { group: 'drums' }, { group: 'band' }]
+    const drumIn = (...groups: string[]) => sources([click_, listed('drum', { groups })], [drums, { ...drums, id: 'band' }])
+    for (const heardIn of [[['band'], ['band']], [['drums', 'band'], ['band']], [['band'], ['drums', 'band']]]) {
+      const then = (groups: readonly string[]) => inBoth.filter(({ group }) => group === undefined || groups.includes(group))
+      const heard = heardIn.flatMap((groups, i) => [drumIn(...groups), play('drum', i + 1, 10, { then: then(groups) })])
+      const seen = looks(send(set, [...click(1, 2), drumIn('band'), mixer('band'), ...heard, drumIn('drums', 'band')]), [knobs(-10, 0), knobs(-20, 0), knobs(-20, 30)])
+      const loudest = seen.map((spots) => [...spots].filter(([spot]) => spot.startsWith('row 20')).map(([spot, db]) => `${spot}: ${Math.round(db)}`).sort())
+      const saved = heardIn.filter((groups) => groups.includes('drums')).length
+      // Each bar on its own is half of the average. A bar with the slider saved stays at C and -20.
+      const half = (db: number) => Math.round(10 * Math.log10((10 ** (db / 10) * (2 - saved) + 0.01 * saved) / 2))
+      expect(loudest).toEqual(saved === 0
+        ? [['row 20, place 50: -30'], ['row 20, place 50: -40'], ['row 20, place 80: -40']]
+        : [[`row 20, place 50: ${half(-30)}`], [`row 20, place 50: ${half(-40)}`], ['row 20, place 50: -23', 'row 20, place 80: -43']])
+    }
+  })
+})
+
+test('zero dB counts every stretch of a bar, also where its automated pan was only for a moment', () => {
+  const knobs = { panAutomation: 'active' } as const
+  const swept = [play('guitar', 1, 10_000, { to: 1, then: [{ pan: -50 }] }), play('guitar', 1, 10, { from: 1, then: [{ pan: 50 }] })]
+  expect(lit(look(send(set, [mixer('guitar', knobs), ...click(1), ...swept]))).get('row 30, place 0')).toBeCloseTo(0, 9)
+})
+
+test('a bar after the end of the song sets zero dB only if the section shows it', () => {
+  const long = send(set, [song({ end: 40 }), ...click(1, 7), play('guitar', 6, 100_000), song({ end: 16 })])
+  expect([loop(long, 7), loop(long, 6, 7)].map((shown) => level(shown, 'click'))).toEqual([0, -20])
 })

@@ -1,0 +1,206 @@
+// The moving picture while the song plays: WALKTHROUGHS.md 2 and "Details", DESIGN.md decisions 9 and 15, INTERFACE.md "Small print".
+// It is smoothed the way studies/moving_picture.py does it: what was heard a second ago counts 1/e as much as what is heard now.
+import { describe, expect, test } from 'vitest'
+import { inLufs } from '../src/core/make'
+import { choose, look, type Model } from '../src/core/model'
+import type { Picture } from '../src/core/types'
+import { click, click_, clock, everything, inDrums, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, song, sources, type Part } from './messages'
+import { steady, seconds } from './steady-sounds'
+import { atRest, listed, lit, loop, looping, send, type Dot } from './song'
+
+type Id = Parameters<typeof play>[0]
+/** A bar in eight stretches of a quarter of a second each. `energies` says how much each would be if it went on for the whole bar. */
+const steps = (id: Id, bar: number, energies: readonly number[], part: Part = {}) =>
+  energies.map((energy, i) => play(id, bar, energy / 8, { from: i / 2, to: (i + 1) / 2, pass: 2, ...part }))
+const always = (energy: number) => Array.from({ length: 8 }, () => energy)
+/** Bar 1 was heard before, and the click made zero dB there. */
+const heard = send(set, [...everything(1, 2, 3, 4), clock(50_000)])
+const playing = send(heard, [playback(true)])
+const now = (messages: readonly object[], from = playing) => look(send(from, messages))
+const loudness = (shown: Picture, id: string) => {
+  const found = shown.track(named(id))
+  if (found === 'not heard') throw new Error(`${id} was not heard`)
+  return found.loudness === 'silent' ? 'silent' : inLufs(found.loudness)
+}
+
+describe('when it shows', () => {
+  test('once something is heard while the song plays, and the average again after a stop', () => {
+    expect(look(playing).shows.kind).toBe('average')
+    const model = send(playing, steps('guitar', 1, [100]))
+    expect(look(model).shows).toEqual({ kind: 'right now' })
+    expect(level(look(model), 'guitar')).toBe(-10)
+    // Only the guitar has been heard since the start.
+    expect(level(look(model), 'reverb')).toBe('silent')
+    const stopped = look(send(model, [playback(false)]))
+    expect(stopped.shows).toMatchObject({ kind: 'average', barsHeard: 4 })
+    expect([level(stopped, 'guitar'), level(stopped, 'reverb')]).toEqual([-20, -20])
+    expect(look(send(model, [playback(false), playback(true)])).shows.kind).toBe('average')
+  })
+  test('not during a solo, when the picture stays the average it was', () => {
+    const solo = { pass: 2, soloed: ['guitar'] }
+    const soloed = send(playing, steps('guitar', 1, [100], solo))
+    expect(lit(look(soloed))).toEqual(lit(look(playing)))
+    expect(look(soloed).shows.kind).toBe('average')
+    // Also when the solo starts or ends while the song goes on.
+    const partway = send(playing, [...steps('guitar', 1, [100]), ...steps('reverb', 1, [100], solo)])
+    expect(lit(look(partway))).toEqual(lit(look(playing)))
+    expect(level(look(send(partway, steps('guitar', 1, [1]))), 'guitar')).toBe(-30)
+  })
+  test('nothing that cannot be drawn makes it show', () => {
+    const split = send(heard, [sources([click_, listed('guitar', { drawable: 'split pan' })]), playback(true)])
+    expect(now(steps('guitar', 1, [100]), split).shows.kind).toBe('average')
+  })
+})
+
+describe('what it shows', () => {
+  test('a steady sound reads the same as in the average, from the start and however long the stretches are', () => {
+    for (const from of [playing, send(playing, [song({ tempo: 60 })])]) {
+      for (const count of [1, 2, 8]) expect(level(now(steps('guitar', 1, always(100).slice(0, count)), from), 'guitar')).toBe(-10)
+      expect(level(now([...steps('guitar', 1, [100, 100]), play('guitar', 1, 75, { from: 1, to: 4, pass: 2 })], from), 'guitar')).toBe(-10)
+    }
+  })
+  test('one second after a sound stops it is 4.3 dB down', () => {
+    // After twenty seconds of it. e to the power of -1 is 0.368, which is 4.34 dB.
+    const long = Array.from({ length: 10 }, (_, i) => play('guitar', i + 1, 100, { pass: 2 }))
+    expect(level(now([...long, ...steps('guitar', 11, [0, 0, 0, 0])]), 'guitar')).toBeCloseTo(-14.34, 2)
+  })
+  test('a single hit after a second of silence', () => {
+    // A quarter of a second at 100 counts 1 - 0.7788 = 0.2212, out of 1 - 0.2865 = 0.7135 for the second and a quarter so far. That is 31.
+    expect(level(now(steps('guitar', 1, [0, 0, 0, 0, 100])), 'guitar')).toBeCloseTo(-15.09, 2)
+  })
+  test('can go above zero dB', () => {
+    expect(level(now(steps('guitar', 1, [10_000])), 'guitar')).toBe(10)
+  })
+  test('the first time through, the loudest spot right now is zero dB until a bar is full', () => {
+    const first = send(set, [playback(true), play('click', 1, 50, { to: 2 }), play('guitar', 1, 5, { to: 2 })])
+    expect([level(look(first), 'click'), level(look(first), 'guitar')]).toEqual([0, -10])
+    const full = send(first, [play('guitar', 1, 495, { from: 2 }), play('click', 1, 50, { from: 2 })])
+    // The guitar's bar adds up to 500.
+    expect(level(look(full), 'click')).toBe(-6.99)
+  })
+  test('sound that was only silent has no zero dB either', () => {
+    const quiet = send(set, [play('guitar', 1, 0), playback(true), play('guitar', 2, 5, { to: 2, pass: 2 })])
+    expect(level(look(quiet), 'guitar')).toBe(0)
+    expect(level(look(send(quiet, [play('guitar', 2, 5, { from: 2, pass: 2 })])), 'guitar')).toBe(0)
+  })
+  test('has nothing to do with the section', () => {
+    const model = send(playing, [...steps('guitar', 1, [100]), { kind: 'loop brace', from: 12, to: 16 }])
+    expect(level(look(choose(model, { kind: 'loop' })), 'guitar')).toBe(-10)
+  })
+  test('pans, faders and switches count at once, automated or not', () => {
+    const model = send(playing, steps('guitar', 1, [100], { then: [{ pan: -20, faderDb: -20 }] }))
+    const after = (...messages: readonly object[]) => lit(look(send(model, messages))).get(`row ${rowOf.guitar}, place 60`)
+    for (const automation of ['none', 'active'] as const) {
+      const knobs = { pan: 10, faderDb: -5, panAutomation: automation, faderAutomation: automation }
+      expect(after(mixer('guitar', knobs), clock(60_000))).toBeCloseTo(-15, 5)
+    }
+    expect(level(look(send(model, [mixer('guitar', { on: false })])), 'guitar')).toBe('silent')
+    // While the user moves it, it loses its color here too.
+    expect(level(look(send(model, [mixer('guitar', { pan: 10 })])), 'guitar')).toBe('silent')
+    expect(look(send(model, [mixer('guitar', { pan: 10 })])).sounds).toEqual([])
+  })
+  test('something deleted is gone, and comes back empty', () => {
+    const model = send(playing, [...steps('guitar', 1, [100]), ...steps('click', 1, [100])])
+    const gone = send(model, [sources([click_])])
+    expect([level(look(gone), 'guitar'), level(look(gone), 'click')]).toEqual(['silent', -10])
+    expect(level(look(send(gone, [sources(), mixer('guitar')])), 'guitar')).toBe('silent')
+  })
+  test('each sound on its own, and the loudest at a spot', () => {
+    const shown = now([...steps('guitar', 1, [100]), ...steps('click', 1, [1000]), ...steps('delay', 1, [0])])
+    expect(shown.sounds.map((sound) => [sound.id, [...lit(sound).values()].map((db) => Math.round(db))])).toEqual([['click', [0]], ['guitar', [-10]]])
+  })
+})
+
+describe('a group with effects', () => {
+  const at = (row: number, energy: number): Dot => ({ row, step: 16, energy })
+  /** The effects double the drum, and add a sound of their own at row 40. */
+  const group = (bar: number, times: number, added: number, part: Part = {}) =>
+    ({ ...playDrums(bar, part), sound: playSound('drum', bar, [at(rowOf.drum, 100 * times), at(40, added)]).sound })
+  const effects = (bar: number, times: number, added: number, pass = 1) => [play('drum', bar, 100, { then: inDrums, pass }), group(bar, times, added, { pass })]
+  const learned = send(set, [...click(1, 2, 3), ...effects(1, 2, 50), ...effects(2, 0.5, 100), playback(true)])
+  /** Half a bar of the drum and the group, as loud as before. */
+  const half = (bar: number, times: number, added: number) => [
+    play('drum', bar, 50, { then: inDrums, pass: 2, to: 2 }), { ...group(bar, times, added), sound: playSound('drum', bar, [at(rowOf.drum, 50 * times), at(40, added / 2)]).sound, to: (bar - 1) * 4 + 2, pass: 2 },
+  ]
+  const spots = (model: Model) => { const shown = lit(look(model)); return [shown.get(`row ${rowOf.drum}, place 50`), shown.get('row 40, place 50')].map((db) => db !== undefined && Math.round(db * 100) / 100) }
+  test('are those of the bar that plays, if it was heard before', () => {
+    expect(spots(send(learned, half(1, 2, 50)))).toEqual([-6.99, -13.01])
+    expect(spots(send(learned, half(2, 0.5, 100)))).toEqual([-13.01, -10])
+  })
+  test('and otherwise of the last bar that was heard', () => {
+    // Bar 2 was the last. Half of the drum is left then.
+    expect(spots(send(learned, half(3, 0.5, 100)))).toEqual([-13.01, -10])
+    const again = send(learned, effects(1, 2, 50, 2))
+    expect(spots(send(again, half(3, 2, 50)))[0]).toBeCloseTo(-6.99, 1)
+  })
+  test('the last bar heard is not always the last one in the song', () => {
+    const [one, two] = [effects(1, 2, 50, 1), effects(2, 0.5, 100, 2)]
+    const start = [...click(1, 2, 3), playback(true)]
+    expect(spots(send(set, [...one, ...two, ...start, ...half(3, 0.5, 100)]))).toEqual([-13.01, -10])
+    // Bar 2 was heard first, then both in one go.
+    expect(spots(send(set, [...effects(2, 1, 0, 1), ...effects(1, 2, 50, 2), ...two, ...start, ...half(3, 0.5, 100)]))).toEqual([-13.01, -10])
+  })
+  test('are known as soon as the bar is full', () => {
+    const [firstDrum, firstGroup] = half(1, 2, 50)
+    const [lastDrum, lastGroup] = half(1, 2, 50).map((message) => ({ ...message, from: 2, to: 4 }))
+    const model = send(set, [...click(1), playback(true), firstDrum, firstGroup, lastDrum])
+    expect(spots(model)).toEqual([-10, false])
+    expect(spots(send(model, [lastGroup]))).toEqual([-6.99, -13.01])
+  })
+  test('are left out while none is known', () => {
+    const first = send(set, [...click(1), playback(true), ...half(1, 2, 50)])
+    expect(spots(first)).toEqual([-10, false])
+  })
+  test("its own sound goes when everything in it is off", () => {
+    expect(spots(send(learned, [...half(1, 2, 50), mixer('drum', { on: false })]))).toEqual([false, false])
+  })
+})
+
+describe('LUFS of the last three seconds', () => {
+  const tone = steady[0]
+  if (!tone) throw new Error('nothing to test')
+  /** So many seconds of the tone, as one stretch from the start of a bar. At this tempo a bar lasts ten seconds. */
+  const slow = send(set, [song({ tempo: 24, end: 40 }), ...everything(1, 2), playback(true)])
+  const stretch = (from: number, to: number, db: number | 'silent', bar = 1) => ({
+    ...playSound('guitar', bar, tone.rows.map((energy, row): Dot => ({ row, step: 16, energy: db === 'silent' ? 0 : (energy * 10 ** (db / 10) * (to - from)) / seconds })), { pass: 2 }),
+    from: (bar - 1) * 4 + from * 0.4, to: (bar - 1) * 4 + to * 0.4,
+  })
+  const shown = (...messages: readonly object[]) => loudness(look(send(slow, messages)), 'guitar')
+  const steadily = Number(shown(stretch(0, 1, 0)))
+  /** How far that is from the tone on its own. */
+  const after = (...messages: readonly object[]) => {
+    const now = shown(...messages)
+    return now === 'silent' ? now : Math.round((now - steadily) * 10) / 10
+  }
+  test('counts nothing older', () => {
+    expect(steadily).toBeCloseTo(tone.lufs, 1)
+    expect(after(stretch(0, 2, 0), stretch(2, 5, -10))).toBe(-10)
+    // A second and a half of each.
+    expect(after(stretch(0, 5, 'silent'), stretch(5, 6.5, 0))).toBe(-3)
+    // Only the last second of the first stretch counts, a third of the time.
+    expect(after(stretch(0, 5, 0), stretch(5, 7, 'silent'))).toBe(-4.8)
+    expect(after(stretch(0, 2, 0), stretch(2, 6, 'silent'))).toBe('silent')
+    expect(after(stretch(0, 1, 0), stretch(1, 2, 0), stretch(2, 3, 0), stretch(3, 4, -10), stretch(4, 5, -10), stretch(5, 6, -10))).toBe(-10)
+  })
+  test('goes by the sliders at the time, and by the average again after a stop', () => {
+    const quieter = { ...stretch(0, 3, 0), ...{ mixers: play('guitar', 1, 0, { then: [{ faderDb: -6 }] }).mixers } }
+    expect(after(quieter)).toBe(-6)
+    const model = send(slow, [quieter])
+    expect(loudness(look(atRest(model)), 'guitar')).toBe(loudness(loop(slow, 1), 'guitar'))
+  })
+  test('of a group is that of everything in it', () => {
+    const hat = (message: object) => ({ ...message, source: 'hat' })
+    const inGroup = (message: object) => ({ ...message, source: 'drum', mixers: play('drum', 1, 0, { then: inDrums }).mixers })
+    const kit = send(slow, [
+      sources([click_, listed('drum', { groups: ['drums'] }), listed('hat', { groups: ['drums'] })]), mixer('hat'),
+      play('drum', 1, 1, { then: inDrums }), hat(play('drum', 1, 1, { then: inDrums })), inGroup(stretch(0, 3, 0)), hat(inGroup(stretch(0, 3, 0))),
+    ])
+    expect(Number(loudness(look(kit), 'drum'))).toBeCloseTo(tone.lufs, 1)
+    expect(Number(loudness(look(kit), 'drums')) - Number(loudness(look(kit), 'drum'))).toBeCloseTo(3.01, 2)
+    // Also of a track that was not heard in the section yet.
+    const rest = [play('drum', 2, 1, { then: inDrums }), inGroup(stretch(0, 3, 0, 2)), hat(inGroup(stretch(0, 3, 0, 2)))]
+    const shown = look(looping(send(kit, rest), 2))
+    expect(shown.track(named('hat'))).toBe('not heard')
+    expect(Number(loudness(shown, 'drums')) - Number(loudness(shown, 'drum'))).toBeCloseTo(3.01, 2)
+  })
+})
