@@ -19,8 +19,8 @@ function run(command) {
   return new Promise((resolve) => {
     const child = spawn(command, { shell: true, env: { ...process.env, PATH: `node_modules/.bin:${process.env.PATH}` } })
     let output = ''
-    child.stdout.on('data', (chunk) => (output += String(chunk)))
-    child.stderr.on('data', (chunk) => (output += String(chunk)))
+    // With an encoding set, a character that arrives in two pieces is put together again.
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (chunk) => (output += String(chunk)))
     child.on('close', (code) => { resolve({ ok: code === 0, output }) })
   })
 }

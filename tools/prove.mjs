@@ -61,8 +61,7 @@ const check = (copy) => new Promise((resolve, reject) => {
   const child = spawn('npm', ['run', 'check'], { cwd: copy, env: { ...process.env, NO_COLOR: '1' }, detached: true })
   running.add(child)
   let output = ''
-  child.stdout.on('data', (chunk) => { output += String(chunk) })
-  child.stderr.on('data', (chunk) => { output += String(chunk) })
+  for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (chunk) => { output += String(chunk) })
   child.on('error', reject)
   child.on('close', (status) => {
     running.delete(child)

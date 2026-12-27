@@ -8,7 +8,7 @@ const plain = (text) => text.replace(/\/\S*?\/copy-\d+/g, '<copy>').replace(/\b\
 /** The report of each check, by its name. @param {string} output */
 const checksIn = (output) => new Map(output.split(/^== /m).slice(1).map((text) => {
   const [title = '', ...lines] = text.split('\n')
-  return [title, plain(lines.join('\n').split('\nFAILED. How to fix:')[0] ?? '')]
+  return [title, plain(lines.join('\n').split(/\n(?:FAILED\. How to fix:|All checks passed\.)/)[0] ?? '')]
 }))
 
 /** What a report says about each test file, by line. The reason that a test failed counts as part of its line. @param {string} report */
