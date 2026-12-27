@@ -81,7 +81,9 @@ The first thing to build. It holds no product behavior: it is the place where pr
 - Check for the message of the rule that should catch it, not just for a failure. A new file that nothing imports also fails the unused-code check, which would hide a rule that does not work.
 - Check that the output says how to fix it.
 
-First check that the untouched copy passes. That one, and any break that changes a setting or a tool, gets the real tools. For the others the real `npm run check` runs too, but the tools it calls stay loaded between breaks, in `tools/prove/`, and look again only at the files that a break can change. After changing `tools/prove/` or updating a tool, run `npm run prove -- --real` once, here or in a cloud thread. It starts the real tools for every break, takes over an hour, and has to give the same result.
+First check that the untouched copy passes. That one, and any break that changes a setting or a tool, gets the real tools. For the others the real `npm run check` runs too, but the tools it calls stay loaded between breaks, in `tools/prove/`, and look again only at the files that a break can change. The breaks are in `tools/prove/breaks.mjs`.
+
+GitHub makes sure that the loaded tools stay as good as the real ones. When a change touches `prove`, a tool or a rule's settings, it runs `npm run prove -- --compare all`: every break again with the real tools, and the `tricks`, which are easy to get wrong. Each shortcut in `tools/prove/` needs a trick that goes wrong without it. The same checks have to fail, in the same words, or the change cannot merge. From the tests, it compares the files that the loaded tools ran again. When only the list of breaks changed, it compares the new ones. `tools/prove/when.mjs` decides, and any kind of file it does not know is compared. Code in `src` and `tests` does not start a comparison. So if a later one finds a difference, first see whether `main` has it too.
 
 At least these breaks:
 
