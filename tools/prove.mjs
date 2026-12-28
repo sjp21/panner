@@ -7,7 +7,8 @@ import { parseArgs } from 'node:util'
 import { allowed, breaks, onTop, tricks } from './prove/breaks.mjs'
 import { differences } from './prove/differences.mjs'
 import { asText, breaksInMain } from './prove/main.mjs'
-import { limit, loadTools, makeListening } from './prove/tools.mjs'
+import { limit } from './prove/limit.mjs'
+import { loadTools, makeListening } from './prove/tools.mjs'
 
 /** @typedef {import('./prove/breaks.mjs').Break} Break */
 
@@ -108,7 +109,7 @@ const inTurnForReal = limit(Math.ceil(availableParallelism() / 2))
 async function checkCopy(real, add, top) {
   const { copy, names } = makeCopy(add, top)
   // A change to the settings or the tools can change anything, so that needs the real tools.
-  const loaded = !real && names.every((name) => /^(?:src|tests)\/(?!.*\.config\.).+\.m?ts$|\.md$/.test(name))
+  const loaded = !real && names.every((name) => /^(?:src|tests|browser)\/(?!.*\.config\.).+\.m?ts$|\.md$/.test(name))
   symlinkSync(loaded ? tools.standIns : resolve('node_modules'), join(copy, 'node_modules'))
   if (loaded) await tools.answer(copy, names)
   const result = await (loaded ? inTurn : inTurnForReal)(() => check(copy))

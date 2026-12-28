@@ -78,8 +78,9 @@ export const breaks = [
   { name: 'live uses something newer than ES5', failing: ['types', 'lint'],
     add: { [live]: `void (['a'].includes('a'))\n` },
     says: [`Property 'includes' does not exist`, fix.types] },
-  { name: 'core pulls in Max\'s names with a reference comment', failing: ['lint', 'boundaries'],
-    add: {}, says: ['Do not use a triple slash reference', 'core-stands-alone', fix.lint, fix.boundaries] },
+  { name: 'core pulls in Max\'s names with a reference comment', failing: ['types', 'lint', 'boundaries'],
+    // The browser tests use core too, and have a Buffer and a window.max of their own.
+    add: {}, says: ['Do not use a triple slash reference', 'core-stands-alone', fix.types, fix.lint, fix.boundaries] },
 
   // Strict settings
   { name: 'strict: a missing value is ignored', failing: ['types'],
