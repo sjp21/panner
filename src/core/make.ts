@@ -1,7 +1,7 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
 import type {
-  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
+  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Mixer, Moment, OnTheWay, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
   SoloReverb, SourceId, WholeBar, WholeGroupBar,
 } from './types'
 
@@ -55,12 +55,16 @@ export const places: readonly Place[] = Array.from({ length: 101 }, (_, i) => pl
 type Measured = Extract<FromLive, { kind: 'measured' }>
 type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 
-/** Whether these stretches go from the start of the bar to its end in one go, with the source on: DESIGN.md, "What counts as heard". */
+/** Off, and not because of its automation. What automation turns off is silent, and that counts as heard. */
+export const isOffByHand = (mixer: Mixer | undefined) => mixer !== undefined && !mixer.on && mixer.onAutomation !== 'active'
+/** Whether the user turned it on or off. When its automation does, that is part of what plays. */
+export const isSwitchedByHand = (before: Mixer, after: Mixer) => before.on !== after.on && (before.onAutomation !== 'active' || after.onAutomation !== 'active')
+/** Whether these stretches go from the start of the bar to its end in one go, with the source not off by hand: DESIGN.md, "What counts as heard". */
 const isWholeBar = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) =>
   parts[0]?.from === bar.from && parts[parts.length - 1]?.to === bar.to && parts.every((part, i) => {
     const before = parts[i - 1]
     const goesOn = before === undefined || (part.from === before.to && part.pass === before.pass && part.edit === before.edit)
-    return goesOn && part.mixers.own.on && part.mixers.groups.every(({ mixer }) => mixer.on)
+    return goesOn && !isOffByHand(part.mixers.own) && !part.mixers.groups.some(({ mixer }) => isOffByHand(mixer))
   })
 const isGoodTake = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) => isWholeBar(parts, bar) && parts.every((part) => part.soloed.length === 0)
 const piecesOf = (parts: readonly Piece[]): { readonly pieces: readonly Piece[] } => ({ pieces: parts.map(({ sound, mixers }) => ({ sound, mixers })) })
@@ -69,10 +73,15 @@ export const finishBar = (parts: readonly Measured[], bar: BarSpan): WholeBar | 
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeBar : 'incomplete'
 export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): WholeGroupBar | 'incomplete' =>
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'
-/** What a return played while only this track was soloed. */
-export const finishSoloBar = (track: SourceId, onReturn: SourceId, parts: readonly Measured[], bar: BarSpan): SoloReverb | 'incomplete' =>
-  isWholeBar(parts, bar) && parts.every(({ soloed }) => soloed.length === 1 && soloed[0] === track)
-    ? { track, onReturn, ...piecesOf(parts) } as SoloReverb : 'incomplete'
+/** 100 dB down. From there on, a fader counts as all the way down, so that nothing is ever divided by almost nothing. */
+const allTheWayDown = 1e-10
+/** What a return played while only this track was soloed, with its fader up and nothing on the way off by hand. */
+export function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly (Measured & { readonly through?: OnTheWay })[], bar: BarSpan): SoloReverb | 'incomplete' {
+  const isUp = (through: OnTheWay) => through.some(({ id, mixer }) => id === track && mixer.fader > allTheWayDown) && !through.some(({ mixer }) => isOffByHand(mixer))
+  const pieces: SoloReverb['pieces'] = parts.flatMap(({ sound, mixers, soloed, through }) =>
+    soloed.length === 1 && soloed[0] === track && through && isUp(through) ? [{ sound, mixers, through }] : [])
+  return isWholeBar(parts, bar) && pieces.length === parts.length ? { track, onReturn, pieces } as SoloReverb : 'incomplete'
+}
 /** The same whole bar with only some of its sound. */
 export const soundOfGroup = (heard: WholeGroupBar, some: (sound: RawSound) => RawSound): WholeGroupBar =>
   piecesOf(heard.pieces.map(({ sound, mixers }) => ({ sound: some(sound), mixers }))) as WholeGroupBar

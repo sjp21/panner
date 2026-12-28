@@ -5,7 +5,7 @@ import { place, row } from '../src/core/make'
 import { choose, look, type Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
 import {
-  click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, set, song, sources, type Part,
+  click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, sendChanged, set, song, sources, type Part,
 } from './messages'
 import { atRest, differences, lit, loop, send } from './song'
 
@@ -197,7 +197,7 @@ function script(steps: readonly Step[]) {
         setKnobs(step.what, step.to)
         break
       case 'send':
-        sent.push({ kind: 'send changed', from: step.from, to: 'reverb' })
+        sent.push(sendChanged(step.from, 'reverb'))
         reverbChanged()
         break
       case 'delete and bring back':

@@ -45,8 +45,8 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | When has a pan drag ended? | When the slider has been still for one second. A change made by automation, or by clicking around a stopped song, is not a drag | Longest pause seen was 442 ms |
 | You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | State table in `DESIGN.md`, then property-based tests |
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
-| Pan or volume is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement. A bar is then kept in pieces | Announcements shown in Live |
-| A track is off? | It leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard" | Shown in Live |
+| Pan, volume or on/off is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement. A bar is then kept in pieces | Announcements of pan and volume shown in Live; on/off and sends not tested yet |
+| A track is off? | By hand: it leaves the picture. Live sends no sound from it, so nothing is recorded while it is off. That silence must never count as "heard". By its automation: it is silent in those bars, and that does count, like a part that rests (2026-12-28) | The silence is shown in Live; on/off automation is not tested yet |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 tracks, groups and returns need 3 devices of 32, or 5 to 6 of 16 | 16 shown in Live; 32 is a **guess** |
 | A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Decided |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
@@ -94,11 +94,11 @@ export type LiveColor = Unit<number, 'Live color'>   // the user's own color in 
 export interface RawSound { readonly stage: 'before mixer'; at(row: Row, step: PanStep): Energy }
 export interface PlacedSound { readonly stage: 'after mixer'; at(row: Row, place: Place): Energy }
 
-// If active: use the values saved with the bar, and a change is not a drag. Pan and fader each have their own.
+// If active: use the values saved with the bar, and a change is not a drag. Pan, fader and on/off each have their own.
 export type Automation = 'none' | 'active' | 'overridden'
 export type Mixer = {
   readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting
-  readonly faderAutomation: Automation; readonly panAutomation: Automation
+  readonly onAutomation: Automation; readonly faderAutomation: Automation; readonly panAutomation: Automation
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
 // Its own mixer, then one for each group it sits in, innermost first. Named, because a track can change groups.
@@ -131,7 +131,7 @@ export type FromLive =
       readonly bars: readonly Bar[] | 'all' }
   | { readonly kind: 'mixer moved'; readonly of: SourceId | GroupId; readonly mixer: Mixer } // also sent once for each at the start
   | { readonly kind: 'sources'; readonly list: readonly Source[]; readonly groups: readonly Group[] }
-  | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId }
+  | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId; readonly automation: Automation }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
   | { readonly kind: 'selected'; readonly source: SourceId | GroupId | 'none' } // never the Master or the tool's own track
   | { readonly kind: 'clock'; readonly now: Moment }                         // the only way time gets in
@@ -139,23 +139,28 @@ export type FromLive =
       readonly beatsPerBar: number; readonly tempo: number }                 // tempo in beats per minute
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
-// A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
+// A bar has one piece, unless automation moved a pan, a fader or an on/off switch during it. Then one for each stretch.
 export type Piece = { readonly sound: RawSound; readonly mixers: Mixers }
 // Only finishBar can make a WholeBar, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
 export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }
 export type BarSpan = { readonly from: Beat; readonly to: Beat }
-type Measured = Extract<FromLive, { kind: 'measured' }>
-// Refuses any part measured while the source or one of its groups was off, or while anything was soloed.
+// During a solo, core adds the sliders of everything on the way from the soloed track. See OnTheWay below.
+type Measured = Extract<FromLive, { kind: 'measured' }> & { readonly through?: OnTheWay }
+// Refuses any part measured while the source or one of its groups was off by hand, or while anything was soloed.
 export declare function finishBar(parts: readonly Measured[], span: BarSpan): WholeBar | 'incomplete'
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
 // be stored as that return's normal sound.
+// through: the sliders of everything on the way as they were then: the track first, its groups, and the returns up to this one.
+// The reverb goes up and down with the fader of the track, and is out of date once automation takes one of them back.
+export type OnTheWay = readonly { readonly id: SourceId | GroupId; readonly mixer: Mixer }[]
 declare const solo: unique symbol
 export type SoloReverb = {
-  readonly track: SourceId; readonly onReturn: SourceId; readonly pieces: readonly Piece[]; readonly [solo]: true
+  readonly track: SourceId; readonly onReturn: SourceId; readonly [solo]: true
+  readonly pieces: readonly (Piece & { readonly through: OnTheWay })[]
 }
-// Only if this track was soloed all through the bar, and nothing else.
+// Only if this track was soloed all through the bar, and nothing else, with its fader up and nothing on the way off by hand.
 export declare function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly Measured[], span: BarSpan): SoloReverb | 'incomplete'
 
 // B is WholeBar for a source and GroupEffect for a group.
@@ -189,7 +194,8 @@ export interface AtOnePan {                          // gives one for each pan, 
 export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
 // Everything is worked out for one sound at a time and remembered until something it depends on changes. So a moving slider
 // needs only its own sound redone, and a finished bar only that bar. The last answer is kept, never more: 100 averages are 5 MB.
-export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }> }
+export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }>
+  readonly track?: Mixer } // only for a reverb learned by solo: the sliders of its track, as they are now
 export type EffectOf = (group: GroupId, bar: Bar) => GroupEffect | undefined // undefined while it was not heard
 export declare function average(one: Listened, effectOf: EffectOf, from: Bar, to: Bar): PlacedSound
 export declare function loudestIn(bar: Bar, all: readonly Listened[], effectOf: EffectOf, land: Land): number // zero dB is the highest of these
@@ -216,7 +222,7 @@ export type Sound = {
 }
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
-  readonly reverbMissing: readonly SourceId[]        // returns it reaches whose reverb is not in it, because no solo has taught it yet
+  readonly reverbMissing: readonly SourceId[]        // returns it reaches whose reverb is not in it, because no solo has taught it yet, or automation was turned back on since
 }
 export type Details = {
   readonly spot: Spot
@@ -275,17 +281,18 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 `core` cannot check most of these, so a mistake here can give a wrong picture without an error.
 - **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known. The same goes for anything added later.
 - **`mixers` names every group** that the source sits in, also one that is off. `core` ignores a measurement whose groups are not the ones in `sources` now.
-- **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, and whenever an automated slider has moved far enough. Within a bar, each stretch starts at exactly the beat where the last one ended.
+- **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, whenever an automated slider has moved far enough, and whenever a slider or switch is taken over from its automation or that automation is turned back on. Within a bar, each stretch starts at exactly the beat where the last one ended.
 - **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count.
-- **Everything about a bar comes before anything about the next one.** Within a bar the order does not matter, but a stretch is sent as soon as it ends.
-- **What is off is measured too,** with `on` as false. `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars.
+- **Everything about a bar comes before anything about the next one.** Within a bar the order of the stretches does not matter, but each is sent as soon as it ends.
+- **What is off is measured too,** with `on` as false. If it was turned off by hand, `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars. If its automation turned it off (`onAutomation` is `active`), the stretch counts, as silence. So its sound must then be all zeros.
 - **Each stretch has the sliders of that moment,** also the sliders of the groups. `core` uses them to work out what went into a group.
 - **`edited` comes before** anything measured after that edit. A measurement with an older number is thrown away.
 - **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured. `core` cannot tell that such a stretch is an old one. Check this when `live` is built.
 - **Something deleted that comes back,** also by an undo, is new to `core`. Send its `mixer moved` again. Its edit number may start again at 0.
 - **`pass` goes up** at every start and jump. `core` drops a half-heard bar at a start, but only `pass` tells it about a jump. `playback` is sent when playing starts and stops, before the first measurement.
 - **`clock`** is sent often: at least once a second, and right before a `mixer moved`, because a slider is let go one second after it moved. A bar gets the time of the last one.
-- **`send changed`** is also sent when a send goes on or off.
+- **`send changed`** is also sent when a send goes on or off, and when its `automation` changes. A move by its automation has `active`. At the start, and for anything that is added later or comes back, send one for each send that is `overridden`. Without it, `core` cannot tell that a send was held by hand when its automation is turned back on.
+- **During a solo,** a new stretch of the returns also starts when the fader of the soloed track has moved far enough, is taken over from its automation, or is given back to it. Send the stretch that ended before the `mixer moved`, because `core` takes the fader from the last one.
 - **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, 0.01 to 1000 beats in a bar, and a tempo from 0.01 to 100,000. Anything past them is refused.
 
 ## Agreed on 2026-12-28, not built yet

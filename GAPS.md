@@ -104,9 +104,11 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | Moving a group's or a return's pan | Same as a track. For a group, everything in it |
 | A group inside a group | Only tracks count as real sound, not the inner group's own |
 | Where a group's own sound sits, left to right | Spread the way the group itself was heard at that frequency |
-| Reverb on a return is behind after a pan, fader, send or on/off change | A fixed line says so |
+| Reverb on a return is behind after a pan, fader, send or on/off change by hand, or after its automation is turned back on | A fixed line says so |
 | The tempo or time signature changes | An edit to everything, in every bar |
-| Pan or volume automation is redrawn | A known limit. The "played" line is the only hint |
+| Automation is redrawn | A known limit. The "played" line is the only hint |
+| Automation turns something off | Silent there, and that counts as heard, also in a solo (2026-12-28) |
+| A track's fader moves after its reverb was learned by solo | The reverb moves by as many dB. A group's fader is a known limit, and so is a compressor on the return, which would not react evenly. It holds for post-fader sends: a Pre send does not follow the fader (2026-12-28) |
 
 **A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`.
 
@@ -129,7 +131,7 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 ## Decided while building step 4 of `core`
 On 2026-12-26. All of it is easy to change.
 - **The outline and the spread go by the average of the section,** also while the song plays, so they hold still. (The outline changes to the loudest bar: `INTERFACE.md`, "Agreed on 2026-12-28".)
-- **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" only if it was learned in none.
+- **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" if it was learned in none, or if automation was turned back on after a solo in one of them (2026-12-28).
 - **A return that is off** adds nothing to the outline and is not called missing.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
 - **LUFS never has the reverb on returns.** While the song plays, that cannot be told apart from everyone else's, and the number would jump at every start and stop. "The last three seconds" go by the sliders at the time.
@@ -162,8 +164,17 @@ Six bars from one of the user's songs on 2026-12-26, exported as single tracks, 
 - **The picture against the Master,** row by row: typically 0.07 dB apart, 1.2 dB at worst. Without the groups' effects it was 1.6 and 7.3 dB.
 - **By ear:** the user placed three dry sounds and named two empty spots before seeing the picture. The picture agreed.
 - **Reverb hides the gaps.** The plain picture did not read. It did once everything more than 30 dB down was hidden and each sound was drawn about 8 units wide. That is for `view`; no number in `core` changed. Since 2026-12-28 the look shows wide sound and returns in their own colors, down to 45 dB.
-- **What fills the gaps** (2026-12-28): between 300 Hz and 5 kHz, 93% of the wide sound is three wide tracks and 7% is reverb on a return.
+- **What fills the gaps** (2026-12-28): between 300 Hz and 5 kHz, about 95% of the wide sound is three wide tracks and 5% is reverb on a return.
 - **Not judged:** the width of the reverb, the outline, the 12 and 40 dB limits, and turning off one track in a group.
+
+## What a second song showed
+Ten bars of a bigger song on 2026-12-28, with 39 sounds in the picture. Every setting of the picked look, and the limits for failing, were written down before the song was opened. **The look failed.**
+- **What went wrong:** a drum with narrow lows and wide highs was called wide at every frequency. So its lows were purple, and smeared out. "Open" was wrong at 8 of 581 spots, by up to 8 dB, and the level at the pointer was up to 3.2 dB off. `core` itself was right.
+- **The fix:** decide within half an octave instead of over all frequencies at once, and take the brightness from everything together, not from the sounds one by one (`DESIGN.md`, "The look").
+- **After the fix:** "Open" was wrong at none of 642 spots, and the level was at most 0.3 dB off. No spot with sound looked open. 511 of 512 spots with only wide sound were purple. On the first chorus "Open" is wrong at 3 of 1,234 spots, all within 0.1 dB of the limit, and 1.2% of the spots with sound look open, none louder than 41 dB down.
+- **Still under a limit:** 21 of the 24 tracks that are the loudest at their own spot could be seen there. That is 88%, and the limit was 90%. On the first chorus it was 17 of 18. The outline and the card still show the others.
+- **Not proven:** the fix was made after seeing this song, so passing on it says little. The third song is the fair test, with nothing changed after it is opened.
+- **Not judged:** the song has no reverb return, so gray was not tried. Its Master file had effects on, so it could not be compared with the picture. The user has not been asked yet what they hear.
 
 ## To look at with the next songs
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
