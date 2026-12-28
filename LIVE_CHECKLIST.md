@@ -138,6 +138,7 @@ Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test se
 - Soloing a return that feeds another return: whether the second one then plays only what comes from the first
 - Jumping to another spot during playback
 - Pan or volume automation
+- On/off and send automation. `core` counts on Live saying both of these: that the switch or send has automation (none, active or overridden), and when it moves
 - Moving a clip to another track
 - Plugins from other makers
 - A large set

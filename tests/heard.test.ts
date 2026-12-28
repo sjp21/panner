@@ -248,6 +248,7 @@ describe('the reverb line', () => {
     { name: 'the automation of a send turned back on', messages: [sendChanged('guitar', 'reverb', 'overridden'), ...again, sendChanged('guitar', 'reverb', 'active')], want: true },
     { name: 'the automation of a send turned back on, and then a replay', messages: [sendChanged('guitar', 'reverb', 'overridden'), sendChanged('guitar', 'reverb', 'active'), ...again, sendChanged('guitar', 'reverb', 'active')], want: false },
     { name: 'a track turned off by its automation', messages: [mixer('guitar', { onAutomation: 'active' }), ...again, mixer('guitar', { onAutomation: 'active', on: false })], want: false },
+    { name: 'a pan by hand, on a track with an automated on/off switch', messages: [mixer('guitar', { onAutomation: 'active' }), ...again, mixer('guitar', { onAutomation: 'active', pan: 5 })], want: true },
     { name: 'a track turned off by hand, against its automation', messages: [mixer('guitar', { onAutomation: 'active' }), ...again, mixer('guitar', { onAutomation: 'overridden', on: false })], want: true },
     { name: 'the automation of an on/off switch turned back on', messages: [mixer('guitar', { onAutomation: 'overridden' }), ...again, mixer('guitar', { onAutomation: 'active' })], want: true },
     { name: 'the automation of a pan turned back on', messages: [mixer('guitar', { panAutomation: 'overridden' }), ...again, mixer('guitar', { panAutomation: 'active' })], want: true },

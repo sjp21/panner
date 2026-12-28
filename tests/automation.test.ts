@@ -1,8 +1,8 @@
 // On/off switches that automation moves, and automation that is turned back on after a move by hand. Agreed by the user on 2026-12-28.
 // Automated sends are in heard.test.ts and solo.test.ts, with the other sends.
 import { describe, expect, test } from 'vitest'
-import { everything, everythingWith, level, mixer, named, play, playback, set } from './messages'
-import { loop, send, type Knobs } from './song'
+import { click_, drums, everything, everythingWith, level, mixer, named, play, playback, playDrums, set, sources } from './messages'
+import { listed, loop, send, type Knobs } from './song'
 
 describe('an on/off switch that automation moves', () => {
   const isOn = { onAutomation: 'active' } as const
@@ -59,7 +59,11 @@ describe('an on/off switch that automation moves', () => {
     expect(level(loop(model, 1, 2), 'guitar')).toBe(-20)
   })
   test('turned on by hand where automation had it off, it has to be heard there first', () => {
-    expect(loop(send(played('guitar'), [mixer('guitar', { onAutomation: 'overridden' })]), 2).changed).toEqual(['guitar'])
+    const model = send(played('guitar'), [mixer('guitar', { onAutomation: 'overridden' })])
+    expect(loop(model, 2).changed).toEqual(['guitar'])
+    expect(loop(model, 1, 2).changed).toEqual(['guitar'])
+    // Automation had it on in bar 1.
+    expect(loop(model, 1).changed).toEqual([])
   })
 })
 
@@ -87,5 +91,42 @@ describe('automation that is turned back on after a move by hand', () => {
     const back = send(model, [mixer('guitar', off), playback(true), ...everythingWith(1, { guitar: off }, { pass: 2 }), playback(false), mixer('guitar', { onAutomation: 'active' })])
     expect(level(loop(back, 1), 'guitar')).toBe(-20)
     expect(loop(back, 1).changed).toEqual([])
+  })
+  test('held by hand for only a part of the bar', () => {
+    const [active, held] = [{ faderAutomation: 'active', faderDb: -10 }, { faderAutomation: 'overridden', faderDb: 0 }] as const
+    const halves = [mixer('guitar', active), play('guitar', 1, 5, { to: 2, then: [active] }), mixer('guitar', held), play('guitar', 1, 5, { from: 2, then: [held] })]
+    const model = send(set, [playback(true), ...everything(1).filter((message) => message.source !== 'guitar'), ...halves, playback(false)])
+    expect(loop(model, 1).changed).toEqual([])
+    expect(loop(send(model, [mixer('guitar', active)]), 1).changed).toEqual(['guitar'])
+  })
+
+  describe('of a group, when not everything in it was heard with it', () => {
+    const [active, held] = [{ faderAutomation: 'active', faderDb: -10 }, { faderAutomation: 'overridden', faderDb: 0 }] as const
+    const band = { id: 'band', label: 'Band', color: 0 }
+    const both = ['guitar', 'drum'] as const
+    /** The guitar and the drum are in the drums, and the drums are in the band. One of the two groups has this. */
+    const take = (who: 'drums' | 'band', pass: number, knobs: Knobs, tracks: readonly ('guitar' | 'drum')[]) => {
+      const [drums, around] = [{ group: 'drums', ...(who === 'drums' && knobs) }, { group: 'band', ...(who === 'band' && knobs) }]
+      return [
+        mixer(who, knobs), ...both.map((id) => mixer(id, { on: tracks.includes(id) })), playback(true), play('click', 1, 1000, { pass }),
+        ...tracks.map((id) => play(id, 1, 10, { pass, then: [{}, drums, around] })),
+        playDrums(1, { pass, then: [drums, around] }, 10 * tracks.length), { ...playDrums(1, { pass, then: [around] }, 10 * tracks.length), group: 'band' }, playback(false),
+      ]
+    }
+    const inBand = ['drums', 'band']
+    const nested = send(set, [sources([click_, listed('guitar', { groups: inBand }), listed('drum', { groups: inBand })], [drums, band]), mixer('band')])
+    test.each(['drums', 'band'] as const)('the fader of the %s was held while one track was off', (who) => {
+      const model = send(nested, [...take(who, 1, active, both), ...take(who, 2, held, ['guitar']), mixer('drum'), mixer(who, active)])
+      expect(loop(model, 1).changed).toEqual([who])
+    })
+    test.each(['drums', 'band'] as const)('one track was off when the %s was replayed with its automation, so that track is still from before', (who) => {
+      const model = send(nested, [...take(who, 1, held, both), ...take(who, 2, active, ['guitar'])])
+      expect(loop(model, 1).changed).toEqual([])
+      expect(loop(send(model, [mixer('drum')]), 1).changed).toEqual([who])
+    })
+    test('a track that has left the group since says nothing about it', () => {
+      const left = send(nested, [...take('band', 1, held, both), sources([click_, listed('guitar', { groups: inBand }), listed('drum')], [drums, band]), ...take('band', 2, active, ['guitar']), mixer('drum')])
+      expect(loop(left, 1).changed).toEqual(['drum'])
+    })
   })
 })

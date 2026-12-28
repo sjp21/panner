@@ -34,11 +34,11 @@ export type LiveColor = Unit<number, 'Live color'>   // the user's own color in 
 export interface RawSound { readonly stage: 'before mixer'; at(row: Row, step: PanStep): Energy }
 export interface PlacedSound { readonly stage: 'after mixer'; at(row: Row, place: Place): Energy }
 
-// If active: use the values saved with the bar, and a change is not a drag. Pan and fader each have their own.
+// If active: use the values saved with the bar, and a change is not a drag. Pan, fader and on/off each have their own.
 export type Automation = 'none' | 'active' | 'overridden'
 export type Mixer = {
   readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting
-  readonly faderAutomation: Automation; readonly panAutomation: Automation
+  readonly onAutomation: Automation; readonly faderAutomation: Automation; readonly panAutomation: Automation
 }
 export type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain } // equal-power cosine, measured in Live
 // Its own mixer, then one for each group it sits in, innermost first. Named, because a track can change groups.
@@ -71,7 +71,7 @@ export type FromLive =
       readonly bars: readonly Bar[] | 'all' }
   | { readonly kind: 'mixer moved'; readonly of: SourceId | GroupId; readonly mixer: Mixer } // also sent once for each at the start
   | { readonly kind: 'sources'; readonly list: readonly Source[]; readonly groups: readonly Group[] }
-  | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId }
+  | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId; readonly automation: Automation }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
   | { readonly kind: 'selected'; readonly source: SourceId | GroupId | 'none' } // never the Master or the tool's own track
   | { readonly kind: 'clock'; readonly now: Moment }                         // the only way time gets in
@@ -79,7 +79,7 @@ export type FromLive =
       readonly beatsPerBar: number; readonly tempo: number }                 // tempo in beats per minute
   | { readonly kind: 'loop brace'; readonly from: Beat; readonly to: Beat }  // sent even when looping is off
 
-// A bar has one piece, unless automation moved a pan or fader during it. Then one for each stretch.
+// A bar has one piece, unless automation moved a pan, a fader or an on/off switch during it. Then one for each stretch.
 export type Piece = { readonly sound: RawSound; readonly mixers: Mixers }
 // Only finishBar can make a WholeBar, and only when the whole bar was heard in one pass.
 declare const whole: unique symbol
@@ -88,9 +88,12 @@ export type BarSpan = { readonly from: Beat; readonly to: Beat }
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
 // be stored as that return's normal sound.
+// trackFader: the fader of the track as it was then, because the reverb goes up and down with it.
+export type TrackFader = Pick<Mixer, 'fader' | 'faderAutomation'>
 declare const solo: unique symbol
 export type SoloReverb = {
-  readonly track: SourceId; readonly onReturn: SourceId; readonly pieces: readonly Piece[]; readonly [solo]: true
+  readonly track: SourceId; readonly onReturn: SourceId; readonly [solo]: true
+  readonly pieces: readonly (Piece & { readonly trackFader: TrackFader })[]
 }
 
 // B is WholeBar for a source and GroupEffect for a group.

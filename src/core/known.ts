@@ -1,12 +1,14 @@
 // What core knows, and the questions that several of its files ask about it.
+import { isOffByHand } from './make'
 import { choices, type Song } from './sections'
 import type {
-  Bar, BarSpan, BarState, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, Pass, RawSound, Section, SoloReverb, Source, SourceId, WholeBar,
+  Bar, BarSpan, BarState, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, Pass, RawSound, Section, SoloReverb, Source, SourceId, TrackFader, WholeBar,
 } from './types'
 
 export type Id = SourceId | GroupId
 export type Message<Kind> = Extract<FromLive, { kind: Kind }>
-export type Measured = Message<'measured'>
+/** During a solo, core adds the fader of the soloed track. */
+export type Measured = Message<'measured'> & { readonly trackFader?: TrackFader }
 export type GroupMeasured = Message<'group measured'>
 
 export type Heard<B> = Exclude<BarState<B>, { state: 'not heard' }> & {
@@ -72,6 +74,8 @@ export type Known = {
   readonly selected: Id | 'none'
   readonly drag: Drag | 'none'
   readonly reverbs: Reverbs
+  /** For each track, return or group: the returns whose send the user holds by hand, against its automation. */
+  readonly heldSends: ReadonlyMap<Id, ReadonlySet<SourceId>>
   /** What was heard last from each, smoothed. Empty unless the song plays with nothing soloed. */
   readonly recent: ReadonlyMap<Id, Recent>
 }
@@ -92,7 +96,10 @@ export function groupsAround(m: Known, id: Id): readonly GroupId[] | undefined {
   const source = m.sources.find((source) => isIn(source, id))
   return source && (source.id === id ? source.groups : source.groups.slice(source.groups.findIndex((group) => group === id) + 1))
 }
+/** Whether it is on now. */
 export const isOn = ({ own, groups }: Mixers) => own.on && groups.every(({ mixer }) => mixer.on)
+/** Whether it belongs in the picture. What automation turns off now may have been on in the bars that are shown. */
+export const isShown = ({ own, groups }: Mixers) => !isOffByHand(own) && !groups.some(({ mixer }) => isOffByHand(mixer))
 export const isIn = ({ id, groups }: { readonly id: Id; readonly groups: readonly GroupId[] }, whose: Id | 'none') => id === whose || groups.some((group) => group === whose)
 
 /** These returns, and every return that hears one of them through another. */
@@ -125,7 +132,7 @@ export const drawnGroups = (m: Known): readonly DrawnGroup[] => m.groups.flatMap
   return isDrawnGroup(m, id) && mixers ? [{ id, groups, mixers, bars: m.ofGroups.bars.get(id) ?? new Map() }] : []
 })
 /** Everything that makes sound in the picture. A group with every track in it off has no sound of its own either. */
-export function sounding(m: Known): readonly (Drawn | DrawnGroup)[] {
+export function sounding(m: Known, isIncluded: (mixers: Mixers) => boolean): readonly (Drawn | DrawnGroup)[] {
   const sources = drawn(m)
-  return [...sources, ...drawnGroups(m).filter(({ id }) => sources.some(({ groups, mixers }) => groups.includes(id) && isOn(mixers)))]
+  return [...sources, ...drawnGroups(m).filter(({ id }) => sources.some(({ groups, mixers }) => groups.includes(id) && isIncluded(mixers)))]
 }

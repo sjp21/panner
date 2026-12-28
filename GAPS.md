@@ -104,6 +104,8 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | Reverb on a return is behind after a pan, fader, send or on/off change | A fixed line says so |
 | The tempo or time signature changes | An edit to everything, in every bar |
 | Pan or volume automation is redrawn | A known limit. The "played" line is the only hint |
+| Automation turns something off | Silent there, and that counts as heard (2026-12-28) |
+| A track's fader moves after its reverb was learned by solo | The reverb moves by as many dB. A group's fader is a known limit, and so is a compressor on the return, which would not react evenly (2026-12-28) |
 
 **A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`.
 

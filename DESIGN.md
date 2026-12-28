@@ -64,15 +64,15 @@ Every track, return and group has one of three states in every bar: **not heard*
 | Turned on or off, soloed, renamed or reordered | Same | Same | Same |
 | Deleted, or the set closes | Gone | Gone | Gone |
 
-**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and the source is not edited. A group's take also needs a good take of everything in it that was on for any of the bar, from the same playback, and nothing in it moved by hand, edited or taken out during the bar.
+**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is not off by hand, nothing is soloed, and the source is not edited. Where its automation has it off, it is silent, and that counts as heard, like a part that rests (2026-12-28). A group's take also needs a good take of everything in it that was on for any of the bar, from the same playback, and nothing in it moved by hand, edited or taken out during the bar.
 
 **An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change. Adding or removing a device covers every bar, and so does moving a track into or out of a group. Changing the tempo or time signature is an edit to everything in every bar (2026-12-26). Switching a device off, or turning its knobs, is not noticed.
 
-**The "changed" line** lists every track, return or group that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together. A group is also listed when something in it was heard anew but the group was not heard with it, and when a track that was heard in it is deleted or taken out (2026-12-26).
+**The "changed" line** lists every track, return or group that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together. A group is also listed when something in it was heard anew but the group was not heard with it, and when a track that was heard in it is deleted or taken out (2026-12-26). Automation can also put a bar out of date (2026-12-28): when a pan, fader or on/off switch was held by hand while the bar was heard, and its automation is turned back on; and when automation had something off in the bar, and it is turned on by hand. If it is the slider of a group, the group is listed, not everything in it.
 
 **The "played" line** goes by the oldest bar in the picture. A group's bars count too.
 
-**The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard, from a track or its group, while the return was off. A solo never changes it.
+**The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard, from a track or its group, while the return was off. A solo never changes it. A move by automation does not count, because it is the same at every replay. Taking a slider, switch or send over from its automation does, and so does turning that automation back on (2026-12-28).
 
 **One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
 
@@ -81,8 +81,14 @@ Every track, return and group has one of three states in every bar: **not heard*
 | The bar plays all the way through with only this track soloed | Learned | Learned, new data |
 | Anything else is soloed too, the solo starts or ends partway through the bar, or the track or a return on the way is off for any of it | Same | Same |
 | The track is edited, its send changes, a device is added to or removed from the return, the track moves into or out of a group, or a return on the way is added or deleted | Same | Not learned |
-| The track's pan or fader moves | Same | Same |
+| Its fader is at `-inf` for any of the bar | Same | Same |
+| The track's fader moves | Same | Same, math turns the reverb up or down by as many dB |
+| The track's pan moves, or its automation moves its fader or its send | Same | Same |
+| The fader of the track, or a slider of the return, was held by hand in the solo, and its automation is turned back on | Same | Not used while that automation is on |
+| A send is taken over from its automation, or that automation is turned back on | Same | Not learned |
 | Deleted, or the set closes | Gone | Gone |
+
+The rows about faders and automation are from 2026-12-28. The fader of a group is not followed: the tool cannot tell whether a send is the track's own or the group's.
 
 ## Bands
 Blend of Sound on Sound and iZotope. Sources disagree on the edges.

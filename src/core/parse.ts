@@ -55,6 +55,7 @@ const mixer = object((get): Mixer => ({
   on: get('on', yesOrNo),
   fader: get('faderDb', fader),
   pan: get('pan', number(panSetting)),
+  onAutomation: get('onAutomation', automation),
   faderAutomation: get('faderAutomation', automation),
   panAutomation: get('panAutomation', automation),
 }))
@@ -152,7 +153,7 @@ const message = object((get): FromLive => {
       return { kind, list: all, groups }
     }
     case 'send changed':
-      return { kind, from: get('from', anyId), to: get('to', id(sourceId)) }
+      return { kind, from: get('from', anyId), to: get('to', id(sourceId)), automation: get('automation', automation) }
     case 'playback':
       return { kind, playing: get('playing', yesOrNo), at: get('at', time) }
     case 'selected':
