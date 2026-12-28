@@ -102,14 +102,16 @@ report('the untouched copy', untouched.status === 0 ? [] : ['It should pass.'], 
 stopIfWrong()
 const tools = loadTools(work, clean, listening.read(clean, untouched.output))
 const inTurn = limit(availableParallelism())
-// The real tools keep two processors busy.
-const inTurnForReal = limit(Math.ceil(availableParallelism() / 2))
+// The real tools keep three to four processors busy, so more at once is no faster, and tests with a time limit run out of it.
+const inTurnForReal = limit(Math.ceil(availableParallelism() / 4))
+
+// A change to the settings or the tools can change anything, so that needs the real tools.
+const canBeLoaded = (/** @type {readonly string[]} */ names) => names.every((name) => /^(?:src|tests|browser)\/(?!.*\.config\.).+\.m?ts$|\.md$/.test(name))
 
 /** Runs the real command, with answers from the loaded tools, or with the real tools. @param {boolean} real @param {Record<string, string>} add @param {[file: string, text: string]} [top] */
 async function checkCopy(real, add, top) {
   const { copy, names } = makeCopy(add, top)
-  // A change to the settings or the tools can change anything, so that needs the real tools.
-  const loaded = !real && names.every((name) => /^(?:src|tests|browser)\/(?!.*\.config\.).+\.m?ts$|\.md$/.test(name))
+  const loaded = !real && canBeLoaded(names)
   symlinkSync(loaded ? tools.standIns : resolve('node_modules'), join(copy, 'node_modules'))
   if (loaded) await tools.answer(copy, names)
   const result = await (loaded ? inTurn : inTurnForReal)(() => check(copy))
@@ -131,7 +133,13 @@ const safely = (...given) => checkCopy(...given).catch((/** @type {unknown} */ e
 })
 // When comparing, the loaded tools still get every break, because `npm run prove` gives them every break too.
 const permitted = safely(false, allowed)
-const results = new Map((compare ? all : chosen).map((item) => [item, safely(false, item.add, onTop[item.name])]))
+const tried = compare ? all : chosen
+/** @type {Map<(typeof all)[number], Promise<Result>>} */
+const results = new Map()
+for (const item of tried.filter(({ add }) => canBeLoaded(Object.keys(add)))) results.set(item, safely(false, item.add, onTop[item.name]))
+// The real tools wait until the loaded ones are done, because the tests have time limits.
+const loadedDone = Promise.all(results.values())
+for (const item of tried.filter((item) => !results.has(item))) results.set(item, loadedDone.then(() => safely(false, item.add, onTop[item.name])))
 
 const { status, output } = await permitted
 report('what the rules must allow', status === 0 ? [] : ['It should pass.'], 'passes', output)
@@ -144,7 +152,6 @@ report('the tools are not installed', [
   ...(bare.failing.length > 0 ? [`No check should run. Failed: ${bare.failing.join(', ')}.`] : []),
 ], 'says to install them', bare.output)
 
-// The real tools wait until the loaded ones are done, because the tests have time limits.
 if (compare) await Promise.all(results.values())
 /** @type {(Promise<Result> | undefined)[]} */
 const realResults = compare ? [safely(true, allowed), ...chosen.map(({ name, add }) => safely(true, add, onTop[name]))] : []
