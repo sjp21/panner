@@ -9,6 +9,8 @@ const ordinary = [
   /^\.github\/workflows\/guardrail-notice\.yml$/,
   /^tools\/breaks\//,
   /^tools\/(?:mutate|judge-breaks|harmless-breaks|guardrail-files|guardrail-notice)\.mjs$/,
+  // Only the real tools try these mistakes.
+  /^tools\/prove\/page\.mjs$/,
 ]
 const list = 'tools/prove/breaks.mjs'
 

@@ -13,6 +13,8 @@ export default defineConfig({
   retries: 0,
   forbidOnly: true,
   timeout: 15_000,
+  // Time stands still on the page, so what is not there soon never comes.
+  expect: { timeout: 2_000 },
   // An agent may not make the picture that it is compared with by running the tests.
   updateSnapshots: 'none',
   use: {
