@@ -85,11 +85,11 @@ Every track, return and group has one of three states in every bar: **not heard*
 | The track's fader is at `-inf` for any of the soloed bar | Same | Same |
 | The track's fader moves | Same | Same, math turns the reverb up or down by as many dB |
 | The track's pan moves, or its automation moves its fader or its send | Same | Same |
-| A pan, fader or on/off switch of the track, its groups or the return was held by hand in the solo, and its automation is turned back on | Same | Not used while that automation is on. A section with such a bar says "not included" |
+| A pan, fader or on/off switch of the track, its groups, the return or a return on the way was held by hand in the solo, and its automation is turned back on | Same | Not used while that automation is on. A section with such a bar says "not included" |
 | A send is taken over from its automation, or that automation is turned back on | Same | Not learned |
 | Deleted, or the set closes | Gone | Gone |
 
-The rows about faders and automation are from 2026-12-28. The fader of a group is not followed: the tool cannot tell whether a send is the track's own or the group's. A Pre send does not follow the track's fader, so its reverb would be wrong after a move.
+The rows about faders and automation are from 2026-12-28. The fader of a group is not followed: the tool cannot tell whether a send is the track's own or the group's. A Pre send does not follow the track's fader, so its reverb would be wrong after a move. The fader of a return on the way is not followed either: a delay that hears the track through the reverb stays as loud in the outline when the reverb is turned down or off by hand.
 
 ## Bands
 Blend of Sound on Sound and iZotope. Sources disagree on the edges.

@@ -112,6 +112,9 @@ describe('an on/off switch that automation moves', () => {
     expect(loop(model, 1, 2).changed).toEqual(['guitar'])
     // Automation had it on in bar 1.
     expect(loop(model, 1).changed).toEqual([])
+    // The same if its automation is deleted, which leaves it on.
+    const deleted = send(played('guitar'), [mixer('guitar')])
+    expect([loop(deleted, 2).changed, loop(deleted, 1).changed]).toEqual([['guitar'], []])
   })
 })
 
@@ -141,10 +144,10 @@ describe('automation that is turned back on after a move by hand', () => {
     expect(loop(back, 1).changed).toEqual([])
   })
   const [active, held] = [{ faderAutomation: 'active', faderDb: -10 }, { faderAutomation: 'overridden', faderDb: 0 }] as const
-  test('held by hand for only a part of the bar', () => {
-    const halves = [mixer('guitar', active), play('guitar', 1, 5, { to: 2, then: [active] }), mixer('guitar', held), play('guitar', 1, 5, { from: 2, then: [held] })]
+  test.each([{ part: 'last', first: active, second: held }, { part: 'first', first: held, second: active }])('held by hand for only the $part part of the bar', ({ first, second }) => {
+    const halves = [mixer('guitar', first), play('guitar', 1, 5, { to: 2, then: [first] }), mixer('guitar', second), play('guitar', 1, 5, { from: 2, then: [second] })]
     const model = send(set, [playback(true), ...everything(1).filter((message) => message.source !== 'guitar'), ...halves, playback(false)])
-    expect(loop(model, 1).changed).toEqual([])
+    expect(loop(send(model, [mixer('guitar', held)]), 1).changed).toEqual([])
     expect(loop(send(model, [mixer('guitar', active)]), 1).changed).toEqual(['guitar'])
   })
 

@@ -9,7 +9,7 @@ import { applyMixers, lander, livePan } from './mixer'
 import { hear } from './moment'
 import { emptyMemory, pictureOf, type Memory } from './picture'
 import type { Song } from './sections'
-import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, switched } from './solo'
+import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
 import { joined } from './sound'
 import type { Bar, BarSpan, FromLive, Group, GroupId, Mixer, Moment, Pass, Picture, Piece, Section, Source, SourceId } from './types'
 
@@ -206,8 +206,7 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const reverbs = { ...m.reverbs, unsure: m.reverbs.unsure.filter(({ onReturn }) => onReturn !== source) }
   if (isFromBefore(m, message)) return { ...next, reverbs }
   const track = m.sources.find(({ id }) => id === message.soloed[0])
-  const through = track && mixersOf(m, track.id, track.groups)
-  const take = withPart(takes.get(source), { ...message, ...(through && { through }) }, changes)
+  const take = withPart(takes.get(source), { ...message, ...(track && { through: onTheWay(m, track, source) }) }, changes)
   const bar = finishBar(take.parts, span)
   const withTake = learnReverb({ ...next, reverbs, ofSources: { bars, takes: withEntry(takes, source, take) } }, take.parts, span)
   if (bar === 'incomplete') return withTake

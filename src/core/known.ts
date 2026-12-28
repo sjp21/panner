@@ -2,13 +2,13 @@
 import { isOffByHand } from './make'
 import { choices, type Song } from './sections'
 import type {
-  Bar, BarSpan, BarState, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, Pass, RawSound, Section, SoloReverb, Source, SourceId, WholeBar,
+  Bar, BarSpan, BarState, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, OnTheWay, Pass, RawSound, Section, SoloReverb, Source, SourceId, WholeBar,
 } from './types'
 
 export type Id = SourceId | GroupId
 export type Message<Kind> = Extract<FromLive, { kind: Kind }>
-/** During a solo, core adds the sliders of the soloed track and its groups. */
-export type Measured = Message<'measured'> & { readonly through?: Mixers }
+/** During a solo, core adds the sliders of everything on the way from the soloed track. */
+export type Measured = Message<'measured'> & { readonly through?: OnTheWay }
 export type GroupMeasured = Message<'group measured'>
 
 export type Heard<B> = Exclude<BarState<B>, { state: 'not heard' }> & {

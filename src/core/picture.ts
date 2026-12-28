@@ -87,7 +87,7 @@ function trackDetails(m: Known, memory: Memory, id: Id, isNow: boolean): TrackDe
       if (isOffByHand(m.mixers.get(onReturn))) continue
       const bars = m.reverbs.learned.get(source.id)?.get(onReturn)
       const inSection = [...bars ?? []].filter(([bar]) => bar >= from && bar <= to)
-      if (back && bars && inSection.length > 0 && inSection.every(([, { bar }]) => stillHolds(bar, back.mixers.own, mixers))) {
+      if (back && bars && inSection.length > 0 && inSection.every(([, { bar }]) => stillHolds(bar, m.mixers))) {
         learned.push(averageOf(m, memory, `${source.id} on ${onReturn}`, { mixers: back.mixers, bars, track: mixers.own }))
       } else missing.add(onReturn)
     }

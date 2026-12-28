@@ -2,7 +2,7 @@ import { noEffect, type EffectOf } from './effects'
 import { gain } from './make'
 import { applyMixers, AtOnePan, lander, livePan, type Land } from './mixer'
 import { Total } from './sound'
-import type { Automation, Bar, GroupEffect, GroupId, Mixer, Mixers, SoloReverb, WholeBar, WholeGroupBar } from './types'
+import type { Automation, Bar, GroupEffect, GroupId, Mixer, Mixers, OnTheWay, SoloReverb, SourceId, WholeBar, WholeGroupBar } from './types'
 
 /** Of what is known of a group, only its own sound can be heard, because its tracks are there already. */
 type Listenable = WholeBar | WholeGroupBar | SoloReverb | GroupEffect
@@ -30,7 +30,7 @@ function inForce(now: Mixer, then: Mixer | undefined): Mixer {
 /** Held by hand when it was heard, and automation has taken it back since. */
 const isTakenBack = (now: Automation, then: Automation) => now === 'active' && then === 'overridden'
 /** Whether what was heard with these sliders is out of date, because automation has taken one back, or let go of a switch that it had off. */
-export const isOutOfDate = (now: Mixer, then: Mixer | undefined) => then !== undefined && (
+export const isOutOfDate = (now: Mixer | undefined, then: Mixer | undefined) => now !== undefined && then !== undefined && (
   isTakenBack(now.panAutomation, then.panAutomation) || isTakenBack(now.faderAutomation, then.faderAutomation) || isTakenBack(now.onAutomation, then.onAutomation)
   || (now.onAutomation !== 'active' && !then.on))
 
@@ -38,17 +38,17 @@ export const isOutOfDate = (now: Mixer, then: Mixer | undefined) => then !== und
 export const piecesIn = (bar: Listenable) => ('own' in bar ? bar.own : bar).pieces
 
 /** A learned reverb goes up and down with the fader of its track. If automation moves that one, every bar has its own. */
-const withTrack = (mixer: Mixer, now: Mixer | undefined, then: Mixers | undefined): Mixer =>
-  now && then && now.faderAutomation !== 'active' ? { ...mixer, fader: gain((mixer.fader * now.fader) / then.own.fader) } : mixer
-/** Whether a learned reverb can still be used, with these sliders of its return, and of its track and the groups around it. */
-export const stillHolds = ({ pieces }: SoloReverb, onReturn: Mixer, { own, groups }: Mixers) => !pieces.some(({ mixers, through }) =>
-  isOutOfDate(onReturn, mixers.own) || isOutOfDate(own, through.own) || groups.some(({ id, mixer }) => isOutOfDate(mixer, through.groups.find((group) => group.id === id)?.mixer)))
+const withTrack = (mixer: Mixer, now: Mixer | undefined, [track]: OnTheWay): Mixer =>
+  now && track && now.faderAutomation !== 'active' ? { ...mixer, fader: gain((mixer.fader * now.fader) / track.mixer.fader) } : mixer
+/** Whether a learned reverb can still be used, with the sliders of everything on the way as they are now. */
+export const stillHolds = ({ pieces }: SoloReverb, mixers: ReadonlyMap<SourceId | GroupId, Mixer>) =>
+  !pieces.some(({ through }) => through.some(({ id, mixer }) => isOutOfDate(mixers.get(id), mixer)))
 
 /** One bar of a source. A group it has joined since has nothing saved, so that one is used as it is now. */
 const placeBar = (bar: Listenable, { mixers: now, track }: Pick<Listened, 'mixers' | 'track'>, effectOf: (group: GroupId) => ReturnType<EffectOf>, land: Land, spare?: AtOnePan): ReadonlyMap<string, AtOnePan> =>
   applyMixers(piecesIn(bar).map(({ sound, mixers: then, ...piece }) => ({
     sound,
-    own: withTrack(inForce(now.own, then.own), track, 'through' in piece ? piece.through : undefined),
+    own: withTrack(inForce(now.own, then.own), track, 'through' in piece ? piece.through : []),
     groups: now.groups.map(({ id, mixer }) => ({ effect: effectOf(id) ?? noEffect, mixer: inForce(mixer, then.groups.find((group) => group.id === id)?.mixer) })),
   })), land, spare)
 

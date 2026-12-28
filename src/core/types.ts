@@ -88,11 +88,13 @@ export type BarSpan = { readonly from: Beat; readonly to: Beat }
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
 // be stored as that return's normal sound.
-// through: the sliders of the track and its groups as they were then, because the reverb goes up and down with the fader of the track.
+// through: the sliders of everything on the way as they were then: the track first, its groups, and the returns up to this one.
+// The reverb goes up and down with the fader of the track, and is out of date once automation takes one of them back.
+export type OnTheWay = readonly { readonly id: SourceId | GroupId; readonly mixer: Mixer }[]
 declare const solo: unique symbol
 export type SoloReverb = {
   readonly track: SourceId; readonly onReturn: SourceId; readonly [solo]: true
-  readonly pieces: readonly (Piece & { readonly through: Mixers })[]
+  readonly pieces: readonly (Piece & { readonly through: OnTheWay })[]
 }
 
 // B is WholeBar for a source and GroupEffect for a group.

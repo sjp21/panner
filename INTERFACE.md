@@ -145,20 +145,22 @@ export type Piece = { readonly sound: RawSound; readonly mixers: Mixers }
 declare const whole: unique symbol
 export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }
 export type BarSpan = { readonly from: Beat; readonly to: Beat }
-// During a solo, core adds the sliders of the soloed track and its groups.
-type Measured = Extract<FromLive, { kind: 'measured' }> & { readonly through?: Mixers }
+// During a solo, core adds the sliders of everything on the way from the soloed track. See OnTheWay below.
+type Measured = Extract<FromLive, { kind: 'measured' }> & { readonly through?: OnTheWay }
 // Refuses any part measured while the source or one of its groups was off by hand, or while anything was soloed.
 export declare function finishBar(parts: readonly Measured[], span: BarSpan): WholeBar | 'incomplete'
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
 // be stored as that return's normal sound.
-// through: the sliders of the track and its groups as they were then, because the reverb goes up and down with the fader of the track.
+// through: the sliders of everything on the way as they were then: the track first, its groups, and the returns up to this one.
+// The reverb goes up and down with the fader of the track, and is out of date once automation takes one of them back.
+export type OnTheWay = readonly { readonly id: SourceId | GroupId; readonly mixer: Mixer }[]
 declare const solo: unique symbol
 export type SoloReverb = {
   readonly track: SourceId; readonly onReturn: SourceId; readonly [solo]: true
-  readonly pieces: readonly (Piece & { readonly through: Mixers })[]
+  readonly pieces: readonly (Piece & { readonly through: OnTheWay })[]
 }
-// Only if this track was soloed all through the bar, and nothing else, with its fader up.
+// Only if this track was soloed all through the bar, and nothing else, with its fader up and nothing on the way off by hand.
 export declare function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly Measured[], span: BarSpan): SoloReverb | 'incomplete'
 
 // B is WholeBar for a source and GroupEffect for a group.

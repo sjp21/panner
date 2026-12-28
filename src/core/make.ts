@@ -1,7 +1,7 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
 import type {
-  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Mixer, Mixers, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
+  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Mixer, Moment, OnTheWay, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
   SoloReverb, SourceId, WholeBar, WholeGroupBar,
 } from './types'
 
@@ -75,10 +75,11 @@ export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): W
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'
 /** 100 dB down. From there on, a fader counts as all the way down, so that nothing is ever divided by almost nothing. */
 const allTheWayDown = 1e-10
-/** What a return played while only this track was soloed, with its fader up. */
-export function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly (Measured & { readonly through?: Mixers })[], bar: BarSpan): SoloReverb | 'incomplete' {
+/** What a return played while only this track was soloed, with its fader up and nothing on the way off by hand. */
+export function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly (Measured & { readonly through?: OnTheWay })[], bar: BarSpan): SoloReverb | 'incomplete' {
+  const isUp = (through: OnTheWay) => through.some(({ id, mixer }) => id === track && mixer.fader > allTheWayDown) && !through.some(({ mixer }) => isOffByHand(mixer))
   const pieces: SoloReverb['pieces'] = parts.flatMap(({ sound, mixers, soloed, through }) =>
-    soloed.length === 1 && soloed[0] === track && through && through.own.fader > allTheWayDown ? [{ sound, mixers, through }] : [])
+    soloed.length === 1 && soloed[0] === track && through && isUp(through) ? [{ sound, mixers, through }] : [])
   return isWholeBar(parts, bar) && pieces.length === parts.length ? { track, onReturn, pieces } as SoloReverb : 'incomplete'
 }
 /** The same whole bar with only some of its sound. */
