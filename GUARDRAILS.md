@@ -135,10 +135,10 @@ Agreed by the user on 2026-12-28. Passing them is a hard requirement for everyth
 
 They open the page in a real browser, send it the messages of a made-up song in place of Live, move the mouse, and read what the page says and the finished pixels. The right answers come from `WALKTHROUGHS.md`, or from sounds planted at known spots.
 
-- **They fit any design.** `browser/contract.ts` says what a page has to offer: it listens to messages, and it says where a spot is in the window. Beyond that the tests go by names (the words in `WALKTHROUGHS.md`, `status`, `tooltip`, `Details`), never by a layout or a color. They do assume that left is left, low is at the bottom, and louder is brighter.
+- **They fit any design.** `browser/contract.ts` says what a page has to offer: it listens to messages, and it says where a spot is in the window. Beyond that the tests go by the few names and roles listed there and the words in `WALKTHROUGHS.md`, never by a layout or a color. They do assume that left is left, low is at the bottom, and louder is brighter.
 - **Chrome 90 and 96.** Live 11 shows the page in a browser from about then (`DESIGN.md`, "Where each part runs"). `tools/browser/old-browsers.mjs` gets both, once. Playwright stays at 1.63.0: 1.66.1 cannot find things by name in browsers this old.
 - **Every part of `WALKTHROUGHS.md` is accounted for.** It has a `test.describe` with the same title, or a line in `tools/browser/promises.mjs` that says why not. The check only sees that there is a test, not whether it covers the whole part.
-- **Nothing gets around them.** A test that is switched off fails, and so does an error on the page, a request to the internet, and the wrong browser. Nothing is tried twice. Time only passes when a test says so.
+- **They are hard to get around.** A test that is switched off or checks nothing fails, and so does an error on the page, a request for another file or the internet, the wrong browser, and a page in `src/view` that the tests do not open. Nothing is tried twice. Timers only run when a test says so, and pictures are taken with every animation at its end. What gets through is a test that checks something meaningless. The breaks below are for that.
 - **Pictures:** every test leaves one in `reports/browser`. GitHub keeps them with the run.
 - **The stand-in** in `browser/stand-in/` is not the product and has no look worth keeping. The first real page takes its place in `tools/browser/page.mjs`, has to pass the same tests, and the stand-in is deleted.
 

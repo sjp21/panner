@@ -4,10 +4,13 @@ import { readFileSync } from 'node:fs'
 import { page } from './page.mjs'
 import { without } from './promises.mjs'
 
-/** @import { FullConfig, Reporter, Suite, TestCase, TestError } from '@playwright/test/reporter' */
+/** @import { FullConfig, Reporter, Suite, TestCase, TestError, TestStep } from '@playwright/test/reporter' */
 
 /** The colors of a terminal, and how long it took. @param {string} text */
 const plain = (text) => text.replace(/\u001b\[[\d;]*m/g, '')
+
+/** Whether a test compared anything with an answer. @param {readonly TestStep[]} steps @returns {boolean} */
+const checks = (steps) => steps.some((step) => step.category === 'expect' || checks(step.steps))
 
 /** @param {readonly string[]} tested the titles that have a test @param {string} [walkthroughs] @param {Readonly<Record<string, string>>} [list] */
 export function unaccounted(tested, walkthroughs = readFileSync('WALKTHROUGHS.md', 'utf8'), list = without) {
@@ -44,6 +47,7 @@ export default class {
       const name = `${titles.join(' > ')} (${browser})`
       const last = test.results.at(-1)
       if (test.expectedStatus !== 'passed' || !last || last.status === 'skipped') this.problems.push(`Switched off: ${name}\nA test that is switched off cannot fail. Fix the page, or delete the test if it is wrong.`)
+      else if (test.outcome() === 'expected' && !checks(last.steps)) this.problems.push(`Checks nothing: ${name}\nA test without an expect cannot fail. Say what the right answer is.`)
       else if (test.outcome() !== 'expected') this.problems.push(`Failed: ${name}\n${last.errors.map((error) => plain(error.message ?? '')).join('\n')}`)
     }
     const all = new Set(passed.map((test) => test.titlePath()[3] ?? ''))

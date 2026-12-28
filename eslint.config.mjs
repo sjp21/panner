@@ -44,6 +44,7 @@ const skippedTests = [
 ]
 
 // Playwright has more ways to switch a test off. tools/browser/reporter.mjs sees them however they are written.
+const usesTheTool = 'Take test and expect from browser/tool.ts. It fails a test when the page reports an error, and keeps the clock still.'
 const browserSkippers = ['fixme', 'fail', 'only'].map((property) => ({ property, message: switchedOff }))
 
 const browser = ['document', 'window'].map((name) => ({
@@ -131,9 +132,13 @@ export default tseslint.config(
       'no-restricted-globals': ['error', ...aroundTheCheck],
       'no-restricted-imports': ['error', {
         paths: builtinModules.map((name) => ({ name, message: knowsTheRunner })),
-        patterns: [{ group: ['node:*'], message: knowsTheRunner }, { group: ['**/tools/**'], message: knowsTheRunner }],
+        patterns: [{ group: ['node:*'], message: knowsTheRunner }, { group: ['**/tools/**'], message: knowsTheRunner }, { group: ['@playwright/*', 'playwright*'], message: usesTheTool }],
       }],
     },
+  },
+  {
+    files: ['browser/tool.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     // It is the one file that may look at what runs the tests, so it must not pass that on.

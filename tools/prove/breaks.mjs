@@ -12,6 +12,7 @@ const fix = {
   boundaries: 'Move the code to the folder that is allowed to use it.',
   unused: 'Delete what is listed, or use it.',
   tests: 'Fix the code, not the expected answer.',
+  browser: 'Fix the page, not the test.',
   rules: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.',
 }
 const castAdvice = 'Casts hide mistakes. Let TypeScript work the type out'
@@ -19,6 +20,7 @@ const waitingWithCode = 'This test is marked "todo" but has code in it, which ne
 const core = 'src/core/types.ts'
 const live = 'src/live/index.ts'
 const view = 'src/view/index.ts'
+const picture = 'browser/picture.spec.ts'
 
 /**
  * A break that only lint should catch.
@@ -81,6 +83,17 @@ export const breaks = [
   { name: 'core pulls in Max\'s names with a reference comment', failing: ['types', 'lint', 'boundaries'],
     // The browser tests use core too, and have a Buffer and a window.max of their own.
     add: {}, says: ['Do not use a triple slash reference', 'core-stands-alone', fix.types, fix.lint, fix.boundaries] },
+
+  // Browser tests
+  { name: 'a browser test is switched off', failing: ['lint', 'browser'],
+    add: { [picture]: `test.fixme('one', () => { expect(1).toBe(2) })\n` }, says: ['A test that is switched off cannot fail', 'Switched off: one (Chrome 90)', fix.lint, fix.browser] },
+  { name: 'a browser test checks nothing', failing: ['browser'],
+    add: { [picture]: `test('one', async ({ tool }) => { await tool.hear([]) })\n` }, says: ['Checks nothing: one (Chrome 90)', 'Say what the right answer is.', fix.browser] },
+  lintOnly('a browser test goes around the tool', picture, `import { test as bare } from '@playwright/test'\nvoid bare\n`, 'Take test and expect from browser/tool.ts.'),
+  { name: 'a part of the walkthroughs has no browser test', failing: ['browser'],
+    add: { 'WALKTHROUGHS.md': `\n## 12. Something new\n` }, says: ['No browser test: "12. Something new"', fix.browser] },
+  { name: 'the real page is not the one that is tested', failing: ['browser'],
+    add: { [view]: `void (() => document.createElement('canvas'))\n` }, says: ['the browser tests still open the stand-in', fix.browser] },
 
   // Strict settings
   { name: 'strict: a missing value is ignored', failing: ['types'],

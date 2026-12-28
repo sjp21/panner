@@ -55,10 +55,12 @@ test.describe('The picture', () => {
   })
 
   test('the same song gives the same picture, down to the pixel', async ({ tool }) => {
+    const empty = await tool.picture()
     await tool.hear(planted(everywhere))
-    const once = await tool.page.screenshot()
+    const once = await tool.picture()
+    expect(once.equals(empty)).toBe(false)
     await tool.page.reload()
     await tool.hear(planted(everywhere))
-    expect((await tool.page.screenshot()).equals(once)).toBe(true)
+    expect((await tool.picture()).equals(once)).toBe(true)
   })
 })

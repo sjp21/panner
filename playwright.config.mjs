@@ -21,7 +21,6 @@ export default defineConfig({
     deviceScaleFactor: 1,
     // The page may not need anything from outside.
     offline: true,
-    screenshot: 'on',
   },
   projects: browsers().map(({ version, program }) => ({ name: `Chrome ${version}`, use: { launchOptions: { executablePath: program } } })),
 })

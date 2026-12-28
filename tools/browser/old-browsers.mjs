@@ -47,10 +47,9 @@ function forThisComputer() {
 /** Each browser, by its version, and where it is. */
 export const browsers = () => forThisComputer().map(({ version, program }) => ({ version, program }))
 
-/** Gets the ones that are not here yet. */
+/** Gets the ones that are not here yet. It says nothing, so that the check says the same on every computer. */
 export async function getBrowsers() {
   await Promise.all(forThisComputer().filter(({ program }) => !existsSync(program)).map(async ({ version, archive, folder }) => {
-    console.log(`Getting Chrome ${version}, once.`)
     const inside = `${archive.folder}/${archive.build}/${archive.folder.startsWith('Mac') ? 'chrome-mac' : 'chrome-linux'}.zip`
     const answer = await fetch(`https://www.googleapis.com/download/storage/v1/b/chromium-browser-snapshots/o/${encodeURIComponent(inside)}?alt=media`)
     if (!answer.ok) throw new Error(`Chrome ${version} could not be downloaded: ${answer.status}`)

@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { execFile } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { page } from '../browser/page.mjs'
+import { leftBehind, page } from '../browser/page.mjs'
 import { limit } from './limit.mjs'
 
 /** @typedef {import('./typed.mjs').Answer} Answer */
@@ -15,7 +15,7 @@ const command = 'playwright test --config playwright.config.mjs'
 async function codeIn(folder) {
   const tests = readdirSync(join(folder, 'browser'), { recursive: true, encoding: 'utf8' }).filter((name) => /\.(?:spec|test)\.\w+$/.test(name)).map((name) => join('browser', name)).sort()
   const { outputFiles } = await build({ absWorkingDir: folder, entryPoints: [page, ...tests], outdir: 'out', bundle: true, write: false, format: 'esm', packages: 'external', logLevel: 'silent' })
-  return JSON.stringify(outputFiles.map(({ path, text }) => [path.slice(folder.length), text]))
+  return JSON.stringify([leftBehind(folder), ...outputFiles.map(({ path, text }) => [path.slice(folder.length), text])])
 }
 const promises = (/** @type {string} */ folder) => readFileSync(join(folder, 'WALKTHROUGHS.md'), 'utf8')
 

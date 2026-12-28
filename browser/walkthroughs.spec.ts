@@ -39,11 +39,12 @@ test.describe('1. Opening a set', () => {
   })
 
   test('does not look like silence', async ({ tool }) => {
-    const empty = [{ place: 20, row: 50 }, { place: 90, row: 20 }]
+    // Everywhere without a sound in the example. A look may show it with a pattern or a text, so not every spot has to differ.
+    const empty = Array.from({ length: 9 }, (_, i) => i * 6 + 2).flatMap((row) => [10, 20, 40, 60, 90].map((place) => ({ place, row }))).filter(({ row }) => Math.abs(row - bassRow) > 3 && Math.abs(row - guitarRow) > 3)
     const before = await tool.light(empty)
     await tool.hear(played(example))
     const after = await tool.light(empty)
-    for (const [i, light] of before.entries()) expect(Math.abs(light - (after[i] ?? light))).toBeGreaterThan(0.02)
+    expect(Math.max(...before.map((light, i) => Math.abs(light - (after[i] ?? light))))).toBeGreaterThan(0.02)
   })
 })
 
@@ -91,13 +92,21 @@ test.describe('7. Hover and click', () => {
 
   test('click adds the three loudest at the spot, loudest first, and the spread and LUFS of the selected track', async ({ tool }) => {
     const together = [5, 40, 1, 20].map((energy, i) => ({ id: `Track ${i + 1}`, bars: [[{ row: 30, step: 16, energy }]] }))
-    await tool.hear([...played(together), { kind: 'selected', source: 'Track 2' }])
-    await tool.click(50, 30)
-    const says = (await tool.page.getByRole('region', { name: 'Details' }).textContent()) ?? ''
+    // Not at the spot itself, and as loud at 25L as at 25R, so that is how far it spreads.
+    const selected = { id: 'Wide one', bars: [[8, 24].map((step) => ({ row: 45, step, energy: 10 }))] }
+    await tool.hear([...played([...together, selected]), { kind: 'selected', source: 'Wide one' }])
+    const details = async () => {
+      await tool.click(50, 30)
+      return tool.page.getByRole('region', { name: 'Details' }).innerText()
+    }
+    const loudness = (says: string) => Number(/([-−]?\d+(?:\.\d+)?)\s*LUFS/.exec(says)?.[1]?.replace('−', '-') ?? NaN)
+    const says = await details()
     expect(says).toMatch(/Track 2.*Track 4.*Track 1/s)
     expect(says).not.toContain('Track 3')
-    expect(says).toMatch(/C to C/)
-    expect(says).toMatch(/\d LUFS/)
+    expect(says).toMatch(/25L\D*25R/)
+    // 10 dB down on its fader is 10 LUFS less.
+    await tool.hear([moved('Wide one', { faderDb: -10 }), clock(3000)])
+    expect(loudness(await details())).toBeCloseTo(loudness(says) - 10, 0)
   })
 })
 
@@ -108,12 +117,17 @@ test.describe('8. Choosing a section', () => {
       { id: 'First', bars: [[{ row: 20, step: 8, energy: 100 }], []] },
       { id: 'Second', bars: [[], [{ row: 20, step: 24, energy: 100 }]] },
     ]))
-    const levels = async () => [(await tool.point(25, 20)).level, (await tool.point(75, 20)).level]
-    expect(await levels()).toEqual([-3, -3])
+    const half = async () => {
+      // Heard in one of the two bars, so half the energy.
+      expect((await tool.point(25, 20)).level).toBeCloseTo(-3, 0)
+      expect((await tool.point(75, 20)).level).toBeCloseTo(-3, 0)
+    }
+    await half()
     await tool.choose(/^Loop/)
-    expect(await levels()).toEqual([0, 'no level'])
+    expect((await tool.point(25, 20)).level).toBeCloseTo(0, 0)
+    expect((await tool.point(75, 20)).level).toBe('no level')
     await tool.choose(/^Whole song/)
-    expect(await levels()).toEqual([-3, -3])
+    await half()
   })
 })
 

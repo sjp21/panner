@@ -1,5 +1,5 @@
 // Uses the page like a person at a mouse, with the messages of a made-up song in place of Live.
-import { test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 import { inlet } from './contract'
 
 type Where = { readonly place: number; readonly row: number }
@@ -61,8 +61,9 @@ class Tool {
   /** Points at a spot. Gives what the card says there: all of it, and the first level in it. */
   async point(place: number, row: number) {
     await this.moveTo(place, row)
-    const says = (await this.page.getByRole('tooltip').textContent()) ?? ''
-    const level = /([-−]?\d+(?:\.\d+)?) dB/.exec(says)?.[1]
+    const card = this.page.getByRole('tooltip')
+    const says = (await card.isVisible()) ? await card.innerText() : ''
+    const level = /([-−]?\d+(?:\.\d+)?)\s*dB/.exec(says)?.[1]
     return { says, level: level === undefined ? 'no level' as const : Number(level.replace('−', '-')) }
   }
 
@@ -72,29 +73,37 @@ class Tool {
     await this.page.clock.runFor(100)
   }
 
+  /** The finished picture. Movement that runs by itself is at its end, so that it is the same every time. */
+  picture(path?: string) {
+    return this.page.screenshot({ animations: 'disabled', ...(path === undefined ? {} : { path }) })
+  }
+
   /** How light the finished picture is at these spots. */
   async light(spots: readonly Where[]) {
     // Out of the way, so that nothing about the pointer covers a spot.
     await this.page.mouse.move(0, 0)
     await this.page.clock.runFor(100)
-    return lightness(this.reader, await this.page.screenshot(), await this.where(spots))
+    return lightness(this.reader, await this.picture(), await this.where(spots))
   }
 
   async choose(section: string | RegExp) {
-    await this.page.getByRole('radio', { name: section }).check()
+    await this.page.getByText(section).click()
     await this.page.clock.runFor(100)
+    await expect(this.page.getByRole('radio', { name: section })).toBeChecked()
   }
 }
 
-export { expect } from '@playwright/test'
+export { expect }
 export const test = base.extend<{ tool: Tool }>({
-  tool: async ({ page, browser }, use, { project }) => {
+  // Also for a test that does not ask for it, because this is what keeps a page from failing unseen.
+  tool: [async ({ page, browser }, use, info) => {
+    const { project } = info
     // Without this, a test in the wrong browser would look like one in the right one.
     if (`Chrome ${browser.version().split('.')[0]}` !== project.name) throw new Error(`This is Chrome ${browser.version()}, not ${project.name}`)
     const wrong: string[] = []
     page.on('pageerror', (error) => wrong.push(error.message))
     page.on('console', (message) => { if (message.type() === 'error') wrong.push(message.text()) })
-    page.on('request', (request) => { if (!/^(?:file|data|blob):/.test(request.url())) wrong.push(`The page asks for something from outside: ${request.url()}`) })
+    page.on('request', (request) => { if (!/^(?:data|blob):|\/index\.html$/.test(request.url())) wrong.push(`The page is one file, but asks for something else: ${request.url()}`) })
     await page.addInitScript(() => {
       window.max = {
         bindInlet: (name, listen) => {
@@ -108,8 +117,10 @@ export const test = base.extend<{ tool: Tool }>({
     await page.clock.pauseAt(new Date('2026-01-01T12:00:10Z'))
     // The picture is read somewhere else, so that nothing about the page can change what is read.
     const elsewhere = await browser.newContext()
-    await use(new Tool(page, await elsewhere.newPage()))
+    const tool = new Tool(page, await elsewhere.newPage())
+    await use(tool)
+    await tool.picture(info.outputPath('page.png'))
     await elsewhere.close()
     if (wrong.length > 0) throw new Error(`The page reported errors:\n${[...new Set(wrong)].join('\n')}`)
-  },
+  }, { auto: true }],
 })
