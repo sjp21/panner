@@ -1,7 +1,7 @@
 import { isPanned, panned } from './drag'
 import { effectsIn } from './effects'
 import {
-  barsOf, drawn, drawnGroups, isIn, isShown, secondsPerBar, sounding, type Bars, type Drawn, type DrawnGroup, type Id, type Known,
+  barsOf, drawn, drawnGroups, isIn, isShown, secondsPerBar, sounding, type Bars, type DrawnGroup, type Id, type Known,
 } from './known'
 import { loudness, weighed } from './loudness'
 import { isOffByHand, songDb } from './make'
@@ -113,19 +113,24 @@ function linesOf(m: Known) {
   const groupsOn = drawnGroups(m).filter(({ mixers }) => isShown(mixers))
 
   const isChanged = ({ bars }: { readonly bars: Bars<unknown> }) => heardBars.some((bar) => bars.get(bar)?.state !== 'heard')
-  /** Whether something was heard with its sliders, or its switch, in a way that no longer holds. The sliders of a group are also saved with what is in it. */
-  const wasHeld = ({ id, mixers: { own: now } }: Drawn | DrawnGroup) => [...on, ...groupsOn].filter((one) => isIn(one, id)).some(({ id: heardAs, bars }) =>
-    heardBars.some((number) => {
+  /** What was heard with its sliders, or its switch, in a way that no longer holds. The sliders of a group are also saved with what is in it. */
+  const heldThen = new Set<Id>()
+  for (const { id, mixers: { own, groups }, bars } of [...on, ...groupsOn]) {
+    for (const number of heardBars) {
       const heard = bars.get(number)
-      return heard && piecesIn(heard.bar).some(({ mixers: { own, groups } }) => isOutOfDate(now, heardAs === id ? own : groups.find((group) => group.id === id)?.mixer))
-    }))
+      if (heard) for (const { mixers: then } of piecesIn(heard.bar)) {
+        if (isOutOfDate(own, then.own)) heldThen.add(id)
+        for (const group of groups) if (isOutOfDate(group.mixer, then.groups.find((one) => one.id === group.id)?.mixer)) heldThen.add(group.id)
+      }
+    }
+  }
   /** Whether something in the group was heard anew, but the group was not heard with it. */
   const isBehind = ({ id, bars }: DrawnGroup) => [...on, ...groupsOn].some((one) =>
     one.groups.includes(id) && inSection(bars).some(([bar, { pass }]) => (one.bars.get(bar)?.newIn ?? 0) > pass))
   const oldest = (among: readonly { readonly bars: Bars<unknown> }[]) => among.flatMap(({ bars }) => inSection(bars).map(([, { at }]) => at)).sort((a, b) => a - b)[0]
   return {
     barsHeard: heardBars.length,
-    changed: [...on.filter((one) => isChanged(one) || wasHeld(one)), ...groupsOn.filter((group) => isChanged(group) || isBehind(group) || wasHeld(group))].map(({ id }) => id),
+    changed: [...on.filter((one) => isChanged(one) || heldThen.has(one.id)), ...groupsOn.filter((group) => isChanged(group) || isBehind(group) || heldThen.has(group.id))].map(({ id }) => id),
     reverbBehind: on.some(({ id, bars }) => {
       const feeding = m.sources.filter((source) => heardOn(m, source).has(id))
         .flatMap((source): readonly (Bars<unknown> | undefined)[] => [m.ofSources.bars.get(source.id), ...source.groups.map((group) => m.ofGroups.bars.get(group))])
