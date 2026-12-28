@@ -74,8 +74,9 @@ While you move a track's pan in Live, its color drops out and only its outline m
 
 ## Known limits
 - A level is always that of a whole bar. A single short hit reads quieter than it sounds: up to 6 dB for one beat out of four, 12 dB for a sixteenth, and more for anything shorter. So a hit that is both short and quiet can be missing. It can be missing while the song plays too, because that picture is smoothed over a second (2026-12-28).
-- More than 45 dB below the loudest spot of the whole song counts as nothing there. So in a quiet verse, sounds that are not far below the verse's own loudest one can go dark. 45 is a first guess (2026-12-28).
+- More than 45 dB below the loudest spot of the whole song counts as nothing there. So in a quiet verse, sounds that are not far below the verse's own loudest one can go dark. A wide sound goes dark sooner than a narrow one, because it is spread thin. 45 is a first guess (2026-12-28).
 - Mild saturation on a group can be drawn as a quiet track in that group, at that track's place, and be missing where it really is (2026-12-28).
+- Two takes inside one stereo track, one hard left and one hard right, can be drawn in the middle (2026-12-28, not solved).
 - A reverb plugin on the track itself counts as part of that track, so it is not gray (2026-12-28).
 - The picture does not say whether a new part will be heard. That depends more on its level and its notes than on its pan (2026-12-28).
 - Changes inside any device or plugin, and redrawn automation, are not noticed until you replay.

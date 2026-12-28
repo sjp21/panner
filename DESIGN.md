@@ -211,8 +211,9 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 
 ## Open questions
 - **Does the picture help to place a part?** On a real chorus nothing was dark between 500 Hz and 5 kHz, where most parts go, because wide tracks fill it. On a second song nearly nothing was. 8 to 23% of it had no track at one spot, only purple, and 19 to 25% on a second song. The user finds that useful to see. Nobody has placed a part with it yet.
-- Whether the look holds on more songs. It failed on a second one and was corrected (2026-12-28: `GAPS.md`, "What a second song showed"). A third is the fair test.
-- Whether 45 dB is the right edge for open. It is a first guess.
+- Whether the look holds on more songs. It failed on a second one and was corrected (2026-12-28: `GAPS.md`, "What a second song showed"). It held on a third, but not in every made-up mix: `GAPS.md`, "Does it hold for any mix?".
+- Whether 45 dB is the right edge for open, and whether "Open" is the right word for it. It is a first guess, and most dark spots hold something 45 to 55 dB down.
+- How to draw two takes inside one stereo track, hard left and right. Now they can end up in the middle, which breaks decision 3.
 - Whether the outline's 22 dB looks right on a real chorus.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
 - Whether to mark that lows belong in the center.

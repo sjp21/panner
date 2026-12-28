@@ -169,16 +169,35 @@ Six bars from one of the user's songs on 2026-12-26, exported as single tracks, 
 
 ## What a second song showed
 Ten bars of a bigger song on 2026-12-28, with 39 sounds in the picture. Every setting of the picked look, and the limits for failing, were written down before the song was opened. **The look failed.**
-- **What went wrong:** a drum with narrow lows and wide highs was called wide at every frequency. So its lows were purple, and smeared out. "Open" was wrong at 8 of 581 spots, by up to 8 dB, and the level at the pointer was up to 3.2 dB off. `core` itself was right.
+- **What went wrong:** a drum with narrow lows and wide highs was called wide at every frequency. So its lows were purple, and smeared out. "Open" was wrong at 8 of 581 spots, by up to 8 dB. Whole rows were up to 3.2 dB off, and single spots up to 21 dB too quiet. `core` itself was right.
 - **The fix:** decide within half an octave instead of over all frequencies at once, and take the brightness from everything together, not from the sounds one by one (`DESIGN.md`, "The look").
 - **After the fix:** "Open" was wrong at none of 642 spots, and the level was at most 0.3 dB off. No spot with sound looked open. 511 of 512 spots with only wide sound were purple. On the first chorus "Open" is wrong at 3 of 1,234 spots, all within 0.1 dB of the limit, and 1.2% of the spots with sound look open, none louder than 41 dB down.
 - **Still under a limit:** 21 of the 24 tracks that are the loudest at their own spot could be seen there. That is 88%, and the limit was 90%. On the first chorus it was 17 of 18. The outline and the card still show the others.
-- **Not proven:** the fix was made after seeing this song, so passing on it says little. The third song is the fair test, with nothing changed after it is opened.
-- **Not judged:** the song has no reverb return, so gray was not tried. Its Master file had effects on, so it could not be compared with the picture. The user has not been asked yet what they hear.
+- **Not the Master's effects.** They were on in the first export, so the user exported it again without them. An agent that did not know the first answer found the same: the old rule wrong at 7 of 588 spots, the new one at none, and 20 of 23 tracks to be seen. 53 of the 87 files with sound were the same in both. The rest differ a little, probably because some plugins and warping play differently every time.
+- **`core` against the clean Master,** row by row: typically 0.002 dB apart, 0.7 at worst. This checks the total and not each track: with one track left out, the group's own sound fills the hole.
+- **For the next exports:** in Live's export window, "Include Return and Master Effects" has to be off. Otherwise every track goes through the returns and the Master's effects.
+- **Not judged:** the song has no reverb return, so gray was not tried. The user has not been asked yet what they hear.
+
+## What a third song showed
+Sixteen bars of a sparse song on 2026-12-28, with 6 sounds in the picture. It was the fair test of the corrected look: nothing was changed after it was opened.
+- **The correction held.** 0.4% of the energy was called wide though it sits in one place. With the old rule it was 14%. "Open" was wrong at none of 629 spots, no spot with sound looked open, and all 5 tracks that are the loudest at their own spot could be seen.
+- **One limit was broken:** 2 of 907 rows were more than 2 dB away from the Master, 2.7 at worst (typically 0.1). There, two tracks play the same notes and partly cancel. `core` adds up energy, so it cannot know. It is the same limit as for layered copies.
+- **Not judged:** no reverb return here either.
+
+## Does it hold for any mix?
+The user asked on 2026-12-28 whether it works for all genres. **Not shown.** All three songs are the user's own. So made-up mixes with known answers were tried too, 72 of them in 9 kinds, and then a fresh agent tried to break the rule. All of it is made-up audio and saved levels, not Live.
+- **Held:** a sound at one place was drawn at that place, whatever the mix. That includes hard-panned, all at one spot, everything wide, drenched in reverb, and very quiet next to very loud. No steady narrow sound louder than about 37 dB down went dark.
+- **Two takes, hard left and hard right, inside one stereo track are drawn mostly in the middle,** when the sound is dense, like distorted guitars. The sides are about 12 dB too dim, and spots light up where nothing was put. Clear separate notes mostly land right, and so do two separate tracks. The cause is the rule in section 3 above, for how far left and right agree: two unrelated sides agree by half on average, and that half goes to the middle. Not fixed.
+- **Dark can hold quiet sound.** In the three songs, 66 to 84% of the dark spots hold something 45 to 55 dB below the loudest spot. A wide sound is spread thin, so it goes dark long before a narrow one: a wide pad 24 dB below a steady bass was 90 to 97% dark. Whether that can be heard is a guess. Not fixed.
+- **The same sound on two tracks, hard left and right,** is heard in the middle but drawn at both sides.
+- **A narrow voice inside a wide stem** is drawn as wide, unless it is clearly louder than the rest. The brightness is right.
+- **A left and right that are a few milliseconds apart** show partly as a track in the middle.
+- **The guessed numbers:** going from 6 dB to 4 or 8 changes the color of 1 to 6% of the spots with sound. Going from 8 units to 6 turns the loudest row of the third song wide, so 8 has little room.
 
 ## To look at with the next songs
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
-- The four things above that were not judged.
+- What was not judged above.
+- One that leans on reverb or delay returns, and one as unlike the first three as possible.
 
 ## Open for the Post FX test device
 Ask the user; do not guess.
