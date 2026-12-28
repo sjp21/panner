@@ -1,17 +1,18 @@
 // THROWAWAY. Fills in this device's own 32 inputs, then compares Live's CPU load with the analysis off and on.
 // It writes only routing_type and routing_channel, and only on this device.
 autowatch = 0; inlets = 1; outlets = 6;
-// 0 to 2: the three lines of text. 3: to every copy of this device. 4, 5: mute the short and the long windows.
+// 0 to 2: the three lines of text. 3: to every copy of this device. 4: listen or not. 5: average how alike left and right are, or not.
 
 var ROWS = 60, STEPS = 33, INPUTS = 32, TAP = "Post FX";
 var SHORT = 4096, LONG = 2048, SLOWER = 8, FIRST_SHORT_ROW = 22; // rows below 254 Hz use the long window
-var SETTLE_MS = 8000, COUNT_MS = 15000, LOOK_MS = 250;
-var ENERGY = jsarguments[1], TABLE = jsarguments[2], LATE = jsarguments[3];
+var SETTLE_MS = 7000, COUNT_MS = 11000, LOOK_MS = 250;
+var ENERGY = jsarguments[1], TABLE = jsarguments[2], LATE = jsarguments[3], BLEND = jsarguments[4];
+var TABLE_SIZE = SHORT / 2 + LONG / 2;
 
 var started = false, running = false, analyzing = false, rate = 0, vector = 0;
 var song = null, app = null, me = null, energy = null, late = null;
 var inputs = [], jobs = [], log = [], phases = [], phase = null, reads = [];
-var worker = null, looker = null, tester = null, position = "";
+var worker = null, looker = null, tester = null, position = "", setupBegan = 0, watched = [];
 
 function now() { return new Date().getTime(); }
 function api(path) { return new LiveAPI(function () {}, path); }
@@ -47,7 +48,8 @@ function doBang() {
   energy = new Buffer(ENERGY); late = new Buffer(LATE);
   energy.send("sizeinsamps", ROWS * STEPS * 2, INPUTS);
   late.send("sizeinsamps", INPUTS, 2);
-  new Buffer(TABLE).send("sizeinsamps", SHORT / 2 + LONG / 2, 3);
+  new Buffer(TABLE).send("sizeinsamps", TABLE_SIZE, 4);
+  new Buffer(BLEND).send("sizeinsamps", TABLE_SIZE * INPUTS, 3);
   started = true;
   note("Live " + app.call("get_major_version") + "." + app.call("get_minor_version") + "." + app.call("get_bugfix_version") + ", Max " + max.version + ", " + max.os);
   fillRows();
@@ -66,6 +68,9 @@ function fillRows() {
   if (!rate || !started) return;
   fill(table, 0, SHORT / 2, rate / SHORT, FIRST_SHORT_ROW, ROWS);
   fill(table, SHORT / 2, LONG / 2, rate / SLOWER / LONG, 0, FIRST_SHORT_ROW);
+  var steps = [], i; // from the share of the energy that is on the right, to one of the 33 positions
+  for (i = 0; i < TABLE_SIZE; i++) steps[i] = Math.round(Math.asin(Math.sqrt(i / (TABLE_SIZE - 1))) / (Math.PI / 2) * (STEPS - 1));
+  table.poke(4, 0, steps);
 }
 function edge(row) { return 20 * Math.pow(2, row / 6); }
 function fill(table, from, count, width, firstRow, endRow) {
@@ -97,17 +102,25 @@ function doPressTest() {
 }
 
 // ---- Set up ----
+function findCopies(holder, mine, copies) { // also inside audio effect racks
+  var devices = ids(holder.get("devices")), i, j, device, chains;
+  for (i = 0; i < devices.length; i++) {
+    device = api(devices[i]);
+    if (one(device.get("name")) === mine) copies.push(devices[i]);
+    else if (one(device.get("class_name")) === "AudioEffectGroupDevice") {
+      chains = ids(device.get("chains"));
+      for (j = 0; j < chains.length; j++) findCopies(api(chains[j]), mine, copies);
+    }
+  }
+}
 function trackList() { // every track that makes sound, then the returns, without the tracks that hold this device
-  var found = [], copies = [], mine = one(me.get("name")), lists = ["tracks", "return_tracks"], i, j, k, track, all, devices, holder, audioOut;
+  var found = [], copies = [], mine = one(me.get("name")), lists = ["tracks", "return_tracks"], i, j, all, track, before;
   for (i = 0; i < 2; i++) {
     all = ids(song.get(lists[i]));
     for (j = 0; j < all.length; j++) {
-      track = api(all[j]); devices = ids(track.get("devices")); holder = false;
-      for (k = 0; k < devices.length; k++) {
-        if (one(api(devices[k]).get("name")) === mine) { copies.push(devices[k]); holder = true; }
-      }
-      audioOut = i === 1 || one(track.get("has_audio_output")) === "1";
-      if (!holder && audioOut) found.push(one(track.get("name")));
+      track = api(all[j]); before = copies.length;
+      findCopies(track, mine, copies);
+      if (copies.length === before && (i === 1 || one(track.get("has_audio_output")) === "1")) found.push(one(track.get("name")));
     }
   }
   return { names: found, copies: copies };
@@ -136,11 +149,13 @@ function doSetup() {
   if (one(song.get("is_playing")) === "1") { say(0, "Stop playback first. Then press Set up."); return; }
   if (worker) worker.cancel();
   say(0, "Setting up...");
+  setupBegan = now();
+  energy.send("clear");
   fillRows();
   note("tables " + energy.framecount() + " x " + energy.channelcount() + ", " + new Buffer(TABLE).framecount() + " x " + new Buffer(TABLE).channelcount() + ", " + late.framecount() + " x " + late.channelcount());
   var tracks = trackList(), count = Number(me.getcount("audio_inputs")), mine = -1, i, first, types, matched, share, free;
   for (i = 0; i < tracks.copies.length; i++) if (tracks.copies[i] === "id " + String(me.id).replace("id ", "")) mine = i;
-  if (mine < 0) { say(0, "Put this device straight on an empty audio track, not inside a rack."); note("not found on a track"); return; }
+  if (mine < 0) { say(0, "This device could not find itself in the set. Press Save report and send it."); note("not found on a track"); return; }
   if (count < 1) { say(0, "Live shows no inputs on this device. Press Save report and send it."); note("no audio_inputs"); return; }
   types = read(api("this_device audio_inputs 0"), "available_routing_types");
   matched = match(tracks.names, types);
@@ -183,21 +198,60 @@ function doNextJob() {
 function setupDone() {
   var good = 0, i;
   for (i = 0; i < inputs.length; i++) if (inputs[i].ok) good++;
-  note("SET UP DONE " + good + " of " + inputs.length + " inputs right, " + writes + " changes made");
+  note("SET UP DONE " + good + " of " + inputs.length + " inputs right, " + writes + " changes made, in " + tenth((now() - setupBegan) / 1000) + " seconds");
   say(0, "Set up: " + good + " of " + inputs.length + " inputs right.");
   say(1, position + ".");
+  watchTracks();
+}
+
+// ---- Optional: does Live tell us when automation turns a track on or off, or moves a send? Only for tracks whose names start with "watch". ----
+function watchTracks() {
+  var all = ids(song.get("tracks")), i, j, track, mixer, sends;
+  for (i = 0; i < watched.length; i++) watched[i].told.property = "";
+  watched = [];
+  if (position.indexOf("Device 1 ") !== 0) return;
+  for (i = 0; i < all.length; i++) {
+    track = api(all[i]);
+    if (!/^(\d+[- ])?watch/i.test(one(track.get("name")))) continue;
+    mixer = api(ids(track.get("mixer_device"))[0]);
+    watchOne("mute", all[i], "mute");
+    watchOne("on/off button", ids(mixer.get("track_activator"))[0], "value");
+    sends = ids(mixer.get("sends"));
+    for (j = 0; j < sends.length; j++) watchOne("send " + (j + 1), sends[j], "value");
+  }
+}
+function watchOne(what, id, property) {
+  var w = { what: what, property: property, announced: 0, found: 0, last: null, seen: null };
+  if (!id) { note("watch: no " + what); return; }
+  w.told = new LiveAPI(function (args) { // Live often repeats a value that did not change
+    if (args[0] !== property || String(args[1]) === w.last) return;
+    if (w.last !== null) w.announced++;
+    w.last = String(args[1]);
+  }, id);
+  w.told.property = property;
+  w.look = api(id);
+  watched.push(w);
+}
+function lookAtWatched() {
+  var i, value;
+  for (i = 0; i < watched.length; i++) {
+    value = one(watched[i].look.get(watched[i].property));
+    if (watched[i].seen !== null && value !== watched[i].seen) watched[i].found++;
+    watched[i].seen = value;
+  }
 }
 
 // ---- Listening ----
 function analyze(on) { guard("switching the analysis", doAnalyze, [on]); }
 function doAnalyze(on) {
-  analyzing = on === 1;
-  outlet(4, "mute", analyzing ? 0 : 1);
-  outlet(5, "mute", 0, analyzing ? 0 : 1);
+  analyzing = on > 0;
+  outlet(4, analyzing ? 1 : 0);
+  outlet(5, on === 2 ? 1 : 0);
 }
 function look() { guard("reading what was heard", doLook, []); }
 function doLook() {
   var i, j, input, values, sum, began, heard = 0, words = [], at, tempo, count;
+  lookAtWatched();
   if (analyzing) {
     began = now();
     for (i = 0; i < inputs.length; i++) {
@@ -225,41 +279,60 @@ function doLook() {
   else if (heard) say(2, "Sound heard on " + heard + " of " + inputs.length + " inputs.");
 }
 
-// ---- The test: off, on, off, on ----
+// ---- The test: off, on, on with averaging, and the same again ----
 function testStep() { guard("testing", doTestStep, []); }
 function doTestStep() {
-  var t = now(), order = [0, 1, 0, 1], value;
+  var t = now(), order = [0, 1, 2, 0, 1, 2], value;
   if (one(song.get("is_playing")) !== "1") { endTest(); say(0, "Playback stopped, so the test did not finish. Press play and Run test again."); note("stopped early"); return; }
   if (!phase || t - phase.began > SETTLE_MS + COUNT_MS) {
     if (phases.length === order.length) { endTest(); result(); return; }
     phase = { on: order[phases.length], began: t, average: [], peak: [] }; phases.push(phase);
     outlet(3, "analyze", phase.on);
-    say(0, "Testing, part " + phases.length + " of 4. Keep it playing and listen for clicks.");
+    say(0, "Testing, part " + phases.length + " of 6. Keep it playing and listen for clicks.");
     return;
   }
   if (t - phase.began < SETTLE_MS) return;
   value = Number(app.get("average_process_usage")); if (value === value) phase.average.push(value);
   value = Number(app.get("peak_process_usage")); if (value === value) phase.peak.push(value);
 }
-function percent(n) { return n * 100; }
 function endTest() { tester.cancel(); running = false; phase = null; outlet(3, "analyze", 0); }
 function result() {
-  var off = phases[0].average.concat(phases[2].average), on = phases[1].average.concat(phases[3].average), i;
-  for (i = 0; i < phases.length; i++) note((phases[i].on ? "on " : "off") + "  average " + tenth(mean(phases[i].average)) + "  highest peak " + tenth(most(phases[i].peak)) + "  from " + phases[i].average.length + " readings");
-  if (most(off.concat(on)) <= 2) { off = off.map(percent); on = on.map(percent); }
-  if (!off.length || !on.length) { say(0, "Live did not give its CPU load. Read it off Live's own meter instead."); return; }
-  say(0, "CPU: " + tenth(mean(off)) + " off, " + tenth(mean(on)) + " on. The analysis adds " + tenth(mean(on) - mean(off)) + ".");
+  var sets = [[], [], []], names = ["off      ", "on       ", "averaging"], i, k, means;
+  for (i = 0; i < phases.length; i++) {
+    sets[phases[i].on] = sets[phases[i].on].concat(phases[i].average);
+    note(names[phases[i].on] + "  average " + tenth(mean(phases[i].average)) + "  highest peak " + tenth(most(phases[i].peak)) + "  from " + phases[i].average.length + " readings");
+  }
+  if (!sets[0].length || !sets[1].length || !sets[2].length) { say(0, "Live did not give its CPU load. Read it off Live's own meter instead."); return; }
+  k = most(sets[0].concat(sets[1])) <= 2 ? 100 : 1; // a share of 1, or already a percentage
+  means = [mean(sets[0]) * k, mean(sets[1]) * k, mean(sets[2]) * k];
+  note("averaging adds another " + tenth(means[2] - means[1]));
+  say(0, "CPU: " + tenth(means[0]) + " off, " + tenth(means[1]) + " on. The analysis adds " + tenth(means[1] - means[0]) + ".");
 }
 
 // ---- The report. It has counts and measurements, never track names. ----
-function savereport(path) { guard("saving", doSavereport, [path]); }
+// Every copy adds its part to one shared text, and the copy whose button was pressed writes the file a moment later.
+var shared = new Global("pannerListener"), saver = null, savePath = "";
+function savereport(path) { guard("collecting the report", doSavereport, [path]); }
 function doSavereport(path) {
-  var file, i, lines, heard = 0, clicks = 0;
-  for (i = 0; i < inputs.length; i++) if (inputs[i].heard) heard++;
+  savePath = path; shared.text = "";
+  outlet(3, "gather");
+  saver = new Task(writeReport, this); saver.schedule(1000);
+}
+function gather() { guard("adding to the report", doGather, []); }
+function doGather() {
+  var i, lines, heard = 0, clicks = 0, levels = [];
+  for (i = 0; i < inputs.length; i++) if (inputs[i].heard) { heard++; levels.push(Math.round(10 * Math.log(inputs[i].before) / Math.LN10)); }
+  levels.sort(function (a, b) { return b - a; });
   lines = log.concat([position, "sample rate " + rate + ", Max works on " + vector + " samples at a time",
-    "sound heard on " + heard + " of " + inputs.length + " inputs", "reading the tables: " + tenth(mean(reads)) + " ms on average, " + most(reads) + " at most, " + reads.length + " times"]);
+    "sound heard on " + heard + " of " + inputs.length + " inputs", "reading the tables: " + tenth(mean(reads)) + " ms on average, " + most(reads) + " at most, " + reads.length + " times", "loudness of each, in dB, loudest first: " + levels.join(" ")]);
+  for (i = 0; i < watched.length; i++) lines.push("watch, " + watched[i].what + ": Live announced " + watched[i].announced + " changes, looking found " + watched[i].found);
   for (i = 0; i < inputs.length; i++) if (inputs[i].times.length) lines.push("click track " + (++clicks) + ", late by ms: " + inputs[i].times.map(tenth).join(" "));
-  file = new File(path, "write", "TEXT");
+  shared.text += lines.join("\n") + "\n\n";
+}
+function writeReport() { guard("saving", doWriteReport, []); }
+function doWriteReport() {
+  var file, i, lines = shared.text.split("\n");
+  file = new File(savePath, "write", "TEXT");
   if (!file.isopen) { say(0, "Could not save there. Try the Desktop."); return; }
   file.eof = 0;
   for (i = 0; i < lines.length; i++) file.writeline(lines[i]);
