@@ -9,7 +9,8 @@ const builders = new Set(['newdefault', 'newobject'])
 // What must never be used under a name that this check cannot read.
 const risky = new Set([...writes, ...builders, ...senders.keys()])
 
-const hidesWhatItIs = ts.TypeFlags.Unknown | ts.TypeFlags.NonPrimitive | ts.TypeFlags.TypeParameter
+// Types that say nothing about whether the value is a function. The last one is every type that only the caller knows, such as T.
+const hidesWhatItIs = ts.TypeFlags.Unknown | ts.TypeFlags.NonPrimitive | ts.TypeFlags.Instantiable
 
 export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
   meta: {
@@ -23,7 +24,7 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
       sent: 'The tool never changes the user\'s set, and a "{{name}}" message to a live.object can. Give the message another name.',
       unclear: 'Write the message\'s name out as the first thing sent, such as outlet(0, \'level\', value), so this check can see that it is not "set" or "call".',
       renamed: 'Call outlet and messnamed directly, by name, so this check can see what is sent.',
-      indirect: 'Send the message directly, by name, so this check can see what is sent, such as box.message(\'level\', value).',
+      indirect: 'Send the message directly, by name, so this check can see what is sent, such as box.message(\'level\', value). If it is not a message to send, give it a type such as string.',
       computed: 'Write the name of the member out, so this check can see that it only reads.',
     },
   },
@@ -45,25 +46,25 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
     /** Whether it could be a function. An error has a "message" too, but that is text. @param {ts.Type} type */
     const canBeCalled = (type) => partsOf(type).some((part) => part.getCallSignatures().length > 0 || (part.flags & hidesWhatItIs) !== 0)
 
-    /** Whether it stands for a type that only the caller knows, such as T. @param {ts.Type} type @returns {boolean} */
-    const isOpen = (type) => (type.isUnionOrIntersection() ? type.types.some(isOpen) : type.isTypeParameter())
+    /** Whether only the caller knows what it is, as with keyof T. @param {ts.Type} type */
+    const isOpen = (type) => (type.isUnion() ? type.types : [type]).some((part) => (part.flags & ts.TypeFlags.Instantiable) !== 0)
 
     /**
-     * Whether a member taken from `object` could change the set, when only the type of its name is known.
+     * Whether `taken`, a member of `object`, could change the set, when only the type of its name is known.
      * @param {import('@typescript-eslint/utils').TSESTree.Node} object
      * @param {import('@typescript-eslint/utils').TSESTree.Node} key
+     * @param {import('@typescript-eslint/utils').TSESTree.Node} taken
      */
-    function hidesTheMember(object, key) {
-      const from = services.getTypeAtLocation(object)
-      const parts = partsOf(from)
-      const names = partsOf(services.getTypeAtLocation(key)).flatMap((part) => {
+    function hidesTheMember(object, key, taken) {
+      const name = services.getTypeAtLocation(key)
+      const names = partsOf(name).flatMap((part) => {
         if (part.isStringLiteral()) return risky.has(part.value) ? [part.value] : []
         return part.flags & ts.TypeFlags.String ? [...risky] : []
       })
-      // A T can be a LiveAPI, unless all its members have to be of one kind, as in a list of numbers by name.
-      if (names.length > 0 && isOpen(from) && !parts.some((part) => part.getStringIndexType())) return true
-      return parts.some((part) => names.some((name) => {
-        const member = checker.getPropertyOfType(part, name)
+      // Then the caller could hand in a LiveAPI and "set".
+      if (names.length > 0 && isOpen(name) && canBeCalled(services.getTypeAtLocation(taken))) return true
+      return partsOf(services.getTypeAtLocation(object)).some((part) => names.some((risk) => {
+        const member = checker.getPropertyOfType(part, risk)
         return member !== undefined && canBeCalled(checker.getTypeOfSymbol(member))
       }))
     }
@@ -114,7 +115,7 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
       },
       MemberExpression(node) {
         const name = ASTUtils.getPropertyName(node)
-        if (name === null && hidesTheMember(node.object, node.property)) context.report({ node, messageId: 'computed' })
+        if (name === null && hidesTheMember(node.object, node.property, node)) context.report({ node, messageId: 'computed' })
         const isCalled = node.parent.type === AST_NODE_TYPES.CallExpression && node.parent.callee === node
         if (senders.has(name ?? '') && !isCalled && canBeCalled(services.getTypeAtLocation(node))) context.report({ node, messageId: 'indirect' })
         if (builders.has(name ?? '')) context.report({ node, messageId: 'builds' })
@@ -129,7 +130,7 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
       'ObjectPattern > Property'(/** @type {import('@typescript-eslint/utils').TSESTree.Property} */ node) {
         const name = ASTUtils.getPropertyName(node)
         if (name === 'set' || name === 'call') context.report({ node, messageId: name })
-        if (name === null && hidesTheMember(node.parent, node.key)) context.report({ node, messageId: 'computed' })
+        if (name === null && hidesTheMember(node.parent, node.key, node.value)) context.report({ node, messageId: 'computed' })
         if (builders.has(name ?? '')) context.report({ node, messageId: 'builds' })
         if (senders.has(name ?? '') && canBeCalled(services.getTypeAtLocation(node.value))) context.report({ node, messageId: 'indirect' })
       },

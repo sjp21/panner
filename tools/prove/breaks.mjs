@@ -217,14 +217,15 @@ export const breaks = [
     "(api?: { set: (what: string, value: number) => void }) => { const name = 'set'; api?.[name]('tempo', 90) }", "(api: { set?: (what: string, value: number) => void }) => { const name = 'set'; api[name]?.('tempo', 90) }",
     "(api: { get: (what: string) => void; set: (what: string) => void }, name: 'get' | 'set') => { api[name]('tempo') }", "(api: { set: unknown }) => { const name = 'set'; return typeof api[name] }",
     "(api: { set: object }) => { const name = 'set'; return typeof api[name] }", "(api: LiveAPI) => { const names = { change: 'set' } as const; api[names.change]('tempo', 90) }",
-    "<T, K extends keyof T>(from: T, key: K) => from[key]", "<T extends { id: number }>(from: T, key: keyof T) => typeof from[key]", "<T>(from: T | undefined, key: keyof T) => from?.[key]",
+    "<T, K extends keyof T>(from: T, key: K) => from[key]", "<T extends { id: number }>(from: T, key: keyof T) => typeof from[key]", "<T>(from: T | undefined, key: keyof T) => from?.[key]", "<T>(from: T, key: keyof T) => (from ? from[key] : null)",
+    "<T, K extends keyof T>(from: Readonly<T>, key: K) => from[key]", "<T, K extends keyof T>(from: Pick<T, K>, key: K) => from[key]", "<K extends string, V>(from: Record<K, V>, key: K): V => from[key]", "<T>(from: T & { id: number }, key: keyof T | 'id') => from[key]",
   ].map((code) => lintOnly(`11n a member name kept in a variable, where the type is not plainly one of Max's: ${code}`, live, `void (${code})\n`, 'Write the name of the member out')),
   ...["(api: LiveAPI) => { const key = 'set'; const { [key]: change } = api; change.apply(api, ['tempo', 90]) }", "() => { const key = 'call'; return ({ [key]: change }: LiveAPI) => typeof change }",
     "(api: LiveAPI) => { const key = 'set'; const { inner: { [key]: change } } = { inner: api }; change.apply(api, ['tempo', 90]) }",
     "(api?: LiveAPI) => { const key = 'set'; const { [key]: change } = api ?? new LiveAPI(); change.apply(api, ['tempo', 90]) }",
     "(api: { set: (what: string, value: number) => void }) => { const key = 'set'; const { [key]: change } = api; change('tempo', 90) }", "(api: LiveAPI) => { const names = { change: 'set' } as const; const { [names.change]: change } = api; change.apply(api, ['tempo', 90]) }",
     "(api: LiveAPI) => { const key = 'set'; let change = (what: string, value: number) => { post(what, value) }; ({ [key]: change } = api); change.apply(api, ['tempo', 90]) }",
-    "(api: LiveAPI) => { const key = 'set'; for (const { [key]: change } of [api]) change.apply(api, ['tempo', 90]) }", "<T, K extends keyof T>(from: T, key: K) => { const { [key]: one } = from; return one }",
+    "(api: LiveAPI) => { const key = 'set'; for (const { [key]: change } of [api]) change.apply(api, ['tempo', 90]) }", "<T, K extends keyof T>(from: T, key: K) => { const { [key]: one } = from; return one }", "<T, K extends keyof T>(from: Readonly<T>, key: K) => { const { [key]: one } = from; return one }",
     "() => { const key = 'newdefault'; const { [key]: make } = patcher; make.apply(patcher, [0, 0, 'live.' + 'remote~']) }",
   ].map((code) => lintOnly(`11o a member taken out under a name kept in a variable: ${code}`, live, `void (${code})\n`, 'Write the name of the member out')),
   ...["(max: { newdefault: (...given: unknown[]) => void }) => { const { newdefault: make } = max; make(0, 0, 'live.' + 'remote~') }",
@@ -236,7 +237,8 @@ export const breaks = [
     "const sender: { message: (what: string, ...rest: unknown[]) => void } = box; const { message: send } = sender; send.apply(box, ['set', 'tempo', 90])", "const sender: { message: unknown } = box; const send = sender.message; return typeof send",
     "const send = <T,>(sender: { message: T }) => { const one = sender.message; return one }; send(box)",
     "const max: { 'outlet': (...given: unknown[]) => void } = { 'outlet': post }; max['outlet'].apply(max, [0, 'set', 'tempo', 90])",
-  ].map((code) => lintOnly(`11p a message sent in a roundabout way: ${code}`, live, `void (() => { ${code} })\n`, 'directly, by name, so this check can see what is sent')),
+    "const max: { 'outlet': (...given: unknown[]) => void } = { 'outlet': post }; const { 'outlet': send } = max; send(0, 'set', 'tempo', 90)",
+  ].map((code) => lintOnly(`11p a message sent in a roundabout way: ${code}`, live, `void (() => { ${code} })\n`, 'Send the message directly, by name, so this check can see what is sent')),
 
   // A settings file closer to the code than eslint.config.mjs. It must not switch the rules off there.
   ...[
@@ -325,7 +327,12 @@ void ((error: Error) => { const { message } = error; return message === error.me
 void ((api: LiveAPI, key: 'id' | 'path') => { const { [key]: one } = api; return [api[key], one] })
 void ((name: 'level' | 'set') => { const words = { level: 'a', set: 'b' }; return words[name] })
 void (<T extends Record<string, number>>(rows: T, name: string) => rows[name])
+void (() => class ProbeWords { level = 'a'; message = 'b'; look(name: 'level' | 'message') { return this[name] } })
+void (<T extends { level: string; set: string }>(words: T, name: 'level' | 'set') => words[name])
 void (<T extends readonly number[]>(rows: T, at: number) => rows[at])
+void (<K extends string>(rows: Record<K, number>, key: K) => rows[key])
+void ((handlers: Record<string, () => void>, name: string) => { handlers[name]?.() })
+void (<T, At extends number>(rows: readonly T[], at: At) => rows[at])
 void ((waiting: { message: ProbeMessage }) => waiting.message.kind)
 void ((box?: Maxobj) => { box?.message('level', 1); patcher.getnamed('level').message('level', 1) })
 `,
