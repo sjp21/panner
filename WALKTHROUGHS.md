@@ -1,12 +1,12 @@
 # Walkthroughs
 
-Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 agreed that day. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
+Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 agreed that day. The ones marked 2026-12-28 write down what the user agreed to that day: the look, showing brief sounds, and the group fix. Their exact words still need the user's OK. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
 
 ## 1. Opening a set
 You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.
 
 ## 2. Hearing a section
-You choose Loop (bars 29-36) and press play. The picture moves with the music, smoothed over about one second. Each bar counts once it has played all the way through. You stop, and the picture becomes the average of those 8 bars. A line in a fixed place says "Played just now. Plugin knob and automation changes since then may not show." (The second sentence: 2026-12-26.)
+You choose Loop (bars 29-36) and press play. The picture moves with the music, smoothed over about one second. Each bar counts once it has played all the way through. You stop, and every spot shows its loudest bar of those 8. So a sound that plays in only one bar still shows, instead of fading into an average (2026-12-28). A line in a fixed place says "Played just now. Plugin knob and automation changes since then may not show." (The second sentence: 2026-12-26.)
 - Start halfway through bar 29 and that bar does not count yet. The line adds "7 of 8 bars heard".
 - The line is about the whole picture, never one track or spot. If only some bars are replayed, it still shows the oldest one.
 
@@ -15,7 +15,7 @@ You move the guitar to 35R with Live's own pan slider. The tool never changes yo
 
 ## 4. Editing a clip
 You trim a vocal clip in bar 31. The picture does not change, but a highlighted line appears: "Changed since you played it: vocal. Replay to update." You replay bar 31 and the line goes away.
-- The highlight is on the line only. The picture is never dimmed, because brightness already means loudness.
+- The highlight is on the line only. The picture is never dimmed, because brightness already means loudness, and dark already means that nothing is there.
 - It only appears if the section you are looking at includes a changed bar.
 - A track you just added or recorded is listed the same way until it has been heard.
 - If you edit while bar 31 is playing, that take is thrown away.
@@ -30,8 +30,15 @@ You select the vocal. The outline shows the vocal alone and says "reverb on Retu
 ## 6. Turning a track off
 You turn the synth off. It leaves the picture at once. The return keeps the synth's reverb until you replay, and the line from walkthrough 3 says so. You turn the synth back on and it returns, with no replay needed for bars it was already heard in.
 
-## 7. Hover and click
-Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
+## 7. Reading a spot
+(The first five points: 2026-12-28.)
+- **Dark means nothing is there.** Bright means loud, whatever the color. "Known limits" says what is too quiet or too short to count.
+- **The color says what kind of sound it is.** Blue to pale gold is tracks that sit at one spot. Purple is tracks that are wide. Gray is reverb and delay returns. The tool does not say whether a purple or gray spot is free for you. It says what is there and how loud, and you decide.
+- **Point anywhere.** A small card shows the pan, the frequency, the band, and what sounds there: the tracks on that spot with their levels, the wide tracks with how far they spread, and the returns on lines of their own. With no track there it says "No track sits here", with only returns "Only reverb here", with only very quiet sounds "Faint sounds only", and with nothing "Open".
+- **Click, and the card stays.** It adds the spread and LUFS of the selected track.
+- **Slide the line.** A line runs up the picture at one pan place, with a handle at the bottom. Beside it, each band says what stands there: "Mids 1 track + wide", "only wide", "only reverb", "faint sounds" or "open". Sliding it changes nothing in Live.
+
+An orange outline marks the selected track. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
 
 ## 8. Choosing a section
 There are two choices: **Whole song** and **Loop**.
@@ -43,7 +50,7 @@ There are two choices: **Whole song** and **Loop**.
 You record a part, put the loop around the chorus, choose Loop, and play it once. You select the new track and move its pan in Live while watching what else is around it (see "While you move a pan"). You let go and the picture includes it again. Its reverb is only right after you replay.
 
 ## 10. A group with effects
-Your drums go through a group with EQ and saturation. Each drum track is drawn as it sounds after that EQ. The extra frequencies the saturation adds are drawn as "Drums (group)", an item of its own, and can appear among the three loudest at a spot.
+Your drums go through a group with EQ and saturation. Each drum track is drawn as it sounds after that EQ. The extra frequencies the saturation adds are drawn as "Drums (group)", an item of its own, and can be listed at a spot. A boost of up to 12 dB is drawn as the tracks themselves, however quiet they are there, and not as the group (2026-12-28).
 - Changing the group's effects is like changing any plugin: replay to update.
 
 ## 11. Closing the set
@@ -59,9 +66,14 @@ While you move a track's pan in Live, its color drops out and only its outline m
 ## Details
 - Zero dB is the loudest spot in any single bar heard so far. It can move as more of the song plays, so colors may shift a little the first time through.
 - While playing, single hits can still go above zero dB. They get the top color.
-- A track's average uses only the bars it was heard in.
+- While stopped, a level is the loudest bar of the section at that spot. Two tracks at one spot can have their loudest bars at different times, so their levels need not add up to the spot's (2026-12-28).
+- LUFS and spread are still averages of the section. They use only the bars the track was heard in.
 
 ## Known limits
+- A level is always that of a whole bar. A single short hit reads quieter than it sounds: up to 6 dB for one beat out of four, up to 12 dB for a sixteenth. So a hit that is both short and quiet can still be missing after you stop. It shows while the song plays (2026-12-28).
+- More than 45 dB below the loudest spot counts as nothing there (2026-12-28).
+- A reverb plugin on the track itself counts as part of that track, so it is not gray (2026-12-28).
+- The picture does not say whether a new part will be heard. That depends more on its level and its notes than on its pan (2026-12-28).
 - Changes inside any device or plugin, and redrawn pan or volume automation, are not noticed until you replay.
 - After you move a track, turn it off or change its send, its reverb on a return stays as it was until you replay. A fixed line says so (2026-12-26).
 - If a group has compression or saturation, its reaction to a pan move only shows after you replay.
@@ -92,13 +104,15 @@ This becomes the first test for the math, so the answers are written down before
 
 **Expected answers**
 
-| Spot | Bar 1 | Bar 2 | Average of both |
-|---|---|---|---|
-| Bass row, C | 0 dB | 0 dB | 0 dB |
-| Guitar row, 25R | 11, so **-9.6 dB** | 1, so -20 dB | 6, so **-12.2 dB** |
-| Guitar row, C | -20 dB | -20 dB | -20 dB |
-| Guitar row, 25L | -20 dB | -20 dB | -20 dB |
-| Everywhere else | silent | silent | silent |
+| Spot | Bar 1 | Bar 2 | Shown for both: the loudest bar | Average of both |
+|---|---|---|---|---|
+| Bass row, C | 0 dB | 0 dB | 0 dB | 0 dB |
+| Guitar row, 25R | 11, so **-9.6 dB** | 1, so -20 dB | 11, so **-9.6 dB** | 6, so **-12.2 dB** |
+| Guitar row, C | -20 dB | -20 dB | -20 dB | -20 dB |
+| Guitar row, 25L | -20 dB | -20 dB | -20 dB | -20 dB |
+| Everywhere else | silent | silent | silent | silent |
+
+The picture shows the loudest bar (2026-12-28). The average is still used for LUFS and spread, so its answers stay.
 
 **Then the guitar moves to 35R.** In bar 1, 35R becomes 10 (**-10 dB**) and 25R drops to 1 (-20 dB). The return's sound does not change.
 

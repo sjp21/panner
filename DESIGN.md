@@ -1,6 +1,6 @@
 # Pan map: design decisions
 
-Source of truth for this project. Updated 2026-12-26. If a chat summary disagrees with this file, trust this file.
+Source of truth for this project. Updated 2026-12-28. If a chat summary disagrees with this file, trust this file.
 
 ## The problem
 The user mixes in Ableton **Live 11 Suite**, often with about 100 tracks. To choose a pan position they have to scroll through every track to see what else is there. They want one view that shows what is happening across the stereo field, and helps them find the best place for a new part.
@@ -18,17 +18,17 @@ How they work:
 2. **One tall view** replaces the strip and the map. Think Ableton's Spectrum, spread across the pan field.
    - Left to right: pan. Bottom to top: frequency, 20 Hz to 20 kHz.
    - Horizontal lines and names mark the frequency bands.
-   - Color and brightness: loudness only. Frequency does not get its own color.
-3. **Brightness is continuous** inside each color. Muted tones, never neon.
-4. **No vague verdicts.** "Crowded", "some overlap" and "has room" are gone. They came from placeholder math.
-5. **Hover anywhere** for exact information, in a small popover.
+   - Brightness: loudness only, on one scale for every color. Color: what kind of sound it is. Tracks at one spot, wide tracks and returns each have their own (2026-12-28; it was loudness only). Frequency does not get its own color.
+3. **Brightness is continuous** inside each color. **Dark means that nothing is there** (2026-12-28). The user: "if I see a dark column, I'm going to assume that means there's no frequency information in that space ... Otherwise, this plugin has no value."
+4. **No vague verdicts.** "Crowded", "some overlap" and "has room" are gone. They came from placeholder math. The tool also never says whether a wide track or reverb leaves a spot free. The user: "i treat it differently i think depending on the sound" (2026-12-28).
+5. **Point anywhere** for exact information, in a small card.
 6. **One track at a time.** No linked left/right doubles and no mirroring.
 7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread. The user's reverb is mostly on returns, so a return is drawn as a sound of its own (see 14).
 8. **Out-of-date data is announced, all or nothing.** One highlighted line names what was added or changed since it was played, such as "Changed since you played it: vocal, synth. Replay to update." A second fixed line says "Played 20 min ago. Plugin knob and automation changes since then may not show." A third appears after a pan, fader, send or on/off change to anything that feeds a return: "Reverb is from before your last change. Replay to update." (Both decided 2026-12-26.) No spot or track is grayed out. The picture is not dimmed, because brightness means loudness. (Replaces graying, 2026-12-25.)
-9. **Time:** while playing, show the current moment, smoothed over about one second. Single hits are much louder than a bar's average, so unsmoothed they would run off the top of the scale (`studies/moving_picture.py`). When stopped, show the average of the selected section.
-10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only. The line starts at 22 dB below the track's own loudest spot, to be judged on a real chorus (2026-12-26). Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
-11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
-12. **It must look good and read at a glance.** The user likes the structure: the layout, moving around it, and what it shows. They do not like how any version looks. On 2026-12-26: "the colors and graphics are super ugly and look like a software from the early 90s." Changing colors three times did not fix it.
+9. **Time:** while playing, show the current moment, smoothed over about one second. Single hits are much louder than a bar's average, so unsmoothed they would run off the top of the scale (`studies/moving_picture.py`). When stopped, each spot shows its loudest bar of the selected section, not the average (2026-12-28). See "Scaling".
+10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from brightness only. The line starts at 22 dB below the track's own loudest spot, to be judged on a real chorus (2026-12-26). Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
+11. **Pointing shows what is there, by name, and how loud it is.** Clicking keeps the card and adds the details of the selected track (2026-12-28; names used to need a click).
+12. **It must look good and read at a glance.** The user likes the structure: the layout, moving around it, and what it shows. They do not like how any version looks. On 2026-12-26: "the colors and graphics are super ugly and look like a software from the early 90s." Changing colors three times did not fix it. The look picked on 2026-12-28 did: see "The look".
 13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
 14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the picture. Confirmed in Live on 2026-12-25: with a track soloed and its sends off, the reverb return went quiet. Tested with post-fader sends only.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
@@ -38,7 +38,7 @@ How they work:
 19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay. The same goes for redrawn pan or volume automation: a known limit, with the "played" line as the only hint (2026-12-26).
 20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the slider has been still for one second. A slider moved by its automation is not a drag. While a fader moves, zero dB holds still too, but the track keeps its color. On and off update zero dB at once. A return, and a group with everything in it, work the same way as a track (2026-12-26).
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
-22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means within 40 dB of the loudest row of the group's tracks added together. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound, spread left to right the way the group itself was heard at that frequency. For a group inside a group, only tracks count as real sound, not the inner group's own (both 2026-12-26). Confirmed in Live: a group can be heard after its effects and before its fader.
+22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means one of two things (2026-12-28): the tracks are within 40 dB of the loudest row of the group's tracks added together, or the whole boost is no more than 12 dB, however quiet they are. An EQ lifts quiet air by a few dB and is then drawn as the tracks. Saturation lifts what was hardly there by far more, and stays the group's own. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound, spread left to right the way the group itself was heard at that frequency. For a group inside a group, only tracks count as real sound, not the inner group's own (both 2026-12-26). Confirmed in Live: a group can be heard after its effects and before its fader.
 23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
 24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread evenly around where it is heard, as far as there is room. Nothing is sent to the far edges just for being wide (2026-12-26). Of the 33 positions, 50L and 50R each get two thirds of what every other position gets, because they stand for two of the 101 places that are drawn, and the others for about three. Otherwise wide sound is about 2.5 dB too bright at 50L and 50R, as a real chorus showed (2026-12-26, chosen by the user). The two thirds belong to the listening step, which is not built yet.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
@@ -48,7 +48,8 @@ How they work:
 28. **TypeScript,** in three parts: `live`, `core` and `view`. See "Where each part runs".
 29. **Gaps between positions are filled only where both neighbors have sound** (2026-12-26). Sound is kept at 33 positions and drawn at 101. The amount two neighbors share is spread evenly between them. A dry sound stays one thin line, and no energy is added. At 50L and 50R, two thirds count as a full share (24). The empty stripes go. Some unevenness stays: up to 1.3 dB, because some gaps are three places wide and others four. On a real chorus, 50L and 50R came within 0.4 dB of the places next to them.
 30. **LUFS is worked out from the 60 rows** (2026-12-26). Within 1 dB is the promise. On six made-up steady sounds it was within 0.05 dB (`studies/loudness_from_rows.py`); real music is untested.
-31. **The look comes last and is redesigned from scratch** (2026-12-26). A plain, unstyled view comes first, so the information can be judged without the graphics. Nothing outside `view` may depend on how things are drawn: `INTERFACE.md`, "Keeping the look replaceable". Decisions 2 and 3, and "Colors" below, hold until then. A new look may propose changing them, and the user decides.
+31. **The look is picked** (2026-12-28): the landscape in "The look" below, which replaces the green to orange colors. The user on it: "I like this a lot." It was drawn and checked on a real chorus before any of it was built. Nothing outside `view` may depend on how things are drawn: `INTERFACE.md`, "Keeping the look replaceable".
+32. **A line slides across the pan places** and counts, band by band, what stands at that place (2026-12-28). It only reads: moving it changes nothing in Live.
 
 How this feels to use: `WALKTHROUGHS.md`. What passes between the parts: `INTERFACE.md`.
 
@@ -100,31 +101,49 @@ Blend of Sound on Sound and iZotope. Sources disagree on the edges.
 ## Scaling
 - Frequency axis: logarithmic. 60 rows, each 1/6 octave.
 - Loudness: energy per 1/6-octave row, in dB. **Do not add a 3 dB per octave tilt.** Octave-based rows already flatten pink noise (checked numerically), so a tilt would count it twice.
-- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared. A bar past the end of the song no longer counts, unless the section shows it: after the end is trimmed it can never be replayed. An average can still pass it by a little, when loud sounds that never met in one bar share a spot.
-- Brightness rises by even perceived steps per dB, and never drops as level rises. The brightest green meets the dimmest gold.
-- The popover shows measured dB, counted down from the loudest spot like the color key. It will not exactly match Spectrum, which measures different-sized slices.
+- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared. While the song is stopped, the picture shows each spot's loudest bar, so nothing in it passes zero. A bar past the end of the song no longer counts, unless the section shows it: after the end is trimmed it can never be replayed. The moving picture can: single hits are louder than a bar.
+- **Why the loudest bar and not the average** (2026-12-28). In an average, a sound that plays briefly fades out, and the longer the section, the more it fades: one bar in a hundred loses 20 dB. That would break "dark means nothing is there". On a real chorus of 6 bars, the average left 1,524 of 6,060 spots dark, and 738 of those sounded on some beat, up to 32 dB below the loudest spot. With the loudest bar, 1,158 are dark, and none of those got louder than 39 dB below the loudest spot on any beat. One beat out of four can never lose more than 6 dB. Shorter hits than a beat were not measured: a sixteenth can lose 12. Typical spots read 3 to 4 dB brighter than the average.
+- Going by the loudest beat would lose less, but `core` keeps whole bars, and it would have to keep four times as much.
+- A spot's level is the loudest bar of everything there added up. A single sound's level is its own loudest bar. So those levels need not add up: on that chorus their sum was typically 0.4 dB louder than the spot itself, and 4.5 dB at most.
+- LUFS and spread stay averages of the section.
+- Brightness rises with level and never drops. It is the same for all three kinds of sound.
+- The card shows measured dB, counted down from the loudest spot like the color key. It will not exactly match Spectrum, which measures different-sized slices.
 
-## Colors
-Cutoffs are our proposal, not published values. Tune them on a real set. The first proposal (15/30/48) turned 72% of the mockup's dense chorus red.
+## The look
+Picked by the user on 2026-12-28, as "version 3" of a landscape drawing. `look.jpg` shows it with made-up sounds. The drawing's own code and checks are kept outside the repo, because its pictures have real track names in them. It is a drawing to build towards, not code to copy.
 
-| Color | Below the loudest spot |
-|---|---|
-| Dark | more than 30 dB |
-| Deep green | 30 to 15 dB |
-| Muted gold | 15 to 6 dB |
-| Orange to soft red | 6 to 0 dB |
+**The land**
+- The picture is low, rough ground seen from the front, made of thin upright pins. Pan runs left to right and stands upright: no tilt. The texture never moves unless the sound does.
+- Open ground is flat. Where something sounds, the ground rises a little. **It must stay low, and it may never hide a spot.** An earlier version was twice as tall and moved sounds up the screen by as much as a whole band.
+- A track that sits at one place is drawn 8 units wide, whatever its level. That is the space the user leaves between full-range sounds. Wide sound is drawn as wide as it is.
+- Height is only for shape. Loudness is read from brightness.
 
-These colors are being reconsidered (decision 12), so do not build a look yet. Interpolate in OKLCH between these anchors `[dB, L, C, h]`:
-`[-42,.215,.004,200] [-30,.25,.02,165] [-16.5,.43,.075,152] [-13.5,.46,.085,112] [-7,.585,.115,86] [-5,.60,.135,55] [0,.68,.185,28]`
+**Color.** One brightness scale for all three. In OKLCH, `[dB, L]`: `[-62,.13] [-45,.19] [-36,.32] [-26,.46] [-16,.63] [-7,.82] [0,.97]`. Each kind of sound has its own strength and hue at those steps, `[C, h]`:
+
+| Kind | Looks | `[C, h]` at each step |
+|---|---|---|
+| Tracks at one spot | Night blue, sea blue, cyan, pale gold | `[.03,275] [.055,270] [.1,260] [.12,244] [.12,220] [.095,192] [.06,108]` |
+| Wide tracks | Purple to pale pink | `[.03,285] [.07,296] [.12,305] [.16,311] [.16,316] [.1,322] [.045,330]` |
+| Returns: reverb and delay | Gray | `[.02,282] [.028,282] [.034,282] [.034,282] [.032,282] [.028,282] [.018,282]` |
+
+- Brightness goes by everything at a spot added up. Where kinds meet, the color is a mix by how much of each is there.
+- More than 45 dB below the loudest spot is open, and close to the background.
+- Light and shade on the ground change the brightness by less than 6 dB is worth, so shade never hides something loud.
+- **Which is a return** comes from Live. **Which is wide** is worked out from the sound: what stays at one place at all its frequencies is a track at a spot, and the rest of it is wide. So one track can have both. No names or instrument kinds are used. The first settings are a guess that held on one real chorus.
+
+**Around it**
+- Band names on the left. Lines across the picture at 60, 150 and 500 Hz, and 2, 5 and 10 kHz, with their values at both ends, and 20 Hz and 20 kHz at the edges. The lines follow the ground, so a sound always sits between the right two.
+- The sliding line, with a handle under the picture and a count beside each band. Tracks count when they are within 10 dB of the loudest one there.
+- The selected track has an orange outline and its name on a tag. Orange is used for nothing else.
+- Under the picture: the section choice, the pan and frequency being pointed at in large type, a one-line help text, the fixed lines from decision 8, and the color key.
 
 The view keeps its dark background in light and dark themes. "Nothing heard yet" must never look like silence.
 
-## Popover
-Hover: what is there and how loud. Click: everything below.
-
-- This spot: pan, frequency, band, dB
-- The three loudest tracks here
-- Selected track: how wide it spreads (the middle 80% of its energy), and LUFS: the section's average when stopped, the last 3 seconds while playing
+## The card at the pointer
+- Always: pan, frequency, band. Frequency is the middle of its step of 1/6 octave, so a 1,000 Hz tone reads 960 Hz.
+- The tracks on this spot, the three loudest, with their levels. Then wide tracks, with how far each spreads and its level here. Then returns, on their own lines.
+- Without a track: "No track sits here", "Only reverb here", "Faint sounds only" or "Open", and how far that goes on to the left and right.
+- After a click: how wide the selected track spreads (the middle 80% of its energy), and its LUFS: the section's average when stopped, the last 3 seconds while playing.
 
 Left out on purpose: true peak, integrated LUFS, loudness range.
 
@@ -183,17 +202,16 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 3. Sound on Sound's sweep test: sweep a new part left to right and leave it where it sounds loudest. The picture should show the most room in the same places.
 
 ## Open questions
-- **The look.** The user turned down all three looks in the mockup, Heatmap, Sounds and Columns, on 2026-12-26. Do not pick one or build on them. When it is time: start from screenshots of things whose look the user likes, use a real song, and agree on one still image before building it.
-- Final color cutoffs, on a real set.
+- **Does the picture help to place a part?** On a real chorus nothing was dark between 500 Hz and 5 kHz, where most parts go, because wide tracks fill it. 15 to 30% of it had no track at one spot, only purple. The user finds that useful to see. Nobody has placed a part with it yet.
+- Whether the look holds on more songs. Two are being tried with every setting locked.
+- Whether 45 dB is the right edge for open.
 - Whether the outline's 22 dB looks right on a real chorus.
-- Reverb fills gaps with green, so quiet spots are hard to see in a dense chorus.
-- Brightness steps are flatter below -30 dB than above it, because of the color anchors.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
 - Whether to mark that lows belong in the center.
 - Name.
 
 ## Order of work
-1. Updated mockup, with made-up data. Done. The user likes its structure, not its look.
+1. Updated mockup, with made-up data. Done. The look that replaces it was picked on 2026-12-28.
 2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
 3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
 4. The user signed off `WALKTHROUGHS.md`. The skeleton and `core` are built, and one real chorus was tried. **Next: the Post FX test device.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".

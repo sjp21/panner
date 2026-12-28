@@ -17,18 +17,19 @@ Things that must always be true, and what enforces each one. The types are in `I
 | 10 | Track order does not change the picture. | Randomized test | |
 | 11 | Swapping left and right mirrors the picture. | Randomized test | |
 | 12 | If everything that was heard (tracks, returns and groups) is louder by the same amount, the picture does not change. | Randomized test | Colors are measured down from the loudest spot, not from a fixed level. |
-| 13 | A louder spot is never drawn dimmer than a quieter one, in any section. | Randomized test over the full range, for the level. The color waits for `view` | |
+| 13 | A louder spot is never drawn dimmer than a quieter one, in any section. | Randomized test over the full range, for the level. The brightness on screen waits for `view` | |
 | 14 | Listening never changes the sound, and never adds an undo step. | Check in Live | Switching an input adds undo steps and clicks, so inputs are set once, at setup. |
 | 15 | The tool never changes the set. The user pans in Live, and the tool follows. | Lint rule: no writing to Live; check in Live | |
 | 16 | Soloing never changes the normal picture, or the lines about it. | Types and randomized test | During a solo the returns carry only that track, so everyone else's reverb would be lost. |
 | 17 | Every track that reaches the Master is drawn once, or named if it cannot be drawn. | Randomized test | A track sent into another track would count twice, so it is named instead. |
 | 18 | "Heard" means a whole bar, played in one go. | Types | The average of half a bar would mislead. |
 | 19 | When a group is heard, everything inside it plus its own sound adds up, at each frequency, to what was heard from it. Inside it means its tracks and the own sound of any group within it. This uses the sliders and on/off switches as they were at that moment, and comes before the group's own pan and fader. | Randomized test | Most of the user's tracks go through a group with effects. Without this, the picture would be wrong for them. |
-| 20 | A group's effects never turn its tracks up at a frequency where those tracks together had no real sound (`DESIGN.md`, decision 22). | Test with a bass through a saturated group | Saturation creates new frequencies. They are drawn as the group's own sound, such as "Drums (group)". |
+| 20 | A group's effects never turn its tracks up at a frequency where those tracks together had no real sound (`DESIGN.md`, decision 22, which says what real sound is since 2026-12-28). | Test with a bass through a saturated group | Saturation creates new frequencies. They are drawn as the group's own sound, such as "Drums (group)". |
 | 21 | While the user moves a pan or fader, zero dB holds still. A track whose pan is moving also loses its color and keeps only its outline. | Randomized test | Live does not say when the user lets go, so a move ends once the slider has been still for one second. A slider moved by its automation does not count, and turning a track on or off still updates zero dB at once. |
-| 22 | All the sounds in `Picture.sounds`, added as energy, make the same picture as `Picture.at`. | Randomized test | A look that draws each sound and one that draws the total must not disagree. |
+| 22 | While playing, and in any one bar, all the sounds in `Picture.sounds`, added as energy, make the same picture as `Picture.at`. Over a section, where each goes by its own loudest bar, `at` is never louder than their sum and never quieter than the loudest of them (2026-12-28, not built yet: `core` still shows the average, where the sum is exact). | Randomized test | A look that draws each sound and one that draws the total must not disagree. |
+| 23 | A spot that is dark after a stop had no bar in the section that would have lit it (2026-12-28, not built yet). | Randomized test on `at`; pixel test once `view` exists | The user takes dark to mean that nothing is there. |
 
-A blank picture would pass rules 8 to 13, 16, 20, 21 and 22. Each of those tests must also use a known sound and check that it shows up where it should.
+A blank picture would pass rules 8 to 13, 16, 20, 21 and 22. One that is lit everywhere would pass rule 23. Each of those tests must also use a known sound and check that it shows up where it should.
 
 ## What types cannot do
 - They vanish when the code runs. Everything arriving from Live or Max is checked once, where it enters, and rejected if it is out of range or malformed.
