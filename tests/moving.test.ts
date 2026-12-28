@@ -152,6 +152,19 @@ describe('what happens during a move', () => {
     expect(level(look(send(off, [mixer('guitar', { pan: 50, faderDb: 6 })])), 'click')).toBe(0)
     expect(look(off).moving).toEqual(['guitar'])
   })
+  test.each([
+    { name: 'against its automation', before: { onAutomation: 'active' }, after: { onAutomation: 'overridden', on: false } },
+    { name: 'by turning its automation back on', before: { onAutomation: 'overridden' }, after: { onAutomation: 'active', on: false } },
+  ] as const)('also $name', ({ before, after }) => {
+    const off = send(loudGuitar, [mixer('drum', before), mixer('guitar', { pan: 50, faderDb: -30 }), mixer('drum', after)])
+    expect(level(look(off), 'click')).toBe(0)
+  })
+  test('but not when its automation does it', () => {
+    const active = { onAutomation: 'active' } as const
+    const off = send(loudGuitar, [mixer('drum', active), mixer('guitar', { pan: 50, faderDb: -30 }), mixer('drum', { ...active, on: false })])
+    expect(level(look(off), 'click')).toBe(-10)
+    expect(level(look(send(off, [clock(11_000)])), 'click')).toBe(0)
+  })
   test('something that is deleted is no longer moving', () => {
     const gone = look(send(moving, [sources([click_, drum, reverb, delay])]))
     expect(gone.moving).toEqual([])

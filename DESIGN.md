@@ -24,7 +24,7 @@ How they work:
 5. **Hover anywhere** for exact information, in a small popover.
 6. **One track at a time.** No linked left/right doubles and no mirroring.
 7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread. The user's reverb is mostly on returns, so a return is drawn as a sound of its own (see 14).
-8. **Out-of-date data is announced, all or nothing.** One highlighted line names what was added or changed since it was played, such as "Changed since you played it: vocal, synth. Replay to update." A second fixed line says "Played 20 min ago. Plugin knob and automation changes since then may not show." A third appears after a pan, fader, send or on/off change to anything that feeds a return: "Reverb is from before your last change. Replay to update." (Both decided 2026-12-26.) No spot or track is grayed out. The picture is not dimmed, because brightness means loudness. (Replaces graying, 2026-12-25.)
+8. **Out-of-date data is announced, all or nothing.** One highlighted line names what was added or changed since it was played, such as "Changed since you played it: vocal, synth. Replay to update." A second fixed line says "Played 20 min ago. Plugin knob and automation changes since then may not show." A third appears after a pan, fader, send or on/off change by hand to anything that feeds a return: "Reverb is from before your last change. Replay to update." (Both decided 2026-12-26.) No spot or track is grayed out. The picture is not dimmed, because brightness means loudness. (Replaces graying, 2026-12-25.)
 9. **Time:** while playing, show the current moment, smoothed over about one second. Single hits are much louder than a bar's average, so unsmoothed they would run off the top of the scale (`studies/moving_picture.py`). When stopped, show the average of the selected section.
 10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from color only. The line starts at 22 dB below the track's own loudest spot, to be judged on a real chorus (2026-12-26). Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
 11. **Hover shows only what is there and how loud it is.** Clicking shows all the details.
@@ -35,8 +35,8 @@ How they work:
 16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
 17. **Sections are Whole song and Loop.** Locators are left out of the first version: none of the user's sets has one. Loop follows the loop brace even when looping is off. Whole song ends where the last clip ends.
 18. **The tool has its own floating window.** It stays open and ignores its own track, so "selected track" means the last other track selected in Live.
-19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay. The same goes for redrawn pan or volume automation: a known limit, with the "played" line as the only hint (2026-12-26).
-20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the slider has been still for one second. A slider moved by its automation is not a drag. While a fader moves, zero dB holds still too, but the track keeps its color. On and off update zero dB at once. A return, and a group with everything in it, work the same way as a track (2026-12-26).
+19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay. The same goes for redrawn automation: a known limit, with the "played" line as the only hint (2026-12-26).
+20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the slider has been still for one second. A slider moved by its automation is not a drag. While a fader moves, zero dB holds still too, but the track keeps its color. On and off by hand update zero dB at once; when automation does it, zero dB holds. A return, and a group with everything in it, work the same way as a track (2026-12-26).
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
 22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means within 40 dB of the loudest row of the group's tracks added together. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound, spread left to right the way the group itself was heard at that frequency. For a group inside a group, only tracks count as real sound, not the inner group's own (both 2026-12-26). Confirmed in Live: a group can be heard after its effects and before its fader.
 23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
@@ -64,25 +64,32 @@ Every track, return and group has one of three states in every bar: **not heard*
 | Turned on or off, soloed, renamed or reordered | Same | Same | Same |
 | Deleted, or the set closes | Gone | Gone | Gone |
 
-**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is on, nothing is soloed, and the source is not edited. A group's take also needs a good take of everything in it that was on for any of the bar, from the same playback, and nothing in it moved by hand, edited or taken out during the bar.
+**A good take** needs all of these, from the first beat of the bar to the last: playback never stops or jumps (reaching the last tenth of a second of the bar is enough), the source is not off by hand, nothing is soloed, and the source is not edited. Where its automation has it off, it is silent, and that counts as heard, like a part that rests (2026-12-28). A group's take also needs a good take of everything in it that was on for any of the bar, from the same playback, and nothing in it moved by hand, edited or taken out during the bar.
 
 **An edit** is a value that really changed; Live often repeats values that did not. The exception is a clip's edges being repeated with no change, which is the only sign of a new fade, so that counts too. An edit covers the bars the clip touches, before and after the change. Adding or removing a device covers every bar, and so does moving a track into or out of a group. Changing the tempo or time signature is an edit to everything in every bar (2026-12-26). Switching a device off, or turning its knobs, is not noticed.
 
-**The "changed" line** lists every track, return or group that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together. A group is also listed when something in it was heard anew but the group was not heard with it, and when a track that was heard in it is deleted or taken out (2026-12-26).
+**The "changed" line** lists every track, return or group that is on and has, in the chosen section, a bar that was edited since heard, or a bar not heard that other tracks have been heard in. Editing a track does not list its returns: a replay hears everything at once, so they are refreshed together. A group is also listed when something in it was heard anew but the group was not heard with it, and when a track that was heard in it is deleted or taken out (2026-12-26). Automation can also put a bar out of date (2026-12-28): when a pan, fader or on/off switch was held by hand while the bar was heard, and its automation is turned back on; and when automation had something off in the bar, and it is turned on by hand. If it is the slider of a group, the group is listed, not everything in it.
 
 **The "played" line** goes by the oldest bar in the picture. A group's bars count too.
 
-**The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard, from a track or its group, while the return was off. A solo never changes it.
+**The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard, from a track or its group, while the return was off. A solo never changes it. A move by automation does not count, because it is the same at every replay. Taking a slider, switch or send over from its automation does, and so does turning that automation back on (2026-12-28).
 
 **One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
 
 | What happens | Not learned | Learned |
 |---|---|---|
 | The bar plays all the way through with only this track soloed | Learned | Learned, new data |
-| Anything else is soloed too, the solo starts or ends partway through the bar, or the track or a return on the way is off for any of it | Same | Same |
-| The track is edited, its send changes, a device is added to or removed from the return, the track moves into or out of a group, or a return on the way is added or deleted | Same | Not learned |
-| The track's pan or fader moves | Same | Same |
+| Anything else is soloed too, the solo starts or ends partway through the bar, or the track or a return on the way is off by hand for any of it | Same | Same |
+| Automation has the track or a return off for some or all of the bar | Learned, with silence where it was off | Learned, new data |
+| The track is edited, its send is changed by hand, a device is added to or removed from the return, the track moves into or out of a group, or a return on the way is added or deleted | Same | Not learned |
+| The track's fader is at `-inf` for any of the soloed bar | Same | Same |
+| The track's fader moves | Same | Same, math turns the reverb up or down by as many dB |
+| The track's pan moves, or its automation moves its fader or its send | Same | Same |
+| A pan, fader or on/off switch of the track, its groups, the return or a return on the way was held by hand in the solo, and its automation is turned back on | Same | Not used while that automation is on. A section with such a bar says "not included" |
+| A send is taken over from its automation, or that automation is turned back on | Same | Not learned |
 | Deleted, or the set closes | Gone | Gone |
+
+The rows about faders and automation are from 2026-12-28. The fader of a group is not followed: the tool cannot tell whether a send is the track's own or the group's. A Pre send does not follow the track's fader, so its reverb would be wrong after a move. The fader of a return on the way is not followed either: a delay that hears the track through the reverb stays as loud in the outline when the reverb is turned down or off by hand.
 
 ## Bands
 Blend of Sound on Sound and iZotope. Sources disagree on the edges.
@@ -148,7 +155,7 @@ The mockup in `index.html` is behind the decisions above. It still shows gray st
    Tested by the user on 2026-12-25 in a copy of a real set (79 tracks, 3 returns), with an existing 16-input device:
    - One device heard 16 sources at once, returns included. CPU was 51-53% with or without it. **The cost of analyzing the sound is not tested yet**, nor is 32 tracks per device.
    - Switching an input clicks during playback and adds undo steps. **So inputs are set once and never switched.**
-   - A track that is off sends nothing. That silence must not be recorded as heard.
+   - A track that is off sends nothing. That silence must not be recorded as heard, unless its automation turned it off.
    - Inputs survive saving and reopening the set.
    - **Pan curve measured:** with `a = (pan + 50) / 100 * 90 degrees`, left gain is `1.414 * cos(a)` and right gain is `1.414 * sin(a)`. No change at center, +3 dB at the far side. Two separate analyses of the export agree within 0.001 dB. Group pan and group fader follow the same curve, one after the other, within 0.001 dB. The fader is measured too: `LIVE_CHECKLIST.md`. Split Stereo Pan is not tested.
 2. **Senders (fallback).** A small device on each track sends band levels to the main one. Proven pattern, more upkeep.

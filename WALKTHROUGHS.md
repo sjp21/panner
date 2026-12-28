@@ -1,6 +1,6 @@
 # Walkthroughs
 
-Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 agreed that day. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
+Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 and 2026-12-28 agreed on those days. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
 
 ## 1. Opening a set
 You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.
@@ -21,14 +21,17 @@ You trim a vocal clip in bar 31. The picture does not change, but a highlighted 
 - If you edit while bar 31 is playing, that take is thrown away.
 - Adding or removing a device counts as a change in every bar.
 - Moving a track into or out of a group counts as a change to it in every bar. Changing the tempo or the time signature counts as a change to everything, in every bar. (2026-12-26.)
-- Turning a plugin's knobs, switching a device off, or redrawing pan or volume automation is not noticed. The "Played 20 min ago" line is the only hint. (Automation: 2026-12-26.)
+- Turning a plugin's knobs, switching a device off, or redrawing automation is not noticed. The "Played 20 min ago" line is the only hint. (Automation: 2026-12-26.)
+- Turning automation back on after moving a pan, fader or on/off switch by hand counts as a change in the bars you played in between. For a group, only the group is named. (2026-12-28.)
 - A new fade counts too. Live only hints at fades, so dragging a clip's edge and putting it back may also list the track.
 
 ## 5. Seeing one track with its reverb
-You select the vocal. The outline shows the vocal alone and says "reverb on Return A not included". You solo it and play the loop once. The outline now includes its reverb. The main picture does not change, during the solo or after.
+You select the vocal. The outline shows the vocal alone and says "reverb on Return A not included". You solo it and play the loop once. The outline now includes its reverb. The main picture does not change, during the solo or after. If you then move the vocal's fader, the reverb in its outline goes up or down with it, by as many dB. If the vocal's fader is all the way down for any of a bar, that bar teaches nothing. (2026-12-28.)
 
 ## 6. Turning a track off
 You turn the synth off. It leaves the picture at once. The return keeps the synth's reverb until you replay, and the line from walkthrough 3 says so. You turn the synth back on and it returns, with no replay needed for bars it was already heard in.
+
+**If automation turns it off,** the bars where it is off count as silence in its average, like bars where a part rests. If you turn it on by hand, it has not been heard in those bars, so the line from walkthrough 4 names it until you replay them. (2026-12-28.)
 
 ## 7. Hover and click
 Hover shows what is there and how loud. Click adds the three loudest tracks at that spot, and for the selected track, its spread and LUFS. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
@@ -62,8 +65,9 @@ While you move a track's pan in Live, its color drops out and only its outline m
 - A track's average uses only the bars it was heard in.
 
 ## Known limits
-- Changes inside any device or plugin, and redrawn pan or volume automation, are not noticed until you replay.
+- Changes inside any device or plugin, and redrawn automation, are not noticed until you replay.
 - After you move a track, turn it off or change its send, its reverb on a return stays as it was until you replay. A fixed line says so (2026-12-26).
+- After you move a group's fader, the reverb in the outline of a track in it stays as loud as it was (2026-12-28).
 - If a group has compression or saturation, its reaction to a pan move only shows after you replay.
 - If you turn off one track in a group with saturation, the extra frequencies it caused stay in "Drums (group)" until you replay. No line says so (2026-12-26, to be judged again on a real chorus).
 - The picture shows the mix before the Master's own effects.

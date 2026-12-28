@@ -15,10 +15,13 @@ const loudnessOver = 3
 /** What the effects of a group do now: what they did in this bar when it was heard, or else in the bar that was heard last. */
 function effectNow(m: Known, group: GroupId, bar: Bar): Pick<GroupEffect, 'boost' | 'left'> {
   const heard = m.ofGroups.bars.get(group)
+  // Where automation had the group off, its effects had nothing to work on, so that says nothing about them.
+  const wasOn = ({ own }: GroupEffect) => own.pieces.some(({ mixers }) => mixers.own.on)
   // Within a pass the bars go up, so the highest one is the last.
-  const last = [...heard ?? []].reduce<{ readonly pass: number; readonly bar: number; readonly effect: GroupEffect } | undefined>((last, [bar, { pass, bar: effect }]) =>
+  const last = [...heard ?? []].filter(([, { bar }]) => wasOn(bar)).reduce<{ readonly pass: number; readonly bar: number; readonly effect: GroupEffect } | undefined>((last, [bar, { pass, bar: effect }]) =>
     !last || pass > last.pass || (pass === last.pass && bar > last.bar) ? { pass, bar, effect } : last, undefined)
-  return heard?.get(bar)?.bar ?? last?.effect ?? noEffect
+  const here = heard?.get(bar)?.bar
+  return here && wasOn(here) ? here : last?.effect ?? noEffect
 }
 
 /** One sound through its sliders. Of what a group plays, only its own sound counts, because its tracks are there already. */

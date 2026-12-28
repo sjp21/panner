@@ -101,9 +101,11 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | Moving a group's or a return's pan | Same as a track. For a group, everything in it |
 | A group inside a group | Only tracks count as real sound, not the inner group's own |
 | Where a group's own sound sits, left to right | Spread the way the group itself was heard at that frequency |
-| Reverb on a return is behind after a pan, fader, send or on/off change | A fixed line says so |
+| Reverb on a return is behind after a pan, fader, send or on/off change by hand, or after its automation is turned back on | A fixed line says so |
 | The tempo or time signature changes | An edit to everything, in every bar |
-| Pan or volume automation is redrawn | A known limit. The "played" line is the only hint |
+| Automation is redrawn | A known limit. The "played" line is the only hint |
+| Automation turns something off | Silent there, and that counts as heard, also in a solo (2026-12-28) |
+| A track's fader moves after its reverb was learned by solo | The reverb moves by as many dB. A group's fader is a known limit, and so is a compressor on the return, which would not react evenly. It holds for post-fader sends: a Pre send does not follow the fader (2026-12-28) |
 
 **A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`.
 
@@ -126,7 +128,7 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 ## Decided while building step 4 of `core`
 On 2026-12-26. All of it is easy to change.
 - **The outline and the spread go by the average of the section,** also while the song plays, so they hold still.
-- **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" only if it was learned in none.
+- **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" if it was learned in none, or if automation was turned back on after a solo in one of them (2026-12-28).
 - **A return that is off** adds nothing to the outline and is not called missing.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
 - **LUFS never has the reverb on returns.** While the song plays, that cannot be told apart from everyone else's, and the number would jump at every start and stop. "The last three seconds" go by the sliders at the time.
