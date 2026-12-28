@@ -5,7 +5,7 @@ import { place, row } from '../src/core/make'
 import { choose, look, receive, start, type Model } from '../src/core/model'
 import { parse } from '../src/core/parse'
 import {
-  click, click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, play, playDrums, playback, reverb, rowOf, set, song, sources, type Part,
+  click, click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, play, playDrums, playback, reverb, rowOf, sendChanged, set, song, sources, type Part,
 } from './messages'
 import { differences, listed, lit, loop, send } from './song'
 
@@ -229,7 +229,7 @@ describe('the reverb line', () => {
     { name: 'the same values again', messages: [mixer('guitar')], want: false },
     { name: 'a track that feeds no return', messages: [mixer('click', { pan: 35 })], want: false },
     { name: 'a group with a track that feeds one', messages: [mixer('drums', { pan: 35 })], want: true },
-    { name: 'a send', messages: [{ kind: 'send changed', from: 'guitar', to: 'reverb' }], want: true },
+    { name: 'a send', messages: [sendChanged('guitar', 'reverb')], want: true },
     { name: 'a return that feeds another return', messages: [mixer('reverb', { pan: 35 })], want: true },
     { name: 'a return that feeds nothing', messages: [mixer('delay', { pan: 35 })], want: false },
     { name: 'a track is deleted', messages: [without('guitar')], want: true },
@@ -239,6 +239,19 @@ describe('the reverb line', () => {
     { name: 'a fader moved by its automation', messages: [mixer('guitar', { faderAutomation: 'active' }), ...again, mixer('guitar', { faderAutomation: 'active', faderDb: -5 })], want: false },
     { name: 'a pan taken over from its automation', messages: [mixer('guitar', { panAutomation: 'active' }), ...again, mixer('guitar', { panAutomation: 'overridden' })], want: true },
     { name: 'a pan by hand, on a track with an automated fader', messages: [mixer('guitar', { faderAutomation: 'active' }), ...again, mixer('guitar', { faderAutomation: 'active', pan: 5 })], want: true },
+    { name: 'a send moved by its automation', messages: [sendChanged('guitar', 'reverb', 'active'), ...again, sendChanged('guitar', 'reverb', 'active')], want: false },
+    { name: 'a send that its automation moves while the song plays', messages: [playback(true), ...everything(1).flatMap((message) => [sendChanged('guitar', 'reverb', 'active'), { ...message, pass: 2 }])], want: false },
+    { name: 'the send of a group moved by its automation', messages: [sendChanged('drums', 'reverb', 'active'), ...again, sendChanged('drums', 'reverb', 'active')], want: false },
+    { name: 'the send of a return moved by its automation', messages: [sendChanged('reverb', 'delay', 'active'), ...again, sendChanged('reverb', 'delay', 'active')], want: false },
+    { name: 'a send taken over from its automation', messages: [sendChanged('guitar', 'reverb', 'active'), ...again, sendChanged('guitar', 'reverb', 'overridden')], want: true },
+    { name: 'a send by hand, while automation moves the send of another track', messages: [sendChanged('guitar', 'reverb', 'active'), ...again, sendChanged('drum', 'reverb')], want: true },
+    { name: 'the automation of a send turned back on', messages: [sendChanged('guitar', 'reverb', 'overridden'), ...again, sendChanged('guitar', 'reverb', 'active')], want: true },
+    { name: 'the automation of a send turned back on, and then a replay', messages: [sendChanged('guitar', 'reverb', 'overridden'), sendChanged('guitar', 'reverb', 'active'), ...again, sendChanged('guitar', 'reverb', 'active')], want: false },
+    { name: 'a track turned off by its automation', messages: [mixer('guitar', { onAutomation: 'active' }), ...again, mixer('guitar', { onAutomation: 'active', on: false })], want: false },
+    { name: 'a track turned off by hand, against its automation', messages: [mixer('guitar', { onAutomation: 'active' }), ...again, mixer('guitar', { onAutomation: 'overridden', on: false })], want: true },
+    { name: 'the automation of an on/off switch turned back on', messages: [mixer('guitar', { onAutomation: 'overridden' }), ...again, mixer('guitar', { onAutomation: 'active' })], want: true },
+    { name: 'the automation of a pan turned back on', messages: [mixer('guitar', { panAutomation: 'overridden' }), ...again, mixer('guitar', { panAutomation: 'active' })], want: true },
+    { name: 'the automation of a fader turned back on', messages: [mixer('guitar', { faderAutomation: 'overridden' }), ...again, mixer('guitar', { faderAutomation: 'active' })], want: true },
     { name: 'a track leaves a group', messages: [sources([click_, guitar, { ...drum, groups: [] }, reverb, delay])], want: true },
     { name: 'a track leaves the group whose send it used', messages: [sources([click_, guitar, listed('drum'), reverb, delay])], want: true },
     { name: 'a track joins a group with a send', messages: [sources([{ ...click_, groups: ['drums'], feeds: ['reverb'] }, guitar, drum, reverb, delay])], want: true },
@@ -252,8 +265,8 @@ describe('the reverb line', () => {
   })
 
   test.each([
-    { name: 'the reverb', change: { kind: 'send changed', from: 'guitar', to: 'reverb' }, want: [true, true] },
-    { name: 'only the delay', change: { kind: 'send changed', from: 'guitar', to: 'delay' }, want: [false, true] },
+    { name: 'the reverb', change: sendChanged('guitar', 'reverb'), want: [true, true] },
+    { name: 'only the delay', change: sendChanged('guitar', 'delay'), want: [false, true] },
     { name: 'only the delay, by a pan', change: mixer('reverb', { pan: 5 }), want: [false, true] },
   ])('is about the returns that hear the change: $name', ({ change, want }) => {
     // Only the reverb was heard in bar 1, and only the delay in bar 2.

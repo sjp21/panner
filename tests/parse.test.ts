@@ -21,7 +21,7 @@ describe('good messages are taken as they are', () => {
     sources,
     { kind: 'edited', source: '7', edit: 2, bars: [1, 4] },
     { kind: 'edited', source: '7', edit: 0, bars: 'all' },
-    { kind: 'send changed', from: '7', to: '8' },
+    { kind: 'send changed', from: '7', to: '8', automation: 'active' },
     { kind: 'playback', playing: true, at: 0 },
     { kind: 'playback', playing: false, at: 12.5 },
     { kind: 'selected', source: '7' },
@@ -34,7 +34,7 @@ describe('good messages are taken as they are', () => {
   })
 
   test('mixer moved: the fader arrives in decibels and becomes energy', () => {
-    const mixer = { on: false, pan: -30.5, faderAutomation: 'active', panAutomation: 'overridden' }
+    const mixer = { on: false, pan: -30.5, onAutomation: 'active', faderAutomation: 'active', panAutomation: 'overridden' }
     const answer = parse({ kind: 'mixer moved', of: '7', mixer: { ...mixer, faderDb: -10 } })
     if (!('mixer' in answer)) throw new Error('no mixer')
     const { fader, ...rest } = answer.mixer
@@ -121,6 +121,7 @@ describe('malformed messages are refused, with the reason', () => {
     [withMixer({ ...mixerMessage(), faderDb: 'loud' }), 'faderDb should be a number'],
     [withMixer({ ...mixerMessage(), faderDb: 6.1 }), 'faderDb should be 6 or less, not 6.1'],
     [withMixer({ ...mixerMessage(), faderDb: -Infinity }), 'faderDb should be 6 or less, not -Infinity'],
+    [withMixer({ ...mixerMessage(), onAutomation: 'on' }), 'onAutomation should be one of: none, active, overridden'],
     [withMixer({ ...mixerMessage(), faderAutomation: 'on' }), 'faderAutomation should be one of: none, active, overridden'],
     [withMixer({ ...mixerMessage(), panAutomation: true }), 'panAutomation should be one of: none, active, overridden'],
     [{ ...withMixer(mixerMessage()), of: undefined }, 'of should be a name'],
@@ -148,6 +149,7 @@ describe('malformed messages are refused, with the reason', () => {
     [{ kind: 'edited', source: '7', edit: 1, bars: [1, 0] }, 'bars 2 should be a whole number from 1, not 0'],
     [{ kind: 'send changed', from: '7' }, 'to should be a name'],
     [{ kind: 'send changed', to: '7' }, 'from should be a name'],
+    [{ kind: 'send changed', from: '7', to: '8' }, 'automation should be one of: none, active, overridden'],
     [{ kind: 'playback', playing: 'yes', at: 1 }, 'playing should be true or false'],
     [{ kind: 'playback', playing: true, at: -1 }, 'at should be 0 or more, not -1'],
     [{ kind: 'selected' }, 'source should be a name'],
