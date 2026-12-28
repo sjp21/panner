@@ -2,13 +2,13 @@
 import { isOffByHand } from './make'
 import { choices, type Song } from './sections'
 import type {
-  Bar, BarSpan, BarState, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, Pass, RawSound, Section, SoloReverb, Source, SourceId, TrackFader, WholeBar,
+  Bar, BarSpan, BarState, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, Pass, RawSound, Section, SoloReverb, Source, SourceId, WholeBar,
 } from './types'
 
 export type Id = SourceId | GroupId
 export type Message<Kind> = Extract<FromLive, { kind: Kind }>
-/** During a solo, core adds the fader of the soloed track. */
-export type Measured = Message<'measured'> & { readonly trackFader?: TrackFader }
+/** During a solo, core adds the sliders of the soloed track and its groups. */
+export type Measured = Message<'measured'> & { readonly through?: Mixers }
 export type GroupMeasured = Message<'group measured'>
 
 export type Heard<B> = Exclude<BarState<B>, { state: 'not heard' }> & {
@@ -131,8 +131,8 @@ export const drawnGroups = (m: Known): readonly DrawnGroup[] => m.groups.flatMap
   const mixers = mixersOf(m, id, groups)
   return isDrawnGroup(m, id) && mixers ? [{ id, groups, mixers, bars: m.ofGroups.bars.get(id) ?? new Map() }] : []
 })
-/** Everything that makes sound in the picture. A group with every track in it off has no sound of its own either. */
-export function sounding(m: Known, isIncluded: (mixers: Mixers) => boolean): readonly (Drawn | DrawnGroup)[] {
+/** Everything that makes sound in the picture. A group with every track in it off by hand has no sound of its own either. */
+export function sounding(m: Known): readonly (Drawn | DrawnGroup)[] {
   const sources = drawn(m)
-  return [...sources, ...drawnGroups(m).filter(({ id }) => sources.some(({ groups, mixers }) => groups.includes(id) && isIncluded(mixers)))]
+  return [...sources, ...drawnGroups(m).filter(({ id }) => sources.some(({ groups, mixers }) => groups.includes(id) && isShown(mixers)))]
 }

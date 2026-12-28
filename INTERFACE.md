@@ -145,21 +145,20 @@ export type Piece = { readonly sound: RawSound; readonly mixers: Mixers }
 declare const whole: unique symbol
 export type WholeBar = { readonly pieces: readonly Piece[]; readonly [whole]: true }
 export type BarSpan = { readonly from: Beat; readonly to: Beat }
-// During a solo, core adds the fader of the soloed track. See TrackFader below.
-type Measured = Extract<FromLive, { kind: 'measured' }> & { readonly trackFader?: TrackFader }
+// During a solo, core adds the sliders of the soloed track and its groups.
+type Measured = Extract<FromLive, { kind: 'measured' }> & { readonly through?: Mixers }
 // Refuses any part measured while the source or one of its groups was off by hand, or while anything was soloed.
 export declare function finishBar(parts: readonly Measured[], span: BarSpan): WholeBar | 'incomplete'
 
 // One track's reverb on one return, learned by soloing. A different type, so it can never
 // be stored as that return's normal sound.
-// trackFader: the fader of the track as it was then, because the reverb goes up and down with it.
-export type TrackFader = Pick<Mixer, 'fader' | 'faderAutomation'>
+// through: the sliders of the track and its groups as they were then, because the reverb goes up and down with the fader of the track.
 declare const solo: unique symbol
 export type SoloReverb = {
   readonly track: SourceId; readonly onReturn: SourceId; readonly [solo]: true
-  readonly pieces: readonly (Piece & { readonly trackFader: TrackFader })[]
+  readonly pieces: readonly (Piece & { readonly through: Mixers })[]
 }
-// Only if this track was soloed all through the bar, and nothing else, with its fader up and the return on.
+// Only if this track was soloed all through the bar, and nothing else, with its fader up.
 export declare function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly Measured[], span: BarSpan): SoloReverb | 'incomplete'
 
 // B is WholeBar for a source and GroupEffect for a group.
@@ -193,7 +192,8 @@ export interface AtOnePan {                          // gives one for each pan, 
 export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
 // Everything is worked out for one sound at a time and remembered until something it depends on changes. So a moving slider
 // needs only its own sound redone, and a finished bar only that bar. The last answer is kept, never more: 100 averages are 5 MB.
-export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }> }
+export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }>
+  readonly track?: Mixer } // only for a reverb learned by solo: the sliders of its track, as they are now
 export type EffectOf = (group: GroupId, bar: Bar) => GroupEffect | undefined // undefined while it was not heard
 export declare function average(one: Listened, effectOf: EffectOf, from: Bar, to: Bar): PlacedSound
 export declare function loudestIn(bar: Bar, all: readonly Listened[], effectOf: EffectOf, land: Land): number // zero dB is the highest of these
@@ -220,7 +220,7 @@ export type Sound = {
 }
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
-  readonly reverbMissing: readonly SourceId[]        // returns it reaches whose reverb is not in it, because no solo has taught it yet
+  readonly reverbMissing: readonly SourceId[]        // returns it reaches whose reverb is not in it, because no solo has taught it yet, or automation was turned back on since
 }
 export type Details = {
   readonly spot: Spot
@@ -279,9 +279,9 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 `core` cannot check most of these, so a mistake here can give a wrong picture without an error.
 - **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known. The same goes for anything added later.
 - **`mixers` names every group** that the source sits in, also one that is off. `core` ignores a measurement whose groups are not the ones in `sources` now.
-- **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, and whenever an automated slider has moved far enough. Within a bar, each stretch starts at exactly the beat where the last one ended.
+- **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, whenever an automated slider has moved far enough, and whenever a slider or switch is taken over from its automation or that automation is turned back on. Within a bar, each stretch starts at exactly the beat where the last one ended.
 - **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count.
-- **Everything about a bar comes before anything about the next one.** Within a bar the order does not matter, but a stretch is sent as soon as it ends.
+- **Everything about a bar comes before anything about the next one.** Within a bar the order of the stretches does not matter, but each is sent as soon as it ends.
 - **What is off is measured too,** with `on` as false. If it was turned off by hand, `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars. If its automation turned it off (`onAutomation` is `active`), the stretch counts, as silence. So its sound must then be all zeros.
 - **Each stretch has the sliders of that moment,** also the sliders of the groups. `core` uses them to work out what went into a group.
 - **`edited` comes before** anything measured after that edit. A measurement with an older number is thrown away.
@@ -289,8 +289,8 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **Something deleted that comes back,** also by an undo, is new to `core`. Send its `mixer moved` again. Its edit number may start again at 0.
 - **`pass` goes up** at every start and jump. `core` drops a half-heard bar at a start, but only `pass` tells it about a jump. `playback` is sent when playing starts and stops, before the first measurement.
 - **`clock`** is sent often: at least once a second, and right before a `mixer moved`, because a slider is let go one second after it moved. A bar gets the time of the last one.
-- **`send changed`** is also sent when a send goes on or off, and when its `automation` changes. A move by its automation has `active`. At the start, send one for each send that is `overridden`. Without it, `core` cannot tell that a send was held by hand when its automation is turned back on.
-- **During a solo,** a new stretch of the returns also starts when the fader of the soloed track has moved far enough. Send the stretch that ended before the `mixer moved`, because `core` takes the fader from the last one.
+- **`send changed`** is also sent when a send goes on or off, and when its `automation` changes. A move by its automation has `active`. At the start, and for anything that is added later or comes back, send one for each send that is `overridden`. Without it, `core` cannot tell that a send was held by hand when its automation is turned back on.
+- **During a solo,** a new stretch of the returns also starts when the fader of the soloed track has moved far enough, is taken over from its automation, or is given back to it. Send the stretch that ended before the `mixer moved`, because `core` takes the fader from the last one.
 - **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, 0.01 to 1000 beats in a bar, and a tempo from 0.01 to 100,000. Anything past them is refused.
 
 ## Where each decision lives

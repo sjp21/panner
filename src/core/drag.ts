@@ -1,4 +1,5 @@
 import { isIn, type Drag, type Id, type Known } from './known'
+import { isSwitchedByHand } from './make'
 import type { Mixer, Moment } from './types'
 
 /** A slider that has been still for this long has been let go, in milliseconds. Live does not say so itself. */
@@ -17,8 +18,8 @@ export function dragged(m: Known, of: Id, was: Mixer, is: Mixer, next: Known): D
   ]
   // An older move of the same slider can stay, because it runs out before this one.
   const { sliders, before } = m.drag === 'none' ? { sliders: [], before: m } : m.drag
-  // Turning something on or off updates zero dB at once, also during a move.
-  return held([...sliders, ...moved.map((slider) => ({ of, slider, movedAt: now }))], was.on === is.on ? before : { ...next, drag: 'none' })
+  // Turning something on or off updates zero dB at once, also during a move. Its automation does not.
+  return held([...sliders, ...moved.map((slider) => ({ of, slider, movedAt: now }))], isSwitchedByHand(was, is) ? { ...next, drag: 'none' } : before)
 }
 
 /** The sliders that are still being moved at this time. */

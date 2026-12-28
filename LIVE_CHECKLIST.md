@@ -80,7 +80,7 @@ Run by the user on 2026-12-25, on a Mac, in a copy of a real set with 79 tracks 
 | D | CPU 51-53% with or without the device | Listening alone costs almost nothing. Analysis is still untested |
 | E | **Clicks** when an input is switched during playback | Never switch while playing |
 | F | **Yes**, undo steps back to the previous input | Switching also fills up undo. Set inputs once and leave them |
-| G | Meter stops when the track is off | An off track cannot be measured. Its silence must not be recorded as real |
+| G | Meter stops when the track is off | An off track cannot be measured. Its silence must not be recorded as real, unless its automation turned it off |
 | H | Solo does not change the meters. The return's meter stays active | See the follow-up |
 | I | All inputs still right after reopening | Live remembers them |
 
@@ -138,7 +138,8 @@ Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test se
 - Soloing a return that feeds another return: whether the second one then plays only what comes from the first
 - Jumping to another spot during playback
 - Pan or volume automation
-- On/off and send automation. `core` counts on Live saying both of these: that the switch or send has automation (none, active or overridden), and when it moves
+- On/off and send automation. `core` counts on Live saying both of these: that the switch or send has automation (none, active or overridden), also when it is taken over or turned back on, and when it moves
+- Whether what a return plays follows the track's fader by as many dB, with a post-fader send
 - Moving a clip to another track
 - Plugins from other makers
 - A large set

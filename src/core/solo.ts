@@ -1,6 +1,6 @@
 // A track's reverb on the returns, learned by solo: the second table in DESIGN.md, "What counts as heard".
-import { andBeyond, isIn, isOn, mixersOf, withEntry, type ByReturn, type Id, type Known, type Measured } from './known'
-import { finishSoloBar } from './make'
+import { andBeyond, isIn, isShown, mixersOf, withEntry, type ByReturn, type Id, type Known, type Measured } from './known'
+import { finishSoloBar, isOffByHand } from './make'
 import type { Bar, BarSpan, Source, SourceId } from './types'
 
 const covers = (bars: readonly Bar[] | 'all', bar: Bar) => bars === 'all' || bars.includes(bar)
@@ -61,9 +61,9 @@ export function learnReverb(m: Known, parts: readonly Measured[], span: BarSpan)
   const first = parts[0]
   const track = m.sources.find(({ id }) => id === first?.soloed[0])
   const mixers = track && mixersOf(m, track.id, track.groups)
-  if (!first || !track || !mixers || !isOn(mixers) || !heardOn(m, track).has(first.source)) return m
-  // Something is missing from what a return plays while a return before it is off.
-  if ([...heardOn(m, track)].some((id) => m.mixers.get(id)?.on === false && andBeyond([id], m.sources).has(first.source))) return m
+  if (!first || !track || !mixers || !isShown(mixers) || !heardOn(m, track).has(first.source)) return m
+  // Something is missing from what a return plays while a return before it is off by hand.
+  if ([...heardOn(m, track)].some((id) => isOffByHand(m.mixers.get(id)) && andBeyond([id], m.sources).has(first.source))) return m
   const bar = finishSoloBar(track.id, first.source, parts, span)
   if (bar === 'incomplete') return m
   const returns: ByReturn = m.reverbs.learned.get(track.id) ?? new Map()

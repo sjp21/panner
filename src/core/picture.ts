@@ -1,7 +1,7 @@
 import { isPanned, panned } from './drag'
 import { effectsIn } from './effects'
 import {
-  barsOf, drawn, drawnGroups, isIn, isOn, isShown, secondsPerBar, sounding, type Bars, type Drawn, type DrawnGroup, type Id, type Known,
+  barsOf, drawn, drawnGroups, isIn, isShown, secondsPerBar, sounding, type Bars, type Drawn, type DrawnGroup, type Id, type Known,
 } from './known'
 import { loudness, weighed } from './loudness'
 import { isOffByHand, songDb } from './make'
@@ -40,7 +40,7 @@ function averageOf(m: Known, memory: Memory, name: string, one: Listened): Total
 function zeroDb(m: Known, memory: Memory): number {
   const { from, to, songEnd } = barsOf(m)
   // This also has every group that something here goes through, so a new effect is noticed too.
-  const all = sounding(m, isShown).map((one) => ({ ...one, inUse: slidersInUse(one) }))
+  const all = sounding(m).map((one) => ({ ...one, inUse: slidersInUse(one) }))
   const effectOf = effectsIn(m)
   return memory.loudest.get('any bar', [from, to, songEnd, ...all.flatMap(({ bars, inUse }) => [bars, inUse])], () => {
     const land = lander(livePan)
@@ -56,7 +56,7 @@ function zeroDb(m: Known, memory: Memory): number {
 
 type Part = { readonly id: Id; readonly groups: readonly GroupId[]; readonly sound: () => Total }
 /** Everything that is heard right now, smoothed, with the sliders where they are now. */
-const rightNow = (m: Known, memory: Memory): readonly Part[] => sounding(m, isOn).flatMap(({ id, groups, mixers }) => {
+const rightNow = (m: Known, memory: Memory): readonly Part[] => sounding(m).flatMap(({ id, groups, mixers }) => {
   const recent = m.recent.get(id)
   if (!recent) return []
   const { sound, bar, filled } = recent
@@ -74,7 +74,7 @@ const heardIn = (bars: Bars<unknown>, from: Bar, to: Bar) => [...bars].filter(([
 /** The outline, the spread and the loudness of a track or a return, or of everything in a group. */
 function trackDetails(m: Known, memory: Memory, id: Id, isNow: boolean): TrackDetails | 'not heard' {
   const { from, to } = barsOf(m)
-  const heard = sounding(m, isShown).filter((one) => isIn(one, id) && heardIn(one.bars, from, to).length > 0)
+  const heard = sounding(m).filter((one) => isIn(one, id) && heardIn(one.bars, from, to).length > 0)
   if (heard.length === 0) return 'not heard'
   const on = heard.filter(({ mixers }) => isShown(mixers))
   const alone = on.map((one) => averageOf(m, memory, one.id, one))
@@ -84,18 +84,17 @@ function trackDetails(m: Known, memory: Memory, id: Id, isNow: boolean): TrackDe
   for (const { source, mixers } of on.flatMap((one) => ('source' in one ? [one] : []))) {
     for (const onReturn of heardOn(m, source)) {
       const back = drawn(m).find((one) => one.id === onReturn)
-      const returned = m.mixers.get(onReturn)
-      if (returned && isOffByHand(returned)) continue
+      if (isOffByHand(m.mixers.get(onReturn))) continue
       const bars = m.reverbs.learned.get(source.id)?.get(onReturn)
       const inSection = [...bars ?? []].filter(([bar]) => bar >= from && bar <= to)
-      if (back && bars && inSection.length > 0 && inSection.every(([, { bar }]) => stillHolds(bar, back.mixers.own, mixers.own))) {
-        learned.push(averageOf(m, memory, `${source.id} on ${onReturn}`, { mixers: back.mixers, bars, trackFader: mixers.own }))
+      if (back && bars && inSection.length > 0 && inSection.every(([, { bar }]) => stillHolds(bar, back.mixers.own, mixers))) {
+        learned.push(averageOf(m, memory, `${source.id} on ${onReturn}`, { mixers: back.mixers, bars, track: mixers.own }))
       } else missing.add(onReturn)
     }
   }
   const all = added([...alone, ...learned])
   const eachSecond = isNow
-    ? add(sounding(m, isOn).filter((one) => isIn(one, id) && isOn(one.mixers)).map((one) => { const recent = m.recent.get(one.id); return recent ? lately(recent) : 0 }))
+    ? add(sounding(m).filter((one) => isIn(one, id) && isShown(one.mixers)).map((one) => { const recent = m.recent.get(one.id); return recent ? lately(recent) : 0 }))
     : add(on.map(({ bars }, i) => {
       const lasted = heardIn(bars, from, to).map(([, { seconds }]) => seconds)
       return (weighed(alone[i]?.addedUp('row') ?? []) * lasted.length) / add(lasted)
@@ -135,7 +134,7 @@ function linesOf(m: Known) {
         changes !== (m.changes.get(id) ?? 0) || feeding.some((bars) => (bars?.get(bar)?.newIn ?? 0) > pass))
     }),
     // With everything off the picture is silent, but it was still heard.
-    oldest: oldest(sounding(m, isShown).filter(({ mixers }) => isShown(mixers))) ?? oldest(sources) ?? 'nothing heard yet' as const,
+    oldest: oldest(sounding(m).filter(({ mixers }) => isShown(mixers))) ?? oldest(sources) ?? 'nothing heard yet' as const,
   }
 }
 
@@ -151,7 +150,7 @@ export function pictureOf(m: Known, memory: Memory): Picture {
   const { barsHeard, ...lines } = linesOf(m)
   const now = rightNow(m, memory)
   const isNow = now.length > 0
-  const inSection = sounding(m, isShown).filter(({ bars }) => heardIn(bars, from, to).length > 0)
+  const inSection = sounding(m).filter(({ bars }) => heardIn(bars, from, to).length > 0)
   const heard: readonly Part[] = isNow ? now : inSection.map((one) => ({ ...one, sound: () => averageOf(m, memory, one.id, one) }))
   const shown = heard.filter((one) => !isPanned(m, one))
 

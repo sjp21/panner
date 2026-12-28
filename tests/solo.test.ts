@@ -5,7 +5,7 @@ import { inLufs, places, rows } from '../src/core/make'
 import type { Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
 import {
-  click_, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, play, playback, playSound, reverb, rowOf, sendChanged, set, song, sources, type Part,
+  click_, delay, drum, drums, edited, everything, everythingWith, guitar, inDrums, level, mixer, named, play, playback, playSound, reverb, rowOf, sendChanged, set, song, sources, type Part,
 } from './messages'
 import { differences, listed, lit, loop, send, type Dot, type Knobs } from './song'
 
@@ -155,6 +155,7 @@ describe('a learned reverb goes up and down with the fader of its track', () => 
   test.each([
     { name: 'all through the solo', messages: soloAt(0, holding) },
     { name: 'for the first part of the solo', messages: [...soloAt(0, holding, { to: 2, share: 0.5 }), ...soloAt(-10, givenBack, { from: 2, share: 0.5 })] },
+    { name: 'for the last part of the solo', messages: [...soloAt(-10, givenBack, { to: 2, share: 0.5 }), ...soloAt(0, holding, { from: 2, share: 0.5 })] },
   ])('held by hand $name, and its automation is turned back on: it has to be learned again', ({ messages }) => {
     const back = send(soloed(...messages), [mixer('guitar', givenBack)])
     expect(outline(loop(back, 1))).toEqual(bothMissing)
@@ -199,6 +200,73 @@ describe('a learned reverb goes up and down with the fader of its track', () => 
   })
 })
 
+describe('automated switches during the solo', () => {
+  const isOn = { onAutomation: 'active' } as const
+  const isOff = { onAutomation: 'active', on: false } as const
+  const held = { onAutomation: 'overridden' } as const
+  type Who = 'guitar' | 'reverb' | 'drums'
+  /** One bar in which this has these sliders: played, and with only one track soloed. What is off sends nothing, and the delay only hears the reverb. */
+  const inBar = (who: Who, bar: number, knobs: Knobs, pass: number, track = who === 'drums' ? 'drum' : 'guitar') => {
+    const isSilent = knobs.on === false
+    const [, ...returns] = solo(bar, track, { pass, ...(isSilent && { reverb: 0, delay: 0 }) })
+    const switched = returns.map((message) => (message.source === who ? { ...message, mixers: play('reverb', bar, 0, { then: [knobs] }).mixers } : message))
+    return { played: [mixer(who, knobs), ...everythingWith(bar, { [who]: knobs }, { pass })], soloed: [mixer(who, knobs), ...switched] }
+  }
+  /** These bars played in one go, and then soloed in one go. */
+  const learn = (model: Model, pass: number, ...bars: readonly ReturnType<typeof inBar>[]) => send(model, [
+    playback(true), ...bars.flatMap(({ played }) => played), playback(false), playback(true), ...bars.flatMap(({ soloed }) => soloed.map((message) => ('pass' in message ? { ...message, pass: pass + 1 } : message))), playback(false),
+  ])
+
+  test.each([{ who: 'guitar', whereOff: [] }, { who: 'reverb', whereOff: [own] }] as const)('automation has the $who off in one bar: that bar teaches silence, and the next one the reverb', ({ who, whereOff }) => {
+    const model = learn(set, 1, inBar(who, 1, isOff, 1), inBar(who, 2, isOn, 1))
+    // Also with the song stopped where it is off.
+    for (const now of [model, send(model, [mixer(who, isOff)])]) {
+      expect(outline(loop(now, 1))).toEqual({ inside: whereOff, missing: [] })
+      expect(outline(loop(now, 2))).toEqual(bothLearned)
+    }
+  })
+  test('off partway through the bar, it is learned with what played before', () => {
+    const [, ...first] = solo(1, 'guitar', { to: 2 })
+    const [, ...second] = solo(1, 'guitar', { from: 2, reverb: 0, delay: 0 })
+    const model = send(learn(set, 1, inBar('guitar', 1, isOn, 1)), [edited('guitar', 0), playback(true), mixer('guitar', isOn), ...first, mixer('guitar', isOff), ...second, playback(false)])
+    expect(outline(loop(model, 1))).toEqual(bothLearned)
+  })
+  const row = (id: 'reverb' | 'delay') => rowOf[id]
+  test('over a section where it is off in one bar, the reverb is as loud against the track as where it is on', () => {
+    const quiet = (['reverb', 'delay'] as const).map((id) => playSound(id, 1, [at(row(id), 10 * 10 ** -2.19, 8), at(row(id), 10 * 10 ** -2.21, 24)], { pass: 2, soloed: ['guitar'] }))
+    const model = learn(set, 1, { ...inBar('guitar', 1, isOn, 1), soloed: [mixer('guitar', isOn), ...quiet] }, inBar('guitar', 2, isOff, 1))
+    const edge = { inside: [`row ${rowOf.delay}, place 25`, `row ${rowOf.reverb}, place 25`, own], missing: [] }
+    expect([outline(loop(model, 1)), outline(loop(model, 1, 2))]).toEqual([edge, edge])
+  })
+  test('turned on by hand where automation had it off, the reverb has to be learned again', () => {
+    const model = learn(set, 1, inBar('guitar', 1, isOff, 1), inBar('guitar', 2, isOn, 1))
+    const byHand = send(model, [mixer('guitar', held)])
+    expect(outline(loop(byHand, 1)).missing).toEqual(['reverb', 'delay'])
+    expect(outline(loop(byHand, 2))).toEqual(bothLearned)
+  })
+  test('the switch of an outer group was held by hand in the solo', () => {
+    const around = [...inDrums, { group: 'band' }]
+    const model = send(set, [
+      sources([click_, { ...drum, groups: ['drums', 'band'] }, reverb, delay], [drums, { ...drums, id: 'band' }]), mixer('band', held), playback(true), play('drum', 1, 10, { then: around }), playback(false),
+      playback(true), ...solo(1, 'drum').slice(1), playback(false),
+    ])
+    expect(outline(loop(model, 1), 'drum').missing).toEqual([])
+    expect(outline(loop(send(model, [mixer('band', isOff)]), 1), 'drum').missing).toEqual(['reverb', 'delay'])
+  })
+  test.each([
+    { who: 'guitar', slider: 'switch', byHand: held, automated: isOff }, { who: 'drums', slider: 'switch', byHand: held, automated: isOff }, { who: 'reverb', slider: 'switch', byHand: held, automated: isOn },
+    { who: 'guitar', slider: 'pan', byHand: { panAutomation: 'overridden' }, automated: { panAutomation: 'active' } }, { who: 'reverb', slider: 'pan', byHand: { panAutomation: 'overridden' }, automated: { panAutomation: 'active' } },
+  ] as const)('the $slider of the $who was held by hand in the solo: it has to be learned again when its automation is turned back on', ({ who, byHand, automated }) => {
+    const id = who === 'drums' ? 'drum' : 'guitar'
+    const missing = (model: Model) => outline(loop(model, 1), id).missing
+    const model = learn(set, 1, inBar(who, 1, byHand, 1))
+    expect(missing(model)).toEqual([])
+    const back = send(model, [mixer(who, automated)])
+    expect(missing(back)).toEqual(who === 'reverb' ? ['reverb'] : ['reverb', 'delay'])
+    expect(missing(learn(back, 3, inBar(who, 1, automated, 3)))).toEqual([])
+  })
+})
+
 describe('what is not learned', () => {
   const [half, rest] = [{ to: 2 }, { from: 2 }]
   test.each([
@@ -240,14 +308,6 @@ describe('what is not learned', () => {
     const [, , delayHalf] = solo(1, 'guitar', { ...half, delay: 0 })
     const [, , delayRest] = solo(1, 'guitar', rest)
     expect(delayHalf && delayRest && outline(loop(soloed(off, delayHalf, mixer('reverb'), delayRest), 1))).toEqual(bothMissing)
-  })
-  test('nor when automation has a return off for a part', () => {
-    const [isOn, isOff] = [{ onAutomation: 'active' }, { onAutomation: 'active', on: false }] as const
-    const [, first, delayFirst] = solo(1, 'guitar', { ...half, then: [isOn] })
-    const [, second] = solo(1, 'guitar', { ...rest, reverb: 0, then: [isOff] })
-    const [, , delaySecond] = solo(1, 'guitar', rest)
-    const model = first && delayFirst && second && delaySecond && soloed(mixer('reverb', isOn), first, delayFirst, mixer('reverb', isOff), second, delaySecond, mixer('reverb', isOn))
-    expect(model && outline(loop(model, 1))).toEqual(bothMissing)
   })
   test('but a fader that moves partway changes nothing', () => {
     expect(outline(loop(soloed(...solo(1, 'guitar', half), mixer('guitar', { faderDb: -1 }), ...solo(1, 'guitar', rest)), 1))).toEqual(bothLearned)

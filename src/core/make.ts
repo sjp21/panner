@@ -1,8 +1,8 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
 import type {
-  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Mixer, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
-  SoloReverb, SourceId, TrackFader, WholeBar, WholeGroupBar,
+  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Mixer, Mixers, Moment, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
+  SoloReverb, SourceId, WholeBar, WholeGroupBar,
 } from './types'
 
 export class OutOfRange extends Error {}
@@ -56,7 +56,9 @@ type Measured = Extract<FromLive, { kind: 'measured' }>
 type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 
 /** Off, and not because of its automation. What automation turns off is silent, and that counts as heard. */
-export const isOffByHand = ({ on, onAutomation }: Mixer) => !on && onAutomation !== 'active'
+export const isOffByHand = (mixer: Mixer | undefined) => mixer !== undefined && !mixer.on && mixer.onAutomation !== 'active'
+/** Whether the user turned it on or off. When its automation does, that is part of what plays. */
+export const isSwitchedByHand = (before: Mixer, after: Mixer) => before.on !== after.on && (before.onAutomation !== 'active' || after.onAutomation !== 'active')
 /** Whether these stretches go from the start of the bar to its end in one go, with the source not off by hand: DESIGN.md, "What counts as heard". */
 const isWholeBar = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) =>
   parts[0]?.from === bar.from && parts[parts.length - 1]?.to === bar.to && parts.every((part, i) => {
@@ -73,10 +75,10 @@ export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): W
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'
 /** 100 dB down. From there on, a fader counts as all the way down, so that nothing is ever divided by almost nothing. */
 const allTheWayDown = 1e-10
-/** What a return played while only this track was soloed, with its fader up, and the return on. */
-export function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly (Measured & { readonly trackFader?: TrackFader })[], bar: BarSpan): SoloReverb | 'incomplete' {
-  const pieces: SoloReverb['pieces'] = parts.flatMap(({ sound, mixers, soloed, trackFader }) =>
-    soloed.length === 1 && soloed[0] === track && trackFader && trackFader.fader > allTheWayDown && mixers.own.on ? [{ sound, mixers, trackFader }] : [])
+/** What a return played while only this track was soloed, with its fader up. */
+export function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly (Measured & { readonly through?: Mixers })[], bar: BarSpan): SoloReverb | 'incomplete' {
+  const pieces: SoloReverb['pieces'] = parts.flatMap(({ sound, mixers, soloed, through }) =>
+    soloed.length === 1 && soloed[0] === track && through && through.own.fader > allTheWayDown ? [{ sound, mixers, through }] : [])
   return isWholeBar(parts, bar) && pieces.length === parts.length ? { track, onReturn, pieces } as SoloReverb : 'incomplete'
 }
 /** The same whole bar with only some of its sound. */
