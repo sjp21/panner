@@ -1,0 +1,28 @@
+// THROWAWAY. Runs once for every step of the analysis: adds the sound at one frequency to the right row and position.
+// tEnergy: 60 rows x 33 positions where left and right agree, then the same again where they do not.
+// tRows: for each step, its first row, and how much of it belongs there and to the next row. Written by the script.
+Buffer tEnergy;
+Buffer tRows;
+Param pSource(0);
+Param pOffset(0);
+
+left = in1 * in1 + in2 * in2;
+right = in3 * in3 + in4 * in4;
+both = left + right;
+bin = in5 + pOffset;
+row = peek(tRows, bin, 0);
+
+if (both > 0.0000001 && row >= 0) {
+	agree = 0.5 + 0.5 * (in1 * in3 + in2 * in4) / (sqrt(left * right) + 0.00000000000000000001);
+	spot = floor(atan2(sqrt(right), sqrt(left)) * 20.371832715762604 + 0.5);
+	at = row * 33 + spot;
+	first = both * peek(tRows, bin, 1);
+	next = both * peek(tRows, bin, 2);
+	poke(tEnergy, peek(tEnergy, at, pSource) + first * agree, at, pSource);
+	poke(tEnergy, peek(tEnergy, at + 1980, pSource) + first * (1 - agree), at + 1980, pSource);
+	if (next > 0) {
+		poke(tEnergy, peek(tEnergy, at + 33, pSource) + next * agree, at + 33, pSource);
+		poke(tEnergy, peek(tEnergy, at + 2013, pSource) + next * (1 - agree), at + 2013, pSource);
+	}
+}
+out1 = both;
