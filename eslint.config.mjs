@@ -58,10 +58,10 @@ const wayRound = ['globalThis', 'Intl', 'eval', 'Function', 'WeakRef', 'Finaliza
   name,
   message: 'core uses no globals from outside. Pass what you need in as an argument.',
 }))
-const unseen = ['globalThis', 'eval', 'Function', 'Global'].map((name) => ({
-  name,
-  message: 'This can send a message to Live that no check sees. Call outlet directly, or pass the value in as an argument.',
-}))
+const unseenAdvice = 'This can send a message to Live that no check sees. Call outlet directly, or pass the value in as an argument.'
+const unseen = ['globalThis', 'eval', 'Function', 'Global'].map((name) => ({ name, message: unseenAdvice }))
+// The first makes a function out of text. The second hands out any member, and says nothing about its type.
+const unseenMembers = ['constructor', 'getOwnPropertyDescriptor'].map((property) => ({ property, message: unseenAdvice }))
 const hidden = [
   { selector: 'ImportExpression', message: 'The boundary check cannot follow an import made while running. Import it at the top of the file.' },
   {
@@ -140,6 +140,10 @@ export default tseslint.config(
   { files: ['src/view/**'], rules: { 'no-restricted-globals': ['error', ...max] } },
   {
     files: ['src/live/**'],
-    rules: { 'panner/live-only-reads': 'error', 'no-restricted-globals': ['error', ...browser, ...unseen] },
+    rules: {
+      'panner/live-only-reads': 'error',
+      'no-restricted-globals': ['error', ...browser, ...unseen],
+      'no-restricted-properties': ['error', ...unseenMembers],
+    },
   },
 )

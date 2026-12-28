@@ -33,7 +33,13 @@ describe('a change that needs a notice', () => {
     change('added', '.npmrc'),
     // The same, only for the files in one folder.
     change('added', 'src/live/eslint.config.ts'),
+    change('added', 'src/eslint.config.ts'),
+    change('added', 'src/view/vite.config.tsx'),
     change('added', 'tests/eslint.config.ts'),
+    change('added', 'tests/deeper/vitest.config.ts'),
+    // ESLint never looks in a folder with this name.
+    change('added', 'src/live/node_modules/typescript/index.ts'),
+    change('added', 'tests/node_modules/typescript/index.ts'),
     change('modified', 'src/core/eslint.config.ts'),
     change('removed', 'src/view/deeper/vitest.config.ts'),
     change('renamed', 'src/live/eslint.config.ts', 'src/live/settings.ts'),

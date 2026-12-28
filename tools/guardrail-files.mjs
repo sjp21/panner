@@ -6,15 +6,15 @@
 const guardedCode = ['src/core/types.ts', 'src/core/make.ts']
 
 const ordinary = [
-  // Except settings, which can switch rules off for the files around them.
-  /^src\/(?!.*\.config\.).+\.(?:ts|tsx|css)$/,
+  // Except settings, which can switch rules off for the files around them, and node_modules, where ESLint never looks.
+  /^src\/(?!.*(?:\.config\.|node_modules\/)).+\.(?:ts|tsx|css)$/,
   /^studies\//,
   /^(?:README|DESIGN|INTERFACE|GAPS|HANDOFF|LIVE_CHECKLIST)\.md$/,
   /^(?:index\.html|color-study\.png)$/,
 ]
 
 // A new test is ordinary. Changing or deleting one can hide a mistake.
-const ordinaryWhenNew = [/^tests\/(?!.*\.config\.).+\.ts$/, /^live-tests\//]
+const ordinaryWhenNew = [/^tests\/(?!.*(?:\.config\.|node_modules\/)).+\.ts$/, /^live-tests\//]
 
 /**
  * @param {ChangedFile} file

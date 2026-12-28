@@ -5,10 +5,11 @@ import ts from 'typescript'
 // change the set: https://docs.cycling74.com/reference/live.object/
 const senders = new Map([['outlet', 1], ['messnamed', 1], ['message', 0]])
 const writes = new Set(['set', 'call'])
-// The classes of Max that can send a message or change the patch.
-const reachLive = new Set(['LiveAPI', 'Max', 'Maxobj', 'Patcher'])
+const builders = new Set(['newdefault', 'newobject'])
 // What must never be used under a name that this check cannot read.
-const risky = new Set([...writes, 'message', 'newdefault', 'newobject'])
+const risky = new Set([...writes, ...builders, ...senders.keys()])
+
+const hidesWhatItIs = ts.TypeFlags.Unknown | ts.TypeFlags.NonPrimitive | ts.TypeFlags.TypeParameter
 
 export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
   meta: {
@@ -38,32 +39,30 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
      */
     function partsOf(type) {
       const real = checker.getBaseConstraintOfType(type) ?? type
-      return real.isUnionOrIntersection() ? real.types.flatMap(partsOf) : [real]
+      return real.isUnion() ? real.types : [real]
     }
 
-    /** Whether it is one of Max's classes, or made from one. @param {ts.Type} type @returns {boolean} */
-    function canReachLive(type) {
-      return partsOf(type).some((part) => {
-        const symbol = part.getSymbol()
-        if (!symbol) return false
-        return reachLive.has(symbol.name) || (checker.getDeclaredTypeOfSymbol(symbol).getBaseTypes() ?? []).some(canReachLive)
-      })
-    }
+    /** Whether it could be a function. An error has a "message" too, but that is text. @param {ts.Type} type */
+    const canBeCalled = (type) => partsOf(type).some((part) => part.getCallSignatures().length > 0 || (part.flags & hidesWhatItIs) !== 0)
 
-    /** @param {ts.Type} type */
-    const canBeCalled = (type) => partsOf(type).some((part) => part.getCallSignatures().length > 0)
+    /** Whether it stands for a type that only the caller knows, such as T. @param {ts.Type} type @returns {boolean} */
+    const isOpen = (type) => (type.isUnionOrIntersection() ? type.types.some(isOpen) : type.isTypeParameter())
 
     /**
-     * Whether a member taken from `object` under a name that is not written out could change the set.
+     * Whether a member taken from `object` could change the set, when only the type of its name is known.
      * @param {import('@typescript-eslint/utils').TSESTree.Node} object
      * @param {import('@typescript-eslint/utils').TSESTree.Node} key
      */
     function hidesTheMember(object, key) {
       const from = services.getTypeAtLocation(object)
-      if (canReachLive(from)) return true
-      // A Live object can also be passed on as "something with a set".
-      const names = partsOf(services.getTypeAtLocation(key)).flatMap((part) => (part.isStringLiteral() && risky.has(part.value) ? [part.value] : []))
-      return partsOf(from).some((part) => names.some((name) => {
+      const parts = partsOf(from)
+      const names = partsOf(services.getTypeAtLocation(key)).flatMap((part) => {
+        if (part.isStringLiteral()) return risky.has(part.value) ? [part.value] : []
+        return part.flags & ts.TypeFlags.String ? [...risky] : []
+      })
+      // A T can be a LiveAPI, unless all its members have to be of one kind, as in a list of numbers by name.
+      if (names.length > 0 && isOpen(from) && !parts.some((part) => part.getStringIndexType())) return true
+      return parts.some((part) => names.some((name) => {
         const member = checker.getPropertyOfType(part, name)
         return member !== undefined && canBeCalled(checker.getTypeOfSymbol(member))
       }))
@@ -102,10 +101,11 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
         /** @type {import('@typescript-eslint/utils').TSESTree.Node | null | undefined} */
         let first = spread ?? node.arguments[position]
         // Max sends a list as a message that starts with the list's first item.
+        const isList = first?.type === AST_NODE_TYPES.ArrayExpression
         while (first?.type === AST_NODE_TYPES.ArrayExpression) first = first.elements[0]
-        if (!first) return
+        if (!first && !isList) return
         /** @type {ReturnType<typeof problemWith>} */
-        const problem = first.type === AST_NODE_TYPES.SpreadElement ? { messageId: 'unclear' } : problemWith(services.getTypeAtLocation(first))
+        const problem = !first || first.type === AST_NODE_TYPES.SpreadElement ? { messageId: 'unclear' } : problemWith(services.getTypeAtLocation(first))
         if (problem) context.report({ node, ...problem })
       },
       // Under another name, or handed to something else, nothing could follow what is sent.
@@ -116,9 +116,8 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
         const name = ASTUtils.getPropertyName(node)
         if (name === null && hidesTheMember(node.object, node.property)) context.report({ node, messageId: 'computed' })
         const isCalled = node.parent.type === AST_NODE_TYPES.CallExpression && node.parent.callee === node
-        // An error has a message too, but that is text.
-        if (name === 'message' && !isCalled && canBeCalled(services.getTypeAtLocation(node))) context.report({ node, messageId: 'indirect' })
-        if (name === 'newdefault' || name === 'newobject') context.report({ node, messageId: 'builds' })
+        if (senders.has(name ?? '') && !isCalled && canBeCalled(services.getTypeAtLocation(node))) context.report({ node, messageId: 'indirect' })
+        if (builders.has(name ?? '')) context.report({ node, messageId: 'builds' })
         if (name === 'set') context.report({ node, messageId: 'set' })
         if (name === 'call') {
           const { parent } = node
@@ -131,6 +130,8 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
         const name = ASTUtils.getPropertyName(node)
         if (name === 'set' || name === 'call') context.report({ node, messageId: name })
         if (name === null && hidesTheMember(node.parent, node.key)) context.report({ node, messageId: 'computed' })
+        if (builders.has(name ?? '')) context.report({ node, messageId: 'builds' })
+        if (senders.has(name ?? '') && canBeCalled(services.getTypeAtLocation(node.value))) context.report({ node, messageId: 'indirect' })
       },
       Literal(node) {
         if (typeof node.value === 'string' && node.value.includes('live.remote~')) {
