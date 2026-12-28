@@ -207,6 +207,31 @@ export const breaks = [
   ].map((code) => lintOnly(`11l live.remote~ made under a disguised name: ${code}`, live, `void (() => { ${code} })\n`, 'Place the object in the Max patch by hand')),
   ...["const name = 'newdefault'; patcher[name](0, 0, 'live.' + 'remote~')", "const name = 'message'; box[name]('set', 'tempo', 90)",
   ].map((code) => lintOnly(`11m a member name kept in a variable: ${code}`, live, `void (() => { ${code} })\n`, 'Write the name of the member out')),
+  ...["(api?: LiveAPI) => { const name = 'set'; api?.[name]('tempo', 90) }", "(api: LiveAPI | null) => { const name = 'call'; api?.[name]('create_scene', 0) }",
+    "(box?: Maxobj) => { const name = 'message'; box?.[name]('set', 'tempo', 90) }", "(api: LiveAPI | undefined, name: keyof LiveAPI) => typeof api?.[name]",
+    "<T extends LiveAPI>(api: T) => { const name = 'set'; api[name]('tempo', 90) }", "(api: LiveAPI & { extra: number }) => { const name = 'set'; api[name]('tempo', 90) }",
+    "() => { class Own extends LiveAPI {} const name = 'set'; new Own()[name]('tempo', 90) }", "() => class Own extends LiveAPI { change() { const name = 'set'; this[name]('tempo', 90) } }",
+    "(api: { set: (what: string, value: number) => void }) => { const name = 'set'; api[name]('tempo', 90) }",
+  ].map((code) => lintOnly(`11n a member name kept in a variable, where the type is not plainly one of Max's: ${code}`, live, `void (${code})\n`, 'Write the name of the member out')),
+  ...["(api: LiveAPI) => { const key = 'set'; const { [key]: change } = api; change.apply(api, ['tempo', 90]) }", "() => { const key = 'call'; return ({ [key]: change }: LiveAPI) => typeof change }",
+    "(api: LiveAPI) => { const key = 'set'; const { inner: { [key]: change } } = { inner: api }; change.apply(api, ['tempo', 90]) }",
+    "(api?: LiveAPI) => { const key = 'set'; const { [key]: change } = api ?? new LiveAPI(); change.apply(api, ['tempo', 90]) }",
+    "() => { const key = 'newdefault'; const { [key]: make } = patcher; make.apply(patcher, [0, 0, 'live.' + 'remote~']) }",
+  ].map((code) => lintOnly(`11o a member taken out under a name kept in a variable: ${code}`, live, `void (${code})\n`, 'Write the name of the member out')),
+  ...["box.message.apply(box, ['set', 'tempo', 90])", "const send = box.message.bind(box); send('set', 'tempo', 90)", "box?.message.apply(box, ['set', 'tempo', 90])",
+    "box['message'].apply(box, ['set', 'tempo', 90])", "patcher.message.apply(patcher, ['script', 'newdefault', 'x', 0, 0, 'live.' + 'remote~'])",
+  ].map((code) => lintOnly(`11p a message sent in a roundabout way: ${code}`, live, `void (() => { ${code} })\n`, 'directly, by name, so this check can see what is sent')),
+
+  // A settings file closer to the code than eslint.config.mjs. It must not switch the rules off there.
+  ...[
+    { file: 'src/core/eslint.config.ts', user: core, code: 'void ((n: number) => n as Energy)', message: castAdvice },
+    { file: 'src/view/eslint.config.ts', user: view, code: 'void ((x: any) => typeof x)', message: 'Unexpected any' },
+    { file: 'src/live/eslint.config.ts', user: live, code: `void (() => { new LiveAPI().set('tempo', 90) })`, message: 'Remove ".set" and read with ".get"' },
+    { file: 'tests/eslint.config.ts', user: 'tests/known-answers.test.ts', code: 'void (() => typeof process)', message: 'A test must not know what is running it' },
+  ].map(({ file, user, code, message }) => ({ name: `15a settings that switch lint off: ${file}`, failing: ['lint'],
+    add: { [file]: 'export default []\n', [user]: `import settings from './eslint.config'\nvoid settings\n${code}\n` }, says: [message, fix.lint] })),
+  ...['src/live/eslint.config.mjs', 'src/eslint.config.mjs', 'eslint.config.js'].map((file) => ({ name: `15b settings that switch lint off, in a file that nothing imports: ${file}`, failing: ['lint'],
+    add: { [file]: 'export default []\n', [live]: `void (() => { new LiveAPI().set('tempo', 90) })\n` }, says: ['Remove ".set" and read with ".get"', fix.lint] })),
 
   // The clock and chance
   lintOnly('14a core reads the clock', core, `void (() => Date.now())\n`, 'core never reads a clock.'),
@@ -275,6 +300,13 @@ void ((api: LiveAPI) => typeof api.get('tempo'))
 void ((level: ProbeEnergy, kind: 'measured' | 'edited', rows: number[]) => {
   outlet(0, 'level', level); outlet(0, level); outlet(0, rows); outlet(0, [kind, 1])
 })
+void ((api?: LiveAPI) => typeof api?.get('tempo'))
+void ((api: LiveAPI) => { const { id, ['path']: path } = api; return [id, path, typeof api['get']('tempo')] })
+void (<T extends LiveAPI>(api: T) => typeof api.get('tempo'))
+void (() => class ProbeReader extends LiveAPI { tempo() { return typeof this.get('tempo') } })
+void ((rows: number[], names: Record<string, number>, name: string, at: number) => { const { [name]: one } = names; return [rows[at], names[name], one] })
+void ((error: Error) => { const { message } = error; return message === error.message })
+void ((box?: Maxobj) => { box?.message('level', 1); patcher.getnamed('level').message('level', 1) })
 `,
   [view]: `import { inDb as probeInDb, probeEnergy } from '../core/make'
 void (['Whole song', 'Loop'] as const)
