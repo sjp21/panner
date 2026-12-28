@@ -1,6 +1,6 @@
 # Spike: can Live listen to every track at once?
 
-Status: **built, never opened in Max or Live.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
+Status: **run once, on 2026-12-28.** Results below. Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
 
 The question: is listening to about 80 tracks and returns too much for the computer?
 
@@ -26,6 +26,20 @@ Set up fills in the device's own input menus (`routing_type` and `routing_channe
 5. Press **Save report** on each device and send the files. They hold counts and measurements, no track names.
 
 Optional, for lateness: put `click.wav` at the start of a few bars, on tracks whose names start with "click". One plain, one with your slowest plugin. The device shows how late each arrives.
+
+## Results, 2026-12-28
+In a copy of a real set: 82 tracks and returns, three copies, 48 kHz, Live 11.3.43 on a Mac.
+
+| # | Result |
+|---|---|
+| 1 | Passed. It opens |
+| 2 | Passed. 82 of 82 inputs right after one press |
+| 3 | **Failed.** 43.7 off, 60.6 on: the analysis adds 16.9. Both rounds agreed within 0.3 |
+| 4 | Passed. The user heard no clicks |
+| 5 | 60 of 82 inputs had sound in the chorus. Not checked whether the other 22 were really silent |
+| 6 | Not tested |
+
+Reading the tables took 5 to 11 ms on average. One read took 309 ms, cause unknown.
 
 ## Files
 - `listening-test.js`: the buttons, the inputs and the test.
