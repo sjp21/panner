@@ -4,6 +4,7 @@ import { build } from 'esbuild'
 import { execFile } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { Script } from 'node:vm'
 import { leftBehind, page } from '../browser/page.mjs'
 import { limit } from './limit.mjs'
 
@@ -11,10 +12,17 @@ import { limit } from './limit.mjs'
 
 const command = 'playwright test --config playwright.config.mjs'
 
-/** Everything that runs, with the types gone, as one text for each file that starts something. @param {string} folder */
+/**
+ * Everything that runs, with the types gone, as one text for each file that starts something. What never runs is not in
+ * it, but Playwright does read that, so this fails when it cannot be read.
+ * @param {string} folder
+ */
 async function codeIn(folder) {
   const tests = readdirSync(join(folder, 'browser'), { recursive: true, encoding: 'utf8' }).filter((name) => /\.(?:spec|test)\.\w+$/.test(name)).map((name) => join('browser', name)).sort()
-  const { outputFiles } = await build({ absWorkingDir: folder, entryPoints: [page, ...tests], outdir: 'out', bundle: true, write: false, format: 'esm', packages: 'external', logLevel: 'silent' })
+  /** @param {import('esbuild').BuildOptions} options */
+  const made = async (options) => (await build({ absWorkingDir: folder, entryPoints: [page, ...tests], outdir: 'out', bundle: true, write: false, packages: 'external', logLevel: 'silent', ...options })).outputFiles ?? []
+  const [outputFiles, whole] = await Promise.all([made({ format: 'esm' }), made({ format: 'cjs', treeShaking: false })])
+  for (const { text } of whole) new Script(text)
   return JSON.stringify([leftBehind(folder), ...outputFiles.map(({ path, text }) => [path.slice(folder.length), text])])
 }
 const promises = (/** @type {string} */ folder) => readFileSync(join(folder, 'WALKTHROUGHS.md'), 'utf8')
