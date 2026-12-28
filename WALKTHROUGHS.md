@@ -32,13 +32,13 @@ You turn the synth off. It leaves the picture at once. The return keeps the synt
 
 ## 7. Reading a spot
 (The first five points: 2026-12-28.)
-- **Dark means nothing is there.** Bright means loud, whatever the color. "Known limits" says what is too quiet or too short to count.
-- **The color says what kind of sound it is.** Blue to pale gold is tracks that sit at one spot. Purple is tracks that are wide. Gray is reverb and delay returns. The tool does not say whether a purple or gray spot is free for you. It says what is there and how loud, and you decide.
-- **Point anywhere.** A small card shows the pan, the frequency, the band, and what sounds there: the tracks on that spot with their levels, the wide tracks with how far they spread, and the returns on lines of their own. With no track there it says "No track sits here", with only returns "Only reverb here", with only very quiet sounds "Faint sounds only", and with nothing "Open".
+- **Dark means nothing was heard there.** Bright means loud, whatever the color. "Known limits" says what is too quiet or too short to count, and the lines under the picture say what has not been heard.
+- **The color says what kind of sound it is.** Blue to pale gold is tracks that sit at one spot. Purple is tracks that are wide. Gray is reverb and delay returns. One track can be blue where it sits and purple where it spreads. The tool does not say whether a purple or gray spot is free for you. It says what is there and how loud, and you decide.
+- **Point anywhere.** A small card shows the pan, the frequency, the band, and what sounds there: the three loudest tracks on that spot with their levels, the wide tracks with how far they spread, and the returns on lines of their own. With no track there it says "No track sits here", with only returns "Only reverb here", with only very quiet sounds "Faint sounds only", and with nothing "Open". "Open" means nothing was heard there. It does not mean that a part will fit.
 - **Click, and the card stays.** It adds the spread and LUFS of the selected track.
-- **Slide the line.** A line runs up the picture at one pan place, with a handle at the bottom. Beside it, each band says what stands there: "Mids 1 track + wide", "only wide", "only reverb", "faint sounds" or "open". Sliding it changes nothing in Live.
+- **Slide the line.** A line runs up the picture at one pan place, with a handle at the bottom. Beside it, each band counts the tracks there, leaving out any that are more than 10 dB quieter than the loudest one. It reads "Mids 1 track + wide", "only wide", "only reverb", "faint sounds" or "open". Sliding it changes nothing in Live.
 
-An orange outline marks the selected track. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
+An orange outline marks the selected track. It goes by the track's loudest bars, like the picture. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
 
 ## 8. Choosing a section
 There are two choices: **Whole song** and **Loop**.
@@ -50,7 +50,7 @@ There are two choices: **Whole song** and **Loop**.
 You record a part, put the loop around the chorus, choose Loop, and play it once. You select the new track and move its pan in Live while watching what else is around it (see "While you move a pan"). You let go and the picture includes it again. Its reverb is only right after you replay.
 
 ## 10. A group with effects
-Your drums go through a group with EQ and saturation. Each drum track is drawn as it sounds after that EQ. The extra frequencies the saturation adds are drawn as "Drums (group)", an item of its own, and can be listed at a spot. A boost of up to 12 dB is drawn as the tracks themselves, however quiet they are there, and not as the group (2026-12-28).
+Your drums go through a group with EQ and saturation. Each drum track is drawn as it sounds after that EQ. The extra frequencies the saturation adds are drawn as "Drums (group)", an item of its own, and can be listed at a spot. If the group's effects turn a frequency up by 12 dB or less, that is drawn as the tracks themselves, however quiet they are there, and not as the group (2026-12-28).
 - Changing the group's effects is like changing any plugin: replay to update.
 
 ## 11. Closing the set
@@ -66,12 +66,13 @@ While you move a track's pan in Live, its color drops out and only its outline m
 ## Details
 - Zero dB is the loudest spot in any single bar heard so far. It can move as more of the song plays, so colors may shift a little the first time through.
 - While playing, single hits can still go above zero dB. They get the top color.
-- While stopped, a level is the loudest bar of the section at that spot. Two tracks at one spot can have their loudest bars at different times, so their levels need not add up to the spot's (2026-12-28).
+- While stopped, a level is the loudest bar of the section at that spot. Two tracks can be loudest in different bars, so their levels can add up to more than the spot shows (2026-12-28).
 - LUFS and spread are still averages of the section. They use only the bars the track was heard in.
 
 ## Known limits
-- A level is always that of a whole bar. A single short hit reads quieter than it sounds: up to 6 dB for one beat out of four, up to 12 dB for a sixteenth. So a hit that is both short and quiet can still be missing after you stop. It shows while the song plays (2026-12-28).
-- More than 45 dB below the loudest spot counts as nothing there (2026-12-28).
+- A level is always that of a whole bar. A single short hit reads quieter than it sounds: up to 6 dB for one beat out of four, 12 dB for a sixteenth, and more for anything shorter. So a hit that is both short and quiet can be missing. It can be missing while the song plays too, because that picture is smoothed over a second (2026-12-28).
+- More than 45 dB below the loudest spot of the whole song counts as nothing there. So in a quiet verse, sounds that are not far below the verse's own loudest one can go dark. 45 is a first guess (2026-12-28).
+- Mild saturation on a group can be drawn as a quiet track in that group, at that track's place, and be missing where it really is (2026-12-28).
 - A reverb plugin on the track itself counts as part of that track, so it is not gray (2026-12-28).
 - The picture does not say whether a new part will be heard. That depends more on its level and its notes than on its pan (2026-12-28).
 - Changes inside any device or plugin, and redrawn pan or volume automation, are not noticed until you replay.
@@ -125,4 +126,5 @@ The picture shows the loudest bar (2026-12-28). The average is still used for LU
 | Averaging decibels instead of energy | -14.8 dB, not -12.2 |
 | Treating the fader as 0.316 instead of 0.1 | -4.9 dB in bar 1, not -9.6 |
 | Ignoring the fader | 0 dB, not -9.6: it becomes the loudest spot |
+| Showing the average after a stop | -12.2 dB, not -9.6 (2026-12-28) |
 | Drawing a blank picture | Every answer above fails |

@@ -107,7 +107,7 @@ At least these breaks:
 **Stop there.** No audio math, no drawing, no Max device, and no look. Do not copy from `index.html`. Show the user the output of `npm run check` and `npm run prove`, and say plainly what is not done.
 
 ## Order
-Set by the user on 2026-12-25.
+Set by the user on 2026-12-25. Steps 6 to 9 were changed on 2026-12-28, after the user picked the look and asked to set up the browser tests and then build to it.
 1. **Done:** two tests, a spike and a combined pass in Live (`LIVE_CHECKLIST.md`); the design corrected from them; `WALKTHROUGHS.md` signed off.
 2. **Done:** the skeleton, above.
 3. **`core`,** in four steps agreed by the user on 2026-12-26, one pull request each. A fresh review follows steps 1 and 4.

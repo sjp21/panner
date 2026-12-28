@@ -38,7 +38,7 @@ How they work:
 19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay. The same goes for redrawn pan or volume automation: a known limit, with the "played" line as the only hint (2026-12-26).
 20. **While a pan is moving,** that track's color drops out and only its outline moves. Everything else stays, and zero dB holds still until the slider has been still for one second. A slider moved by its automation is not a drag. While a fader moves, zero dB holds still too, but the track keeps its color. On and off update zero dB at once. A return, and a group with everything in it, work the same way as a track (2026-12-26).
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
-22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means one of two things (2026-12-28): the tracks are within 40 dB of the loudest row of the group's tracks added together, or the whole boost is no more than 12 dB, however quiet they are. An EQ lifts quiet air by a few dB and is then drawn as the tracks. Saturation lifts what was hardly there by far more, and stays the group's own. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound, spread left to right the way the group itself was heard at that frequency. For a group inside a group, only tracks count as real sound, not the inner group's own (both 2026-12-26). Confirmed in Live: a group can be heard after its effects and before its fader.
+22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means one of two things (2026-12-28): the tracks are within 40 dB of the loudest row of the group's tracks added together, or what is heard from the group is no more than 12 dB above what its tracks put in, however quiet they are. An EQ lifts quiet air by a few dB and is then drawn as the tracks. Saturation lifts what was hardly there by far more, and stays the group's own. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound, spread left to right the way the group itself was heard at that frequency. For a group inside a group, only tracks count as real sound, not the inner group's own (both 2026-12-26). Confirmed in Live: a group can be heard after its effects and before its fader.
 23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
 24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread evenly around where it is heard, as far as there is room. Nothing is sent to the far edges just for being wide (2026-12-26). Of the 33 positions, 50L and 50R each get two thirds of what every other position gets, because they stand for two of the 101 places that are drawn, and the others for about three. Otherwise wide sound is about 2.5 dB too bright at 50L and 50R, as a real chorus showed (2026-12-26, chosen by the user). The two thirds belong to the listening step, which is not built yet.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
@@ -101,7 +101,7 @@ Blend of Sound on Sound and iZotope. Sources disagree on the edges.
 ## Scaling
 - Frequency axis: logarithmic. 60 rows, each 1/6 octave.
 - Loudness: energy per 1/6-octave row, in dB. **Do not add a 3 dB per octave tilt.** Octave-based rows already flatten pink noise (checked numerically), so a tilt would count it twice.
-- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared. While the song is stopped, the picture shows each spot's loudest bar, so nothing in it passes zero. A bar past the end of the song no longer counts, unless the section shows it: after the end is trimmed it can never be replayed. The moving picture can: single hits are louder than a bar.
+- Zero is the loudest spot in any single bar heard so far, in the whole song and not just the current section, so sections can be compared. While the song is stopped, the picture shows each spot's loudest bar, so nothing in it passes zero, except after a fader is turned up, until zero catches up. A bar past the end of the song no longer counts, unless the section shows it: after the end is trimmed it can never be replayed. The moving picture can: single hits are louder than a bar.
 - **Why the loudest bar and not the average** (2026-12-28). In an average, a sound that plays briefly fades out, and the longer the section, the more it fades: one bar in a hundred loses 20 dB. That would break "dark means nothing is there". On a real chorus of 6 bars, the average left 1,524 of 6,060 spots dark, and 738 of those sounded on some beat, up to 32 dB below the loudest spot. With the loudest bar, 1,158 are dark, and none of those got louder than 39 dB below the loudest spot on any beat. One beat out of four can never lose more than 6 dB. Shorter hits than a beat were not measured: a sixteenth can lose 12. Typical spots read 3 to 4 dB brighter than the average.
 - Going by the loudest beat would lose less, but `core` keeps whole bars, and it would have to keep four times as much.
 - A spot's level is the loudest bar of everything there added up. A single sound's level is its own loudest bar. So those levels need not add up: on that chorus their sum was typically 0.4 dB louder than the spot itself, and 4.5 dB at most.
@@ -110,13 +110,14 @@ Blend of Sound on Sound and iZotope. Sources disagree on the edges.
 - The card shows measured dB, counted down from the loudest spot like the color key. It will not exactly match Spectrum, which measures different-sized slices.
 
 ## The look
-Picked by the user on 2026-12-28, as "version 3" of a landscape drawing. `look.jpg` shows it with made-up sounds. The drawing's own code and checks are kept outside the repo, because its pictures have real track names in them. It is a drawing to build towards, not code to copy.
+Picked by the user on 2026-12-28, as "version 3" of a landscape drawing. `look.jpg` shows it with made-up sounds, while pointing. The counts beside the line show only when nothing is pointed at. The drawing's own code and checks are kept outside the repo, because its pictures have real track names in them. It is a drawing to build towards, not code to copy.
 
 **The land**
 - The picture is low, rough ground seen from the front, made of thin upright pins. Pan runs left to right and stands upright: no tilt. The texture never moves unless the sound does.
 - Open ground is flat. Where something sounds, the ground rises a little. **It must stay low, and it may never hide a spot.** An earlier version was twice as tall and moved sounds up the screen by as much as a whole band.
 - A track that sits at one place is drawn 8 units wide, whatever its level. That is the space the user leaves between full-range sounds. Wide sound is drawn as wide as it is.
-- Height is only for shape. Loudness is read from brightness.
+- Height rises with loudness but is only for shape. Loudness is read from brightness.
+- The ground reaches at most about a tenth of the picture's height. The background is `#03030b`, and pale text is `#f4f2dc`. The font is Mona Sans, with the system font as a fallback.
 
 **Color.** One brightness scale for all three. In OKLCH, `[dB, L]`: `[-62,.13] [-45,.19] [-36,.32] [-26,.46] [-16,.63] [-7,.82] [0,.97]`. Each kind of sound has its own strength and hue at those steps, `[C, h]`:
 
@@ -128,21 +129,21 @@ Picked by the user on 2026-12-28, as "version 3" of a landscape drawing. `look.j
 
 - Brightness goes by everything at a spot added up. Where kinds meet, the color is a mix by how much of each is there.
 - More than 45 dB below the loudest spot is open, and close to the background.
-- Light and shade on the ground change the brightness by less than 6 dB is worth, so shade never hides something loud.
-- **Which is a return** comes from Live. **Which is wide** is worked out from the sound: what stays at one place at all its frequencies is a track at a spot, and the rest of it is wide. So one track can have both. No names or instrument kinds are used. The first settings are a guess that held on one real chorus.
+- Light and shade give the ground its shape, by less than 6 dB is worth. **Shade may never push a spot that sounds down to the brightness of open ground,** averaged over the size of a track. In the drawing, at most 0.1% of the spots over -40 dB looked open.
+- **Which is a return** comes from Live. **Which is wide** is worked out from the sound: what stays at one place at all its frequencies is a track at a spot, and the rest of it is wide. So one track can have both. In detail: add up a sound's share at each pan place over all its loud rows. A place that sticks out by more than 6 dB from what is even over 8 units on either side is where the sound sits. No names or instrument kinds are used. 6 dB and 8 units are guesses that held on one real chorus. A group's own sound follows the same rule.
 
 **Around it**
 - Band names on the left. Lines across the picture at 60, 150 and 500 Hz, and 2, 5 and 10 kHz, with their values at both ends, and 20 Hz and 20 kHz at the edges. The lines follow the ground, so a sound always sits between the right two.
-- The sliding line, with a handle under the picture and a count beside each band. Tracks count when they are within 10 dB of the loudest one there.
-- The selected track has an orange outline and its name on a tag. Orange is used for nothing else.
+- The sliding line, with a handle under the picture and a count beside each band. Tracks count when they are on that place, within 4 units, and within 10 dB of the loudest one there.
+- The selected track has an orange outline and its name on a tag. Orange is used for nothing else, so the highlighted "changed" line is a pale pink.
 - Under the picture: the section choice, the pan and frequency being pointed at in large type, a one-line help text, the fixed lines from decision 8, and the color key.
 
 The view keeps its dark background in light and dark themes. "Nothing heard yet" must never look like silence.
 
-## The card at the pointer
+## Popover: the card at the pointer
 - Always: pan, frequency, band. Frequency is the middle of its step of 1/6 octave, so a 1,000 Hz tone reads 960 Hz.
-- The tracks on this spot, the three loudest, with their levels. Then wide tracks, with how far each spreads and its level here. Then returns, on their own lines.
-- Without a track: "No track sits here", "Only reverb here", "Faint sounds only" or "Open", and how far that goes on to the left and right.
+- The tracks on this spot, within 4 units, because a track is drawn 8 wide: the three loudest with their levels, and how many more. Then wide tracks, with how far each spreads and its level here. Then returns, on their own lines.
+- Without a track: "No track sits here", "Only reverb here", "Faint sounds only" or "Open". "Faint" is when nothing reaches -45 dB alone but everything together does. "Open" is when not even that does. The card in `look.jpg` also says how far this goes on to the left and right. That is not in `WALKTHROUGHS.md`, so ask the user before building it.
 - After a click: how wide the selected track spreads (the middle 80% of its energy), and its LUFS: the section's average when stopped, the last 3 seconds while playing.
 
 Left out on purpose: true peak, integrated LUFS, loudness range.
@@ -204,7 +205,7 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 ## Open questions
 - **Does the picture help to place a part?** On a real chorus nothing was dark between 500 Hz and 5 kHz, where most parts go, because wide tracks fill it. 15 to 30% of it had no track at one spot, only purple. The user finds that useful to see. Nobody has placed a part with it yet.
 - Whether the look holds on more songs. Two are being tried with every setting locked.
-- Whether 45 dB is the right edge for open.
+- Whether 45 dB is the right edge for open. It is a first guess.
 - Whether the outline's 22 dB looks right on a real chorus.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
 - Whether to mark that lows belong in the center.

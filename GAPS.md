@@ -39,8 +39,9 @@ Script: `studies/group_effects.py`.
 - It does not follow a group effect that changes stereo width.
 - **Saturation needs a limit.** Found by the design session and reproduced here. A saturator creates frequencies the tracks never had, so the comparison there divides by almost nothing: 73 to 82 dB of false boost in the test. A bass would appear in places it never was, as loud as 13 dB below the peak. This matters: 23 of 37 playing tracks in Indie 2 go through a saturated group, 18 of 42 in the EDM set, and 4 of 42 in Indie 1.
 - **So:** always apply cuts in full, boost only where the tracks have real sound and never by more than 12 dB, and draw what is left over as the group's own sound, like a return. In the test, tracks plus leftovers then matched the real total within 0.01 dB, nothing false was loud enough to be drawn, and the EQ results above did not get worse. One made-up sound; the 12 dB limit is a first guess.
-- **Changed on 2026-12-28: a boost of 12 dB or less goes to the tracks however quiet they are.** On the real chorus, one group's effects lifted everything above 10 kHz by about 10 dB. Its tracks were more than 40 dB below their loudest row there, so their own air was drawn as the group, at places where no track sits. The amount was right, the owner was not. With the new rule, that group and one other have no sound of their own left that could be drawn (loudest row under -60 dB), and every row of the picture keeps its total. The saturated bass still passes its test, because saturation lifts those rows by far more than 12 dB. Tried in a copy; not built.
-- **What the new rule can get wrong:** a quiet track, more than 40 dB down, with new frequencies from saturation right on top of it. It can then be drawn up to 12 dB too loud there. It is never drawn where it has no sound at all.
+- **Changed on 2026-12-28: a boost of 12 dB or less goes to the tracks however quiet they are.** On the real chorus, one group's effects lifted everything above 10 kHz by about 10 dB. Its tracks were more than 40 dB below their loudest row there, so their own air was drawn as the group, at places where no track sits. The amount was right, the owner was not. With the new rule, that group and one other have no sound of their own left that could be drawn (loudest row under -60 dB), and every row of the picture keeps its total. The saturated bass still passes its test, because saturation lifts those rows by far more than 12 dB. Tried in a copy; not built. All other tests pass with it.
+- **What the new rule can get wrong:** a quiet track, more than 40 dB down, with new frequencies from saturation right on top of it. It can then be drawn up to 12 dB too loud there, and those new frequencies are missing where they really are. A made-up case from the review: a pad at 38L, 40.5 dB down, and new bass harmonics at C, 29 dB down. All of it is drawn at 38L and C stays dark. The old rule does the same for any track less than 40 dB down. If it shows up in a real song, compare where the group was heard with where its tracks sit.
+- **There is a jump at 12 dB.** For a quiet track, a boost of 11.9 dB goes to the track and one of 12.1 goes to the group. A stronger EQ boost than that would bring the old problem back.
 - This needs a known-answer test: a bass through a saturated group.
 - Confirmed in Live: a group can be heard after its effects and before its fader.
 
@@ -111,8 +112,8 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 
 **Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
 
-## Settled for `view`
-The picked look (`DESIGN.md`, "The look") has neither of these. Do not add them without asking.
+## Open for `view`
+The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user before adding or dropping them.
 1. **Parts of the mockup that no walkthrough mentions.** It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
 2. **The mockup's drag handle for a track.** The tool only reads from Live. The new line has a handle, but it only moves the line.
 
