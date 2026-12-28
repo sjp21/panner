@@ -140,6 +140,17 @@ describe('a group with effects', () => {
     // Bar 2 was heard first, then both in one go.
     expect(spots(send(set, [...effects(2, 1, 0, 1), ...effects(1, 2, 50, 2), ...two, ...start, ...half(3, 0.5, 100)]))).toEqual([-13.01, -10])
   })
+  test('are also learned from a bar where automation has the group on for only a part', () => {
+    const [isOn, isOff] = [{ onAutomation: 'active' }, { onAutomation: 'active', on: false }] as const
+    const [firstDrum, firstGroup] = half(2, 0.5, 100)
+    const sliders = (knobs: object) => play('drum', 2, 0, { then: [{}, { group: 'drums', ...knobs }] }).mixers
+    const partly = send(learned, [
+      { ...firstDrum, mixers: sliders(isOn) }, { ...firstGroup, mixers: playDrums(2, { then: [isOn] }).mixers }, mixer('drums', isOff),
+      play('drum', 2, 0, { from: 2, pass: 2, then: [{}, { group: 'drums', ...isOff }] }), playDrums(2, { from: 2, pass: 2, then: [isOff] }, 0), mixer('drums', isOn),
+    ])
+    // Half of the drum is left, as in the part where the group was on.
+    expect(spots(send(partly, [playback(false), playback(true), ...half(3, 0.5, 100)]))[0]).toBe(-13.01)
+  })
   test('are known as soon as the bar is full', () => {
     const [firstDrum, firstGroup] = half(1, 2, 50)
     const [lastDrum, lastGroup] = half(1, 2, 50).map((message) => ({ ...message, from: 2, to: 4 }))
@@ -187,6 +198,14 @@ describe('LUFS of the last three seconds', () => {
     expect(after(quieter)).toBe(-6)
     const model = send(slow, [quieter])
     expect(loudness(look(atRest(model)), 'guitar')).toBe(loudness(loop(slow, 1), 'guitar'))
+  })
+  test('of a track that automation turns off: silence counts, and by hand it is gone at once', () => {
+    const active = { onAutomation: 'active' } as const
+    const then = (message: object, on: boolean) => ({ ...message, mixers: play('guitar', 1, 0, { then: [{ ...active, on }] }).mixers })
+    // A second of sound in the last three, so a third of the energy.
+    const model = send(slow, [mixer('guitar', active), then(stretch(0, 5, 0), true), mixer('guitar', { ...active, on: false }), then(stretch(5, 7, 'silent'), false)])
+    expect(Number(loudness(look(model), 'guitar')) - steadily).toBeCloseTo(-4.77, 1)
+    expect(loudness(look(send(model, [mixer('guitar', { onAutomation: 'overridden', on: false })])), 'guitar')).toBe('silent')
   })
   test('of a group is that of everything in it', () => {
     const hat = (message: object) => ({ ...message, source: 'hat' })

@@ -4,14 +4,14 @@ import {
   andBeyond, groupsAround, isIn, isOn, mixersOf, secondsPerBar, withEntry,
   type Bars, type GroupMeasured, type Heard, type Id, type Kept, type Known, type Measured, type Message, type Take,
 } from './known'
-import { beat, edit, finishBar, finishGroupBar } from './make'
+import { beat, edit, finishBar, finishGroupBar, isOffByHand, isSwitchedByHand } from './make'
 import { applyMixers, lander, livePan } from './mixer'
 import { hear } from './moment'
 import { emptyMemory, pictureOf, type Memory } from './picture'
 import type { Song } from './sections'
-import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, switched } from './solo'
+import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
 import { joined } from './sound'
-import type { Bar, BarSpan, FromLive, Group, GroupId, Mixer, Moment, Pass, Picture, Section, Source, SourceId } from './types'
+import type { Bar, BarSpan, FromLive, Group, GroupId, Mixer, Moment, Pass, Picture, Piece, Section, Source, SourceId } from './types'
 
 // Not exported, so nothing outside this file can look inside a Model. It has to ask look().
 const inside: unique symbol = Symbol('inside')
@@ -23,7 +23,7 @@ export const start = (): Model => ({ [inside]: {
   known: {
     section: { kind: 'whole song' }, playing: false, sources: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', drag: 'none',
     ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, changes: new Map(), settled: new Map(),
-    reverbs: { learned: new Map(), unsure: [] }, recent: new Map(),
+    reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(), recent: new Map(),
   },
 } })
 
@@ -35,9 +35,9 @@ const sameGroups = (one: readonly GroupId[] | undefined, other: readonly GroupId
   one?.length === other.length && one.every((id, i) => id === other[i])
 
 /** Adds a stretch to what was heard. Stretches with the same sliders become one, so that most bars are kept as one piece. */
-function extend<M extends Measured | GroupMeasured>(parts: readonly M[], next: M): readonly M[] {
+function extend<M extends (Measured | GroupMeasured) & Pick<Measured, 'through'>>(parts: readonly M[], next: M): readonly M[] {
   const last = parts[parts.length - 1]
-  const conditions = ({ edit, mixers, soloed }: M) => JSON.stringify([edit, mixers, soloed])
+  const conditions = ({ edit, mixers, soloed, through }: M) => JSON.stringify([edit, mixers, soloed, through])
   if (!last || last.to !== next.from || conditions(last) !== conditions(next)) return [...parts, next]
   return [...parts.slice(0, -1), { ...last, to: next.to, sound: joined(last.sound, next.sound) }]
 }
@@ -73,14 +73,16 @@ const keepOnly = <I, M, B>({ takes, bars }: Kept<I, M, B>, ids: readonly I[]): K
 const countChange = (m: Known, heardIn: readonly Id[]): Known =>
   ({ ...m, changes: new Map([...m.changes, ...heardIn.map((id) => [id, (m.changes.get(id) ?? 0) + 1] as const)]) })
 
-/** What decides how much of a track gets to a return, and where. A slider that automation moves does the same at every replay. */
-const reaching = ({ on, fader, pan, faderAutomation, panAutomation }: Mixer) =>
-  on && [faderAutomation === 'active' || fader, panAutomation === 'active' || pan].join()
+/** What decides how much of a track gets to a return, and where. What automation moves does the same at every replay. */
+function reaching({ on, fader, pan, onAutomation, faderAutomation, panAutomation }: Mixer) {
+  const sliders = [faderAutomation === 'active' || fader, panAutomation === 'active' || pan].join()
+  return onAutomation === 'active' ? [onAutomation, sliders].join() : on && sliders
+}
 
 function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const before = m.mixers.get(of)
   const moved = { ...m, mixers: withEntry(m.mixers, of, mixer) }
-  const next = { ...(before && before.on !== mixer.on ? switched(moved, of) : moved), drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
+  const next = { ...(before && isSwitchedByHand(before, mixer) ? switched(moved, of) : moved), drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
   const same = before === undefined || reaching(before) === reaching(mixer)
   if (same) return next
   const returns = andBeyond(m.sources.filter((source) => isIn(source, of)).flatMap(({ feeds }) => feeds), m.sources)
@@ -94,7 +96,8 @@ function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
     return !sameGroups(through(before), through(after))
   }
   // Returns that lost something, or hear it differently. A group's sends count as those of the tracks in it.
-  const affected = m.sources.filter(({ id }) => m.mixers.get(id)?.on).flatMap(({ id, feeds }) => {
+  const wasShown = (mixer: Mixer | undefined) => mixer && !isOffByHand(mixer)
+  const affected = m.sources.filter(({ id }) => wasShown(m.mixers.get(id))).flatMap(({ id, feeds }) => {
     const now = list.find((source) => source.id === id)?.feeds ?? []
     return isRegrouped(id) ? [...feeds, ...now] : feeds.filter((to) => !now.includes(to))
   })
@@ -117,6 +120,7 @@ function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
     // Sliders sent ahead of the list are kept. Without them the track would be left out of the picture, and nothing would say so.
     edits: new Map([...m.edits].filter(([id]) => wasListed(id))),
     mixers: new Map([...m.mixers].filter(([id]) => has([...list, ...groups], id) || !wasListed(id))),
+    heldSends: new Map([...m.heldSends].filter(([from]) => has([...list, ...groups], from)).map(([from, held]) => [from, new Set([...held].filter((to) => has(list, to)))])),
     ofSources: keepOnly(ofSources, list.map(({ id }) => id)), ofGroups: keepOnly(ofGroups, groups.map(({ id }) => id)),
     recent: new Map([...m.recent].filter(([id]) => has([...list, ...groups], id))),
     selected: m.selected !== 'none' && wasListed(m.selected) && !has([...list, ...groups], m.selected) ? 'none' : m.selected,
@@ -160,12 +164,22 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
 
   const land = lander(livePan)
   const effectOf = effectsIn(m)
-  /** What went into the group, with the sliders as they were then. */
-  const wentIn = (inside: typeof tracks | typeof innerGroups) => inside.flatMap(({ between, bar }) => [...applyMixers((bar?.pieces ?? []).map(({ sound, mixers }) => ({
+  /** What went into the group while it was on, with the sliders as they were then. */
+  const wasGroupOn = ({ mixers }: Piece) => mixers.groups.some((group) => group.id === id && group.mixer.on)
+  const wentIn = (inside: typeof tracks | typeof innerGroups) => inside.flatMap(({ between, bar }) => [...applyMixers((bar?.pieces ?? []).filter(wasGroupOn).map(({ sound, mixers }) => ({
     sound, own: mixers.own, groups: mixers.groups.slice(0, between.length).map(({ id, mixer }) => ({ effect: effectOf(id, number) ?? noEffect, mixer })),
   })), land).values()])
   const effect = groupEffect(heard, wentIn(tracks), wentIn(innerGroups))
   return { ...m, ofGroups: { ...m.ofGroups, bars: keep(m.ofGroups.bars, id, number, { bar: effect, at, changes: take.changes, pass, seconds: secondsPerBar(song) }) } }
+}
+
+/** A send was changed. Automation does the same at every replay, unless the user held the send until now. */
+function changeSend(m: Known, { from, to, automation }: Message<'send changed'>): Known {
+  const held = m.heldSends.get(from) ?? new Set()
+  if (automation === 'active' && !held.has(to)) return m
+  const others = [...held].filter((id) => id !== to)
+  const heldSends = withEntry(m.heldSends, from, new Set(automation === 'overridden' ? [...others, to] : others))
+  return forgetSent(countChange({ ...m, heldSends }, [...andBeyond([to], m.sources)]), from, to)
 }
 
 function measure(m: Known, message: Measured | GroupMeasured): Known {
@@ -191,7 +205,8 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const span = spanOf(number, song.beatsPerBar)
   const reverbs = { ...m.reverbs, unsure: m.reverbs.unsure.filter(({ onReturn }) => onReturn !== source) }
   if (isFromBefore(m, message)) return { ...next, reverbs }
-  const take = withPart(takes.get(source), message, changes)
+  const track = m.sources.find(({ id }) => id === message.soloed[0])
+  const take = withPart(takes.get(source), { ...message, ...(track && { through: onTheWay(m, track, source) }) }, changes)
   const bar = finishBar(take.parts, span)
   const withTake = learnReverb({ ...next, reverbs, ofSources: { bars, takes: withEntry(takes, source, take) } }, take.parts, span)
   if (bar === 'incomplete') return withTake
@@ -216,7 +231,7 @@ function update(m: Known, message: FromLive): Known {
     case 'sources':
       return listSources(m, message)
     case 'send changed':
-      return forgetSent(countChange(m, [...andBeyond([message.to], m.sources)]), message.from, message.to)
+      return changeSend(m, message)
     case 'playback':
       if (!message.playing || m.playing) return { ...m, playing: message.playing, recent: message.playing ? m.recent : new Map() }
       // A bar cannot go on after a stop. And whatever changed while the song stood still, the returns now hear from the start.

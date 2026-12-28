@@ -24,6 +24,7 @@ export const inDrums = [{}, { group: 'drums' }]
 export const playDrums = (bar: number, part: Part = {}, energy = 10) => ({ ...play('drum', bar, energy, part), kind: 'group measured', group: 'drums' })
 export const click = (...bars: readonly number[]) => bars.map((bar) => play('click', bar, 1000))
 export const mixer = (of: string, knobs: Knobs = {}) => ({ kind: 'mixer moved', of, mixer: mixerMessage(knobs) })
+export const sendChanged = (from: string, to: string, automation: 'none' | 'active' | 'overridden' = 'none') => ({ kind: 'send changed', from, to, automation })
 export const edited = (source: string, edit: number, bars: readonly number[] | 'all' = 'all') => ({ kind: 'edited', source, edit, bars })
 export const clock = (now: number) => ({ kind: 'clock', now })
 export const song = (more: object = {}) => ({ kind: 'song', end: 16, beatsPerBar: 4, tempo: 120, ...more })
@@ -40,10 +41,18 @@ export const sources = (list: readonly object[] = [click_, guitar, drum, reverb,
 /** A set with nothing heard yet. */
 export const newSet = () => send(start(), [clock(100), song(), sources(), ...['click', 'guitar', 'drum', 'reverb', 'delay', 'drums'].map((id) => mixer(id))])
 export const set = newSet()
-/** Everything heard in these bars, each source at an energy of 10, which is 20 dB below the click. */
-export const everything = (...bars: readonly number[]) => bars.flatMap((bar) => [
-  ...click(bar), play('guitar', bar, 10), play('drum', bar, 10, { then: inDrums }), play('reverb', bar, 10), play('delay', bar, 10), playDrums(bar),
-])
+/** Everything heard in one bar, each source at an energy of 10, which is 20 dB below the click. What is off sends no sound. */
+export function everythingWith(bar: number, knobs: Partial<Record<'guitar' | 'drum' | 'drums' | 'reverb', Knobs>>, part: Part = {}) {
+  const sent = (id: keyof typeof knobs) => (knobs[id]?.on === false ? 0 : 10)
+  return [
+    play('click', bar, 1000, part), play('guitar', bar, sent('guitar'), { ...part, then: [knobs.guitar ?? {}] }),
+    play('drum', bar, sent('drum'), { ...part, then: [knobs.drum ?? {}, { group: 'drums', ...knobs.drums }] }),
+    play('reverb', bar, sent('reverb'), { ...part, then: [knobs.reverb ?? {}] }), play('delay', bar, 10, part),
+    playDrums(bar, { ...part, then: [knobs.drums ?? {}] }, Math.min(sent('drum'), sent('drums'))),
+  ]
+}
+/** The same with every slider at rest. */
+export const everything = (...bars: readonly number[]) => bars.flatMap((bar) => everythingWith(bar, {}))
 /** How loud a source is in the picture, or that it is not there. All of them are at C. */
 export const level = (shown: Pick<Picture, 'at'>, id: Name) => {
   const at = lit(shown).get(`row ${rowOf[id]}, place 50`)

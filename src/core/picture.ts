@@ -1,11 +1,11 @@
 import { isPanned, panned } from './drag'
 import { effectsIn } from './effects'
 import {
-  barsOf, drawn, drawnGroups, isIn, isOn, secondsPerBar, sounding, type Bars, type DrawnGroup, type Id, type Known,
+  barsOf, drawn, drawnGroups, isIn, isShown, secondsPerBar, sounding, type Bars, type DrawnGroup, type Id, type Known,
 } from './known'
 import { loudness, weighed } from './loudness'
-import { songDb } from './make'
-import { average, loudestIn, Remembered, slidersInUse, type Listened } from './mixdown'
+import { isOffByHand, songDb } from './make'
+import { average, isOutOfDate, loudestIn, piecesIn, Remembered, slidersInUse, stillHolds, type Listened } from './mixdown'
 import { lander, livePan } from './mixer'
 import { lately, throughMixers } from './moment'
 import { outlineOf, spreadOf } from './outline'
@@ -40,7 +40,7 @@ function averageOf(m: Known, memory: Memory, name: string, one: Listened): Total
 function zeroDb(m: Known, memory: Memory): number {
   const { from, to, songEnd } = barsOf(m)
   // This also has every group that something here goes through, so a new effect is noticed too.
-  const all = sounding(m).filter(({ mixers }) => isOn(mixers)).map((one) => ({ ...one, inUse: slidersInUse(one) }))
+  const all = sounding(m).map((one) => ({ ...one, inUse: slidersInUse(one) }))
   const effectOf = effectsIn(m)
   return memory.loudest.get('any bar', [from, to, songEnd, ...all.flatMap(({ bars, inUse }) => [bars, inUse])], () => {
     const land = lander(livePan)
@@ -76,24 +76,25 @@ function trackDetails(m: Known, memory: Memory, id: Id, isNow: boolean): TrackDe
   const { from, to } = barsOf(m)
   const heard = sounding(m).filter((one) => isIn(one, id) && heardIn(one.bars, from, to).length > 0)
   if (heard.length === 0) return 'not heard'
-  const on = heard.filter(({ mixers }) => isOn(mixers))
+  const on = heard.filter(({ mixers }) => isShown(mixers))
   const alone = on.map((one) => averageOf(m, memory, one.id, one))
 
   const learned: Total[] = []
   const missing = new Set<SourceId>()
-  for (const { source } of on.flatMap((one) => ('source' in one ? [one] : []))) {
+  for (const { source, mixers } of on.flatMap((one) => ('source' in one ? [one] : []))) {
     for (const onReturn of heardOn(m, source)) {
       const back = drawn(m).find((one) => one.id === onReturn)
-      if (m.mixers.get(onReturn)?.on === false) continue
+      if (isOffByHand(m.mixers.get(onReturn))) continue
       const bars = m.reverbs.learned.get(source.id)?.get(onReturn)
-      if (back && bars && [...bars.keys()].some((bar) => bar >= from && bar <= to)) {
-        learned.push(averageOf(m, memory, `${source.id} on ${onReturn}`, { mixers: back.mixers, bars }))
+      const inSection = [...bars ?? []].filter(([bar]) => bar >= from && bar <= to)
+      if (back && bars && inSection.length > 0 && inSection.every(([, { bar }]) => stillHolds(bar, m.mixers))) {
+        learned.push(averageOf(m, memory, `${source.id} on ${onReturn}`, { mixers: back.mixers, bars, track: mixers.own }))
       } else missing.add(onReturn)
     }
   }
   const all = added([...alone, ...learned])
   const eachSecond = isNow
-    ? add(sounding(m).filter((one) => isIn(one, id) && isOn(one.mixers)).map((one) => { const recent = m.recent.get(one.id); return recent ? lately(recent) : 0 }))
+    ? add(sounding(m).filter((one) => isIn(one, id) && isShown(one.mixers)).map((one) => { const recent = m.recent.get(one.id); return recent ? lately(recent) : 0 }))
     : add(on.map(({ bars }, i) => {
       const lasted = heardIn(bars, from, to).map(([, { seconds }]) => seconds)
       return (weighed(alone[i]?.addedUp('row') ?? []) * lasted.length) / add(lasted)
@@ -108,17 +109,28 @@ function linesOf(m: Known) {
   const inSection = <B>(bars: Bars<B>) => heardIn(bars, from, to)
   const sources = drawn(m)
   const heardBars = [...new Set(sources.flatMap(({ bars }) => inSection(bars).map(([bar]) => bar)))]
-  const on = sources.filter(({ mixers }) => isOn(mixers))
-  const groupsOn = drawnGroups(m).filter(({ mixers }) => isOn(mixers))
+  const on = sources.filter(({ mixers }) => isShown(mixers))
+  const groupsOn = drawnGroups(m).filter(({ mixers }) => isShown(mixers))
 
   const isChanged = ({ bars }: { readonly bars: Bars<unknown> }) => heardBars.some((bar) => bars.get(bar)?.state !== 'heard')
+  /** What was heard with its sliders, or its switch, in a way that no longer holds. The sliders of a group are also saved with what is in it. */
+  const heldThen = new Set<Id>()
+  for (const { id, mixers: { own, groups }, bars } of [...on, ...groupsOn]) {
+    for (const number of heardBars) {
+      const heard = bars.get(number)
+      if (heard) for (const { mixers: then } of piecesIn(heard.bar)) {
+        if (isOutOfDate(own, then.own)) heldThen.add(id)
+        for (const group of groups) if (isOutOfDate(group.mixer, then.groups.find((one) => one.id === group.id)?.mixer)) heldThen.add(group.id)
+      }
+    }
+  }
   /** Whether something in the group was heard anew, but the group was not heard with it. */
   const isBehind = ({ id, bars }: DrawnGroup) => [...on, ...groupsOn].some((one) =>
     one.groups.includes(id) && inSection(bars).some(([bar, { pass }]) => (one.bars.get(bar)?.newIn ?? 0) > pass))
   const oldest = (among: readonly { readonly bars: Bars<unknown> }[]) => among.flatMap(({ bars }) => inSection(bars).map(([, { at }]) => at)).sort((a, b) => a - b)[0]
   return {
     barsHeard: heardBars.length,
-    changed: [...on.filter(isChanged), ...groupsOn.filter((group) => isChanged(group) || isBehind(group))].map(({ id }) => id),
+    changed: [...on.filter((one) => isChanged(one) || heldThen.has(one.id)), ...groupsOn.filter((group) => isChanged(group) || isBehind(group) || heldThen.has(group.id))].map(({ id }) => id),
     reverbBehind: on.some(({ id, bars }) => {
       const feeding = m.sources.filter((source) => heardOn(m, source).has(id))
         .flatMap((source): readonly (Bars<unknown> | undefined)[] => [m.ofSources.bars.get(source.id), ...source.groups.map((group) => m.ofGroups.bars.get(group))])
@@ -127,7 +139,7 @@ function linesOf(m: Known) {
         changes !== (m.changes.get(id) ?? 0) || feeding.some((bars) => (bars?.get(bar)?.newIn ?? 0) > pass))
     }),
     // With everything off the picture is silent, but it was still heard.
-    oldest: oldest(sounding(m).filter(({ mixers }) => isOn(mixers))) ?? oldest(sources) ?? 'nothing heard yet' as const,
+    oldest: oldest(sounding(m).filter(({ mixers }) => isShown(mixers))) ?? oldest(sources) ?? 'nothing heard yet' as const,
   }
 }
 

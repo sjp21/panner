@@ -13,6 +13,7 @@ export type Knobs = {
   readonly pan?: number
   readonly faderDb?: number | '-inf'
   readonly on?: boolean
+  readonly onAutomation?: 'none' | 'active' | 'overridden'
   readonly faderAutomation?: 'none' | 'active' | 'overridden'
   readonly panAutomation?: 'none' | 'active' | 'overridden'
 }
@@ -37,7 +38,7 @@ export function soundMessage(dots: readonly Dot[]): number[] {
 }
 
 export const mixerMessage = (knobs: Omit<Knobs, 'group'> = {}) => ({
-  on: true, faderDb: 0, pan: 0, faderAutomation: 'none', panAutomation: 'none', ...knobs,
+  on: true, faderDb: 0, pan: 0, onAutomation: 'none', faderAutomation: 'none', panAutomation: 'none', ...knobs,
 })
 const mixersMessage = ([own, ...groups]: readonly Knobs[]) => ({
   own: mixerMessage(own),
