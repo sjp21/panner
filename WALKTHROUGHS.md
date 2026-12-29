@@ -11,7 +11,7 @@ You choose Loop (bars 29-36) and press play. The picture moves with the music, s
 - The line is about the whole picture, never one track or spot. If only some bars are replayed, it still shows the oldest one.
 
 ## 3. Moving a pan
-You move the guitar to 35R with Live's own pan slider. The tool never changes your set; it follows. The guitar moves in the picture at once, with no replay. Its reverb on a return only catches up when you replay, and a fixed line says so: "Reverb is from before your last change. Replay to update." (The line: 2026-12-26.)
+You move the guitar to 35R with Live's own pan slider. Apart from filling in its own inputs when you press Set up, the tool never changes your set; it follows. (Set up: 2026-12-28.) The guitar moves in the picture at once, with no replay. Its reverb on a return only catches up when you replay, and a fixed line says so: "Reverb is from before your last change. Replay to update." (The line: 2026-12-26.)
 
 ## 4. Editing a clip
 You trim a vocal clip in bar 31. The picture does not change, but a highlighted line appears: "Changed since you played it: vocal. Replay to update." You replay bar 31 and the line goes away.

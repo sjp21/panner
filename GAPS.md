@@ -114,7 +114,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 ## Open for the plain view
 Ask the user before building it.
 1. **Parts of the mockup that no walkthrough mentions.** The user likes the mockup's structure. It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. Which belong in the first version? A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
-2. **The mockup's drag handle.** The first version only reads from Live, so a handle could show the pan but not move it.
+2. **The mockup's drag handle.** The tool never moves a pan (`DESIGN.md`, decision 26), so a handle could show it but not move it.
 
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
@@ -170,7 +170,7 @@ Six bars from one of the user's songs on 2026-12-26, exported as single tracks, 
 ## Open for the Post FX test device
 Ask the user; do not guess.
 
-- **Who chooses the device's inputs?** The tool never changes the set, so it cannot pick them itself unless its own inputs are made an exception. By hand that is about 80 inputs in a big set, with up to two menus each.
+- **Who chooses the device's inputs?** Answered by the user on 2026-12-28: pressing Set up may fill them in (`DESIGN.md`, decision 26). By hand that would be about 80 inputs in a big set, with up to two menus each. Still open: the lint rule against writing to Live has no exception for Set up yet, so it has to get one together with that code.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.
