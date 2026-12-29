@@ -13,7 +13,7 @@ If two files disagree, `WALKTHROUGHS.md` wins, then `DESIGN.md`. Tell the user a
 
 ## Boundaries
 - `core` is pure math. It imports nothing from `live` or `view`, and never touches the browser, Max or a clock.
-- `live` is the only code that talks to Live and Max. **It only reads.** The tool never changes the user's set.
+- `live` is the only code that talks to Live and Max. **It only reads,** with one exception: pressing Set up may fill in the tool's own inputs. Apart from that, the tool never changes the user's set.
 - `view` draws what `core` returns.
 
 ## How to work
