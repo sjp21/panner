@@ -2,8 +2,8 @@
 
 /** @typedef {{ status: number | null, output: string }} Run */
 
-/** What differs between any two runs: where the copy is, and how long things took. @param {string} text */
-const plain = (text) => text.replace(/\/\S*?\/copy-\d+/g, '<copy>').replace(/\b\d+(?:\.\d+)?m?s\b/g, '<time>').trim()
+/** What differs between any two runs: where the copy is, how long things took, and how often Playwright tried a click before it gave up. @param {string} text */
+const plain = (text) => text.replace(/^Call log:\n(?:[ ]+.*(?:\n|$))*/gm, '').replace(/\/\S*?\/copy-\d+/g, '<copy>').replace(/\b\d+(?:\.\d+)?m?s\b/g, '<time>').trim()
 
 /** The report of each check, by its name. @param {string} output */
 const checksIn = (output) => new Map(output.split(/^== /m).slice(1).map((text) => {

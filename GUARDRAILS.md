@@ -18,7 +18,7 @@ Based on Lauren Tan's idea that enforcement should be ranked by how hard it is t
 - The second time the same correction is made in chat, it becomes a rule or a test.
 
 ## 3. Checks and evidence
-One command runs types, lint, boundaries, unused code and tests. It runs before every push (a git hook) and again on GitHub.
+One command runs types, lint, boundaries, unused code, tests and browser tests. It runs before every push (a git hook) and again on GitHub.
 
 Known-answer tests, from mistakes already made or avoided:
 - A bass tone at 31L lights only the low end at 31L.
@@ -75,7 +75,7 @@ The first thing to build. It holds no product behavior: it is the place where pr
 - **Unused code:** nothing uses the types yet, so list `src/core/types.ts` as a starting point (`entry`) for `knip`, with the two `index.ts` files. An unused type in that one file is then not caught, and that is accepted. Everywhere else it is, but only with `includeEntryExports`: without it, `knip` skips the two `index.ts` files as well.
 - **Switched-off errors:** set `noInlineConfig`, and allow no warnings. Ban `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`, and also `@public`, which silences `knip`. Ban `test.skip` and the other ways to switch off a test, but allow `test.todo` with only a name. Lint sees the usual ways. `tools/no-skipped-tests.mjs` and `tools/no-code-in-todos.mjs` ask Vitest itself, so another name for `test` does not help.
 - **Casts:** ban `as`, `<Type>value`, `!` and functions that return `x is Type` everywhere, except `as const`. The one exception is `src/core/make.ts`, where `core` will later make the special types. Name it in the rule, but do not create it.
-- **Writing to Live:** in `src/live`, refuse any use of `.set`, any `.call` other than `str_for_value`, and the text `live.remote~`. `.call` can change the set too. So can a `set` or `call` message sent to a `live.object`, so refuse those in `outlet`, `messnamed` and `.message`, and any message whose name is not written out. `outlet` and `messnamed` may only be called directly, never handed on or renamed. Code may not make Max objects (`newdefault`, `newobject`, or a `script` message), because `live.remote~` could be made under a disguised name; place objects in the patch by hand. `Global`, `eval`, `Function` and `globalThis` are refused too. Lint cannot see inside a Max patch, so that part needs a check in Live.
+- **Writing to Live:** in `src/live`, refuse any use of `.set`, any `.call` other than `str_for_value`, and the text `live.remote~`. `.call` can change the set too. So can a `set` or `call` message sent to a `live.object`, so refuse those in `outlet`, `messnamed` and `.message`, and any message whose name is not written out. `outlet`, `messnamed` and `.message` may only be called directly, never handed on or renamed. The name of a member has to be written out if it could be one of these, or if a helper takes any object and any name. Code may not make Max objects (`newdefault`, `newobject`, or a `script` message), because `live.remote~` could be made under a disguised name; place objects in the patch by hand. `Global`, `eval`, `Function`, `globalThis`, `.constructor` and `getOwnPropertyDescriptor` are refused too. Lint cannot see inside a Max patch, so that part needs a check in Live.
 
 **Prove it.** Write a script, `npm run prove` (GitHub also runs it when anything but documents or studies changes), that breaks each rule on purpose, one at a time, and checks that `npm run check` fails. Work in a temporary copy, so the repo stays as it was. For each break:
 - Check for the message of the rule that should catch it, not just for a failure. A new file that nothing imports also fails the unused-code check, which would hide a rule that does not work.
@@ -103,6 +103,7 @@ At least these breaks:
 | 12 | `CLAUDE.md` and `AGENTS.md` differ |
 | 13 | `live` imports a value, not only a type, from `core` |
 | 14 | `core` reads the clock |
+| 15 | A settings file closer to the code switches lint off |
 
 **Stop there.** No audio math, no drawing, no Max device, and no look. Do not copy from `index.html`. Show the user the output of `npm run check` and `npm run prove`, and say plainly what is not done.
 
@@ -117,7 +118,7 @@ Set by the user on 2026-12-25.
    4. **Built: selecting and moving.** Outline, a track's reverb learned by solo (the second table in `DESIGN.md`, "What counts as heard"), names, colors and pans in `Picture`, spread, LUFS, the three loudest, each sound on its own, the moving picture, and dragging. Rules 21 and 22, and the math half of rule 13. LUFS is checked against audio made by `studies/loudness_from_rows.py`. What was decided on the way is in `GAPS.md`, "Decided while building step 4 of `core`".
 4. **Real songs** from the user. The first chorus was tried on 2026-12-26: `GAPS.md`, "What a real chorus showed". Two more songs are to come.
 5. **The Post FX test device.** Read "Open for the Post FX test device" in `GAPS.md` first. It answers what is still unknown: the CPU cost of analysis, 32 inputs, and plugins that delay the sound. Listening has to give 50L and 50R two thirds of what the other positions get of a wide sound (`DESIGN.md`, decision 24).
-6. **A plain view.** It keeps the structure in `WALKTHROUGHS.md` and has no styling worth keeping. Beside it, a second one that only prints text. If both run on the same `Picture` with no change to `core` or `live`, the look can be replaced.
+6. **A plain view.** It takes the place of the stand-in page and has to pass the browser tests, which were built early, on 2026-12-28 ("Browser tests"). It keeps the structure in `WALKTHROUGHS.md` and has no styling worth keeping. Beside it, a second one that only prints text. If both run on the same `Picture` with no change to `core` or `live`, the look can be replaced.
 7. **Is the picture useful?** Try it on pan decisions the user has already made in real songs, before any styling.
 8. **The look,** redesigned from scratch (`DESIGN.md`, decision 31). Design it on a real song: messages from Live saved to a file and played back through `parse`, so Live need not be open. That is a tool for developers, not a feature: decision 16 stands. Such files hold track names, so keep them outside the repo.
 
@@ -128,6 +129,22 @@ Agreed by the user on 2026-12-26. Tests that cannot fail are the easiest slop to
 - **Bug fixes** show the new test failing on the old code and passing on the new. This is a rule, not a check.
 
 **The score:** 90% of the breaks have to be caught. Do not write brittle tests just to reach it. From 85% up, a break that no test could ever notice does not count, once it is listed with its reason in `tools/harmless-breaks.mjs`. That file is a guardrail, so the user is tagged when it changes. Name the listed breaks in the pull request too. Under 85% fails whatever the list says, and an entry that no longer applies fails until it is taken off.
+
+## Browser tests
+Agreed by the user on 2026-12-28. Passing them is a hard requirement for everything the user can see or use. They are part of `npm run check`, so GitHub refuses a merge without them.
+
+They open the page in a real browser, send it the messages of a made-up song in place of Live, move the mouse, and read what the page says and the finished pixels. The right answers come from `WALKTHROUGHS.md`, or from sounds planted at known spots.
+
+- **They fit any design.** `browser/contract.ts` says what a page has to offer: it listens to messages, and it says where a spot is in the window. Beyond that the tests go by the few names and roles listed there and the words in `WALKTHROUGHS.md`, never by a layout or a color. They do assume that left is left, low is at the bottom, and louder is brighter.
+- **Chrome 90 and 96.** Live 11 shows the page in a browser from about then (`DESIGN.md`, "Where each part runs"). `tools/browser/old-browsers.mjs` gets both, once. Playwright stays at 1.63.0: 1.66.1 cannot find things by name in browsers this old.
+- **Every part of `WALKTHROUGHS.md` is accounted for.** It has a `test.describe` with the same title, or a line in `tools/browser/promises.mjs` that says why not. The check only sees that there is a test, not whether it covers the whole part.
+- **They are hard to get around.** A test that is switched off or checks nothing fails, and so does an error on the page, a request for another file or the internet, the wrong browser, and a page in `src/view` that the tests do not open. Nothing is tried twice. Timers only run when a test says so, and pictures are taken with every animation at its end. What gets through is a test that checks something meaningless. The breaks below are for that.
+- **Pictures:** every test leaves one in `reports/browser`. GitHub keeps them with the run.
+- **The stand-in** in `browser/stand-in/` is not the product and has no look worth keeping. The first real page takes its place in `tools/browser/page.mjs`, has to pass the same tests, and the stand-in is deleted.
+
+What they cannot show: whether it looks good, anything that no test asks about, and anything that only happens inside Live.
+
+Still to come: `prove` breaks the page on purpose, and every browser test has to notice at least one of those breaks. Once the user has approved a real page next to the chosen design, its picture becomes the reference: a difference fails, and only the user can approve a new one.
 
 ## When a guardrail changes
 Agreed by the user on 2026-12-26. `main` refuses a merge until `check` and `guardrail notice` pass. `mutation` should be added once step 1 of `core` is in `main`; the user sets that on GitHub. A guardrail change merges like any other, but the user is tagged in a comment before it merges and again after, and can have it reverted. `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. The first notice runs from the copy in `main`, so a pull request cannot switch it off. It lists the files. It does not judge whether a rule got looser.

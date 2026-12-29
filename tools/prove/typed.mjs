@@ -1,5 +1,5 @@
-// Answers `tsc -p …` and `eslint . --max-warnings 0` for a copy of the project with a mistake in it. TypeScript and ESLint
-// stay loaded, and files that the mistake cannot reach keep the answer they had without it.
+// Answers `tsc -p …` and `eslint .` for a copy of the project with a mistake in it, as `npm run check` starts them. TypeScript
+// and ESLint stay loaded, and files that the mistake cannot reach keep the answer they had without it.
 import { ESLint } from 'eslint'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -104,8 +104,10 @@ const users = new Map()
 
 /** The programs that ESLint takes its types from. It keeps this list, so changing what is in it is enough. @type {Program[]} */
 const programs = []
+const settingsFile = 'eslint.config.mjs'
 const eslint = new ESLint({
   cwd: base,
+  overrideConfigFile: settingsFile,
   overrideConfig: { languageOptions: { parserOptions: { projectService: false, programs } } },
 })
 const formatter = await eslint.loadFormatter('stylish')
@@ -126,7 +128,7 @@ async function lint(paths, now) {
     const program = now.get(setup) ?? setup.good
     if (!program?.getSourceFile(path)) {
       // No tsconfig.json covers it. ESLint says so by itself, in its own words.
-      results.push(...await new ESLint({ cwd: place }).lintFiles([path.replace(base, place)]))
+      results.push(...await new ESLint({ cwd: place, overrideConfigFile: settingsFile }).lintFiles([path.replace(base, place)]))
       continue
     }
     programs.splice(0, programs.length, program)
@@ -135,7 +137,7 @@ async function lint(paths, now) {
   const count = (/** @type {'errorCount' | 'warningCount'} */ kind) => results.reduce((sum, result) => sum + result[kind], 0)
   const tooMany = count('errorCount') === 0 && count('warningCount') > 0
   return {
-    command: 'eslint . --max-warnings 0',
+    command: `eslint . --config ${settingsFile} --max-warnings 0`,
     code: count('errorCount') + count('warningCount') > 0 ? 1 : 0,
     output: await formatter.format(results) + (tooMany ? '\nESLint found too many warnings (maximum: 0).\n' : ''),
   }

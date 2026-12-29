@@ -170,7 +170,7 @@ Six bars from one of the user's songs on 2026-12-26, exported as single tracks, 
 ## Open for the Post FX test device
 Ask the user; do not guess.
 
-- **Who chooses the device's inputs?** The tool never changes the set, so it cannot pick them itself unless its own inputs are made an exception. By hand that is about 80 inputs in a big set, with up to two menus each.
+- **Who chooses the device's inputs?** Answered by the user on 2026-12-28: pressing Set up may fill them in (`DESIGN.md`, decision 26). By hand that would be about 80 inputs in a big set, with up to two menus each. Still open: the lint rule against writing to Live has no exception for Set up yet, so it has to get one together with that code.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.

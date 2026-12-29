@@ -13,7 +13,7 @@ If two files disagree, `WALKTHROUGHS.md` wins, then `DESIGN.md`. Tell the user a
 
 ## Boundaries
 - `core` is pure math. It imports nothing from `live` or `view`, and never touches the browser, Max or a clock.
-- `live` is the only code that talks to Live and Max. **It only reads.** The tool never changes the user's set.
+- `live` is the only code that talks to Live and Max. **It only reads,** with one exception: pressing Set up may fill in the tool's own inputs. Apart from that, the tool never changes the user's set.
 - `view` draws what `core` returns.
 
 ## How to work
@@ -27,6 +27,8 @@ If two files disagree, `WALKTHROUGHS.md` wins, then `DESIGN.md`. Tell the user a
 ## Done means shown
 - Once the skeleton exists, `npm run check` must pass before you say you are finished.
 - Show command output or a screenshot. A summary is not evidence.
+- Every feature the user can see or use needs a browser test in `browser/`, in the same pull request. How: `GUARDRAILS.md`, "Browser tests".
+- For work on the page, "done" comes with a link to a GitHub run that passed, and a screenshot. Without them, say that it is not done.
 - You cannot run Ableton Live or Max. Say what is untested, and ask the user to run it.
 
 ## Git and privacy

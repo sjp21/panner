@@ -36,6 +36,14 @@ jobs:
           then npm run check
           else npm run prove
           fi
+      # `prove` runs the browser tests in a copy that it throws away. This leaves their pictures, also when one fails.
+      - run: npm run browser
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: reports/browser
       - id: plan
         run: node tools/prove/plan.mjs >> "$GITHUB_OUTPUT"
 

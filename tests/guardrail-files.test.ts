@@ -31,6 +31,18 @@ describe('a change that needs a notice', () => {
     // Settings files that do not exist yet, and would take over from the ones that do.
     change('added', 'eslint.config.js'),
     change('added', '.npmrc'),
+    // The same, only for the files in one folder.
+    change('added', 'src/live/eslint.config.ts'),
+    change('added', 'src/eslint.config.ts'),
+    change('added', 'src/view/vite.config.tsx'),
+    change('added', 'tests/eslint.config.ts'),
+    change('added', 'tests/deeper/vitest.config.ts'),
+    // ESLint never looks in a folder with this name.
+    change('added', 'src/live/node_modules/typescript/index.ts'),
+    change('added', 'tests/node_modules/typescript/index.ts'),
+    change('modified', 'src/core/eslint.config.ts'),
+    change('removed', 'src/view/deeper/vitest.config.ts'),
+    change('renamed', 'src/live/eslint.config.ts', 'src/live/settings.ts'),
     // Moving a guardrail somewhere ordinary.
     change('renamed', 'studies/check.mjs', 'tools/check.mjs'),
     change('renamed', 'src/view/old.ts', 'tests/known-answers.test.ts'),
@@ -45,6 +57,8 @@ describe('an ordinary change', () => {
     change('modified', 'src/view/index.ts'),
     change('removed', 'src/live/index.ts'),
     change('added', 'tests/heard.test.ts'),
+    change('added', 'src/view/config.ts'),
+    change('added', 'tests/config.test.ts'),
     change('added', 'live-tests/chorus-result.flac'),
     change('modified', 'studies/common.py'),
     change('modified', 'DESIGN.md'),

@@ -11,4 +11,9 @@ export const harmless = [
     code: 'spot < to.length', became: 'spot <= to.length',
     why: 'It goes one past the end of the list, and a list of fixed length ignores that.',
   },
+  {
+    file: 'src/core/picture.ts', line: 'learned.push(averageOf(m, memory, `${source.id} on ${onReturn}`, { mixers: back.mixers, bars, track: mixers.own }))',
+    code: '`${source.id} on ${onReturn}`', became: '``',
+    why: 'Then the learned reverbs share one place to be remembered in, and each is worked out again, with the same answer. Remembering them only saves time.',
+  },
 ]
