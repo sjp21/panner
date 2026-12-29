@@ -24,7 +24,7 @@ const inMain = compare === 'new' ? await breaksInMain() : new Set()
 /** @type {(Break | { name: string, add: Record<string, string> })[]} */
 const all = [...breaks, ...(compare ? tricks : [])]
 const chosen = all.filter((item, i) => item.name.includes(only) && i % shares === share - 1 && !inMain.has(asText(item)))
-// These always run with the real tools, so there is nothing to compare. The first share has all of them.
+// These start the browser tests afresh each time, so there is no shortcut to compare with. The first share has all of them.
 const wrongPages = compare || share !== 1 ? [] : mistakes.filter(({ name }) => name.includes(only))
 if (chosen.length === 0 && wrongPages.length === 0 && compare !== 'new') {
   console.log(`\nNo break is called "${only}" in part ${part}.`)

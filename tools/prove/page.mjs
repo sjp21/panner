@@ -84,11 +84,12 @@ const resultsIn = (suites) => suites.flatMap(({ title, specs = [], suites: inner
 ])
 
 /**
- * Runs the browser tests in a copy. One of the browsers is enough to see whether a test notices.
+ * Runs the browser tests in a copy. One of the browsers is enough to see whether a test notices, and
+ * one test at a time leaves a processor for each run.
  * @param {string} copy @returns {Promise<Result[]>}
  */
 const run = (copy) => new Promise((done, fail) => {
-  execFile(resolve('node_modules/.bin/playwright'), ['test', '--config', 'playwright.config.mjs', '--project', `Chrome ${oldest}`, '--workers', '2', '--reporter', 'json'], { cwd: copy, env: { ...process.env, NO_COLOR: '1' }, maxBuffer: 1e8 }, (_, output, errors) => {
+  execFile(resolve('node_modules/.bin/playwright'), ['test', '--config', 'playwright.config.mjs', '--project', `Chrome ${oldest}`, '--workers', '1', '--reporter', 'json'], { cwd: copy, env: { ...process.env, NO_COLOR: '1' }, maxBuffer: 1e8 }, (_, output, errors) => {
     try {
       /** @type {unknown} */
       const said = JSON.parse(output)
@@ -127,7 +128,6 @@ export const blind = (tests, noticed) => tests.filter((test) => !noticed.some((b
  * @param {readonly Mistake[]} chosen @param {() => string} makeCopy @param {(copy: string) => void} done
  */
 export async function breakThePage(chosen, makeCopy, done) {
-  // Most of the time goes to tests that wait for something that never comes, so more runs fit than there are processors.
   const inTurn = limit(availableParallelism())
   return Promise.all(chosen.map((mistake) => inTurn(async () => {
     const copy = makeCopy()
