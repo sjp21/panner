@@ -3,7 +3,7 @@
 
 /** These never change how the tools of `npm run check` work. Settings do, wherever they are. */
 const ordinary = [
-  /^(?:src|tests)\/(?!setup\.ts$|.*\.config\.).*\.m?ts$/,
+  /^(?:src|tests|browser)\/(?!setup\.ts$|.*\.config\.).*\.m?ts$/,
   /^(?:studies|live-tests|\.claude|\.githooks)\//,
   /^[^/]+\.(?:md|png|html)$/,
   /^\.github\/workflows\/guardrail-notice\.yml$/,

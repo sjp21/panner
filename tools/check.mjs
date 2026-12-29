@@ -28,7 +28,7 @@ function run(command) {
 /** @returns {Promise<Result>} */
 async function types() {
   const results = await Promise.all(
-    ['src/core', 'src/live', 'src/view', 'tests', '.'].map((folder) => run(`tsc -p ${folder}`)),
+    ['src/core', 'src/live', 'src/view', 'tests', 'browser', '.'].map((folder) => run(`tsc -p ${folder}`)),
   )
   return { ok: results.every((result) => result.ok), output: results.map((result) => result.output).join('') }
 }
@@ -39,13 +39,16 @@ async function sameRules() {
   return claude === agents ? { ok: true, output: '' } : { ok: false, output: 'CLAUDE.md and AGENTS.md differ.\n' }
 }
 
+const tests = run('vitest run')
 const parts = [
   { name: 'types', work: types(), fix: 'Make the code match the types. If a name is missing, the code is in the wrong folder: do not add types to a tsconfig.' },
   // With its name given, a settings file closer to the code cannot take over and switch the rules off.
   { name: 'lint', work: run('eslint . --config eslint.config.mjs --max-warnings 0'), fix: 'Follow the advice in each message above. Do not switch a rule off.' },
   { name: 'boundaries', work: run('depcruise src --config .dependency-cruiser.mjs --output-type err-long'), fix: 'Move the code to the folder that is allowed to use it. See "Boundaries" in CLAUDE.md.' },
   { name: 'unused code', work: run('knip'), fix: 'Delete what is listed, or use it. Do not add it to knip.json.' },
-  { name: 'tests', work: run('vitest run'), fix: 'Fix the code, not the expected answer. The answers come from WALKTHROUGHS.md.' },
+  { name: 'tests', work: tests, fix: 'Fix the code, not the expected answer. The answers come from WALKTHROUGHS.md.' },
+  // After the other tests, because those have time limits and browsers keep a computer busy. It gets the two browsers first, if they are not here yet.
+  { name: 'browser', work: tests.then(() => run('node tools/browser/old-browsers.mjs && playwright test --config playwright.config.mjs')), fix: 'Fix the page, not the test. The answers come from WALKTHROUGHS.md. The pictures are in reports/browser.' },
   { name: 'same rules', work: sameRules(), fix: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.' },
 ]
 

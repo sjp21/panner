@@ -27,6 +27,8 @@ If two files disagree, `WALKTHROUGHS.md` wins, then `DESIGN.md`. Tell the user a
 ## Done means shown
 - Once the skeleton exists, `npm run check` must pass before you say you are finished.
 - Show command output or a screenshot. A summary is not evidence.
+- Every feature the user can see or use needs a browser test in `browser/`, in the same pull request. How: `GUARDRAILS.md`, "Browser tests".
+- For work on the page, "done" comes with a link to a GitHub run that passed, and a screenshot. Without them, say that it is not done.
 - You cannot run Ableton Live or Max. Say what is untested, and ask the user to run it.
 
 ## Git and privacy

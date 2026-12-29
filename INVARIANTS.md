@@ -17,7 +17,7 @@ Things that must always be true, and what enforces each one. The types are in `I
 | 10 | Track order does not change the picture. | Randomized test | |
 | 11 | Swapping left and right mirrors the picture. | Randomized test | |
 | 12 | If everything that was heard (tracks, returns and groups) is louder by the same amount, the picture does not change. | Randomized test | Colors are measured down from the loudest spot, not from a fixed level. |
-| 13 | A louder spot is never drawn dimmer than a quieter one, in any section. | Randomized test over the full range, for the level. The color waits for `view` | |
+| 13 | A louder spot is never drawn dimmer than a quieter one, in any section. | Randomized test over the full range, for the level. A browser test reads the finished pixels, for seven levels | |
 | 14 | Listening never changes the sound, and never adds an undo step. | Check in Live | Switching an input adds undo steps and clicks, so inputs are set once, at setup. |
 | 15 | The tool never changes the set. The user pans in Live, and the tool follows. | Lint rule: no writing to Live; check in Live | |
 | 16 | Soloing never changes the normal picture, or the lines about it. | Types and randomized test | During a solo the returns carry only that track, so everyone else's reverb would be lost. |
