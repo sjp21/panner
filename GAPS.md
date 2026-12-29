@@ -80,7 +80,7 @@ For each moment and frequency, check how well left and right agree. The part tha
    - It does not put the takes at their sides. Two dense takes and a wide pad can be the same data, so both are drawn as wide. The user agreed to that.
    - A voice in the middle of a wide pad gets no better: 43% instead of 46%, where 58% is right.
    - On the three songs, 8, 12 and 33% of the spots change by more than 1 dB.
-   - It needs three more numbers for each frequency of each track. In JavaScript the extra time is about zero. **Not measured in Max.**
+   - It needs three more numbers for each frequency of each track. In JavaScript the extra time is about zero. In Live it added 0.4 points on the CPU meter, next to about 12.5 for the rest of the listening (the user's test on 2026-12-29, one section, sound on 33 of 81 inputs).
    - `studies/wide_sounds.py` and the table above still go by the old rule.
 
 ### 4. Clips: watch only the one being edited
