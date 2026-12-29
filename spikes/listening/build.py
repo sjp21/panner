@@ -2,7 +2,7 @@
 # Container layout: the same as the earlier spike (git show bae2c55:spikes/lom/build.py), with more files in it.
 import json, math, struct, wave, random, pathlib
 here = pathlib.Path(__file__).parent
-NAME, JS, BINS, LOW = 'Panner listener.amxd', 'listening-test.js', 'panner-bins.maxpat', 'panner-low.maxpat'
+NAME, JS, BINS, LOW = 'Panner listener 2.amxd', 'listening-test.js', 'panner-bins.maxpat', 'panner-low.maxpat'
 INPUTS = 32
 be = lambda n: struct.pack('>I', n)
 field = lambda tag, v: tag + be(8 + len(v)) + v
@@ -83,10 +83,10 @@ def main():
     ready = p.new('live.thisdevice', 1, 3, 10, 10, types=['bang', 'int', 'int'])
     js = p.new(f'js {JS} ---energy ---rows ---late ---blend', 1, 6, 10, 200, 300, saved_object_attributes=dict(filename=JS, parameter_enable=0))
     p.wire(ready, 0, js, 0)
-    for label, message, x in (('Set up', 'pressSetup', 10.), ('Run test', 'pressTest', 110.)):
+    for label, message, x in (('Set up', 'pressSetup', 10.), ('Measure', 'pressMeasure', 110.), ('Run test', 'pressTest', 210.)):
         b, m = button(label, x, 90.), p.box('message', 2, 1, x, 100, 90, text=message)
         p.wire(b, 0, m, 0); p.wire(m, 0, js, 0)
-    b, dialog, path = button('Save report', 210., 90.), p.new('savedialog TEXT', 1, 3, 210, 100, types=['', '', 'bang']), p.new('prepend savereport', 1, 1, 210, 130)
+    b, dialog, path = button('Save report', 310., 90.), p.new('savedialog TEXT', 1, 3, 210, 100, types=['', '', 'bang']), p.new('prepend savereport', 1, 1, 210, 130)
     p.wire(b, 0, dialog, 0); p.wire(dialog, 0, path, 0); p.wire(path, 0, js, 0)
     for i, (y, h, size, words) in enumerate(((38., 44., 14., 'Loading. If this does not change, the script did not start.'), (86., 34., 11., ' '), (122., 40., 11., ' '))):
         c = p.box('comment', 1, 0, 10, 260 + 40 * i, 400, pres=[8., y, 414., h], text=words, fontsize=size, linecount=2)

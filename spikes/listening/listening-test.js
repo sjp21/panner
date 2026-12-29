@@ -35,6 +35,7 @@ function guard(what, work, values) {
     if (looker) looker.cancel();
     if (worker) worker.cancel();
     if (tester) tester.cancel();
+    if (measurer) measurer.cancel();
     running = false;
     note("ERROR " + what + ": " + e + " line " + (e.lineNumber || "?")); say(0, "Something failed while " + what + ". Press Save report and send it.");
   }
@@ -120,7 +121,7 @@ function trackList() { // every track that makes sound, then the returns, withou
     for (j = 0; j < all.length; j++) {
       track = api(all[j]); before = copies.length;
       findCopies(track, mine, copies);
-      if (copies.length === before && (i === 1 || one(track.get("has_audio_output")) === "1")) found.push(one(track.get("name")));
+      if (copies.length === before && (i === 1 || one(track.get("has_audio_output")) === "1")) found.push({ name: one(track.get("name")), place: (i ? "return " : "track ") + (j + 1) });
     }
   }
   return { names: found, copies: copies };
@@ -134,11 +135,11 @@ function match(names, types) {
     at = -1;
     for (j = 0; j < types.length && at < 0; j++) {
       var k = (from + j) % types.length;
-      if (!used[k] && bare(types[k].display_name) === bare(names[i])) at = k;
+      if (!used[k] && bare(types[k].display_name) === bare(names[i].name)) at = k;
     }
     if (at < 0) { missing++; continue; }
     used[at] = true; from = at + 1;
-    found.push({ name: names[i], type: types[at] });
+    found.push({ name: names[i].name, place: names[i].place, type: types[at] });
   }
   return { found: found, missing: missing };
 }
@@ -164,9 +165,9 @@ function doSetup() {
   free = nothing(types);
   position = "Device " + (mine + 1) + " of " + tracks.copies.length;
   note("SET UP " + position + ", " + count + " inputs, " + tracks.names.length + " tracks and returns, " + matched.missing + " not in Live's list, " + types.length + " places offered");
-  inputs = []; jobs = [];
+  inputs = []; jobs = []; from = null; to = null;
   for (i = 0; i < count; i++) {
-    if (share[i]) { inputs.push({ name: share[i].name, channel: INPUTS - count + i, before: 0, heard: false, clicks: 0, times: [], ok: false }); jobs.push({ index: i, type: share[i].type, input: inputs[i], tries: 0 }); }
+    if (share[i]) { inputs.push({ name: share[i].name, place: share[i].place, channel: INPUTS - count + i, before: 0, heard: false, clicks: 0, times: [], ok: false }); jobs.push({ index: i, type: share[i].type, input: inputs[i], tries: 0 }); }
     else if (free) jobs.push({ index: i, type: free, input: null, tries: 0 });
   }
   if (matched.missing) position += ". " + matched.missing + " tracks were not in Live's list";
@@ -279,6 +280,61 @@ function doLook() {
   else if (heard) say(2, "Sound heard on " + heard + " of " + inputs.length + " inputs.");
 }
 
+// ---- Measure: what every input played between the ends of the loop brace, for comparing with sounds we know ----
+var measurer = null, last = 0, from = null, to = null;
+function pressMeasure() { guard("starting to measure", doPressMeasure, []); }
+function doPressMeasure() {
+  if (running) return;
+  if (!inputs.length) { say(0, "Press Set up first."); return; }
+  if (one(song.get("is_playing")) === "1") { say(0, "Stop playback first. Then press Measure."); return; }
+  if (one(song.get("loop")) === "1") { say(0, "Switch Loop off, but leave the brace where it is. Then press Measure."); return; }
+  outlet(3, "measure");
+}
+function measure() { guard("getting ready to measure", doMeasure, []); }
+function doMeasure() {
+  if (measurer) measurer.cancel();
+  running = true; from = null; to = null; last = -1;
+  analyze(1);
+  say(0, "Ready. Start playing two bars before the brace, and let it play past the end.");
+  measurer = new Task(measureStep, this); measurer.interval = 10; measurer.repeat();
+}
+function measureStep() { guard("measuring", doMeasureStep, []); }
+function doMeasureStep() {
+  var playing = one(song.get("is_playing")) === "1", at, start, end;
+  if (!playing) {
+    if (from) { endMeasure(); from = null; say(0, "Playback stopped before the end of the brace. Press Measure and try again."); }
+    last = -1; return;
+  }
+  at = Number(song.get("current_song_time")); start = Number(song.get("loop_start")); end = start + Number(song.get("loop_length"));
+  if (!from && last >= 0 && last < start && at >= start) { from = snapshot(at); say(0, "Measuring. Keep it playing."); }
+  else if (from && at >= end) { to = snapshot(at); endMeasure(); note("MEASURED from beat " + from.beat + " to " + to.beat + ", brace " + start + " to " + end + ", tempo " + song.get("tempo")); say(0, "Measured. Press Save report."); }
+  else if (from && at < last) { endMeasure(); from = null; say(0, "Playback jumped. Press Measure and try again."); }
+  last = at;
+}
+function endMeasure() { measurer.cancel(); running = false; analyze(0); }
+function snapshot(beat) {
+  var tables = [], i;
+  for (i = 0; i < inputs.length; i++) tables[i] = energy.peek(inputs[i].channel + 1, 0, ROWS * STEPS * 2);
+  return { beat: beat, tables: tables };
+}
+// One line for each row with sound: the row, 0 where left and right agree or 1 where they do not, then position:level in hundredths of a dB.
+function readings() {
+  var lines = [], i, k, loudest, values, row, words, v;
+  if (!from || !to) return lines;
+  for (i = 0; i < inputs.length; i++) {
+    values = []; loudest = 0;
+    for (k = 0; k < ROWS * STEPS * 2; k++) { values[k] = to.tables[i][k] - from.tables[i][k]; loudest = Math.max(loudest, values[k]); }
+    if (!loudest) continue;
+    lines.push("INPUT " + inputs[i].place + (/^(\d+[- ])?known/i.test(inputs[i].name) ? " known" : ""));
+    for (row = 0; row < ROWS * 2; row++) {
+      words = [];
+      for (k = 0; k < STEPS; k++) { v = values[row * STEPS + k]; if (v > loudest * 1e-8) words.push(k + ":" + Math.round(1000 * Math.log(v) / Math.LN10)); }
+      if (words.length) lines.push((row % ROWS) + " " + (row < ROWS ? 0 : 1) + " " + words.join(" "));
+    }
+  }
+  return lines;
+}
+
 // ---- The test: off, on, on with averaging, and the same again ----
 function testStep() { guard("testing", doTestStep, []); }
 function doTestStep() {
@@ -327,7 +383,7 @@ function doGather() {
     "sound heard on " + heard + " of " + inputs.length + " inputs", "reading the tables: " + tenth(mean(reads)) + " ms on average, " + most(reads) + " at most, " + reads.length + " times", "loudness of each, in dB, loudest first: " + levels.join(" ")]);
   for (i = 0; i < watched.length; i++) lines.push("watch, " + watched[i].what + ": Live announced " + watched[i].announced + " changes, looking found " + watched[i].found);
   for (i = 0; i < inputs.length; i++) if (inputs[i].times.length) lines.push("click track " + (++clicks) + ", late by ms: " + inputs[i].times.map(tenth).join(" "));
-  shared.text += lines.join("\n") + "\n\n";
+  shared.text += lines.concat(readings()).join("\n") + "\n\n";
 }
 function writeReport() { guard("saving", doWriteReport, []); }
 function doWriteReport() {

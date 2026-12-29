@@ -1,11 +1,27 @@
 # Spike: can Live listen to every track at once?
 
-Status: **first version run on 2026-12-28, second version on 2026-12-29. Results below.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
+Status: **first version run on 2026-12-28, second version on 2026-12-29. Results below. Measure, in `Panner listener 2.amxd`, has never been run in Live.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
 
 The question: is listening to about 80 tracks and returns too much for the computer?
 
 ## What it changes
 Set up fills in the device's own input menus (`routing_type` and `routing_channel`, on this device only). That was agreed on 2026-12-28 for this test. It never touches tracks, pans, faders or other devices, and it is silent. It may add Undo steps, so use it in a copy of a set.
+
+## Measure: is what the listeners hear right?
+On 2026-12-29 the user accepted the CPU cost for now: test it as it is, optimize later. The listening did not change. The device got one button, **Measure**. It notes what every input played between the ends of the loop brace, and Save report writes that down as energy by row and position, with track numbers and no names.
+
+### What counts as a pass, written before running it
+| Compared with | Pass |
+|---|---|
+| A sound with known answers: 13 tones, each with its own pitch, pan and level, from 60 Hz to 14 kHz | Each tone: at least 90% in its own row and position, level within 0.5 dB |
+| The same sound, one flipped tone | At least 95% counts as wide |
+| The same sound, everywhere else | At most 1% of the energy |
+| The exported chorus, every track, group and return within 40 dB of the loudest | 90% of them within 1 dB, and 90% with their middle within one of the 33 positions. Typical row within 0.5 dB |
+
+- The narrowest color step is 6 dB, and one position is about 3 pan units. The limits are our proposal.
+- Effects with chance or movement in them never play the same twice, so some tracks may miss without the listening being wrong. That is why it is 90% and not all.
+- A track panned all the way has only one side in the export. Its position cannot be checked this way.
+- Tried on made-up music: everything passed, and it failed as it should with swapped inputs, swapped sides, 1.5 dB too much, one row too high, no lows, and the wrong bars.
 
 ## Second version: one rack on one track
 The user finds three devices on three tracks a workaround, so three copies now sit in one audio effect rack. To make up for that, it does less work:
