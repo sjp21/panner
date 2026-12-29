@@ -114,7 +114,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 ## Open for the plain view
 Ask the user before building it.
 1. **Parts of the mockup that no walkthrough mentions.** The user likes the mockup's structure. It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. Which belong in the first version? A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
-2. **The mockup's drag handle.** The first version only reads from Live, so a handle could show the pan but not move it.
+2. **The mockup's drag handle.** The tool never moves a pan (`DESIGN.md`, decision 26), so a handle could show it but not move it.
 
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
