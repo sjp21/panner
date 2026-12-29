@@ -215,6 +215,7 @@ On 2026-12-29 the user asked how the outline can be sure to cover all of a track
 - **The check can fail:** the old outline fails it, and so does the new one when it is moved 15 units to the side (32 and 37%).
 - **Too quiet for an outline:** 1 of 27 sounds on the first song, 2 of 39 on the second and none of 6 on the third.
 - **Not tried:** made-up mixes, reverb learned by solo, and anything in Live.
+- **What it does not prove:** that a wide sound is heard as far out as it is drawn. The outline follows the picture, and the picture spreads wide sound evenly by a rule (`DESIGN.md`, decision 24). On the first chorus, the widest track has unrelated sides above 900 Hz: -0.03 to -0.08, where 1 is the same sound on both. So it is wide, but no file says how far out it is heard. The user was asked to judge that by ear on 2026-12-29.
 
 ## To look at with the next songs
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
