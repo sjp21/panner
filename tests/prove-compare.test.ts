@@ -66,7 +66,7 @@ test('a change to the list of breaks needs only the new ones compared', () => {
   expect(comparisonFor(['tools/prove/breaks.mjs', 'src/core/mixer.ts'])).toBe('new')
 })
 
-test.each(['src/core/mixer.ts', 'src/view/index.ts', 'tests/known-answers.test.ts', 'README.md', 'studies/a.mjs', 'live-tests/pan.wav', 'tools/breaks/load.mjs', 'tools/mutate.mjs'])('a change to %s needs no comparison', (file) => {
+test.each(['src/core/mixer.ts', 'src/view/index.ts', 'tests/known-answers.test.ts', 'README.md', 'studies/a.mjs', 'live-tests/pan.wav', 'tools/breaks/load.mjs', 'tools/mutate.mjs', 'tools/prove/page.mjs'])('a change to %s needs no comparison', (file) => {
   expect(comparisonFor([file])).toBe('none')
 })
 
