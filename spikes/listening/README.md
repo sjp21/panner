@@ -1,6 +1,6 @@
 # Spike: can Live listen to every track at once?
 
-Status: **first version run on 2026-12-28, results below. The second version, `Panner listener.amxd`, has never been opened in Max or Live.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
+Status: **first version run on 2026-12-28, second version on 2026-12-29. Results below.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
 
 The question: is listening to about 80 tracks and returns too much for the computer?
 
@@ -34,6 +34,21 @@ On nine made-up sounds, skipping quiet steps moved no level by more than 0.05 dB
 Optional, both before step 3 and inside the loop:
 - **Late sound:** `click.wav` at the start of a few bars, on tracks named "click 1" and "click 2", the second with the slowest plugin.
 - **Automation:** a track named "watch", with automation that turns it off and on and moves send A.
+
+### Results, 2026-12-29
+A copy of a real set: 81 tracks and returns, one rack on one track, 48 kHz, Live 11.3.43 on a Mac. Sound on 33 inputs.
+
+| # | Result |
+|---|---|
+| 1 | Passed. 81 of 81 inputs right. **It took 79 seconds,** about half a second per change |
+| 2 | **Failed.** 48.5 off, 61.1 on: the analysis adds 12.5. Both rounds agreed within 0.3 |
+| 3 | Passed. The user heard no clicks or dropouts |
+| 4 | 0.4 more, about as much as two rounds differ |
+| 5 | Not tested, and neither was late sound |
+
+- With the listeners resting the meter read 48.5. The user had read 41 to 43 without any, on another day, so resting may cost about 5 more. Not measured.
+- Set up fills the inputs in track order, so a track added in the middle makes it change every input after it.
+- One read of the tables took 123 ms, cause unknown. The average was 3 to 5 ms.
 
 ## First version: three devices on three tracks
 ### What we expect, written before running it
