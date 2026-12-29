@@ -4,7 +4,7 @@ A pan and frequency view for Ableton Live 11: see what is happening across the s
 
 Status: the design is agreed and tested against Live. The guardrails and `core`, the math, are built. Nothing listens to Live or draws yet. What comes next is in `GUARDRAILS.md`, "Order".
 
-With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes. GitHub runs it too, whenever more than documents or studies change. `npm run mutate` tests the tests for `core`, and also runs there.
+With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes. GitHub runs it too, whenever more than documents or studies change. `npm run mutate` tests the tests for `core`, and also runs there. `npm run browser` runs only the browser tests, and leaves its pictures in `reports/browser`.
 
 | File | What it holds |
 |---|---|
@@ -19,6 +19,7 @@ With Node 22.12 or later: `npm install`, then `npm run check` runs every check. 
 | `LIVE_CHECKLIST.md` | What was tested in Live, and the results |
 | `HANDOFF.md` | Where things stand, and what did not work |
 | `src/` | `core`: the types and the math. `live` and `view` are empty |
+| `browser/` | The tests that use the page like a person does, and a stand-in page until there is a real one |
 | `tests/`, `tools/` | The tests, and the checks with their own lint rules |
 | `studies/` | The simulations behind the numbers (Python with numpy) |
 | `live-tests/` | Test tones, and two real exports from Live |

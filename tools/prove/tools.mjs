@@ -2,33 +2,16 @@
 import { fork } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { knowBrowser } from './browser.mjs'
+import { limit } from './limit.mjs'
 import { giveAnswers, makeModules, standIn } from './stand-ins.mjs'
 
 /** @typedef {import('./typed.mjs').Answer} Answer */
 /** @typedef {{ done: readonly Answer[] } | { failed: string }} Reply */
 
-const folders = ['src/core', 'src/live', 'src/view', 'tests', '.']
+const folders = ['src/core', 'src/live', 'src/view', 'tests', 'browser', '.']
 // Both make many short-lived objects. With more room for those, and one thread that clears them away, that takes much less work.
 const memory = ['--max-semi-space-size=128', '--single-threaded-gc']
-
-/** Lets only so many run at the same time. @param {number} most */
-export function limit(most) {
-  let running = 0
-  /** @type {(() => void)[]} */
-  const waiting = []
-  /** @template T @param {() => Promise<T>} run @returns {Promise<T>} */
-  return async (run) => {
-    if (running >= most) await new Promise((/** @type {(value?: undefined) => void} */ go) => { waiting.push(go) })
-    else running++
-    try {
-      return await run()
-    } finally {
-      const next = waiting.shift()
-      if (next) next()
-      else running--
-    }
-  }
-}
 
 /**
  * Starts a program that keeps tools loaded, and answers one question at a time.
@@ -71,7 +54,7 @@ export function makeListening(work) {
   const main = join(work, 'vitest-process')
   const real = (/** @type {string} */ name) => resolve('node_modules/.bin', name)
   makeModules(folder, {
-    ...Object.fromEntries(['tsc', 'eslint', 'depcruise', 'knip'].map((name) => [name, `#!/bin/sh\nexec '${real(name)}' "$@"\n`])),
+    ...Object.fromEntries(['tsc', 'eslint', 'depcruise', 'knip', 'playwright'].map((name) => [name, `#!/bin/sh\nexec '${real(name)}' "$@"\n`])),
     vitest: `#!/bin/sh\necho $$ > '${main}'\nPROVE_READS='${notes}' NODE_OPTIONS='--import=${new URL('reads.mjs', import.meta.url).href}' exec '${real('vitest')}' "$@"\n`,
   })
   return {
@@ -87,7 +70,8 @@ export function makeListening(work) {
         return { byVitest: text.slice(0, space) === vitest, file: relative(base, text.slice(space + 1)) }
       })
       const files = (/** @type {boolean} */ byVitest) => [...new Set(lines.filter((one) => one.byVitest === byVitest).map(({ file }) => file))]
-      return { byTests: files(false), byVitest: files(true), took }
+      const browser = /^== browser: passed\n(.*?)\n\n== /ms.exec(output)?.[1] ?? ''
+      return { byTests: files(false), byVitest: files(true), took, browser }
     },
   }
 }
@@ -95,18 +79,19 @@ export function makeListening(work) {
 /**
  * @param {string} work
  * @param {string} base an untouched copy that has passed
- * @param {import('./tests.mjs').Reads} reads what the tests read there
+ * @param {import('./tests.mjs').Reads & { browser: string }} reads what the tests read there, and what the browser tests said
  */
 export function loadTools(work, base, reads) {
   const standIns = join(work, 'stand-ins')
-  makeModules(standIns, Object.fromEntries(['tsc', 'eslint', 'depcruise', 'knip', 'vitest'].map((name) => [name, standIn])))
+  makeModules(standIns, Object.fromEntries(['tsc', 'eslint', 'depcruise', 'knip', 'vitest', 'playwright'].map((name) => [name, standIn])))
   const typed = start(new URL('typed.mjs', import.meta.url), [base, ...folders])
   const rest = start(new URL('rest.mjs', import.meta.url), [])
+  const browser = knowBrowser(base, reads.browser)
   return {
     standIns,
     /** @param {string} copy @param {readonly string[]} names the changed files */
     async answer(copy, names) {
-      const answers = await Promise.all([typed.ask({ copy, names }), rest.ask({ copy }), rest.ask({ copy, names, base, reads })])
+      const answers = await Promise.all([typed.ask({ copy, names }), rest.ask({ copy }), rest.ask({ copy, names, base, reads }), browser(copy).then((answer) => [answer])])
       giveAnswers(copy, answers.flat())
     },
     stop() {

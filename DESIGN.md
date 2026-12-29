@@ -1,6 +1,6 @@
 # Pan map: design decisions
 
-Source of truth for this project. Updated 2026-12-28. If a chat summary disagrees with this file, trust this file.
+Source of truth for this project. Updated 2026-12-29. If a chat summary disagrees with this file, trust this file.
 
 ## The problem
 The user mixes in Ableton **Live 11 Suite**, often with about 100 tracks. To choose a pan position they have to scroll through every track to see what else is there. They want one view that shows what is happening across the stereo field, and helps them find the best place for a new part.
@@ -26,7 +26,7 @@ How they work:
 7. **Real width counts.** If reverb makes a sound wider than its pan position, the view shows that spread. The user's reverb is mostly on returns, so a return is drawn as a sound of its own (see 14).
 8. **Out-of-date data is announced, all or nothing.** One highlighted line names what was added or changed since it was played, such as "Changed since you played it: vocal, synth. Replay to update." A second fixed line says "Played 20 min ago. Plugin knob and automation changes since then may not show." A third appears after a pan, fader, send or on/off change by hand to anything that feeds a return: "Reverb is from before your last change. Replay to update." (Both decided 2026-12-26.) No spot or track is grayed out. The picture is not dimmed, because brightness means loudness. (Replaces graying, 2026-12-25.)
 9. **Time:** while playing, show the current moment, smoothed over about one second. Single hits are much louder than a bar's average, so unsmoothed they would run off the top of the scale (`studies/moving_picture.py`). When stopped, each spot shows its loudest bar of the selected section, not the average (2026-12-28). See "Scaling".
-10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from brightness only. The line starts at 22 dB below the track's own loudest spot, to be judged on a real chorus (2026-12-26). Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
+10. **The selected track's outline means one thing:** inside the line is where that track can be heard. Dry and mono is a thin shape at its pan position; wide reverb is a broad one. Loudness comes from brightness only. **It goes around everything the track puts in the picture, in every color** (2026-12-29). The user: "when the track is selected, that whole range (all colors) must be accurately outlined". So it is drawn where the track by itself, in its loudest bar, reaches the same line as the picture: 45 dB below the loudest spot. It was 22 dB below the track's own loudest spot, which left out most of a wide track (`GAPS.md`, "What the outline left out"). Reverb on a return is included only after 14; until then the outline shows the track alone and says so.
 11. **Pointing shows what is there, by name, and how loud it is.** Clicking keeps the card and adds the details of the selected track (2026-12-28; names used to need a click).
 12. **It must look good and read at a glance.** The user likes the structure: the layout, moving around it, and what it shows. They do not like how any version looks. On 2026-12-26: "the colors and graphics are super ugly and look like a software from the early 90s." Changing colors three times did not fix it. The look picked on 2026-12-28 did: see "The look".
 13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
@@ -40,7 +40,7 @@ How they work:
 21. **Accuracy in the first version:** no track is counted twice, the fader curve is measured, the lows are resolved properly, and wide or flipped sounds do not pile up in the center. Layered copies of the same sound on different tracks are a known limit.
 22. **Effects on groups are heard.** Each group is listened to after its effects and compared with what its tracks add up to. The difference is applied to the tracks inside. Turning down is always applied in full. Turning up is applied only where the tracks have real sound, and never by more than 12 dB. Real sound means one of two things (2026-12-28): the tracks are within 40 dB of the loudest row of the group's tracks added together, or what is heard from the group is no more than 12 dB above what its tracks put in, however quiet they are. An EQ lifts quiet air by a few dB and is then drawn as the tracks. Saturation lifts what was hardly there by far more, and stays the group's own. Both numbers are first guesses, used in `studies/group_effects.py`. What is left over, such as new frequencies from saturation, is drawn as the group's own sound, spread left to right the way the group itself was heard at that frequency. For a group inside a group, only tracks count as real sound, not the inner group's own (both 2026-12-26). Confirmed in Live: a group can be heard after its effects and before its fader.
 23. **The lows use a long window** (341 ms, below 250 Hz) and the rest a short one (85 ms). All 60 rows stay.
-24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread evenly around where it is heard, as far as there is room. Nothing is sent to the far edges just for being wide (2026-12-26). Of the 33 positions, 50L and 50R each get two thirds of what every other position gets, because they stand for two of the 101 places that are drawn, and the others for about three. Otherwise wide sound is about 2.5 dB too bright at 50L and 50R, as a real chorus showed (2026-12-26, chosen by the user). The two thirds belong to the listening step, which is not built yet.
+24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread evenly around where it is heard, as far as there is room. Nothing is sent to the far edges just for being wide (2026-12-26). **How far left and right agree is judged over about a quarter of a second,** not in a single moment (2026-12-29, not built yet). Two unrelated sides agree by chance half the time, and that half used to land in the middle as a sound that is not there. Of the 33 positions, 50L and 50R each get two thirds of what every other position gets, because they stand for two of the 101 places that are drawn, and the others for about three. Otherwise wide sound is about 2.5 dB too bright at 50L and 50R, as a real chorus showed (2026-12-26, chosen by the user). The two thirds belong to the listening step, which is not built yet.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
 
 26. **The tool only reads.** It never changes the set: the user pans in Live and the tool follows. This is permanent, not only for the first version. No undo steps, no automation touched.
@@ -142,7 +142,7 @@ Picked by the user on 2026-12-28, as "version 3" of a landscape drawing. `look.j
 **Around it**
 - Band names on the left. Lines across the picture at 60, 150 and 500 Hz, and 2, 5 and 10 kHz, with their values at both ends, and 20 Hz and 20 kHz at the edges. The lines follow the ground, so a sound always sits between the right two.
 - The sliding line, with a handle under the picture and a count beside each band. Tracks count when they are on that place, within 4 units, and within 10 dB of the loudest one there.
-- The selected track has an orange outline and its name on a tag. Orange is used for nothing else, so the highlighted "changed" line is a pale pink.
+- The selected track has an orange outline and its name on a tag. The outline includes its blue, its purple, and its gray once a solo has taught it (decision 10). It can be in several pieces, where the track drops out at some frequencies. A louder track can lie on top, so the color inside the line is not always the selected track's. Orange is used for nothing else, so the highlighted "changed" line is a pale pink.
 - Under the picture: the section choice, the pan and frequency being pointed at in large type, a one-line help text, the fixed lines from decision 8, and the color key.
 
 The view keeps its dark background in light and dark themes. "Nothing heard yet" must never look like silence.
@@ -157,7 +157,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 
 ## How the mockup interprets this
 The mockup in `index.html` is behind the decisions above. It still shows gray stripes and made-up sections such as Verse and Chorus. Trust this file.
-- The outline sits 22 dB below the selected track's own loudest spot. That is a drawing choice, not a prediction of what can be heard under the other tracks. It is dashed when the track is not playing in that section.
+- The outline sits 22 dB below the selected track's own loudest spot. That is out of date: see decision 10. Either way it is no prediction of what can be heard under the other tracks. It is dashed when the track is not playing in that section.
 - The spread in the details panel is the middle 80% of the track's energy.
 - LUFS is the section average when stopped, and the last 3 seconds while playing.
 - The nearby list covers 4 pan units either side.
@@ -213,8 +213,8 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 - **Does the picture help to place a part?** On a real chorus nothing was dark between 500 Hz and 5 kHz, where most parts go, because wide tracks fill it. On a second song nearly nothing was. 8 to 23% of it had no track at one spot, only purple, and 19 to 25% on a second song. The user finds that useful to see. Nobody has placed a part with it yet.
 - Whether the look holds on more songs. It failed on a second one and was corrected (2026-12-28: `GAPS.md`, "What a second song showed"). It held on a third, but not in every made-up mix: `GAPS.md`, "Does it hold for any mix?".
 - Whether 45 dB is the right edge for open, and whether "Open" is the right word for it. It is a first guess, and most dark spots hold something 45 to 55 dB down.
-- How to draw two takes inside one stereo track, hard left and right. Now they can end up in the middle, which breaks decision 3.
-- Whether the outline's 22 dB looks right on a real chorus.
+- Whether judging left and right over a quarter of a second (decision 24) costs too much in Max. It is close to free in JavaScript. A quarter of a second is a guess.
+- What to show when the selected track is too quiet to be in the picture anywhere. It has no outline then. The name tag could say "too quiet to show". Ask the user.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
 - Whether to mark that lows belong in the center.
 - Name.

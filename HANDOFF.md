@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-28. Where things stand, and what was learned on the way. For what to build, start with `CLAUDE.md` or `AGENTS.md`.
+Updated 2026-12-29. Where things stand, and what was learned on the way. For what to build, start with `CLAUDE.md` or `AGENTS.md`.
 
 ## Goal
 A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right) by frequency (bottom to top), so the user can see what is where and find the best place for a new part among about 100 tracks.
@@ -9,7 +9,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
 - **Live has been tested** by the user, four times. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. Below that we have no formula yet.
 - **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed"). The rest has only been tested with made-up sound, made-up messages and measured levels, and nothing with Live. Nothing listens to Live yet, and nothing draws. What comes next: `GUARDRAILS.md`, "Order".
-- **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. Three changes to `core` go with it: `INTERFACE.md`, "Agreed on 2026-12-28, not built yet".
+- **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. The changes to `core` that go with it are in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet".
 - `index.html` is an old clickable mockup with made-up tracks. The user likes none of its three looks. Leave the file alone until the real view replaces it.
 
 ## What worked

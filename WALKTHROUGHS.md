@@ -33,15 +33,15 @@ You turn the synth off. It leaves the picture at once. The return keeps the synt
 
 **If automation turns it off,** the bars where it is off count as silence in its average, like bars where a part rests. If you turn it on by hand, it has not been heard in those bars, so the line from walkthrough 4 names it until you replay them. (2026-12-28.)
 
-## 7. Reading a spot
+## 7. Hover and click
 (The first five points: 2026-12-28.)
 - **Dark means nothing was heard there.** Bright means loud, whatever the color. "Known limits" says what is too quiet or too short to count, and the lines under the picture say what has not been heard.
-- **The color says what kind of sound it is.** Blue to pale gold is tracks that sit at one spot. Purple is tracks that are wide. Gray is reverb and delay returns. One track can be blue where it sits and purple where it spreads. The tool does not say whether a purple or gray spot is free for you. It says what is there and how loud, and you decide.
+- **The color says what kind of sound it is.** Blue to pale gold is tracks that sit at one spot. Purple means a wide sound covers this area: the two speakers play different things, so it has no single spot (2026-12-29). Gray is reverb and delay returns. One track can be blue where it sits and purple where it spreads. The tool does not say whether a purple or gray spot is free for you. It says what is there and how loud, and you decide.
 - **Point anywhere.** A small card shows the pan, the frequency, the band, and what sounds there: the three loudest tracks on that spot with their levels, the wide tracks with how far they spread, and the returns on lines of their own. With no track there it says "No track sits here", with only returns "Only reverb here", with only very quiet sounds "Faint sounds only", and with nothing "Open". "Open" means nothing was heard there. It does not mean that a part will fit.
 - **Click, and the card stays.** It adds the spread and LUFS of the selected track.
 - **Slide the line.** A line runs up the picture at one pan place, with a handle at the bottom. Beside it, each band counts the tracks there, leaving out any that are more than 10 dB quieter than the loudest one. It reads "Mids 1 track + wide", "only wide", "only reverb", "faint sounds" or "open". Sliding it changes nothing in Live.
 
-An orange outline marks the selected track. It goes by the track's loudest bars, like the picture. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
+An orange outline marks the selected track. It goes around everything that track puts in the picture, in every color, down to the same level as the picture. So a wide track gets a big outline, and a track that drops out at some frequencies gets one in pieces. Where a louder track lies on top, the color inside is that track's (2026-12-29). It goes by the track's loudest bars, like the picture. The selected track is the one selected in Live. A return shows its own outline. A group shows its tracks combined. If you select the Master or the tool's own track, the previous selection stays.
 
 ## 8. Choosing a section
 There are two choices: **Whole song** and **Loop**.
@@ -76,7 +76,7 @@ While you move a track's pan in Live, its color drops out and only its outline m
 - A level is always that of a whole bar. A single short hit reads quieter than it sounds: up to 6 dB for one beat out of four, 12 dB for a sixteenth, and more for anything shorter. So a hit that is both short and quiet can be missing. It can be missing while the song plays too, because that picture is smoothed over a second (2026-12-28).
 - More than 45 dB below the loudest spot of the whole song counts as nothing there. So in a quiet verse, sounds that are not far below the verse's own loudest one can go dark. A wide sound goes dark sooner than a narrow one, because it is spread thin. 45 is a first guess (2026-12-28).
 - Mild saturation on a group can be drawn as a quiet track in that group, at that track's place, and be missing where it really is (2026-12-28).
-- Two takes inside one stereo track, one hard left and one hard right, can be drawn in the middle (2026-12-28, not solved).
+- Two takes inside one stereo track, one hard left and one hard right, can be drawn as one wide sound, purple all the way across. The tool cannot tell them from a wide pad. To see each at its own side, put them on two tracks (2026-12-29).
 - A reverb plugin on the track itself counts as part of that track, so it is not gray (2026-12-28).
 - The picture does not say whether a new part will be heard. That depends more on its level and its notes than on its pan (2026-12-28).
 - Changes inside any device or plugin, and redrawn automation, are not noticed until you replay.

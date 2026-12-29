@@ -1,6 +1,6 @@
 # What we do not know yet
 
-Updated 2026-12-28. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
+Updated 2026-12-29. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
 
 ## What the user's sets show
 Four Live 11.3.43 set files were read for counts only: two indie pop songs, one EDM track, and a stems session that is left out here because it is not a normal mix. "Playing" means switched on, with clips.
@@ -76,6 +76,12 @@ For each moment and frequency, check how well left and right agree. The part tha
 - **Changed on 2026-12-26.** The rule before this spread what both sides share across the whole width and sent the excess to the far edge. It drew a bright line at 50L and 50R for any reverb, even at C: 6 to 7 dB brighter than anything between them. With the new rule the edges are 2 to 4 dB darker than the brightest spot between them. Found while checking Codex's review.
 - It needs no extra saved data, and moving a pan by math keeps the level right (within 0.05 dB). Where the wide part sits is less exact: see "Known limits".
 - Reverb will look wider than in the mockup.
+- **Changes again, agreed on 2026-12-29, not built yet.** In a single moment, two unrelated sides agree by chance half the time, and that half was put in the middle. So the agreement is judged over about a quarter of a second: a running average of left times right, divided by the averages of left and right alone, and never below zero. Tried in a copy of the listening, on made-up sounds: of two dense takes hard left and right, 23% lands in the middle instead of 40%, where an even spread is 15%. Of noise, 16% instead of 20%.
+   - It does not put the takes at their sides. Two dense takes and a wide pad can be the same data, so both are drawn as wide. The user agreed to that.
+   - A voice in the middle of a wide pad gets no better: 43% instead of 46%, where 58% is right.
+   - On the three songs, 8, 12 and 33% of the spots change by more than 1 dB.
+   - It needs three more numbers for each frequency of each track. In JavaScript the extra time is about zero. **Not measured in Max.**
+   - `studies/wide_sounds.py` and the table above still go by the old rule.
 
 ### 4. Clips: watch only the one being edited
 Watching every clip would take an estimated 8-13 seconds to set up in the EDM set. To edit a clip you click it first, and Live has a "detail clip" that can be watched. Confirmed in Live for single clips. Edits to several clips at once may be missed.
@@ -97,7 +103,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | Question | Answer |
 |---|---|
 | A track moves into or out of a group | Counts as an edit in every bar |
-| Where the outline is drawn | 22 dB below the track's own loudest spot, to be judged on a real chorus |
+| Where the outline is drawn | 22 dB below the track's own loudest spot. Replaced on 2026-12-29: "What the outline left out" |
 | 33 positions kept, 101 drawn | Filled between two neighbors only when both have sound, so the worked example does not change |
 | LUFS | Worked out from the 60 rows. Within 0.05 dB on six made-up steady sounds |
 | Between two of the 101 places | A dry sound goes to the nearest one. Halves go away from the center, as Live's own display does (30.5L shows as 31L) |
@@ -130,7 +136,7 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 
 ## Decided while building step 4 of `core`
 On 2026-12-26. All of it is easy to change.
-- **The outline and the spread go by the average of the section,** also while the song plays, so they hold still. (The outline changes to the loudest bar: `INTERFACE.md`, "Agreed on 2026-12-28".)
+- **The outline and the spread go by the average of the section,** also while the song plays, so they hold still. (The outline changes to the loudest bar: `INTERFACE.md`, "Agreed on 2026-12-28 and 29".)
 - **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" if it was learned in none, or if automation was turned back on after a solo in one of them (2026-12-28).
 - **A return that is off** adds nothing to the outline and is not called missing.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
@@ -144,7 +150,7 @@ On 2026-12-26. All of it is easy to change.
 - **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
 - **A sound that stopped** fades by 4 dB a second and never quite reaches silence. `view` has to hide what is too soft to matter.
 
-**To be judged by ear and eye,** each a number with a name: the outline at 22 dB and the middle 80% (`outline.ts`), smoothing over one second (`moment.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
+**To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`moment.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 
 **How long it takes,** on a cloud computer, with 100 tracks and 100 bars full of sound, which is more than any real song (`tests/speed.ts`):
 
@@ -165,7 +171,7 @@ Six bars from one of the user's songs on 2026-12-26, exported as single tracks, 
 - **By ear:** the user placed three dry sounds and named two empty spots before seeing the picture. The picture agreed.
 - **Reverb hides the gaps.** The plain picture did not read. It did once everything more than 30 dB down was hidden and each sound was drawn about 8 units wide. That is for `view`; no number in `core` changed. Since 2026-12-28 the look shows wide sound and returns in their own colors, down to 45 dB.
 - **What fills the gaps** (2026-12-28): between 300 Hz and 5 kHz, about 95% of the wide sound is three wide tracks and 5% is reverb on a return.
-- **Not judged:** the width of the reverb, the outline, the 12 and 40 dB limits, and turning off one track in a group.
+- **Not judged:** the width of the reverb, the 12 and 40 dB limits, and turning off one track in a group.
 
 ## What a second song showed
 Ten bars of a bigger song on 2026-12-28, with 39 sounds in the picture. Every setting of the picked look, and the limits for failing, were written down before the song was opened. **The look failed.**
@@ -187,12 +193,28 @@ Sixteen bars of a sparse song on 2026-12-28, with 6 sounds in the picture. It wa
 ## Does it hold for any mix?
 The user asked on 2026-12-28 whether it works for all genres. **Not shown.** All three songs are the user's own. So made-up mixes with known answers were tried too, 72 of them in 9 kinds, and then a fresh agent tried to break the rule. All of it is made-up audio and saved levels, not Live.
 - **Held:** a sound at one place was drawn at that place, whatever the mix. That includes hard-panned, all at one spot, everything wide, drenched in reverb, and very quiet next to very loud. No steady narrow sound louder than about 37 dB down went dark.
-- **Two takes, hard left and hard right, inside one stereo track are drawn mostly in the middle,** when the sound is dense, like distorted guitars. The sides are about 12 dB too dim, and spots light up where nothing was put. Clear separate notes mostly land right, and so do two separate tracks. The cause is the rule in section 3 above, for how far left and right agree: two unrelated sides agree by half on average, and that half goes to the middle. Not fixed.
+- **Two takes, hard left and hard right, inside one stereo track are drawn mostly in the middle,** when the sound is dense, like distorted guitars. The sides are about 12 dB too dim, and spots light up where nothing was put. Clear separate notes mostly land right, and so do two separate tracks. The cause is the rule in section 3 above, for how far left and right agree: two unrelated sides agree by half on average, and that half goes to the middle. The change agreed on 2026-12-29 in section 3 makes it smaller, and draws them as one wide sound.
 - **Dark can hold quiet sound.** In the three songs, 66 to 84% of the dark spots hold something 45 to 55 dB below the loudest spot. A wide sound is spread thin, so it goes dark long before a narrow one: a wide pad 24 dB below a steady bass was 90 to 97% dark. Whether that can be heard is a guess. Not fixed.
 - **The same sound on two tracks, hard left and right,** is heard in the middle but drawn at both sides.
 - **A narrow voice inside a wide stem** is drawn as wide, unless it is clearly louder than the rest. The brightness is right.
 - **A left and right that are a few milliseconds apart** show partly as a track in the middle.
 - **The guessed numbers:** going from 6 dB to 4 or 8 changes the color of 1 to 6% of the spots with sound. Going from 8 units to 6 turns the loudest row of the third song wide, so 8 has little room.
+
+## What the outline left out
+On 2026-12-29 the user asked how the outline can be sure to cover all of a track, in every color. **It did not.** Measured on the three songs, with the drawing and `core`'s own levels of each track. A spot is a track's when the track alone is within 45 dB of the loudest spot.
+
+| | Old outline | New outline |
+|---|---|---|
+| Spots of the tracks that are inside | 25, 29 and 20% | 100% in all three, rounded. The worst track has 96% |
+| Loudest spot left out | 5 dB down | 42 dB down |
+| Take a track out, draw again: what changed and was inside (two songs) | 51 and 56% | 98 and 98% |
+
+- **Why:** it was drawn 22 dB below the track's own loudest spot, and in the drawing only around the part that sits at one place.
+- **The last 2%** are mostly slight changes of color. A bit over half lie right beside the line. The cause of the rest is not known, so look at it again once `view` exists.
+- **It reaches a little too far:** 5 to 7% more spots than the track has, nearly all right beside it.
+- **The check can fail:** the old outline fails it, and so does the new one when it is moved 15 units to the side (32 and 37%).
+- **Too quiet for an outline:** 1 of 27 sounds on the first song, 2 of 39 on the second and none of 6 on the third.
+- **Not tried:** made-up mixes, reverb learned by solo, and anything in Live.
 
 ## To look at with the next songs
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
