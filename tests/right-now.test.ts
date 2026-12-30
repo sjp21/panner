@@ -118,6 +118,7 @@ describe('a group with effects', () => {
   const group = (bar: number, times: number, added: number, part: Part = {}) =>
     ({ ...playDrums(bar, part), sound: playSound('drum', bar, [at(rowOf.drum, 100 * times), at(40, added)]).sound })
   const effects = (bar: number, times: number, added: number, pass = 1) => [play('drum', bar, 100, { then: inDrums, pass }), group(bar, times, added, { pass })]
+  const rest = (bar: number, part: Part = {}) => [play('drum', bar, 0, { ...part, then: inDrums }), playDrums(bar, part, 0)]
   const learned = send(set, [...click(1, 2, 3), ...effects(1, 2, 50), ...effects(2, 0.5, 100), playback(true)])
   /** Half a bar of the drum and the group, as loud as before. */
   const half = (bar: number, times: number, added: number) => [
@@ -133,6 +134,20 @@ describe('a group with effects', () => {
     expect(spots(send(learned, half(3, 0.5, 100)))).toEqual([-13.01, -10])
     const again = send(learned, effects(1, 2, 50, 2))
     expect(spots(send(again, half(3, 2, 50)))[0]).toBeCloseTo(-6.99, 1)
+  })
+  test('after a rest they are those of the last bar that had sound', () => {
+    // Bar 2 halves the drum and adds 100 at row 40. Bar 3 is a rest, and in bar 4 the drum is back.
+    const rested = send(learned, [...rest(3), playback(false), playback(true)])
+    expect(spots(send(rested, half(4, 0.5, 100)))).toEqual([-13.01, -10])
+  })
+  test('a bar where they silenced everything is no rest', () => {
+    // The drum plays in bar 3 and nothing comes out, as with a gate. So nothing of it is left in bar 4 either.
+    expect(spots(send(learned, [play('drum', 3, 100, { then: inDrums }), playDrums(3, {}, 0), playback(false), playback(true), ...half(4, 0, 0)]))).toEqual([false, false])
+  })
+  test('fade out with the sound when a rest is played again', () => {
+    const model = send(set, [...click(1, 2), ...effects(1, 2, 50), ...rest(2), playback(true), ...effects(1, 2, 50, 2), ...rest(2, { pass: 2, to: 1 })])
+    // Two seconds of sound and half a second of silence: (e^-0.5 - e^-2.5) / (1 - e^-2.5) is 0.571, so 2.43 dB below -6.99 and -13.01.
+    expect(spots(model)).toEqual([-9.42, -15.44])
   })
   test('the last bar heard is not always the last one in the song', () => {
     const [one, two] = [effects(1, 2, 50, 1), effects(2, 0.5, 100, 2)]

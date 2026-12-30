@@ -42,9 +42,8 @@ export function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], i
     // Where nothing went in, all of it is the group's own, and a track that was off then is not turned down.
     const change = into > 0 ? out / into : Infinity
     const boost = Math.min(change, tracks > 0 && tracks >= real ? mostBoost : 1)
-    // Silence in and silence out says nothing about the effects.
-    return { boost, left: out > 0 ? 1 - boost / change : 0 }
+    return { boost, left: out > 0 ? 1 - boost / change : 0, silent: into === 0 && out === 0 }
   })
   const left = (row: Row) => gain(each[row]?.left)
-  return { boost: (row) => gain(each[row]?.boost), left, own: soundOfGroup(heard, (sound) => turned(sound, left)) }
+  return { boost: (row) => gain(each[row]?.boost), left, silent: (row) => Boolean(each[row]?.silent), own: soundOfGroup(heard, (sound) => turned(sound, left)) }
 }
