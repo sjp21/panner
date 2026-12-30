@@ -73,6 +73,7 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
   let isSendDue = false
   // What was sent last, so that only what is different now is sent.
   const sent: Record<string, string | undefined> = {}
+  let sentSelected = 'none'
   const sentMixers: Record<string, string | undefined> = {}
   let listed: Record<string, boolean> = {}
   let edited: Record<string, Edited | undefined> = {}
@@ -214,9 +215,12 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       watchTrack(track)
     })
   }
+  const isHere = (track: Track) => tracks[track.id] === track
   function watchTrack(track: Track): void {
     const { id, kind, mixer, stops } = track
-    work.add(() => {
+    // It may be gone, or gone and back, before its turn comes.
+    const add = (job: () => void) => { work.add(() => { if (isHere(track)) job() }) }
+    add(() => {
       const readName = () => { track.name = textIn(live.get(id, 'name')) }
       // It is announced with quotes around it when it has a space in it, so it is read again.
       keep(stops, id, 'name', { read: () => undefined, changed: () => { soon(`name of ${id}`, readName) } })
@@ -224,27 +228,27 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       keepNumber(stops, id, 'color', (now) => { track.color = now })
       keepNumber(stops, id, 'solo', (now) => { track.solo = now })
     })
-    work.add(() => {
+    add(() => {
       keep(stops, id, 'output_routing_type', { read: (now) => { track.output = outputIn(now) }, changed: plan })
       keep(stops, id, 'devices', { read: (now) => { devicesAre(track, idsIn(now)) }, changed: plan })
       keepNumber(stops, mixer, 'panning_mode', (now) => { track.panningMode = now })
       if (kind !== 'return') readGroup(track)
     })
-    work.add(() => {
+    add(() => {
       keepSlider(stops, track.on)
       keepSlider(stops, track.pan)
     })
-    work.add(() => {
+    add(() => {
       keepSlider(stops, track.fader)
       readLevel(track)
       readOutput(track)
     })
-    work.add(() => {
+    add(() => {
       keep(stops, mixer, 'sends', { read: () => undefined, changed: () => { soon(`sends of ${id}`, () => { readSends(track, false) }) } })
       readSends(track, false)
     })
     if (kind !== 'track') return
-    work.add(() => {
+    add(() => {
       const told = () => { clipsTold(track) }
       keep(stops, id, 'arrangement_clips', { read: () => undefined, changed: told, repeated: told })
       for (const clip of idsIn(live.get(id, 'arrangement_clips'))) {
@@ -274,7 +278,7 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       if (known && !areNew) return known
       const one: Send = { id, stops: [], value: 0, automation: 0, state: 0, sent: known?.sent ?? '' }
       work.add(() => {
-        if (track.sends.indexOf(one) < 0) return
+        if (!isHere(track) || track.sends.indexOf(one) < 0) return
         keepSlider(one.stops, one)
         keepNumber(one.stops, id, 'state', (state) => { one.state = state })
       })
@@ -310,7 +314,7 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
   function readPlace(track: Track, clip: Of, found: (at: Stretch) => void): void {
     work.add(() => {
       const at = { from: numberIn(live.get(clip, 'start_time')), to: numberIn(live.get(clip, 'end_time')) }
-      if (isNaN(at.from) || isNaN(at.to) || !(clip in track.clips)) return
+      if (isNaN(at.from) || isNaN(at.to) || !isHere(track) || !(clip in track.clips)) return
       found(at)
       if (clip === detail) click()
     })
@@ -515,7 +519,10 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     const beatsPerBar = (song.numerator * 4) / song.denominator
     if (!isStarted) clock()
     let end = 0
-    for (const { clips } of now) for (const clip of Object.keys(clips)) end = Math.max(end, clips[clip]?.to ?? 0)
+    for (const id of order) {
+      const clips = tracks[id]?.clips ?? {}
+      for (const clip of Object.keys(clips)) end = Math.max(end, clips[clip]?.to ?? 0)
+    }
     sendIfNew({ kind: 'song', end, beatsPerBar, tempo: song.tempo })
     sendIfNew({ kind: 'loop brace', from: song.loopStart, to: song.loopStart + song.loopLength })
     sendIfNew({ kind: 'sources',
@@ -531,14 +538,20 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     for (const track of now) sendSends(track, before)
     for (const { id } of now) if (before[id]) sendEdits(id, beatsPerBar)
     edited = {}
-    // The master and the tool's own track are never selected here, so what was selected before stays.
-    if (selected !== undefined && selected !== own && tracks[selected]) sendIfNew({ kind: 'selected', source: selected })
-    else if (!isStarted) sendIfNew({ kind: 'selected', source: 'none' })
+    sendSelected()
     sendIfNew({ kind: 'playback', playing: song.isPlaying === 1, at: song.at })
     if (!isStarted) pulse()
     isStarted = true
   }
 
+  /** The master, the tool's own track and a track without sound are not on the list. What was selected before then stays. */
+  function sendSelected(): void {
+    // Core forgets a selected track that leaves the list.
+    if (sentSelected !== 'none' && !listed[sentSelected]) sent.selected = undefined
+    if (selected !== undefined && listed[selected]) sentSelected = selected
+    else if (isStarted) return
+    sendIfNew({ kind: 'selected', source: sentSelected })
+  }
   function sendMixer(track: Track): void {
     const { id, on, pan, fader } = track
     readLevel(track)

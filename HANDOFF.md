@@ -125,6 +125,11 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 - `notes` announces edits to MIDI notes, and only those. The user has not been asked whether note edits should count; the documents say "trims, gain and fades". Counting them is the careful choice.
 - Trimming a clip that is not clicked announces the clips of its track.
 - A long fade that moves along with a trimmed edge is only marked up to the new edge.
+- Which device the tool sits in and what `LiveAPI` says about something that is gone (`id` 0).
+
+## Known limits of step 1
+- A device added inside a rack is not noticed, only one added to the track itself. `WALKTHROUGHS.md`, 4, promises every device. To be decided with the user.
+- The tool on a return or a group, instead of on a track of its own, is not tested.
 
 ## Checks
 - `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.
