@@ -1,0 +1,70 @@
+// Runs once for every step of the analysis: adds the sound at one frequency to the right row and position.
+// tEnergy: 32 tables, one for each of the last numbers. In each: 60 rows of 33 positions where left and right agree, then the same again where they do not.
+// tStamp, for each table and window: which number is in it. A table is wiped when the first sound for a new number comes.
+// tRows, for each step: its first row, how much belongs there, how much to the next row. Last: which position a share of right falls on.
+// tBlend: left times right, left and right, each averaged over a quarter of a second.
+Buffer tEnergy;
+Buffer tStamp;
+Buffer tNow;
+Buffer tKind;
+Buffer tRows;
+Buffer tBlend;
+Param pSource(0);
+Param pWindow(0);
+Param pFloor(1);
+Param pEase(1);
+History lastInto(-1);
+
+into = lastInto;
+if (in5 == 0) {
+	into = -1;
+	number = peek(tNow, pWindow * 2, 0);
+	if (number > 0) {
+		if (peek(tKind, number % 32, pSource) > 0) {
+			number = peek(tNow, pWindow * 2 + 1, 0);
+		}
+		table = number % 32;
+		into = table * 3960;
+		if (peek(tStamp, table * 2 + pWindow, pSource) != number) {
+			first = pWindow > 0 ? 0 : 726;
+			count = pWindow > 0 ? 726 : 1254;
+			for (i = 0; i < count; i += 1) {
+				poke(tEnergy, 0, into + first + i, pSource);
+				poke(tEnergy, 0, into + 1980 + first + i, pSource);
+			}
+			poke(tStamp, number, table * 2 + pWindow, pSource);
+		}
+	}
+}
+
+left = in1 * in1 + in2 * in2;
+right = in3 * in3 + in4 * in4;
+both = left + right;
+if (into >= 0 && both > pFloor) {
+	bin = in5 + pWindow * 2048;
+	row = peek(tRows, bin, 0);
+	if (row >= 0) {
+		slot = pSource * 3072 + bin;
+		alike = peek(tBlend, slot, 0);
+		l = peek(tBlend, slot, 1);
+		r = peek(tBlend, slot, 2);
+		alike = alike + (in1 * in3 + in2 * in4 - alike) * pEase;
+		l = l + (left - l) * pEase;
+		r = r + (right - r) * pEase;
+		poke(tBlend, alike, slot, 0);
+		poke(tBlend, l, slot, 1);
+		poke(tBlend, r, slot, 2);
+		agree = max(0, alike / (sqrt(l * r) + 0.00000000000000000001));
+		spot = into + row * 33 + peek(tRows, floor(right / both * 3071 + 0.5), 3);
+		here = both * peek(tRows, bin, 1);
+		above = both * peek(tRows, bin, 2);
+		poke(tEnergy, peek(tEnergy, spot, pSource) + here * agree, spot, pSource);
+		poke(tEnergy, peek(tEnergy, spot + 1980, pSource) + here * (1 - agree), spot + 1980, pSource);
+		if (above > 0) {
+			poke(tEnergy, peek(tEnergy, spot + 33, pSource) + above * agree, spot + 33, pSource);
+			poke(tEnergy, peek(tEnergy, spot + 2013, pSource) + above * (1 - agree), spot + 2013, pSource);
+		}
+	}
+}
+out1 = both;
+lastInto = into;
