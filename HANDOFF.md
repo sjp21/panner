@@ -1,14 +1,15 @@
 # Handoff
 
-Updated 2026-12-26. Where things stand, and what was learned on the way. For what to build, start with `CLAUDE.md` or `AGENTS.md`.
+Updated 2026-12-30. Where things stand, and what was learned on the way. For what to build, start with `CLAUDE.md` or `AGENTS.md`.
 
 ## Goal
 A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right) by frequency (bottom to top), so the user can see what is where and find the best place for a new part among about 100 tracks.
 
 ## Where things stand
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
-- **Live has been tested** by the user, four times. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. Below that we have no formula yet.
-- **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed"). The rest has only been tested with made-up sound, made-up messages and measured levels, and nothing with Live. Nothing listens to Live yet, and nothing draws. What comes next: `GUARDRAILS.md`, "Order".
+- **Live has been tested** by the user, in several runs. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. A throwaway listening device then passed on a real song: known sounds in the right place and level, and 38 of 39 parts of a chorus within 1 dB (`spikes/listening/README.md`).
+- **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving.
+- **`live` is being built** in two steps, agreed by the user on 2026-12-30. **Step 1, reading the set, is the current one.** Step 2, listening, starts only after step 1 has passed in Live. Nothing draws yet.
 - `index.html` is a clickable mockup with made-up tracks. The user likes its structure and none of its three looks. The look will be redesigned from scratch after a plain view works: `GUARDRAILS.md`, "Order". Leave the file alone.
 
 ## What worked
@@ -33,10 +34,107 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 
 ## Limits to know about
 - Agents cannot run Live or Max. Anything about CPU, clicks or real tracks needs the user to run it.
-- Still unknown: the CPU cost of analysis, more than 16 inputs per device, plugins that delay the sound, and whether the picture truly helps choose a pan position. See `GAPS.md`.
+- Still unknown: whether the picture truly helps choose a pan position, and everything marked **guess** below. See `GAPS.md`.
 
 ## Working with this user
 - **Do not be eager to build.** The user's rule: think it through and look for holes first. Building early and iterating wastes tokens and invites slop.
 - A musician who thinks in mixing terms. Explain technical choices in plain words.
 - Wants to agree on the thinking before code is written, and wants simple designs.
 - Wants claims checked, and wants to know what is proven and what is a guess.
+
+# Step 1 of `live`: reading the set
+Written 2026-12-30 for agents that start fresh: one writes the tests, one builds, one reviews. Where this and `INTERFACE.md` differ, `INTERFACE.md` wins; tell the user.
+
+**What it is:** `live` looks at the whole set once, then keeps following it, and tells `core` about it in the messages of `INTERFACE.md`. No sound yet. It comes with a small test device that shows what it sees as a plain list.
+
+**What it is not:** no `measured`, no `group measured`, no passes, no Set up button. In step 1 nothing at all is written to Live. No picture.
+
+## Who does what
+- **Tests:** `tests/pretend-live.ts` and `tests/live-*.test.ts`, written from this page and the documents, without reading `src/live/follow.ts` or anything it imports. The answers never come from the code.
+- **Build:** `src/live/`, and `tools/device.mjs`, which packs the device. It may not change an expected answer. If a test looks wrong, say so, with the line in the documents that disagrees.
+- **Review:** reads the documents first, then tries to break the result.
+
+## How the parts fit
+`src/live/port.ts` holds the only door to Live: read a value, watch a value, ask for a level as text, the time, and "do this later". `follow(live, send)` in `src/live/follow.ts` does all the thinking, and touches neither Max nor Live by itself, so it can be tested against a pretend Live. `src/live/index.ts` is the only file that uses `LiveAPI`, `Task`, `outlet` and `File`.
+
+Max runs `live` as JavaScript from 2010 (ES5): no `Map`, `Set`, `includes`, `find`, `Object.values` or promises. The compiler only knows ES5 there, so it says so.
+
+## What Live gives, as seen through the door
+- Every answer is a list: `[0.85]`, `['Lead vox']`. Several objects are `['id', 5, 'id', 7]`. No object is `['id', 0]`, and an empty list of objects may be `[]`.
+- An object is named by its id as text (`'5'`), or by one of three paths: `live_set`, `live_set view`, `this_device`.
+- Something that no longer exists answers `[]` to everything.
+- `watch` reports the current value once, soon after it starts. That may be at once or a little later, and it is not a change.
+- **Live repeats values that did not change.** A repeat is not a change.
+- A name with spaces arrives in quotes when announced (`'"Lead vox"'`) but not when read.
+- While stopped, clicking around in the song changes the values of automated sliders.
+
+| Of | Read | Watch |
+|---|---|---|
+| `live_set` | `tracks`, `return_tracks`, `tempo`, `signature_numerator`, `signature_denominator`, `loop_start`, `loop_length`, `is_playing`, `current_song_time` | All but `current_song_time` |
+| `live_set view` | `selected_track`, `detail_clip` | Both |
+| `this_device`, and what it sits in | `canonical_parent`, up to a track | |
+| A track or return | `name`, `color`, `solo`, `devices`, `output_routing_type`, `mixer_device`, `has_audio_output`; tracks only: `is_foldable` (1 is a group), `group_track`, and if not a group, `arrangement_clips` | All but `mixer_device`, `has_audio_output`, `is_foldable`, `group_track` |
+| Its `mixer_device` | `panning_mode` (1 is Split Stereo Pan), `sends`, `panning`, `volume`, `track_activator` | `panning_mode`, `sends` |
+| Those sliders and switches | `value`, `automation_state` (0 none, 1 active, 2 overridden). Sends also `state` (0 is in use) | All |
+| A clip | `start_time`, `end_time`; the clicked one also `is_audio_clip`, `start_marker`, `end_marker`, `loop_start`, `loop_end`, `looping`, `muted`, and for sound `warping`, `gain`, `pitch_coarse` | Only the clicked clip (`detail_clip`), never `start_time`. For MIDI also `notes`, which only says that something changed |
+
+`output_routing_type` is text: `{"output_routing_type": {"display_name": "Master", "identifier": 7}}`.
+
+## What it sends
+Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own number as text.
+
+1. **At the start** nothing is sent until everything was looked at once. Then `clock`, `song`, `loop brace`, `sources`, one `mixer moved` for every track, return and group in it, one `send changed` for every send that is `overridden`, then `selected` and `playback`.
+2. **Later** only what really changed, within a quarter of a second, and never more than about 20 times a second for one thing. The last state always arrives. `clock` comes right before every `mixer moved`, and at least once a second.
+3. **Looking takes time** (about 2 ms for everything watched, thousands in a big set), so it is done in short pieces with `after`, never all at once. Nothing is read or watched from inside a report, because Live does not allow it: note it, and do it in the next piece.
+
+| Message | Rule |
+|---|---|
+| `song` | `end`: the end of the last clip on any track, 0 with none. `beatsPerBar`: numerator x 4 / denominator. `tempo`. Sent when one of them changes |
+| `loop brace` | From `loop_start` and `loop_length`, also with Loop off |
+| `sources` | The tracks in Live's order, then the returns. Groups are listed apart. `groups` innermost first. Sent again when anything in it changes |
+| ... left out | The track that holds the tool (also when the tool is inside a rack), and a track with no sound output (`has_audio_output` 0, MIDI without an instrument) until it has one. Look again when its devices change. A group is always listed |
+| ... `drawable` | `split pan` if it or a group around it has `panning_mode` 1. Else `goes to another track` if its output, or that of a group around it, is anything but `Master`, or `Group` for something inside a group. Else `yes` |
+| ... `feeds` | Every return whose send is up (value above 0) or has active automation, by its own sends or by those of a group around it, and whose `state` is not 1. The first send belongs to the first return, and so on |
+| `mixer moved` | `on` from `track_activator`. `pan`: the exact value x 50. `faderDb`: from 0.4 up `40 * (value - 0.85)`; below that Live's own text (`-24.0 dB`), and `-inf` at the bottom. The three automation states |
+| ... after a comeback | Something deleted and undone is new: its `mixer moved` and overridden sends are sent again |
+| `send changed` | A send's value, on/off (`state`) or automation changed. `automation` is its state now |
+| `selected` | The master and the tool's own track keep what was selected before. `none` until something else was |
+| `playback` | When playing starts and stops, with `current_song_time` |
+| `edited` | See below. Its number goes up by at least 1 for each source, every time |
+
+## What counts as an edit
+| What happened | Which bars |
+|---|---|
+| A clip was added, removed, moved or replaced | Where it was, and where it is now |
+| A clip's edge was trimmed, and the rest still plays the same | Only from the old edge to the new edge |
+| The clicked clip's gain, mute, warp, transpose, loop or start point, or its MIDI notes changed | All the bars of the clip, before and after |
+| The clicked clip's `loop_start` or `loop_end` is repeated with no change, and nothing else about the clip changed around then (a fade) | All the bars of the clip. May come up to a second later |
+| A device was added, removed or moved on a track, return or group | `'all'` |
+
+- Bars count from 1. A clip from beat 8 to beat 12 in 4/4 is bar 3 only: one that ends on a bar line does not touch the next bar.
+- When any track announces its clips, the lists of **all** tracks are read again, because Live does not always tell the track that lost one.
+- Clicking a clip is not an edit, and neither is a device being switched off, a new name or a new color.
+- A track moved into or out of a group, and a new tempo or time signature: `core` marks those itself. Send `sources` or `song`, and **no** `edited`.
+- Recording makes a clip that grows. Its bars are named once playing stops, if not before.
+- A track that is new has nothing to be edited.
+
+## Guesses, to be shown in Live
+- The output is called `Master` and `Group`.
+- `state` 1 is how Live shows a send that is switched off.
+- What `str_for_value` looks like for a fader: `-24.0 dB` and `-inf dB`.
+- `notes` announces edits to MIDI notes, and only those. The user has not been asked whether note edits should count; the documents say "trims, gain and fades". Counting them is the careful choice.
+- Trimming a clip that is not clicked announces the clips of its track.
+- A long fade that moves along with a trimmed edge is only marked up to the new edge.
+
+## Checks
+- `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.
+- A set of 100 tracks with 50 clips each and 3 returns: no piece of work reads or watches more than about 20 things.
+- Every message goes through `parse` and is accepted.
+
+## Where to stop
+Stop when the device exists and the checks pass. Everything in Live is then **blocked** until the user has run it. Do not start step 2.
+
+## For step 2, not now
+- Listening: shift each track by `latency_in_samples`, zeros for what automation turned off, two thirds at 50L and 50R, averaging over a quarter of a second, and Set up. See `INTERFACE.md`, "What `core` expects of `live`", and `GAPS.md`.
+- **Memory** (asked for by the user on 2026-12-30): a group of 20 tracks over 100 bars, with its volume automated throughout, takes about 380 MB in `core` at 10 reports a second and 1.5 GB at 40. So start a new stretch only when an automated slider has moved far enough to matter, and measure `core`'s memory in exactly this case before calling step 2 done.
+- An off track was still heard at Post FX in the last runs (`GAPS.md`). `DESIGN.md`, `INTERFACE.md` and `LIVE_CHECKLIST.md` still say it is silent.
