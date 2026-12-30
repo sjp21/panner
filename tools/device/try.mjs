@@ -1,11 +1,11 @@
 // Runs the script that goes into the device, in a pretend Max with a pretend Live, and does what the user is asked to do in Live.
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
-import { build } from 'esbuild'
+import { loadTypeScript } from './load.mjs'
 import { rows } from './patch.mjs'
 
 /** Everything here came after the JavaScript that Max 8 runs. */
-const tooNew = `
+export const tooNew = `
   delete Object.assign; delete Object.values; delete Object.entries; delete Object.fromEntries; delete Object.hasOwn; delete Array.from; delete Array.of;
   delete Number.isNaN; delete Number.isInteger; delete Math.sign; delete Math.log2; delete Math.fround;
   ['includes', 'find', 'findIndex', 'findLast', 'flat', 'flatMap', 'fill', 'at', 'toSorted'].forEach(function (name) { delete Array.prototype[name]; });
@@ -13,20 +13,12 @@ const tooNew = `
   delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Promise; delete this.Symbol; delete this.Reflect; delete this.Proxy; delete this.globalThis;
 `
 
-/** The same pretend Live as in the tests, which is TypeScript. */
-async function pretend() {
-  const { outputFiles: [file] } = await build({ entryPoints: ['tests/pretend-live.ts'], bundle: true, write: false, format: 'esm' })
-  /** @type {unknown} */
-  const loaded = await import(`data:text/javascript;base64,${Buffer.from(file?.contents ?? '').toString('base64')}`)
-  return /** @type {typeof import('../../tests/pretend-live')} */ (loaded)
-}
-
 /**
  * @param {string} code
  * @returns {Promise<void>} fails if anything the user would see is wrong
  */
 export async function tryOut(code) {
-  const { pretendLive } = await pretend()
+  const { pretendLive } = /** @type {typeof import('../../tests/pretend-live')} */ (await loadTypeScript('tests/pretend-live.ts'))
   const live = pretendLive({ first: 'later', tool: 'in racks' })
   const { door } = live
   const [vocal, kick] = [live.addTrack({ name: 'Lead vox' }), live.addTrack({ name: 'Kick 808' })]

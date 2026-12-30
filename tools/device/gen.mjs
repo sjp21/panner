@@ -1,10 +1,7 @@
-// Runs the audio code of the device, written in GenExpr, one sample at a time. Stricter than Max where its documentation
-// says nothing: a History may not be read once it was written, and a variable is known only inside the braces it was made in.
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
 /**
- * A buffer~: some channels of numbers. Like Max, it holds 32-bit numbers. Max says nothing when asked for what is not there. This one stops.
  * @param {number} frames @param {number} channels
  */
 export function pretendBuffer(frames, channels) {
@@ -48,8 +45,8 @@ const operators = `
 /**
  * @param {string} file
  * @param {Readonly<Record<string, PretendBuffer>>} buffers
- * @param {Record<string, number>} params which can be changed later, as with a message
- * @returns {(...inputs: number[]) => number} runs one sample with the inputs in order, and gives out1
+ * @param {Record<string, number>} params
+ * @returns {(...inputs: number[]) => number}
  */
 export function pretendGen(file, buffers, params) {
   /** @type {Map<string, string>} */
@@ -63,6 +60,7 @@ export function pretendGen(file, buffers, params) {
   /** @param {string} text */
   const read = (text) => text.replace(/[A-Za-z_]\w*/g, (name) => {
     const kind = known.get(name)
+    if (name === 'samplerate') return 'params.samplerate'
     if (kind === 'Buffer') return `buffers.${name}`
     if (kind === 'Param') return `params.${name}`
     return kind === 'History' ? `${name}.now()` : name

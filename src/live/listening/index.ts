@@ -1,0 +1,94 @@
+import { energyOfOneUnit, positions, rows, soundIn } from './sound'
+import { long, short, steps, stepsFor } from './steps'
+
+export const inputs = 32
+const numbersKept = 32
+const numbersLogged = 64
+const tableSize = 2 * rows * positions
+
+export const tableSizes = {
+  tNow: { frames: 5, channels: 1 },
+  tLog: { frames: numbersLogged, channels: 5 },
+  tWanted: { frames: 1, channels: inputs },
+  tKind: { frames: numbersKept, channels: inputs },
+  tEnergy: { frames: numbersKept * tableSize, channels: inputs },
+  tStamp: { frames: numbersKept * 2, channels: inputs },
+  tRows: { frames: steps, channels: 5 },
+  tBlend: { frames: inputs * steps, channels: 3 },
+} as const
+export type TableName = keyof typeof tableSizes
+const tableNames: readonly TableName[] = ['tNow', 'tLog', 'tWanted', 'tKind', 'tEnergy', 'tStamp', 'tRows', 'tBlend']
+
+export type Tables = {
+  readonly makeEmpty: (table: TableName, frames: number, channels: number) => void
+  readonly read: (table: TableName, channel: number, fromFrame: number, count: number) => readonly number[]
+  readonly write: (table: TableName, channel: number, fromFrame: number, values: readonly number[]) => void
+}
+
+type Part = { readonly number: number; readonly fromBeat: number; readonly toBeat: number }
+export type PlayedBar = { readonly fromBeat: number; readonly toBeat: number; readonly startsWithJump: boolean; readonly parts: readonly [Part, ...Part[]] }
+type Stretch = { readonly fromBeat: number; readonly toBeat: number; readonly sound: readonly number[] }
+
+export type Listening = {
+  readonly finishedSinceLastAsked: () => readonly PlayedBar[]
+  readonly hearInPartsFromNextBar: (input: number, isWanted: boolean) => void
+  readonly heard: (input: number, bar: PlayedBar) => readonly Stretch[] | 'asked too late'
+}
+
+export function listening(tables: Tables, sampleRate: number): Listening {
+  for (const table of tableNames) tables.makeEmpty(table, tableSizes[table].frames, tableSizes[table].channels)
+  const { firstRow, shareHere, shareAbove, positionByShareOnTheRight, easeOfAverages } = stepsFor(sampleRate)
+  const byChannel = [firstRow, shareHere, shareAbove, positionByShareOnTheRight, easeOfAverages]
+  byChannel.forEach((list, channel) => { tables.write('tRows', channel, 0, list) })
+  const [unitOfLong, unitOfShort] = [energyOfOneUnit(long, sampleRate), energyOfOneUnit(short, sampleRate)]
+  const silence: readonly number[] = firstRow.slice(0, rows * positions).map(() => 0)
+  let lastHandedOut = 0
+
+  const lastFinished = () => {
+    const [bar = 0, stoppedAfter = 0] = tables.read('tNow', 0, 2, 2)
+    return bar > 0 ? bar - 1 : -stoppedAfter
+  }
+  const newest = () => tables.read('tNow', 0, 4, 1)[0] ?? 0
+  const logOf = (number: number) => {
+    const [found = 0, fromBeat = 0, toBeat = 0, jump = 0, bar = 0] = [0, 1, 2, 3, 4].map((channel) => tables.read('tLog', channel, number % numbersLogged, 1)[0])
+    return found === number ? { part: { number, fromBeat, toBeat }, isJump: jump > 0, bar } : undefined
+  }
+  const soundOf = (input: number, number: number) => {
+    const table = number % numbersKept
+    const [inShort, inLong] = tables.read('tStamp', input, table * 2, 2)
+    if (inShort !== number && inLong !== number) return silence
+    const energy = tables.read('tEnergy', input, table * tableSize, tableSize)
+    return soundIn(energy, inLong === number ? unitOfLong : 0, inShort === number ? unitOfShort : 0)
+  }
+
+  return {
+    finishedSinceLastAsked: () => {
+      const last = lastFinished()
+      const bars: PlayedBar[] = []
+      let open = 0
+      for (let number = Math.max(lastHandedOut + 1, last - numbersLogged + 1); number <= last; number++) {
+        const log = logOf(number)
+        if (!log) continue
+        const { part, isJump, bar } = log
+        if (bar === number) {
+          open = number
+          bars.push({ fromBeat: part.fromBeat, toBeat: part.toBeat, startsWithJump: isJump, parts: [part] })
+          continue
+        }
+        const before = bars[bars.length - 1]
+        if (before && bar === open) bars[bars.length - 1] = { ...before, toBeat: part.toBeat, parts: [...before.parts, part] }
+      }
+      lastHandedOut = Math.max(lastHandedOut, last)
+      return bars
+    },
+    hearInPartsFromNextBar: (input, isWanted) => { tables.write('tWanted', input, 0, [isWanted ? 1 : 0]) },
+    heard: (input, { fromBeat, toBeat, parts }) => {
+      const first = parts[0].number
+      const isInParts = tables.read('tKind', input, first % numbersKept, 1)[0] === 1
+      const stretches = isInParts
+        ? parts.map((part) => ({ fromBeat: part.fromBeat, toBeat: part.toBeat, sound: soundOf(input, part.number) }))
+        : [{ fromBeat, toBeat, sound: soundOf(input, first) }]
+      return newest() >= first + numbersKept ? 'asked too late' : stretches
+    },
+  }
+}

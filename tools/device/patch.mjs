@@ -7,11 +7,13 @@ export const rows = 26
 // The device itself shows less, for when the window does not open: the counts, what failed, and the last changes.
 const onDevice = [0, 3, 9, 10, 11, 12]
 
-function drawing() {
+export function drawing() {
   /** @type {Drawing} */
   const { boxes, lines } = { boxes: [], lines: [] }
+  /** @type {Record<string, unknown>} */
+  const parameters = {}
   return {
-    boxes, lines,
+    boxes, lines, parameters,
     /** @param {string} maxclass @param {number} ins @param {string[]} outs @param {object} [more] */
     box(maxclass, ins, outs, more = {}) {
       const id = `obj-${boxes.length + 1}`
@@ -27,10 +29,27 @@ function drawing() {
     text(text, at, fontsize = 12) {
       return this.box('comment', 1, [], { text, fontsize, presentation: 1, presentation_rect: at })
     },
+    /** @param {string} label @param {number} left */
+    button(label, left) {
+      const id = this.box('live.text', 1, ['', ''], {
+        presentation: 1, presentation_rect: [left, 8, 100, 24], mode: 0, parameter_enable: 1, text: label, varname: label,
+        saved_attribute_attributes: { valueof: { parameter_longname: label, parameter_shortname: label, parameter_type: 2, parameter_mmax: 1, parameter_enum: ['val1', 'val2'], parameter_invisible: 2 } },
+      })
+      parameters[id] = [label, label, 0]
+      return id
+    },
+    /** @param {string} js @param {number} left */
+    saveButton(js, left) {
+      const dialog = this.object('savedialog TEXT', 1, ['', '', 'bang'])
+      const save = this.object('prepend savereport', 1, [''])
+      this.wire(this.button('Save report', left), 0, dialog)
+      this.wire(dialog, 0, save)
+      this.wire(save, 0, js)
+    },
   }
 }
 /** @param {Rect} rect */
-const settings = (rect) => ({
+export const settings = (rect) => ({
   fileversion: 1, appversion: { major: 8, minor: 5, revision: 8, architecture: 'x64', modernui: 1 }, classnamespace: 'box', rect,
   bglocked: 0, openinpresentation: 1, default_fontsize: 12, default_fontface: 0, default_fontname: 'Arial', gridonopen: 1, gridsize: [15, 15],
 })
@@ -55,16 +74,6 @@ function listWindow() {
 /** @param {string} script the name of the script's file */
 export function patchFor(script) {
   const patch = drawing()
-  /** @type {Record<string, unknown>} */
-  const parameters = {}
-  const button = (/** @type {string} */ label, /** @type {number} */ left) => {
-    const id = patch.box('live.text', 1, ['', ''], {
-      presentation: 1, presentation_rect: [left, 8, 100, 24], mode: 0, parameter_enable: 1, text: label, varname: label,
-      saved_attribute_attributes: { valueof: { parameter_longname: label, parameter_shortname: label, parameter_type: 2, parameter_mmax: 1, parameter_enum: ['val1', 'val2'], parameter_invisible: 2 } },
-    })
-    parameters[id] = [label, label, 0]
-    return id
-  }
   const js = patch.object(`js ${script}`, 1, [''], { saved_object_attributes: { filename: script, parameter_enable: 0 } })
   patch.wire(patch.object('live.thisdevice', 1, ['bang', 'int', 'int']), 0, js)
 
@@ -72,15 +81,11 @@ export function patchFor(script) {
   patch.wire(js, 0, list)
   const open = patch.box('message', 2, [''], { text: 'open' })
   const control = patch.object('pcontrol', 1, [''])
-  patch.wire(button('Open list', 10), 0, open)
+  patch.wire(patch.button('Open list', 10), 0, open)
   patch.wire(open, 0, control)
   patch.wire(control, 0, list)
 
-  const dialog = patch.object('savedialog TEXT', 1, ['', '', 'bang'])
-  const save = patch.object('prepend savereport', 1, [''])
-  patch.wire(button('Save report', 120), 0, dialog)
-  patch.wire(dialog, 0, save)
-  patch.wire(save, 0, js)
+  patch.saveButton(js, 120)
 
   const lines = patch.object(`route ${onDevice.join(' ')}`, 1, [...onDevice, 'rest'].map(() => ''))
   patch.wire(js, 0, lines)
@@ -95,14 +100,20 @@ export function patchFor(script) {
   patch.wire(sound, 0, out, 0)
   patch.wire(sound, 1, out, 1)
 
+  return deviceAround(patch, 480, script, [])
+}
+
+/** @param {ReturnType<typeof drawing>} patch @param {number} width @param {string} script @param {readonly string[]} patchers */
+export function deviceAround(patch, width, script, patchers) {
+  const cached = [{ name: script, type: 'TEXT' }, ...patchers.map((name) => ({ name, type: 'JSON' }))]
   return {
     patcher: {
-      ...settings([60, 100, 720, 500]), devicewidth: 480, latency: 0, autosave: 0, boxes: patch.boxes, lines: patch.lines,
-      parameters: { ...parameters, parameterbanks: {} }, dependency_cache: [{ name: script, bootpath: '.', type: 'TEXT', implicit: 1 }],
+      ...settings([60, 100, 720, 500]), devicewidth: width, latency: 0, autosave: 0, boxes: patch.boxes, lines: patch.lines,
+      parameters: { ...patch.parameters, parameterbanks: {} }, dependency_cache: cached.map((file) => ({ ...file, bootpath: '.', implicit: 1 })),
       project: {
         version: 1, amxdtype: 1633771873, autoorganize: 1, hideprojectwindow: 1, showdependencies: 1, autolocalize: 0,
-        contents: { patchers: {}, code: { [script]: { kind: 'javascript', local: 1 } } }, layout: {}, searchpath: {}, detailsvisible: 0,
-        readonly: 0, devpathtype: 0, devpath: '.', sortmode: 0, viewmode: 0,
+        contents: { patchers: Object.fromEntries(patchers.map((name) => [name, { kind: 'patcher', local: 1 }])), code: { [script]: { kind: 'javascript', local: 1 } } },
+        layout: {}, searchpath: {}, detailsvisible: 0, readonly: 0, devpathtype: 0, devpath: '.', sortmode: 0, viewmode: 0,
       },
     },
   }
