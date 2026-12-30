@@ -28,10 +28,9 @@ export function movedEdges(before: Stretch, now: Stretch): Stretch[] {
 
 /** Whether what is left of the clip still plays the same as before, at the same time. */
 function playsTheSame(before: Clip, now: Clip, tempo: number): boolean {
-  if (!isSame(before.looping, now.looping) || !isSame(before.warping, now.warping) || !isSame(before.muted, now.muted)) return false
-  if (!isSame(before.gain, now.gain) || !isSame(before.pitch, now.pitch)) return false
+  if ((['looping', 'warping', 'muted', 'gain', 'pitch'] as const).some((what) => !isSame(before[what], now[what]))) return false
   // Without Warp some markers are in seconds, and the documentation does not say so for all of them.
-  const perBeat = now.isAudio && now.warping === 0 ? 60 / tempo : 1
+  const perBeat = now.warping === 0 ? 60 / tempo : 1
   const by = (moved: number, edge: number) => isSame(moved, edge) || isSame(moved, edge * perBeat)
   const [start, end, moved] = [now.from - before.from, now.to - before.to, now.startMarker - before.startMarker]
   if (now.looping === 1) {
@@ -45,24 +44,17 @@ function playsTheSame(before: Clip, now: Clip, tempo: number): boolean {
     follows(now.endMarker - before.endMarker, end) && follows(now.loopEnd - before.loopEnd, end)
 }
 
-const isEqual = (before: Clip, now: Clip) => movedEdges(before, now).length === 0 && isSame(before.startMarker, now.startMarker) &&
-  isSame(before.endMarker, now.endMarker) && isSame(before.loopStart, now.loopStart) && isSame(before.loopEnd, now.loopEnd)
-
 /** The stretches of the song in which the clip now sounds different. None if nothing really changed. */
-export function changedIn(before: Clip, now: Clip, tempo: number): Stretch[] {
-  if (!playsTheSame(before, now, tempo)) return [before, now]
-  return isEqual(before, now) ? [] : movedEdges(before, now)
-}
+export const changedIn = (before: Clip, now: Clip, tempo: number): Stretch[] =>
+  playsTheSame(before, now, tempo) ? movedEdges(before, now) : [before, now]
 
 /** Every bar that these stretches touch, lowest first. One that ends on a bar line does not touch the next bar. */
 export function barsOf(stretches: readonly Stretch[], beatsPerBar: number): number[] {
-  const isIn: Record<string, boolean> = {}
   const bars: number[] = []
   for (const { from, to } of stretches) {
     const last = Math.ceil(to / beatsPerBar - 1e-6)
     for (let bar = Math.max(1, Math.floor(from / beatsPerBar + 1e-6) + 1); bar <= last; bar++) {
-      if (!isIn[bar]) bars.push(bar)
-      isIn[bar] = true
+      if (bars.indexOf(bar) < 0) bars.push(bar)
     }
   }
   return bars.sort((a, b) => a - b)
