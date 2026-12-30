@@ -3,12 +3,11 @@ import { editsFor } from './edits'
 import type { Sent } from './messages'
 import type { LiveSet, Of } from './port'
 import { tellingFor } from './telling'
-import { tracksFor, type Tracks } from './tracks'
+import { tracksFor } from './tracks'
 import { idsIn, numberIn } from './values'
 
 export type Following = {
   readonly soloed: () => readonly string[]
-  readonly outputs: () => Readonly<Record<string, number>>
   readonly stop: () => void
 }
 
@@ -83,17 +82,5 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
   }
 
   look()
-  return { soloed: telling.soloed, outputs: () => outputsOf(tracks), stop: asking.stop }
-}
-
-function outputsOf(tracks: Tracks): Record<string, number> {
-  const found: Record<string, number> = {}
-  const all = tracks.listed()
-  const names = all.map(({ name }) => name).filter((name) => name !== '')
-  for (const track of all) {
-    const { output, group } = track
-    const shown = group !== undefined && tracks.goesOn(track) ? 'its group' : names.some((name) => output.indexOf(name) >= 0) ? 'a track' : output === '' ? 'nothing that could be read' : output
-    found[shown] = (found[shown] ?? 0) + 1
-  }
-  return found
+  return { soloed: telling.soloed, stop: asking.stop }
 }

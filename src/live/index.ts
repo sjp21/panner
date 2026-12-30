@@ -130,13 +130,11 @@ export function savereport(...path: readonly string[]): void {
     return
   }
   file.eof = 0
-  const outputs = list?.outputs() ?? {}
   const work = [
     `Max ${max.version}, ${max.os}`,
     `First look: ${list?.firstLook() ?? 0} ms. Watching ${count.watches} things. Read ${count.reads} times, told ${count.reports} times.`,
     `Work: ${count.pieces} pieces, ${count.busy} ms in all. Made ${count.readers} readers.`,
     `Slowest pieces: ${slowest.map(({ at, took }) => `${took} ms at ${(at / 1000).toFixed(1)} s`).join(', ')}`,
-    `Outputs: ${Object.keys(outputs).map((name) => `${name} ${outputs[name]}`).join(', ')}`,
     ...problems.map((problem) => `PROBLEM ${problem}`), '',
   ]
   for (const line of work.concat(list?.report() ?? [])) file.writeline(line)

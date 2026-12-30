@@ -163,7 +163,7 @@ export function listFor(live: LiveSet) {
   }
 
   return {
-    stop: following.stop, outputs: following.outputs,
+    stop: following.stop,
     firstLook: () => firstLook,
     screen: () => {
       lookAtSolo()

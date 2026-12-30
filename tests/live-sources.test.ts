@@ -156,6 +156,12 @@ describe.each(manners)('first reports $first', (how) => {
         expect(listIn(after(() => live.sendOutputTo(set.kick, 'Band')))).toMatchObject({ list: [{}, { drawable: 'goes to another track' }, { drawable: 'yes' }, {}, {}, {}] })
       }
     })
+    test('a group whose name starts with a number is known without it too', () => {
+      const { live, after, ...set } = open(how, small)
+      after(() => live.rename(set.drums, '2 bars'))
+      after(() => live.sendOutputTo(set.kick, 'Bass'))
+      expect(listIn(after(() => live.sendOutputTo(set.kick, 'bars')))).toMatchObject({ list: [{}, { drawable: 'yes' }, { drawable: 'yes' }, {}, {}, {}] })
+    })
     test('straight to the Master, past its group and the pan and effects of that', () => {
       const { live, after, ...set } = open(how, small)
       expect(listIn(after(() => live.sendOutputTo(set.kick, 'Master')))).toEqual(list(set, { kick: elsewhere }))
