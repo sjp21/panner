@@ -1,7 +1,7 @@
 // The only file that makes the special types, so the only one where a cast is allowed. Each maker checks the
 // range first. Bad data from outside and a slip in the math are both stopped here, before they reach the picture.
 import type {
-  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Mixer, Moment, OnTheWay, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, SongDb,
+  Bar, BarSpan, Beat, Edit, Energy, FromLive, Gain, GroupId, LiveColor, Lufs, Mixer, Moment, OnTheWay, PanSetting, PanStep, Pass, Piece, Place, Plain, RawSound, Row, ShownLevel, SongDb,
   SoloReverb, SourceId, WholeBar, WholeGroupBar,
 } from './types'
 
@@ -29,10 +29,10 @@ export const gain = zeroOrMore<Gain>()
 const level = number('a level', Number.isFinite)
 export const songDb = (n: Plain<number> | undefined) => level(n) as unknown as SongDb
 /** The plain number, for showing a level or placing it on a scale. Never add two of them. */
-export const inDb = (level: SongDb) => level as unknown as number
+export const inDb = (level: SongDb) => level as unknown as ShownLevel
 export const lufs = (n: Plain<number> | undefined) => level(n) as unknown as Lufs
 /** The plain number, for showing it. */
-export const inLufs = (loudness: Lufs) => loudness as unknown as number
+export const inLufs = (loudness: Lufs) => loudness as unknown as ShownLevel
 
 export const panSetting = number<PanSetting>('from -50 to 50', (n) => n >= -50 && n <= 50)
 export const place = upTo<Place>(100)

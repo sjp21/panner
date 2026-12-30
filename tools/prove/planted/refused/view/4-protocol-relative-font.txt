@@ -1,0 +1,4 @@
+src/view/planted-4-protocol-relative-font.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export const font = new FontFace('Mona Sans', "url(//fonts.gstatic.com/mona.woff2)")

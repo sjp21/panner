@@ -185,7 +185,7 @@ export function pictureOf(m: Known, memory: Memory): Picture {
     get sounds() { return sounds() },
     details: (place, row) => ({
       spot: at(place, row),
-      loudest: shown.map(({ id, sound }) => ({ id, energy: sound().at(row, place) })).filter(({ energy }) => energy > 0)
+      loudest: heard.length === 0 ? 'nothing heard yet' : shown.map(({ id, sound }) => ({ id, energy: sound().at(row, place) })).filter(({ energy }) => energy > 0)
         .sort((one, other) => other.energy - one.energy).slice(0, 3)
         .map(({ id, energy }) => ({ source: id, level: songDb(10 * (Math.log10(energy) - zero())) })),
     }),

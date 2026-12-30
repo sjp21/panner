@@ -1,0 +1,7 @@
+src/core/planted-5-compares-and-shows-pan-settings-without-making-them-a-place.ts
+
+import type { Mixer, PanSetting } from './types'
+
+export const isCentered = ({ pan }: Mixer) => pan === 0
+export const furthest = (mixers: readonly Mixer[]): number => Math.max(0, ...mixers.map(({ pan }) => Math.abs(pan)))
+export const panText = (pan: PanSetting) => (pan === 0 ? 'C' : `${Math.abs(Math.round(pan))}${pan < 0 ? 'L' : 'R'}`)

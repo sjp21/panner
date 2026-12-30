@@ -1,0 +1,8 @@
+src/view/planted-2-annotated-as-number.ts
+This takes any number, so nothing knows any more that it was given a shown
+
+import type { SongDb } from '../core/types'
+import { inDb } from '../core/make'
+export function middle(a: SongDb, b: SongDb): number { const one: number = inDb(a)
+  const other: number = inDb(b)
+  return (one + other) / 2 }

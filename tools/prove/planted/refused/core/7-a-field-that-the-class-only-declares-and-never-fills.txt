@@ -1,0 +1,14 @@
+src/core/planted-7-a-field-that-the-class-only-declares-and-never-fills.ts
+This says that something exists without making it
+
+import type { Energy } from './types'
+
+export class BarInfo {
+  readonly name: string
+    declare readonly loudest: Energy
+
+  constructor(name: string) {
+    this.name = name
+  }
+}
+export const isLouder = (one: BarInfo, other: BarInfo) => one.loudest > other.loudest

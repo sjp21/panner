@@ -1,0 +1,9 @@
+src/view/planted-2-levels-go-through-a-general-mean-helper.ts
+This takes the list as plain numbers, so levels in it could be added, or
+
+import { inDb } from '../core/make'
+import type { Details } from '../core/types'
+
+const mean = (numbers: readonly number[]) => numbers.reduce((sum, one) => sum + one, 0) / numbers.length
+
+export const typicalLevel = (loudest: Exclude<Details['loudest'], string>) => `about ${mean(loudest.map(({ level }) => inDb(level))).toFixed(1)} dB`

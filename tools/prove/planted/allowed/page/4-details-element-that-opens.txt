@@ -1,0 +1,6 @@
+src/view/planted-4-details-element-that-opens.ts
+
+export function help(text: string) { const box = document.createElement('details')
+  box.open = true
+  box.append(text)
+  return box }

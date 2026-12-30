@@ -1,0 +1,7 @@
+src/core/planted-5-a-check-of-its-own-that-says-a-number-is-a-place.ts
+Casts hide mistakes
+
+import type { Place } from './types'
+
+const isPlace = (n: number): n is Place => n >= 0 && n <= 100
+export const inPicture = (numbers: readonly number[]): readonly Place[] => numbers.filter(isPlace)

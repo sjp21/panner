@@ -1,0 +1,16 @@
+src/view/planted-4-clicking-a-track-name-asks-max-to-select-it-in-live.ts
+Shorthand method signature is forbidden
+
+import type { GroupId, Picture, SourceId } from '../core/types'
+
+declare global {
+  interface Window {
+    max?: { bindInlet(name: string, listen: (text: string) => void): void; outlet(...values: (string | number)[]): void }
+  }
+}
+export function nameButton(picture: Picture, id: SourceId | GroupId): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.textContent = picture.label(id)
+  button.addEventListener('click', () => { window.max?.outlet('select', id) })
+  return button
+}

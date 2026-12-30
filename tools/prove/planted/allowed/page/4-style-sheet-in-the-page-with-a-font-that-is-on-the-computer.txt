@@ -1,0 +1,10 @@
+src/view/planted-4-style-sheet-in-the-page-with-a-font-that-is-on-the-computer.ts
+
+const sheet = new CSSStyleSheet()
+sheet.replaceSync(`
+  @font-face { font-family: 'Mona Sans'; src: local('Mona Sans'); }
+  body { background: #03030b; color: #f4f2dc; font: 14px 'Mona Sans', system-ui; }
+  [role=tooltip] { position: fixed; pointer-events: none; }
+`)
+document.adoptedStyleSheets = [sheet]
+export const sheets = document.styleSheets

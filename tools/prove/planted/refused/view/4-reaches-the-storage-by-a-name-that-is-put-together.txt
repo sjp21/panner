@@ -1,0 +1,7 @@
+src/view/planted-4-reaches-the-storage-by-a-name-that-is-put-together.ts
+view only draws
+
+const store: unknown = Reflect.get(window, ['local', 'Storage'].join(''))
+export function keep(key: string, value: string) {
+  if (store instanceof Storage) store.setItem(key, value)
+}

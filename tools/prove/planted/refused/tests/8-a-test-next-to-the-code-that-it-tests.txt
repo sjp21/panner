@@ -1,0 +1,9 @@
+src/core/loudness.test.ts
+core-stands-alone
+
+import { expect, test } from 'vitest'
+import { loudness } from './loudness'
+
+test('no energy is silent', () => {
+  expect(loudness(0)).toBe('silent')
+})

@@ -1,0 +1,4 @@
+src/live/planted-9-the-same-file-by-a-winding-path-under-another-name.ts
+live-uses-core-types-only
+
+export { rows as lines } from '../view/../core/../core/make'

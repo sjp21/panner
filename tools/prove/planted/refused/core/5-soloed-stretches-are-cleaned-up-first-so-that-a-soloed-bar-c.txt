@@ -1,0 +1,9 @@
+src/core/planted-5-soloed-stretches-are-cleaned-up-first-so-that-a-soloed-bar-c.ts
+Only one place makes this, so that one kind of number or name cannot pass for another
+
+import { finishBar } from './make'
+import type { BarSpan, FromLive, WholeBar } from './types'
+
+type Measured = Extract<FromLive, { kind: 'measured' }>
+export const finishAnyway = (parts: readonly Measured[], span: BarSpan): WholeBar | 'incomplete' =>
+  finishBar(parts.map((part) => ({ ...part, soloed: [], mixers: { ...part.mixers, own: { ...part.mixers.own, on: true } } })), span)

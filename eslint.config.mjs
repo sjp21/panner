@@ -1,8 +1,12 @@
 import { builtinModules } from 'node:module'
 import tseslint from 'typescript-eslint'
+import { keepTheUnit } from './tools/lint-rules/keep-the-unit.mjs'
 import { liveOnlyReads } from './tools/lint-rules/live-only-reads.mjs'
 import { noAddingLevels } from './tools/lint-rules/no-adding-levels.mjs'
 import { noSilencingComments } from './tools/lint-rules/no-silencing-comments.mjs'
+import { notHeardApart } from './tools/lint-rules/not-heard-apart.mjs'
+import { onePlaceForPositions } from './tools/lint-rules/one-place-for-positions.mjs'
+import { onlyThePicture } from './tools/lint-rules/only-the-picture.mjs'
 
 const castAdvice =
   'Casts hide mistakes. Let TypeScript work the type out, or check the value first. Only src/core/make.ts may make the special types.'
@@ -19,8 +23,21 @@ const casts = [
 
 const promises = [
   {
-    selector: 'TSDeclareFunction[declare=true]',
-    message: 'A function that is declared but not written passes the checks and then crashes. Write it, or leave it out.',
+    // Also each line of a function with more than one signature, because those lines are not compared with the code below them.
+    selector: 'TSDeclareFunction',
+    message: 'A function that is declared but not written passes the checks and then crashes. Write it, or leave it out. A function has one signature, because a second one can pass off decibels as energy.',
+  },
+  {
+    selector: ':not(TSAbstractMethodDefinition) > TSEmptyBodyFunctionExpression',
+    message: 'A method has one signature, because a second one can pass off decibels as energy. Write it once, with its code.',
+  },
+  ...['PropertyDefinition[declare=true]', 'ClassDeclaration[declare=true]', 'TSModuleDeclaration VariableDeclaration', 'TSModuleDeclaration[kind="global"] > TSModuleBlock > TSInterfaceDeclaration > TSInterfaceBody > TSPropertySignature[optional=false]'].map((selector) => ({
+    selector,
+    message: 'This says that something exists without making it. Make it, or mark it as optional, so that code has to check whether it is there.',
+  })),
+  {
+    selector: 'ExportNamedDeclaration[source][exportKind="value"] > ExportSpecifier[exportKind="type"]',
+    message: 'This still loads the file it comes from. Write "export type { X } from".',
   },
   {
     // "declare const x: unique symbol" only makes a type, so it is fine.
@@ -62,17 +79,60 @@ const wayRound = ['globalThis', 'Intl', 'eval', 'Function', 'WeakRef', 'Finaliza
   name,
   message: 'core uses no globals from outside. Pass what you need in as an argument.',
 }))
+// In src only: a class that builds on another may take fewer kinds of number than that one says, and a file of
+// declarations promises what nobody has to write.
+const inherits = { selector: ':matches(ClassDeclaration, ClassExpression)[superClass]:not([superClass.name="Error"])', message: 'A class that builds on another can take fewer kinds of number than that one says, so decibels can pass for energy. Write one class, or give it the other as a value.' }
+
 const unseenAdvice = 'This can send a message to Live that no check sees. Call outlet directly, or pass the value in as an argument.'
 const unseen = ['globalThis', 'eval', 'Function', 'Global'].map((name) => ({ name, message: unseenAdvice }))
 // The first makes a function out of text. The second hands out any member, and says nothing about its type.
 const unseenMembers = ['constructor', 'getOwnPropertyDescriptor'].map((property) => ({ property, message: unseenAdvice }))
+const importedLate = { selector: 'ImportExpression', message: 'The boundary check cannot follow an import made while running. Import it at the top of the file.' }
 const hidden = [
-  { selector: 'ImportExpression', message: 'The boundary check cannot follow an import made while running. Import it at the top of the file.' },
+  importedLate,
   {
     selector: ':matches(:not(MemberExpression) > Identifier[name="Math"], MemberExpression[computed=true] > Identifier[name="Math"])',
     message: 'Write Math.something out in full, so that a random number cannot hide behind another name.',
   },
 ]
+
+// The page draws what it is given. What was heard is kept only while the set is open, and nothing leaves the computer.
+const onlyDraws = 'view only draws. It never saves anything, uses the internet or sends messages to Max. Remove this.'
+const reachesOut = [
+  'localStorage', 'sessionStorage', 'indexedDB', 'cookieStore', 'showSaveFilePicker',
+  'fetch', 'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'RTCPeerConnection', 'BroadcastChannel', 'Worker', 'SharedWorker', 'importScripts',
+  'showDirectoryPicker', 'postMessage', 'Image', 'Audio', 'FontFace',
+]
+// What a window or a navigator hands out, and what Max adds to the page: https://docs.cycling74.com/legacy/max8/vignettes/jweb
+const reachesOutAsMember = [...reachesOut, 'cookie', 'sendBeacon', 'serviceWorker', 'storage', 'clipboard', 'defaultView', 'contentWindow', 'submit', 'download', 'outlet', 'setDict', 'getDict']
+// Common words, so only as something of the window.
+const ofTheWindow = ['caches', 'history', 'location', 'open', 'name', 'parent', 'top', 'opener']
+const roundabout = ['globalThis', 'self', 'eval', 'Function', 'Reflect']
+const inText = [
+  { selector: ':matches(Literal[value=/(https?|wss?):|@import|^download$/]:not([value=/www.w3.org/]), TemplateElement[value.raw=/(https?|wss?):|@import/], Property[key.name=/^(src|srcset|href|action|download)$/])', message: onlyDraws },
+  { selector: ':matches(AssignmentExpression > MemberExpression.left[property.name=/^(src|srcset|href|action|innerHTML|outerHTML)$/], CallExpression[callee.property.name="insertAdjacentHTML"], CallExpression[callee.property.name="setAttribute"][arguments.0.value=/^(src|srcset|href|action)$/])', message: `This can load an address, and an address can carry data. ${onlyDraws}` },
+]
+const fromThePicture = [
+  { selector: ':not(CallExpression[callee.name="parse"]) > CallExpression[callee.object.name="JSON"][callee.property.name="parse"]', message: 'Give what came from Max straight to parse() from core, so that nothing here can read it first.' },
+  { selector: 'CallExpression[callee.name="look"] > :not(Identifier).arguments', message: 'This looks at something else than the model that the page keeps. Change that one first, so that what is drawn, hovered and read come from the same picture.' },
+]
+const readBack = ['getImageData', 'readPixels', 'toDataURL', 'toBlob', 'isPointInPath', 'isPointInStroke'].map((property) => ({
+  property, message: 'This reads the answer back from what was drawn. Ask the picture for it, so that what is drawn, hovered and read cannot disagree.',
+}))
+
+// Only these files may turn a plain number or text into one of these. Anywhere else it is a mix-up, such as the slider's
+// setting taken for the place where it is heard. A new file may make none of them.
+const makers = {
+  place: ['mixer'], row: [], songDb: ['picture'], lufs: ['loudness'], panSetting: ['parse'], energy: ['parse', 'sound'], bar: ['parse', 'sections'], sourceId: ['parse'], groupId: ['parse'],
+  finishBar: ['model'], finishGroupBar: ['model'], finishSoloBar: ['solo'], soundOfGroup: ['effects'],
+}
+/** @param {string} [file] @returns {import('@typescript-eslint/utils').TSESLint.FlatConfig.Rules} */
+const makersClosedTo = (file = '') => ({
+  'no-restricted-imports': ['error', { patterns: [{
+    regex: '/make(\\.\\w+)?$', importNames: Object.entries(makers).filter(([, files]) => !files.some((one) => one === file)).map(([name]) => name),
+    message: 'Only one place makes this, so that one kind of number or name cannot pass for another. Use the value that was made there, or do this in that file: see "makers" in eslint.config.mjs.',
+  }] }],
+})
 
 const knowsTheRunner = 'A test must not know what is running it, or it could pass or fail for the wrong reason. Remove this.'
 const aroundTheCheck = ['process', 'globalThis', 'global'].map((name) => ({ name, message: knowsTheRunner }))
@@ -90,18 +150,25 @@ export default tseslint.config(
     plugins: {
       panner: {
         rules: {
+          'keep-the-unit': keepTheUnit,
           'live-only-reads': liveOnlyReads,
           'no-adding-levels': noAddingLevels,
           'no-silencing-comments': noSilencingComments,
+          'not-heard-apart': notHeardApart,
+          'one-place-for-positions': onePlaceForPositions,
+          'only-the-picture': onlyThePicture,
         },
       },
     },
     rules: {
+      'panner/keep-the-unit': 'error',
       'panner/no-adding-levels': 'error',
       'panner/no-silencing-comments': 'error',
       // Covered by no-silencing-comments, which also says how to fix it.
       '@typescript-eslint/ban-ts-comment': 'off',
       // These would let Max's or the browser's names into core without a tsconfig change.
+      // Written as a method, TypeScript lets the code behind it take another kind of number than it says.
+      '@typescript-eslint/method-signature-style': 'error',
       '@typescript-eslint/triple-slash-reference': ['error', { lib: 'never', path: 'never', types: 'never' }],
       'no-restricted-syntax': ['error', ...casts, ...promises],
     },
@@ -148,7 +215,7 @@ export default tseslint.config(
   {
     files: ['src/core/**'],
     rules: {
-      'no-restricted-syntax': ['error', ...casts, ...promises, ...hidden],
+      'no-restricted-syntax': ['error', ...casts, ...promises, ...hidden, inherits],
       'no-restricted-globals': ['error', ...browser, ...max, ...clock, ...wayRound],
       'no-restricted-properties': [
         'error',
@@ -156,14 +223,33 @@ export default tseslint.config(
       ],
     },
   },
-  { files: ['src/core/make.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden] } },
-  { files: ['src/view/**'], rules: { 'no-restricted-globals': ['error', ...max] } },
+  { files: ['src/core/**'], rules: makersClosedTo() },
+  ...[...new Set(Object.values(makers).flat())].map((file) => ({ files: [`src/core/${file}.ts`], rules: makersClosedTo(file) })),
+  { files: ['src/core/make.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden, inherits] } },
+  {
+    files: ['src/view/**'],
+    rules: {
+      'panner/not-heard-apart': 'error',
+      'panner/only-the-picture': 'error',
+      'no-restricted-syntax': ['error', ...casts, ...promises, ...inText, ...fromThePicture, importedLate, inherits],
+      'no-restricted-globals': ['error', ...max, ...[...reachesOut, ...ofTheWindow, ...roundabout].map((name) => ({ name, message: onlyDraws }))],
+      'no-restricted-properties': ['error', ...readBack, ...reachesOutAsMember.map((property) => ({ property, message: onlyDraws })), ...['window', 'document'].flatMap((object) => ofTheWindow.map((property) => ({ object, property, message: onlyDraws })))],
+      'no-restricted-imports': ['error', { patterns: [{
+        regex: 'core/make(\\.\\w+)?$', allowImportNames: ['inDb', 'inLufs', 'place', 'places', 'row', 'rows'],
+        message: 'view only shows what core worked out. It may take a level apart to show it, and name a spot. Everything else comes from the picture.',
+      }] }],
+    },
+  },
   {
     files: ['src/live/**'],
     rules: {
       'panner/live-only-reads': 'error',
+      // "import { type X }" still loads the file it comes from. "import type { X }" does not.
+      '@typescript-eslint/no-import-type-side-effects': 'error',
       'no-restricted-globals': ['error', ...browser, ...unseen],
       'no-restricted-properties': ['error', ...unseenMembers],
     },
   },
+  { files: ['src/core/**', 'src/view/**'], ignores: ['src/core/mixer.ts', 'src/core/make.ts'], rules: { 'panner/one-place-for-positions': 'error' } },
+  { files: ['src/**/*.d.ts'], rules: { 'no-restricted-syntax': ['error', { selector: 'Program', message: 'A file of declarations promises things that nobody has to write. Put the types and the code in an ordinary file.' }] } },
 )

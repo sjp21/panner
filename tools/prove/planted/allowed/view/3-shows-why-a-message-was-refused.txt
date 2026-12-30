@@ -1,0 +1,7 @@
+src/view/planted-3-shows-why-a-message-was-refused.ts
+
+import { parse } from '../core/parse'
+import { receive, type Model } from '../core/model'
+export function hear(model: Model, text: string, tell: (why: string) => void): Model { const message = parse(JSON.parse(text))
+  if ('refused' in message) { tell(message.refused); return model }
+  return receive(model, message) }

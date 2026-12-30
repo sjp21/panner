@@ -1,0 +1,5 @@
+src/core/planted-5-gain-as-plain-number-gap-named-in-old-text.ts
+This takes any number, so nothing knows any more that it was given a gain
+
+import type { Gain } from './types'
+export const both = (a: Gain, b: Gain): number => { const [one, other]: number[] = [a, b]; return (one ?? 0) + (other ?? 0) }

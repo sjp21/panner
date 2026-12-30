@@ -1,0 +1,11 @@
+src/view/planted-1-lookup-table-gives-two-states-the-same-word.ts
+"nothing heard yet" shares its answer with something else here
+
+import type { Spot } from '../core/types'
+
+const words: Record<Spot['state'], string> = {
+  heard: '',
+  silent: 'Open',
+  'nothing heard yet': 'Open',
+}
+export const wordFor = ({ state }: Spot) => words[state]

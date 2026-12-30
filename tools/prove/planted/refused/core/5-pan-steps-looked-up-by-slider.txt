@@ -1,0 +1,6 @@
+src/core/planted-5-pan-steps-looked-up-by-slider.ts
+This makes a position out of a plain number, past the one place that may.
+
+import type { PanSetting, PanStep } from './types'
+import { steps } from './make'
+export const stepOf = (pan: PanSetting): PanStep | undefined => steps[Math.round((pan + 50) / 100 * 32)]

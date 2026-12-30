@@ -1,0 +1,8 @@
+src/view/planted-1-undefined-and-null-then-null.ts
+This takes any number, so nothing knows any more that it was given a shown
+
+import type { Spot } from '../core/types'
+import { answerFor } from '../core/spot'
+import { inDb } from '../core/make'
+export function word(spot: Spot): string { const db = answerFor(spot, { heard: (level): number | null | undefined => inDb(level), silent: undefined, 'nothing heard yet': null })
+  return db == null ? 'Open' : db.toFixed(1) }

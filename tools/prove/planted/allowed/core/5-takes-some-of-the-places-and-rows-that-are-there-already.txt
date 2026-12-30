@@ -1,0 +1,8 @@
+src/core/planted-5-takes-some-of-the-places-and-rows-that-are-there-already.ts
+
+import { places, rows } from './make'
+import type { Place, Row } from './types'
+
+export const around = (center: Place, reach: number): readonly Place[] => places.filter((place) => Math.abs(place - center) <= reach)
+export const lows: readonly Row[] = rows.slice(0, 18)
+export const nextUp = (row: Row): Row | undefined => rows[row + 1]

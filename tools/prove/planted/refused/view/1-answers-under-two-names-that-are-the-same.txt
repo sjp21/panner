@@ -1,0 +1,6 @@
+src/view/planted-1-answers-under-two-names-that-are-the-same.ts
+"nothing heard yet" shares its answer with something else here
+
+import { answerFor } from '../core/spot'
+const [open, empty] = ['#000', '#000'] as const
+export const shade = (spot: import('../core/types').Spot) => answerFor(spot, { heard: () => '#fff', silent: open, 'nothing heard yet': empty })

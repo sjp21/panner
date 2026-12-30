@@ -1,0 +1,5 @@
+src/core/planted-7-declaration-file-with-only-a-value.d.ts
+A file of declarations promises things that nobody has to write. Put the
+
+import type { Energy } from './types'
+export const quietest: Energy

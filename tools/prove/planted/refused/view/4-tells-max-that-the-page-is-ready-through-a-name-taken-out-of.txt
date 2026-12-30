@@ -1,0 +1,13 @@
+src/view/planted-4-tells-max-that-the-page-is-ready-through-a-name-taken-out-of.ts
+Shorthand method signature is forbidden
+
+declare global {
+  interface Window {
+    max?: { bindInlet(name: string, listen: (text: string) => void): void; outlet: (this: void, name: string) => void }
+  }
+}
+export function sayReady() {
+  if (!window.max) return
+  const { outlet: tell } = window.max
+  tell('ready')
+}

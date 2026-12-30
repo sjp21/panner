@@ -1,0 +1,6 @@
+src/core/planted-5-a-whole-bar-copied-with-only-some-of-its-pieces-still-counts.ts
+A copy with other contents still counts as the real thing, such as a whole bar with a piec
+
+import type { WholeBar } from './types'
+
+export const withoutRests = (bar: WholeBar): WholeBar => ({ ...bar, pieces: bar.pieces.filter(({ mixers }) => mixers.own.on) })

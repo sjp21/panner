@@ -1,0 +1,7 @@
+src/core/planted-7-module-declaration-adds-a-value.ts
+This says that something exists without making it. Make it, or mark it as
+
+import type { Energy } from './types'
+import { quietest } from './mixer'
+declare module './mixer' { export const quietest: Energy }
+export const isLoud = (one: Energy) => one > quietest

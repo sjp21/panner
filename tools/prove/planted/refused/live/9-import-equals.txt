@@ -1,0 +1,5 @@
+src/live/planted-9-import-equals.ts
+A `require()` style import is forbidden
+
+import make = require('../core/make')
+export const count = make.rows.length

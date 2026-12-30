@@ -1,0 +1,13 @@
+src/view/planted-3-a-second-model-for-the-overview-fed-with-only-some-of-the-me.ts
+This reads a message from Live
+
+import { choose, look, receive, start } from '../core/model'
+import type { FromLive } from '../core/types'
+
+let main = choose(start(), { kind: 'loop' })
+let overview = start()
+export function hear(message: FromLive) {
+  main = receive(main, message)
+  if (message.kind !== 'mixer moved') overview = receive(overview, message)
+  return { main: look(main), overview: look(overview) }
+}

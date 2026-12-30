@@ -1,0 +1,6 @@
+src/view/planted-3-webgl-readpixels.ts
+This reads the answer back from what was drawn. Ask the picture for it, so
+
+export function red(gl: WebGLRenderingContext, x: number, y: number): number { const out = new Uint8Array(4)
+  gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out)
+  return out[0] ?? 0 }

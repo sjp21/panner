@@ -108,6 +108,21 @@ test.describe('7. Hover and click', () => {
     await tool.hear([moved('Wide one', { faderDb: -10 }), clock(3000)])
     expect(loudness(await details())).toBeCloseTo(loudness(says) - 10, 0)
   })
+
+  test('click tells what is there now, right after a change', async ({ tool }) => {
+    await tool.hear(played(example))
+    await tool.choose(/^Loop/)
+    const details = async () => {
+      await tool.click(75, guitarRow)
+      return tool.page.getByRole('region', { name: 'Details' }).innerText()
+    }
+    expect(await details()).toContain('Guitar')
+    // Nothing comes after it, not even the clock, so a page that is one message behind still has it on.
+    await tool.hear([moved('Guitar', { pan: 25, faderDb: -10, on: false })])
+    expect(await details()).not.toContain('Guitar')
+    await tool.hear([moved('Guitar', { pan: 25, faderDb: -10 })])
+    expect(await details()).toContain('Guitar')
+  })
 })
 
 test.describe('8. Choosing a section', () => {
@@ -128,6 +143,25 @@ test.describe('8. Choosing a section', () => {
     expect((await tool.point(75, 20)).level).toBe('no level')
     await tool.choose(/^Whole song/)
     await half()
+  })
+
+  test('bars that nobody has played do not look or read like silent ones', async ({ tool }) => {
+    await tool.hear(played([{ id: 'First', bars: [[{ row: 20, step: 8, energy: 100 }], []] }]))
+    await tool.hear([{ kind: 'song', end: 16, beatsPerBar: 4, tempo: 120 }])
+    await tool.choose(/^Loop/)
+    const spots = [10, 30, 50].flatMap((row) => [20, 50, 80].map((place) => ({ place, row })))
+    const sectionAt = async (bar: number) => {
+      await tool.hear([{ kind: 'loop brace', from: (bar - 1) * 4, to: bar * 4 }, clock(1000 + bar)])
+      const light = await tool.light(spots)
+      const { says } = await tool.point(50, 30)
+      await tool.click(50, 30)
+      return { light, says, details: await tool.page.getByRole('region', { name: 'Details' }).innerText() }
+    }
+    const silent = await sectionAt(2)
+    const unplayed = await sectionAt(3)
+    expect(Math.max(...silent.light.map((light, i) => Math.abs(light - (unplayed.light[i] ?? light))))).toBeGreaterThan(0.02)
+    expect(unplayed.says).not.toBe(silent.says)
+    expect(unplayed.details).not.toBe(silent.details)
   })
 })
 

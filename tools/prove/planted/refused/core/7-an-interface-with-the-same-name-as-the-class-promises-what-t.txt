@@ -1,0 +1,9 @@
+src/core/planted-7-an-interface-with-the-same-name-as-the-class-promises-what-t.ts
+Shorthand method signature is forbidden
+
+import type { Energy } from './types'
+
+export interface Bucket { readonly loudest: Energy; empty(): void }
+export class Bucket {
+  readonly amounts: number[] = []
+}

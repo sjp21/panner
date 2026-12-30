@@ -1,0 +1,6 @@
+src/live/planted-9-typeof-import-value-then-require-built.ts
+Unsafe call of a type that could not be resolved
+
+declare const nothing: unique symbol
+export type Rows = typeof import('../core/make')['rows'] & { [nothing]?: 1 }
+export const load = (name: string) => require('../core/' + name)

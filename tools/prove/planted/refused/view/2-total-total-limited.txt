@@ -1,0 +1,8 @@
+src/view/planted-2-total-total-limited.ts
+Do not add decibels or LUFS: two tracks at -12 dB make about -9 dB, not
+
+import type { SongDb } from '../core/types'
+import { inDb } from '../core/make'
+export function all(levels: readonly SongDb[]): number { let total = 0
+  for (const level of levels) total = total + Math.max(-60, inDb(level))
+  return total / levels.length }

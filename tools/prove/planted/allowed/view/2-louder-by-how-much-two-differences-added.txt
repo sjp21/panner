@@ -1,0 +1,5 @@
+src/view/planted-2-louder-by-how-much-two-differences-added.ts
+
+import type { SongDb } from '../core/types'
+import { inDb } from '../core/make'
+export const drift = (a: SongDb, b: SongDb, c: SongDb) => Math.abs(inDb(a) - inDb(b)) + Math.abs(inDb(b) - inDb(c))

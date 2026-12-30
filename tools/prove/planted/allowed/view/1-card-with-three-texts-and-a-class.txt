@@ -1,0 +1,6 @@
+src/view/planted-1-card-with-three-texts-and-a-class.ts
+
+import type { Spot } from '../core/types'
+import { answerFor } from '../core/spot'
+import { inDb } from '../core/make'
+export const card = (spot: Spot) => answerFor(spot, { heard: (level) => ({ text: `${inDb(level).toFixed(1)} dB`, kind: 'level' }), silent: { text: 'Open', kind: 'open' }, 'nothing heard yet': { text: 'Not played yet', kind: 'unknown' } })

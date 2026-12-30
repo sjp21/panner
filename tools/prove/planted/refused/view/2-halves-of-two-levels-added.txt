@@ -1,0 +1,5 @@
+src/view/planted-2-halves-of-two-levels-added.ts
+Do not add decibels or LUFS:
+
+import { inDb } from '../core/make'
+export const middle = (a: import('../core/types').SongDb, b: import('../core/types').SongDb) => inDb(a) / 2 + inDb(b) / 2
