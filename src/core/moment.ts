@@ -12,16 +12,19 @@ const smoothedOver = 1
 /** The LUFS while the song plays are of this many seconds. */
 const loudnessOver = 3
 
-/** What the effects of a group do now: what they did in this bar when it was heard, or else in the bar that was heard last. */
+/**
+ * What the effects of a group do now: what they did in this bar when it was heard, or else in the bar that was heard last.
+ * A bar that was silent at a frequency says nothing about the effects there, so then it is the last bar with sound at it.
+ * The same goes for a bar where automation had the group off, because that is silent everywhere.
+ */
 function effectNow(m: Known, group: GroupId, bar: Bar): Pick<GroupEffect, 'boost' | 'left'> {
   const heard = m.ofGroups.bars.get(group)
-  // Where automation had the group off, its effects had nothing to work on, so that says nothing about them.
-  const wasOn = ({ own }: GroupEffect) => own.pieces.some(({ mixers }) => mixers.own.on)
   // Within a pass the bars go up, so the highest one is the last.
-  const last = [...heard ?? []].filter(([, { bar }]) => wasOn(bar)).reduce<{ readonly pass: number; readonly bar: number; readonly effect: GroupEffect } | undefined>((last, [bar, { pass, bar: effect }]) =>
-    !last || pass > last.pass || (pass === last.pass && bar > last.bar) ? { pass, bar, effect } : last, undefined)
+  const latest = [...heard ?? []].sort(([one, a], [other, b]) => b.pass - a.pass || other - one).map(([, { bar }]) => bar)
   const here = heard?.get(bar)?.bar
-  return here && wasOn(here) ? here : last?.effect ?? noEffect
+  const known = here ? [here, ...latest] : latest
+  const inRow = rows.map((row) => known.find((effect) => !effect.silent(row)) ?? noEffect)
+  return { boost: (row) => (inRow[row] ?? noEffect).boost(row), left: (row) => (inRow[row] ?? noEffect).left(row) }
 }
 
 /** One sound through its sliders. Of what a group plays, only its own sound counts, because its tracks are there already. */

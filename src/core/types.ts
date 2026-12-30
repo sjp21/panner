@@ -107,7 +107,8 @@ export type BarState<B> =
 declare const wholeGroup: unique symbol
 export type WholeGroupBar = { readonly pieces: readonly Piece[]; readonly [wholeGroup]: true }
 // own: the group's own sound, before its mixer. left: how much of what is heard from the group that is, from 0 to 1.
-export type GroupEffect = { boost(row: Row): Gain; left(row: Row): Gain; readonly own: WholeGroupBar }
+// silent: nothing went in there and nothing came out, so this bar says nothing about the effects.
+export type GroupEffect = { boost(row: Row): Gain; left(row: Row): Gain; silent(row: Row): boolean; readonly own: WholeGroupBar }
 
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
 export type Through = { readonly effect: Pick<GroupEffect, 'boost'>; readonly mixer: Mixer }
