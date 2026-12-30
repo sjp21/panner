@@ -31,6 +31,7 @@ export async function tryOut(code) {
   live.select(vocal)
   live.wait(1000)
 
+  let isTalkingNonsense = false
   class LiveAPI {
     stop = () => {}
     /** @param {(report: unknown[]) => void} told @param {string} path */
@@ -45,7 +46,7 @@ export async function tryOut(code) {
     /** @param {string} name @param {number} value */
     call(name, value) {
       assert.equal(name, 'str_for_value')
-      return door.words(this.of, value)
+      return isTalkingNonsense ? 'very quiet' : door.words(this.of, value)
     }
     /** @param {string} property */
     set property(property) {
@@ -120,6 +121,14 @@ export async function tryOut(code) {
   assert.doesNotMatch(report, /vox|kick|808|drum|hall|layer/i, 'the report leaves the computer of the user')
   assert.doesNotMatch(report, /problem/i)
   assert.match(report, /Made [1-9] readers/, 'thousands of readers slow Max down')
+
+  isTalkingNonsense = true
+  live.turn(vocal.fader, 0.2)
+  live.wait(1500)
+  assert.match(screen[3] ?? '', /Something failed.*very quiet/)
+  live.turn(vocal.pan, 0.5)
+  live.wait(1500)
+  assert.match(screen[9] ?? '', /Lead vox: pan 25R$/, 'one failure stops nothing else')
 
   assert.equal(tasks, 1, 'Max never clears a Task away')
   assert.deepEqual(live.problems, [])

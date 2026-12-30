@@ -2,8 +2,9 @@ import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { sourceId } from '../src/core/make'
 import type { FromLive } from '../src/core/types'
+import { follow } from '../src/live/without-max'
 import { about20, open } from './following'
-import type { Clip, PretendLive, Track } from './pretend-live'
+import { pretendLive, type Clip, type PretendLive, type Track } from './pretend-live'
 
 type Got = readonly { readonly message: FromLive }[]
 const barsOf = (got: Got, track: Track) => got.flatMap(({ message }) => (message.kind === 'edited' && message.source === track.id ? [message.bars].flat() : []))
@@ -71,6 +72,22 @@ test('a fader that is pulled down right before its track is deleted, which is th
   live.wait(1000)
   const last = sent.flatMap(({ message }) => (message.kind === 'mixer moved' ? [message.mixer.fader] : [])).at(-1)
   expect(last).toBeCloseTo(energyOfMinus40Db, 6)
+})
+
+test('a level that cannot be understood is a failure, and stops nothing else', () => {
+  const live = pretendLive()
+  const vocal = live.addTrack({ name: 'Vocal' })
+  const [failures, sent]: [string[], string[]] = [[], []]
+  const keepsGoing = (milliseconds: number, work: () => void) => { live.door.after(milliseconds, () => { try { work() } catch (problem) { failures.push(String(problem)) } }) }
+  follow({ ...live.door, words: () => 'very quiet', after: keepsGoing }, ({ kind }) => { sent.push(kind) })
+  live.wait(2000)
+  live.turn(vocal.fader, 0.157)
+  live.wait(2000)
+  expect(failures).toEqual(['Error: Live wrote the level of a fader as "very quiet"'])
+  sent.length = 0
+  live.setTempo(130)
+  live.wait(300)
+  expect(sent).toContain('song')
 })
 
 test('a fader that automation pulls all the way down, while something else is being read', () => {

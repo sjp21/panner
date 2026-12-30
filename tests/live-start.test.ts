@@ -151,6 +151,18 @@ test('a set of 100 tracks with 50 clips each and 3 returns is looked at and foll
   expect(live.busiest()).toBeLessThanOrEqual(about20)
 })
 
+test('during the first look Live gets a third of the time, however slow it is', () => {
+  const live = pretendLive({ questionTakes: 2 })
+  for (let i = 0; i < 40; i += 1) live.addTrack()
+  const start = live.now()
+  const share: number[] = []
+  follow(live.door, () => { share.push((live.asked() * 2) / (live.now() - start)) })
+  live.wait(10_000)
+  const [shareOfTimeItStoodStill] = share
+  expect(shareOfTimeItStoodStill).toBeGreaterThan(0.5)
+  expect(shareOfTimeItStoodStill).toBeLessThan(0.7)
+})
+
 describe('time', () => {
   test('a clock at least once a second, also when nothing happens', () => {
     const { live, sent } = open({}, () => ({}))

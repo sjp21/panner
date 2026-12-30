@@ -29,6 +29,7 @@ export type Manners = {
   readonly undone?: 'same number' | 'new number'
   readonly trimsTellTheTrack?: boolean
   readonly tool?: 'on its track' | 'in racks'
+  readonly trimsMoveTheHiddenLoop?: boolean
   readonly namesGroups?: 'plainly' | 'with a number'
   readonly questionTakes?: number
 }
@@ -44,6 +45,7 @@ const neverAnnounced = ['current_song_time', 'master_track', 'mixer_device', 'ha
 const madeUp = [0, -80] as const
 const measuredFader = [[0.4, -18], [0.3024, -24], [0.157, -40], madeUp] as const
 
+const withOtherLastDigits = (value: unknown) => (typeof value === 'number' && !Number.isInteger(value) ? value + 1e-9 : value)
 const flag = (yes: boolean) => [yes ? 1 : 0]
 const idOf = (thing: { readonly id: string } | undefined): Values => ['id', thing ? Number(thing.id) : 0]
 const idsOf = (things: readonly { readonly id: string }[]): Values => things.flatMap(idOf)
@@ -58,7 +60,7 @@ function wordsFor(value: number): string {
 
 export type PretendLive = ReturnType<typeof pretendLive>
 
-export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0 }: Manners = {}) {
+export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0 }: Manners = {}) {
   const problems: string[] = []
   const complain = (problem: string) => { if (!problems.includes(problem)) problems.push(problem) }
 
@@ -328,8 +330,9 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   const within = (track: Track | undefined, group: Track): boolean => track?.group !== undefined && (track.group === group || within(track.group, group))
   const withEverythingInIt = (track: Track) => tracks.filter((one) => one === track || within(one, track))
   const repeatAlmostEverything = (track: Track) => {
-    tell(track, 'name', 'color', 'solo', 'devices', 'output_routing_type')
+    tell(track, 'name', 'color', 'solo', 'devices')
     if (track.kind === 'track') tell(track, 'arrangement_clips')
+    if (detail?.track === track) tell(detail, 'loop_start', 'loop_end')
     tell(track.mixer, 'panning_mode', 'sends')
     for (const one of [track.pan, track.fader, track.switch, ...track.sends]) tell(one, 'value', 'automation_state', 'state')
   }
@@ -499,6 +502,9 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
       tell(track, 'arrangement_clips')
       return clip
     },
+    addSessionClip: (track: Track): Clip => add<Clip>({
+      kind: 'clip', id: newId(), track, audio: true, start: 0, end: 8, startMarker: 0, endMarker: 8, loopStart: 0, loopEnd: 8, looping: true, muted: false, warping: true, gain: 0.4, pitch: 0,
+    }),
     removeClip: (clip: Clip) => {
       const { track } = clip
       const before = track.clips
@@ -529,7 +535,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
       const placeInside = (beats: number) => (clip.audio && !clip.warping ? (beats * 60) / tempo : beats)
       const [left, right] = [placeInside(start - clip.start), placeInside(end - clip.end)]
       clip.startMarker += left
-      if (!clip.looping) {
+      if (!clip.looping && trimsMoveTheHiddenLoop) {
         clip.loopStart += left
         clip.loopEnd += right
         clip.endMarker += right
@@ -628,7 +634,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     repeatEverything: () => {
       for (const [thing, together] of [...watches]) {
         if (!thing || things.get(thing.id) !== thing) continue
-        for (const { property } of [...together]) if (!meansSomethingWhenRepeated.includes(property)) tell(thing, property)
+        for (const watch of [...together]) if (!meansSomethingWhenRepeated.includes(watch.property)) report(watch, announced(thing, watch.property).map(withOtherLastDigits))
       }
     },
   }

@@ -169,6 +169,14 @@ describe.each(manners)('first reports $first', (how) => {
     })
   })
 
+  test('a clip in the Session view is not part of the song: clicking and changing it is no edit', () => {
+    const { live, after, vocal } = openSmall(how)
+    const clip = live.addSessionClip(vocal)
+    expect(raws(after(() => live.click(clip)))).toEqual([])
+    expect(live.watching().filter((what) => what.startsWith('clip'))).toEqual([])
+    expect(raws(after(() => live.changeClip(clip, { gain: 0.9 })))).toEqual([])
+  })
+
   describe('devices', () => {
     test.each(['vocal', 'drums', 'reverb'] as const)('added, removed and moved on the %s: every bar', (who) => {
       const { live, after, ...set } = openSmall(how)

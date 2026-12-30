@@ -6,8 +6,8 @@ import { follow } from '../src/live/without-max'
 import { pretendLive, type Manners, type PretendLive, type Slider, type Track } from './pretend-live'
 
 export const manners = [
-  { first: 'at once', undone: 'same number', trimsTellTheTrack: false, tool: 'on its track' },
-  { first: 'later', undone: 'new number', trimsTellTheTrack: true, tool: 'in racks' },
+  { first: 'at once', undone: 'same number', trimsTellTheTrack: false, trimsMoveTheHiddenLoop: true, tool: 'on its track' },
+  { first: 'later', undone: 'new number', trimsTellTheTrack: true, trimsMoveTheHiddenLoop: false, tool: 'in racks' },
 ] as const satisfies readonly Manners[]
 
 type Sent = { readonly at: number; readonly raw: unknown; readonly message: FromLive }
@@ -15,14 +15,6 @@ const aQuarterOfASecondAndABit = 300
 export const about20 = 25
 
 const kindOf = ({ message }: Sent) => message.kind
-function about({ message }: Sent): string {
-  switch (message.kind) {
-    case 'edited': return `edited ${message.source}`
-    case 'mixer moved': return `mixer moved ${message.of}`
-    case 'send changed': return `send changed ${message.from} ${message.to}`
-    default: return message.kind
-  }
-}
 function namesIn({ message }: Sent): string[] {
   switch (message.kind) {
     case 'edited': return [message.source]
@@ -32,6 +24,7 @@ function namesIn({ message }: Sent): string[] {
     default: return []
   }
 }
+const about = (one: Sent) => (kindOf(one) === 'selected' ? 'selected' : [kindOf(one), ...namesIn(one)].join(' '))
 const listedIn = ({ message }: Sent) => (message.kind === 'sources' ? [...message.list, ...message.groups].map(({ id }): string => id) : [])
 
 function checkAlways(live: PretendLive, sent: readonly Sent[], refused: readonly string[]) {
@@ -128,7 +121,7 @@ export function open<Set extends object>(how: Manners, build: (live: PretendLive
       live.wait(aQuarterOfASecondAndABit)
       const got = news()
       live.wait(1700)
-      expect(news().map(({ raw }) => raw), 'nothing more comes later').toEqual([])
+      expect(raws(news()), 'nothing more comes later').toEqual([])
       return got
     },
     toCore: (messages: readonly unknown[]) => {
@@ -145,7 +138,7 @@ export function open<Set extends object>(how: Manners, build: (live: PretendLive
       live.wait(3000)
       news()
       live.wait(6000)
-      if (!live.song().playing) expect(news().map(({ raw }) => raw), 'nothing comes while nothing happens').toEqual([])
+      if (!live.song().playing) expect(raws(news()), 'nothing comes while nothing happens').toEqual([])
       checkAlways(live, sent, refused)
     },
   }
