@@ -136,12 +136,12 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 ## Where step 1 stands (2026-12-30)
 Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. 
 
-First run in the real Live 11.3.43, 2026-12-30, on 64 tracks, 14 groups and 3 returns:
-- **Passed**, by the user's eyes: names, pan, fader and sends.
-- **Failed, fixed, not run again yet:** every track in a group was called not drawable. Live names a track's group as its output, never `Group`. The set file shows 52 that go to their group, and the report 52 that go to "a track".
-- **Failed, fixed, not run again yet:** quick clicks on on/off and solo. The list on the device merged what came within a second. The report fits that, but it does not prove that nothing else went wrong.
-- The first look took 15.6 s, with one piece of work of 578 ms. The next report says when the slow pieces were.
-- **Not tried:** trimming a clip, adding a device, moving tracks in and out of groups.
+Run twice in the real Live 11.3.43 on 2026-12-30, on 64 tracks, 14 groups and 3 returns:
+- **Passed:** names, pan, fader and sends, by the user's eyes. In the second run also: every quick click on on/off and solo, and all 52 tracks and groups that go to their group. The one track that cannot be shown goes to an external output, as in the set file.
+- The first run found two mistakes, both fixed. Live names a track's group as its output, never `Group`. And the list on the device merged clicks that came within a second.
+- The first look took 15.6 s, then 10.9 s. The slowest piece of work was 578 ms, then 23 ms. Why the first run had such a long one is not known.
+- **Not seen yet:** a trimmed clip. No run has shown a line for one, and the user forgot that step in the first.
+- **Not tried:** adding a device, moving tracks in and out of groups.
 
 ## Checks
 - `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.
