@@ -175,14 +175,15 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 ## Where step 1 stands (2026-12-30)
 Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. 
 
-**The code was taken apart into the parts above after these runs, and has not run in Live since.** The old and the new code did the same in more than 20,000 random runs with the pretend Live. A second fresh agent then found two small differences, both fixed with a test.
+**The code was taken apart into the parts above after the first three runs.** The fourth ran the new code. The old and the new code did the same in more than 20,000 random runs with the pretend Live. A second fresh agent then found two small differences, both fixed with a test.
 
-Run in the real Live 11.3.43 three times on 2026-12-30, on 64 tracks, 14 groups and 3 returns:
+Run in the real Live 11.3.43 four times on 2026-12-30, on 64 tracks, 14 groups and 3 returns:
 - **Passed:** names, pan, fader and sends, by the user's eyes. In the second run also: every quick click on on/off and solo, and all 52 tracks and groups that go to their group. The one track that cannot be shown goes to an external output, as in the set file.
 - The first run found two mistakes, both fixed. Live names a track's group as its output, never `Group`. And the list on the device merged clicks that came within a second.
-- The first look took 15.6 s, then 10.9 s. The slowest piece of work was 578 ms, then 23 ms. Why the first run had such a long one is not known.
+- **Passed with the new code, in the fourth run:** the same counts of tracks, groups, returns and things watched as before, pan, fader, a solo that went on and off within 0.2 s, and Live ending the solo of another track by itself.
+- The first look took 15.6 s, then 10.9 s, and 18.5 s in the fourth run. The slowest piece of work was 578 ms, 23 ms, and 578 ms again. **Why is not known.** Probably not the new code: the first run had it with the old code, and both ask the pretend Live the same number of things. In the fourth run the slow pieces came 0.8 s apart and grew, from 443 to 578 ms. The third report is the second run, saved later.
 - **Also passed, in the third run:** trimming a clip, adding an effect, and dragging a track out of its group and back.
-- **Not as the table above says:** the track that left its group was also sent as `edited`, for two bars, and again when it came back. Probably Live gives the clips of a moved track new numbers. That is a guess. It changes nothing in the picture, because `core` marks a track that changes groups anyway. It would if dragging a track up or down did the same: **look at that in the next run.** Do not ignore a new clip in the place of an old one without knowing more, because pasting over a clip looks the same.
+- **Not as the table above says:** the track that left its group was also sent as `edited`, for two bars, and again when it came back. Probably Live gives the clips of a moved track new numbers. That is a guess. It changes nothing in the picture, because `core` marks a track that changes groups anyway. It would if dragging a track up or down did the same: **probably it does not.** The report of the fourth run has no `edited`, and its counts of reads fit a track that was dragged, with its list of clips read again. That is a guess from counts, because the report has no line for a new order. Do not ignore a new clip in the place of an old one without knowing more, because pasting over a clip looks the same.
 
 ## Checks
 - `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.
