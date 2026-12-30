@@ -5,21 +5,21 @@ import type { Of } from './port'
 import type { Track, Tracks } from './tracks'
 import { idsIn, numberIn } from './values'
 
-const clipsWait = 150
-const recordingWait = 100
+const leastRestBetweenReadings = 150
+const liveFinishesARecordingIn = 100
 
 export type Edits = ReturnType<typeof editsFor>
 export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo: number; readonly isPlaying: boolean }, changed: () => void) {
   const { get, later, after, now } = asking
   const clicked = clickedFor(asking, tracks, song, add)
-  let stretches: Record<Of, Stretch[] | undefined> = {}
-  let whole: Record<Of, boolean> = {}
-  const numbers: Record<Of, number | undefined> = {}
-  let growing: Record<Of, Of> = {}
+  let editedParts: Record<Of, Stretch[] | undefined> = {}
+  let editedWhole: Record<Of, boolean> = {}
+  const lastNumber: Record<Of, number | undefined> = {}
+  let trackOfGrowingClip: Record<Of, Of> = {}
 
   function add(track: Of, more: readonly Stretch[]): void {
     if (more.length === 0) return
-    stretches[track] = (stretches[track] ?? []).concat(more)
+    editedParts[track] = (editedParts[track] ?? []).concat(more)
     changed()
   }
 
@@ -57,22 +57,22 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
         track.clips[clip] = at
         if (isNew) return
         add(track.id, [at])
-        if (song.isPlaying) growing[clip] = track.id
+        if (song.isPlaying) trackOfGrowingClip[clip] = track.id
       })
     }
   }
 
-  let told: Record<Of, boolean> = {}
+  let announcedOn: Record<Of, boolean> = {}
   let state: 'quiet' | 'waiting' | 'reading' = 'quiet'
   let readFrom = 0
   let readNext = 0
-  function readAllSoon(): void {
+  function readClipsOfAllTracksSoon(): void {
     state = 'waiting'
-    after(Math.max(0, readNext - now()), () => { later(readAll) })
+    after(Math.max(0, readNext - now()), () => { later(readClipsOfAllTracks) })
   }
-  function readAll(): void {
-    const isTold = told
-    told = {}
+  function readClipsOfAllTracks(): void {
+    const wasAnnounced = announcedOn
+    announcedOn = {}
     state = 'reading'
     readFrom = now()
     for (const track of tracks.ofSong()) {
@@ -80,43 +80,44 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
         if (!tracks.isHere(track)) return
         const before = Object.keys(track.clips)
         readClips(track, false)
-        if (isTold[track.id]) for (const clip of before) if (track.clips[clip]) readPlaceAgain(track, clip)
+        if (wasAnnounced[track.id]) for (const clip of before) if (track.clips[clip]) readPlaceAgain(track, clip)
       })
     }
   }
   function doneReading(): void {
     if (state !== 'reading') return
     state = 'quiet'
-    readNext = now() + Math.max(clipsWait, 2 * (now() - readFrom))
-    if (Object.keys(told).length > 0) readAllSoon()
+    const twiceAsLongAsItTook = 2 * (now() - readFrom)
+    readNext = now() + Math.max(leastRestBetweenReadings, twiceAsLongAsItTook)
+    if (Object.keys(announcedOn).length > 0) readClipsOfAllTracksSoon()
   }
-  function readGrown(): void {
-    for (const clip of Object.keys(growing)) {
-      const track = tracks.withId(growing[clip] ?? '')
+  function readGrownClips(): void {
+    for (const clip of Object.keys(trackOfGrowingClip)) {
+      const track = tracks.withId(trackOfGrowingClip[clip] ?? '')
       if (track) readPlaceAgain(track, clip)
     }
-    growing = {}
+    trackOfGrowingClip = {}
   }
 
   return {
     doneReading, watchClicked: clicked.watchWhich, left: clicked.leftTrack, changedGroup: clicked.changedGroup,
     met: (track: Track) => {
       const announced = () => {
-        told[track.id] = true
-        if (state === 'quiet') readAllSoon()
+        announcedOn[track.id] = true
+        if (state === 'quiet') readClipsOfAllTracksSoon()
       }
       track.hold.keep(track.id, 'arrangement_clips', { changed: announced, repeated: announced })
       readClips(track, true)
     },
-    changedDevices: ({ id }: Track) => { whole[id] = true },
-    stoppedPlaying: () => { after(recordingWait, readGrown) },
+    changedDevices: ({ id }: Track) => { editedWhole[id] = true },
+    stoppedPlaying: () => { after(liveFinishesARecordingIn, readGrownClips) },
     end: () => tracks.ofSong().reduce((end, { clips }) => Object.keys(clips).reduce((end, clip) => Math.max(end, clips[clip]?.to ?? 0), end), 0),
     take: (ids: readonly Of[], beatsPerBar: number) => {
-      const found = ids.map((id) => ({ source: id, bars: whole[id] ? 'all' as const : barsOf(stretches[id] ?? [], beatsPerBar) })).filter(({ bars }) => bars.length > 0)
-      stretches = {}
-      whole = {}
+      const found = ids.map((id) => ({ source: id, bars: editedWhole[id] ? 'all' as const : barsOf(editedParts[id] ?? [], beatsPerBar) })).filter(({ bars }) => bars.length > 0)
+      editedParts = {}
+      editedWhole = {}
       return found.map(({ source, bars }) => {
-        const edit = numbers[source] = (numbers[source] ?? 0) + 1
+        const edit = lastNumber[source] = (lastNumber[source] ?? 0) + 1
         return { source, edit, bars }
       })
     },

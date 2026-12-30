@@ -47,11 +47,12 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
     sends.forEach((one, i) => {
       const to = tracks.returns()[i]
       if (to === undefined || !listed[to]) return
-      const isNew = one.told === undefined || !before[from] || !before[to]
+      const isNewToCore = one.told === undefined || !before[from] || !before[to]
       const text = [one.value, one.automation, one.state].join(' ')
-      if (!isNew && one.told === text) return
+      if (!isNewToCore && one.told === text) return
       one.told = text
-      if (!isNew || one.automation === 'overridden') send({ kind: 'send changed', from, to, automation: one.automation })
+      const isHeldByHand = one.automation === 'overridden'
+      if (!isNewToCore || isHeldByHand) send({ kind: 'send changed', from, to, automation: one.automation })
     })
   }
   function tellSelected(now: Of | undefined): void {

@@ -12,11 +12,11 @@ export type Following = {
   readonly stop: () => void
 }
 
-const sendEvery = 50
-const clockEvery = 500
+const millisecondsUntilSending = 50
+const millisecondsBetweenClocks = 500
 
 export function follow(live: LiveSet, send: (message: Sent) => void): Following {
-  const asking = askingFor(live, sendSoon, jobsDone)
+  const asking = askingFor(live, sendSoon, noJobIsLeft)
   const { get, later, once, after, now } = asking
   const tracks = tracksFor(asking, sendSoon, () => edits)
   const song = { tempo: NaN, numerator: NaN, denominator: NaN, loopStart: NaN, loopLength: NaN, isPlaying: false, at: 0 }
@@ -51,32 +51,32 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
   }
 
   let isStarted = false
-  let isPlanned = false
-  let isLate = false
+  let isSendingPlanned = false
+  let isOverdue = false
   function sendSoon(): void {
-    if (isPlanned) return
-    isPlanned = true
-    after(sendEvery, () => {
-      isPlanned = false
+    if (isSendingPlanned) return
+    isSendingPlanned = true
+    after(millisecondsUntilSending, () => {
+      isSendingPlanned = false
       if (asking.isDone()) sendChanges()
-      else isLate = true
+      else isOverdue = true
       telling.moves()
     })
   }
-  function jobsDone(): void {
+  function noJobIsLeft(): void {
     edits.doneReading()
-    if (isLate) sendChanges()
+    if (isOverdue) sendChanges()
     sendSoon()
   }
   function sendChanges(): void {
-    isLate = false
+    isOverdue = false
     if (!isStarted) telling.clock()
     telling.changes(song, edits, selected)
     if (!isStarted) keepClock()
     isStarted = true
   }
   function keepClock(): void {
-    after(clockEvery, () => {
+    after(millisecondsBetweenClocks, () => {
       telling.clock()
       keepClock()
     })

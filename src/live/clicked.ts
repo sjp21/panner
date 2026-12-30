@@ -4,7 +4,7 @@ import type { Of } from './port'
 import type { Track, Tracks } from './tracks'
 import { idsIn, numberIn } from './values'
 
-const fadeWait = 500
+const noChangeAroundAFadeFor = 500
 
 type Clicked = { readonly id: Of; readonly track: Of; readonly hold: Hold; clip: Clip; changedAt: number; mayBeFading: boolean; hasUnreadChange: boolean }
 
@@ -25,16 +25,18 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
         return
       }
       unclick()
-      const track = tracks.ofSong().filter(({ clips }) => id !== undefined && clips[id] !== undefined)[0]
-      if (id === undefined || !track) return
+      const trackInArrangement = tracks.ofSong().filter(({ clips }) => id !== undefined && clips[id] !== undefined)[0]
+      if (id === undefined || !trackInArrangement) return
+      const { id: track, clips } = trackInArrangement
       const isAudio = numberIn(get(id, 'is_audio_clip')) === 1
       read(id, isAudio, (clip) => {
-        const was = track.clips[id]
+        const was = clips[id]
         if (!clip || detail !== id || clicked || !was) return
-        clicked = { id, track: track.id, hold: hold(), clip, changedAt: -Infinity, mayBeFading: false, hasUnreadChange: false }
+        clicked = { id, track, hold: hold(), clip, changedAt: -Infinity, mayBeFading: false, hasUnreadChange: false }
         watchAll(clicked)
-        track.clips[id] = clip
-        edited(track.id, movedEdges(was, clip))
+        clips[id] = clip
+        const movedBeforeItWasWatched = movedEdges(was, clip)
+        edited(track, movedBeforeItWasWatched)
       })
     })
   }
@@ -88,8 +90,8 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
   function maybeFade(one: Clicked): void {
     if (one.mayBeFading) return
     one.mayBeFading = true
-    const from = now() - fadeWait
-    after(fadeWait, () => {
+    const from = now() - noChangeAroundAFadeFor
+    after(noChangeAroundAFadeFor, () => {
       one.mayBeFading = false
       if (one.changedAt < from && tracks.withId(one.track)?.clips[one.id]) edited(one.track, [one.clip])
     })

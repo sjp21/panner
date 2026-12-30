@@ -17,7 +17,7 @@ export type Hold = {
 }
 
 export type Asking = ReturnType<typeof askingFor>
-export function askingFor(live: LiveSet, anythingChanged: () => void, done: () => void) {
+export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLeft: () => void) {
   let jobs: (() => void)[] = []
   let next = 0
   let asked = 0
@@ -51,7 +51,7 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, done: () =
     if (next < jobs.length) return
     jobs = []
     next = 0
-    done()
+    noJobIsLeft()
   }
 
   const get = (of: Of, property: string) => (asked++, live.get(of, property))
