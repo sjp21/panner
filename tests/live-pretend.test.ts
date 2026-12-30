@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { pretendLive, type Manners, type Values } from './pretend-live'
 
 const nothing = () => undefined
@@ -43,6 +43,15 @@ describe('what it says', () => {
 })
 
 describe('what it does not allow', () => {
+  test('its clock going back, which would keep a wait going forever', () => {
+    const live = pretendLive()
+    const broken = vi.spyOn(Math, 'max').mockReturnValue(0)
+    try {
+      expect(() => { live.wait(2000) }).toThrow('The clock went back')
+    } finally {
+      broken.mockRestore()
+    }
+  })
   type Door = ReturnType<typeof pretendLive>['door']
   const cases: readonly { readonly what: string; readonly act: (door: Door, guitar: string, group: string) => void; readonly problem: string }[] = [
     { what: 'reading inside a report', act: (door, guitar) => { door.watch(guitar, 'name', () => { door.get(guitar, 'color') }) }, problem: 'read color from inside a report' },

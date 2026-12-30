@@ -284,12 +284,13 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
   const wait = (milliseconds: number) => {
     endPiece()
-    const until = now + milliseconds
+    const [began, until] = [now, now + milliseconds]
     for (;;) {
       const next = jobs.reduce<Job | undefined>((first, job) => (job.at <= until && (!first || job.at < first.at) ? job : first), undefined)
       if (!next) break
       jobs = jobs.filter((job) => job !== next)
       now = Math.max(now, next.at)
+      if (now < began) throw new Error('The clock went back')
       movePosition()
       next.work()
       if (next.isPiece) endPiece()
