@@ -15,16 +15,12 @@ const everyone = ['guitar', 'kick', 'drums', 'reverb'] as const
 describe.each(manners)('first reports $first', (how) => {
   describe('the mixer', () => {
     test.each([
-      { fader: 1, faderDb: 6 }, { fader: 0.7, faderDb: -6 }, { fader: 0.55, faderDb: -12 }, { fader: 0.4, faderDb: -18 }, { fader: 0.3024, faderDb: -24 }, { fader: 0.157, faderDb: -40 },
+      { fader: 1, faderDb: 6 }, { fader: 0.7, faderDb: -6 }, { fader: 0.55, faderDb: -12 }, { fader: 0.4, faderDb: -18 }, { fader: 0.3024, faderDb: -24 }, { fader: 0.157, faderDb: -40 }, { fader: 0, faderDb: '-inf' },
     ])('a fader at $fader is $faderDb dB', ({ fader, faderDb }) => {
       const { live, after, guitar } = open(how, small)
       const got = after(() => live.turn(guitar.fader, fader))
       expect(kinds(got)).toEqual(['mixer moved'])
-      expect(mixerIn(got, guitar)).toEqual({ ...mixerMessage(), faderDb: near(faderDb) })
-    })
-    test('a fader all the way down', () => {
-      const { live, after, guitar } = open(how, small)
-      expect(mixerIn(after(() => live.turn(guitar.fader, 0)), guitar)).toEqual(mixerMessage({ faderDb: '-inf' }))
+      expect(mixerIn(got, guitar)).toEqual({ ...mixerMessage(), faderDb: typeof faderDb === 'number' ? near(faderDb) : faderDb })
     })
     test.each([{ slider: 1, pan: 50 }, { slider: -1, pan: -50 }, { slider: 0.62, pan: 31 }, { slider: -0.165, pan: -8.25 }])('a pan at $slider is exactly $pan', ({ slider, pan }) => {
       const { live, after, guitar } = open(how, small)
