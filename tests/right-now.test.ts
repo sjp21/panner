@@ -213,6 +213,8 @@ describe('a group without effects, the first time through', () => {
       const [inGroup, alone] = [shown(one, two), shown(one, two, false)]
       expect(inGroup.sounds.map(({ id }) => id)).toEqual(alone.sounds.map(({ id }) => id))
       expect(differences(lit(inGroup), lit(alone))).toEqual([])
+      // So that two blank pictures don't pass. The click always plays.
+      expect(lit(inGroup).has(`row ${rowOf.click}, place 50`)).toBe(true)
     }))
   })
 })
