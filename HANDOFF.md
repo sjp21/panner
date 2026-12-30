@@ -8,9 +8,10 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 ## Where things stand
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
 - **Live has been tested** by the user, in several runs. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. A throwaway listening device then passed on a real song: known sounds in the right place and level, and 38 of 39 parts of a chorus within 1 dB (`spikes/listening/README.md`).
-- **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving.
-- **`live` is being built** in two steps, agreed by the user on 2026-12-30. **Step 1, reading the set, is the current one.** Step 2, listening, starts only after step 1 has passed in Live. Nothing draws yet.
-- `index.html` is a clickable mockup with made-up tracks. The user likes its structure and none of its three looks. The look will be redesigned from scratch after a plain view works: `GUARDRAILS.md`, "Order". Leave the file alone.
+- **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed").
+- **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one.** Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
+- **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. The changes to `core` that go with it are in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet".
+- `index.html` is an old clickable mockup with made-up tracks. The user likes none of its three looks. Leave the file alone until the real view replaces it.
 
 ## What worked
 - Checking ideas with small simulations before agreeing on numbers. Almost every hole was found this way, before any code.
@@ -30,6 +31,9 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 - Watching every plugin knob or every clip. One set has almost 5,000 clips.
 - One analysis window for everything. Too coarse for bass, or too slow for drums.
 - Applying a group's effects as a plain gain. Saturation then puts sounds where they never were.
+- Tall, tilted land in the picture. It looked good and moved sounds up by a whole band.
+- Dots, smooth columns and one round focal point as a look. Columns read as "gel electric recess DNA".
+- The average of a section. Short sounds faded into dark, and dark has to mean that nothing is there.
 - A formal model (TLA+). The user judged it too much ceremony.
 
 ## Limits to know about
