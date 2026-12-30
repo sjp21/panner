@@ -1,6 +1,6 @@
 # Walkthroughs
 
-Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 and 2026-12-28 agreed on those days. Three of those from 2026-12-28 are written down here in new words: the look, showing brief sounds, and the group fix. Those words still need the user's OK. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
+Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 and 2026-12-28 agreed on those days. What is marked 2026-12-29, and three things from 2026-12-28 (the look, showing brief sounds, and the group fix), were agreed but not in these words. The words still need the user's OK. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
 
 ## 1. Opening a set
 You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.
@@ -35,9 +35,9 @@ You turn the synth off. It leaves the picture at once. The return keeps the synt
 
 ## 7. Hover and click
 (The first five points: 2026-12-28.)
-- **Dark means nothing was heard there.** Bright means loud, whatever the color. "Known limits" says what is too quiet or too short to count, and the lines under the picture say what has not been heard.
+- **Dark means nothing was heard there.** Something can still play there, more than 45 dB below the loudest spot. On a real chorus the user could not hear it (2026-12-29). Bright means loud, whatever the color. "Known limits" says what is too quiet or too short to count, and the lines under the picture say what has not been heard.
 - **The color says what kind of sound it is.** Blue to pale gold is tracks that sit at one spot. Purple means a wide sound covers this area: the two speakers play different things, so it has no single spot (2026-12-29). Gray is reverb and delay returns. One track can be blue where it sits and purple where it spreads. The tool does not say whether a purple or gray spot is free for you. It says what is there and how loud, and you decide.
-- **Point anywhere.** A small card shows the pan, the frequency, the band, and what sounds there: the three loudest tracks on that spot with their levels, the wide tracks with how far they spread, and the returns on lines of their own. With no track there it says "No track sits here", with only returns "Only reverb here", with only very quiet sounds "Faint sounds only", and with nothing "Open". "Open" means nothing was heard there. It does not mean that a part will fit.
+- **Point anywhere.** A small card shows the pan, the frequency, the band, and what sounds there: the three loudest tracks on that spot with their levels, the wide tracks with how far they spread, and the returns on lines of their own. With no track there it says "No track sits here", with only returns "Only reverb here", with only very quiet sounds "Faint sounds only", and with nothing "Open". "Open" means that nothing there comes within 45 dB of the loudest spot. It does not mean that a part will fit.
 - **Click, and the card stays.** It adds the spread and LUFS of the selected track.
 - **Slide the line.** A line runs up the picture at one pan place, with a handle at the bottom. Beside it, each band counts the tracks there, leaving out any that are more than 10 dB quieter than the loudest one. It reads "Mids 1 track + wide", "only wide", "only reverb", "faint sounds" or "open". Sliding it changes nothing in Live.
 
@@ -74,7 +74,7 @@ While you move a track's pan in Live, its color drops out and only its outline m
 
 ## Known limits
 - A level is always that of a whole bar. A single short hit reads quieter than it sounds: up to 6 dB for one beat out of four, 12 dB for a sixteenth, and more for anything shorter. So a hit that is both short and quiet can be missing. It can be missing while the song plays too, because that picture is smoothed over a second (2026-12-28).
-- More than 45 dB below the loudest spot of the whole song counts as nothing there. So in a quiet verse, sounds that are not far below the verse's own loudest one can go dark. A wide sound goes dark sooner than a narrow one, because it is spread thin. 45 is a first guess (2026-12-28).
+- More than 45 dB below the loudest spot of the whole song counts as nothing there. So in a quiet verse, sounds that are not far below the verse's own loudest one can go dark. A wide sound goes dark sooner than a narrow one, because it is spread thin. 45 is a first guess (2026-12-28). It held up by ear on one chorus (2026-12-29), and no other song has been tried.
 - Mild saturation on a group can be drawn as a quiet track in that group, at that track's place, and be missing where it really is (2026-12-28).
 - Two takes inside one stereo track, one hard left and one hard right, can be drawn as one wide sound, purple all the way across. The tool cannot tell them from a wide pad. To see each at its own side, put them on two tracks (2026-12-29).
 - A reverb plugin on the track itself counts as part of that track, so it is not gray (2026-12-28).

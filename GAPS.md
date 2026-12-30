@@ -194,7 +194,7 @@ Sixteen bars of a sparse song on 2026-12-28, with 6 sounds in the picture. It wa
 The user asked on 2026-12-28 whether it works for all genres. **Not shown.** All three songs are the user's own. So made-up mixes with known answers were tried too, 72 of them in 9 kinds, and then a fresh agent tried to break the rule. All of it is made-up audio and saved levels, not Live.
 - **Held:** a sound at one place was drawn at that place, whatever the mix. That includes hard-panned, all at one spot, everything wide, drenched in reverb, and very quiet next to very loud. No steady narrow sound louder than about 37 dB down went dark.
 - **Two takes, hard left and hard right, inside one stereo track are drawn mostly in the middle,** when the sound is dense, like distorted guitars. The sides are about 12 dB too dim, and spots light up where nothing was put. Clear separate notes mostly land right, and so do two separate tracks. The cause is the rule in section 3 above, for how far left and right agree: two unrelated sides agree by half on average, and that half goes to the middle. The change agreed on 2026-12-29 in section 3 makes it smaller, and draws them as one wide sound.
-- **Dark can hold quiet sound.** In the three songs, 66 to 84% of the dark spots hold something 45 to 55 dB below the loudest spot. A wide sound is spread thin, so it goes dark long before a narrow one: a wide pad 24 dB below a steady bass was 90 to 97% dark. Whether that can be heard is a guess. Not fixed.
+- **Dark can hold quiet sound.** In the three songs, 66 to 84% of the dark spots hold something 45 to 55 dB below the loudest spot. A wide sound is spread thin, so it goes dark long before a narrow one: a wide pad 24 dB below a steady bass was 90 to 97% dark. On one chorus it could not be heard: see "Can the dark be heard?".
 - **The same sound on two tracks, hard left and right,** is heard in the middle but drawn at both sides.
 - **A narrow voice inside a wide stem** is drawn as wide, unless it is clearly louder than the rest. The brightness is right.
 - **A left and right that are a few milliseconds apart** show partly as a track in the middle.
@@ -216,6 +216,18 @@ On 2026-12-29 the user asked how the outline can be sure to cover all of a track
 - **Too quiet for an outline:** 1 of 27 sounds on the first song, 2 of 39 on the second and none of 6 on the third.
 - **Not tried:** made-up mixes, reverb learned by solo, and anything in Live.
 - **What it does not prove:** that a wide sound is heard as far out as it is drawn. The outline follows the picture, and the picture spreads wide sound evenly by a rule (`DESIGN.md`, decision 24). On the first chorus, the widest track has unrelated sides above 900 Hz: -0.03 to -0.08, where 1 is the same sound on both. So it is wide, but no file says how far out it is heard. The user was asked to judge that by ear on 2026-12-29.
+
+## Can the dark be heard?
+Most dark spots hold something very quiet. So on 2026-12-29 the user took a blind test on the first chorus: three copies of five seconds, one of them different. Either it alone had everything in the dark spots taken out, or it alone was complete. The rules were written down first.
+
+| Rounds | Right | By guessing | Rule |
+|---|---|---|---|
+| Dark spots taken out, 45 dB down and more | 4 of 12 | about 4 | 8 would have meant that it can be heard |
+| Everything 25 dB down and more taken out, which should be easy | 6 of 6 | about 2 | under 5 would have meant that the test does not work |
+
+- **So 45 dB holds for this chorus,** at the volume the user listened at. Nothing changes in the picture.
+- **It does not prove** that nobody could ever hear it. With 12 rounds, someone who notices it up to about 4 times in 10 could still score this low. Other songs, louder playback and sparse music were not tried.
+- The cut was 47 dB under the whole mix. The effects of groups were copied only roughly for two of eight groups.
 
 ## To look at with the next songs
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.

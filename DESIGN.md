@@ -212,7 +212,7 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 ## Open questions
 - **Does the picture help to place a part?** On a real chorus nothing was dark between 500 Hz and 5 kHz, where most parts go, because wide tracks fill it. On a second song nearly nothing was. 8 to 23% of it had no track at one spot, only purple, and 19 to 25% on a second song. The user finds that useful to see. Nobody has placed a part with it yet.
 - Whether the look holds on more songs. It failed on a second one and was corrected (2026-12-28: `GAPS.md`, "What a second song showed"). It held on a third, but not in every made-up mix: `GAPS.md`, "Does it hold for any mix?".
-- Whether 45 dB is the right edge for open, and whether "Open" is the right word for it. It is a first guess, and most dark spots hold something 45 to 55 dB down.
+- Whether 45 dB is the right edge for open on other songs and at louder playback. Most dark spots hold something 45 to 55 dB down. On one chorus the user could not hear it (2026-12-29: `GAPS.md`, "Can the dark be heard?").
 - Whether a quarter of a second is the right time for judging left and right (decision 24). It is a guess. The cost is small: 0.4 points on Live's CPU meter in the user's test on 2026-12-29, one section, with sound on 33 of 81 inputs.
 - What to show when the selected track is too quiet to be in the picture anywhere. It has no outline then. The name tag could say "too quiet to show". Ask the user.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
