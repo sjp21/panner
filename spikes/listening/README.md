@@ -1,6 +1,6 @@
 # Spike: can Live listen to every track at once?
 
-Status: **first version run on 2026-12-28, second version on 2026-12-29. Results below. Measure, in `Panner listener 2.amxd`, has never been run in Live.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
+Status: **first version run on 2026-12-28, second version and Measure on 2026-12-29. Results below. Late sound and automated on/off and sends are still not tested.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
 
 The question: is listening to about 80 tracks and returns too much for the computer?
 
@@ -22,6 +22,22 @@ On 2026-12-29 the user accepted the CPU cost for now: test it as it is, optimize
 - Effects with chance or movement in them never play the same twice, so some tracks may miss without the listening being wrong. That is why it is 90% and not all.
 - A track panned all the way has only one side in the export. Its position cannot be checked this way.
 - Tried on made-up music: everything passed, and it failed as it should with swapped inputs, swapped sides, 1.5 dB too much, one row too high, no lows, and the wrong bars.
+
+### Results, 2026-12-29: passed
+The set the chorus was exported from, bars 39 to 44 (14.7 seconds), 82 of 82 inputs right, sound on 53. Live 11.3.43 on a Mac, 48 kHz.
+
+| Compared with | Result |
+|---|---|
+| The 13 known tones | Passed. All at the right pitch and pan, 97 to 100% in their own spot, level at most 0.05 dB off |
+| The flipped tone | Passed. 100% counts as wide |
+| Everywhere else | Passed. 48 dB below the sound |
+| The exported chorus | Passed. 38 of 39 within 1 dB and 38 of 39 with the middle in place. Typical row 0.00 dB apart |
+
+- **The one miss** read 2.9 dB louder in Live, with its middle 10 pan units further left. Its export is clipped 7% of the time on the left and 1% on the right, which fits both. So the export is probably what is wrong. Not proven: that needs an export that does not clip.
+- Two more read 0.8 and 0.9 dB louder, inside the limit. One is clipped too, 2% of the time. The other has its fader automated down to nothing, and what is lost there cannot be brought back from an export.
+- 12 tracks that are switched off were still heard, because we listen before the on/off switch. The real tool has to leave them out itself. Not listening to them could also save work.
+- Two of the 39 are panned all the way, so only their level was checked.
+- This proves the listening, on one song. It says nothing about the drawing, or about sound arriving late.
 
 ## Second version: one rack on one track
 The user finds three devices on three tracks a workaround, so three copies now sit in one audio effect rack. To make up for that, it does less work:
