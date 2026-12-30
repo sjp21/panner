@@ -1,6 +1,6 @@
 # Spike: can Live listen to every track at once?
 
-Status: **first version run on 2026-12-28, second version and Measure on 2026-12-29. Results below. Late sound is still not tested.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
+Status: **first version run on 2026-12-28, second version and Measure on 2026-12-29. Results below. Every question of this spike has an answer now.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
 
 The question: is listening to about 80 tracks and returns too much for the computer?
 
@@ -35,7 +35,7 @@ The set the chorus was exported from, bars 39 to 44 (14.7 seconds), 82 of 82 inp
 
 - **The one miss** read 2.9 dB louder in Live, with its middle 10 pan units further left. Its export is clipped 7% of the time on the left and 1% on the right, which fits both. So the export is probably what is wrong. Not proven: that needs an export that does not clip.
 - Two more read 0.8 and 0.9 dB louder, inside the limit. One is clipped too, 2% of the time. The other has its fader automated down to nothing, and what is lost there cannot be brought back from an export.
-- 12 tracks that are switched off were still heard, because we listen before the on/off switch. The real tool has to leave them out itself. Not listening to them could also save work.
+- **12 tracks that are off were still heard.** They were off in the set when it was exported. They were off in this run too: their groups measured exactly what the tracks that are on add up to (-2.3 dB, not -0.9). This contradicts test G in `LIVE_CHECKLIST.md`, where the meter stopped when a track was turned off. The real tool must go by the on/off switch and send zeros, not count on Live for that silence. Not listening to such tracks could also save work.
 - Two of the 39 are panned all the way, so only their level was checked.
 - **Measured a second time, 2026-12-30:** the same 38 of 39. The two runs differ by at most 0.12 dB on any of the 52 inputs heard in both. The one miss read the same both times, so it is not chance.
 - This proves the listening, on one song. It says nothing about the drawing, or about sound arriving late.
@@ -51,7 +51,17 @@ One track with automation, played once through the brace.
 
 So the tool can wait for Live to announce these. How quickly Live does so was not measured.
 
-Late sound was in the same run, but nothing was recorded: the script most likely did not recognize the track names, which must start with "click". Its half-beat limit: a sound later than half a beat shows as early.
+### Does sound arrive late? 2026-12-30: yes, by the slowest plugin chain
+`click.wav` on two tracks. The second had three plugins of 16.3 ms each, 48.9 ms together.
+
+| Track | Late, on three clicks |
+|---|---|
+| Without plugins | 49.1, 49.1 and 49.1 ms |
+| With the slow plugins | 49.1, 49.1 and 49.1 ms |
+
+- Live holds every track back to match the slowest one, but not the playback position. [Ableton describes both](https://help.ableton.com/hc/en-us/articles/209072409).
+- The fix is to shift by that delay. Live gives it for each device as `latency_in_samples`. Working out the slowest chain from it is not tried, and one set with one delay is not proof.
+- Not tested: whether the sliders Live reports are ahead of the sound by the same amount.
 
 ## Second version: one rack on one track
 The user finds three devices on three tracks a workaround, so three copies now sit in one audio effect rack. To make up for that, it does less work:
