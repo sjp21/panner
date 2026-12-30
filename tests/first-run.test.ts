@@ -7,8 +7,9 @@ test('the first run passes in a rehearsal outside Max', async () => {
   const { passed, lines } = judge(rehearse(playInto, await firstRunScript(), 2))
   expect(lines).toContainEqual(expect.stringMatching(/parts: 32 tones, .* passed$/))
   expect(lines).toContainEqual(expect.stringMatching(/bars: 18 tones, .* passed$/))
+  expect(lines).toContainEqual(expect.stringMatching(/^NOW -57 -64 -57 -64 64, bars heard 8$/))
   expect(passed).toBe(true)
-})
+}, 60_000)
 test('the first run fails when the sound is 49 ms late and nobody told the device', async () => {
   const { passed, lines } = judge(rehearse(playInto, await firstRunScript(), 1, 2355))
   expect(lines).toContainEqual(expect.stringMatching(/, 4\d\.\d ms late, about: FAILED$/))

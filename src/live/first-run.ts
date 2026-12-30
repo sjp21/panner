@@ -1,4 +1,4 @@
-import { inputs, listening, type Listening, type PlayedBar } from './listening/index'
+import { inputs, listening, tableSizes, type Listening, type PlayedBar } from './listening/index'
 import { tablesInMax } from './max-buffers'
 
 autowatch = 0
@@ -83,6 +83,7 @@ function startOnceReady(): void {
 export function bang(): void {
   if (isReady) return
   isReady = true
+  show('Waiting for the sample rate. Is the audio on?')
   startOnceReady()
   const looking = new Task(look)
   looking.interval = 100
@@ -95,14 +96,38 @@ export function samplerate(rate: number): void {
   startOnceReady()
 }
 
-export function savereport(...path: readonly string[]): void {
-  const file = new File(path.join(' '), 'write', 'TEXT')
+const host = { playing: 'never told', beats: 'never told' }
+export function hostplaying(isPlaying: number): void { host.playing = String(isPlaying) }
+export function hostbeats(count: number): void { host.beats = String(count) }
+
+function state(): string[] {
+  const prefix = String(jsarguments[1])
+  const tables = tablesInMax(prefix)
+  const highest = (list: readonly number[]) => list.reduce((most, value) => Math.max(most, value), 0)
+  const sizes = Object.keys(tableSizes).map((table) => {
+    const buffer = new Buffer(`${prefix}-${table}`)
+    return `${table} ${buffer.framecount()} x ${buffer.channelcount()}`
+  })
+  const stamps: number[] = []
+  for (let input = 0; input < inputs; input++) stamps.push(highest(tables.read('tStamp', input, 0, tableSizes.tStamp.frames)))
+  const steps = tableSizes.tRows.frames
+  const averages = [0, 1].map((input) => [1, 2].map((side) => highest(tables.read('tBlend', side, input * steps, steps)).toExponential(2)).join(' '))
+  return [
+    `READ ${longestRead} ms at most`, `HOST playing ${host.playing}, beats ${host.beats}`, `TABLES ${sizes.join(', ')}`,
+    `NOW ${tables.read('tNow', 0, 0, tableSizes.tNow.frames).join(' ')}, bars heard ${barsHeard}`,
+    `STAMPS ${stamps.join(' ')}`, `AVERAGES input 0: ${averages[0] ?? ''}, input 1: ${averages[1] ?? ''}`,
+  ]
+}
+
+export function savereport(...path: readonly string[]): void { guard(() => { save(path.join(' ')) }) }
+function save(path: string): void {
+  const file = new File(path, 'write', 'TEXT')
   if (!file.isopen) {
     show('Could not write there. Try the Desktop.')
     return
   }
   file.eof = 0
-  for (const line of lines.concat(`READ ${longestRead} ms at most`)) file.writeline(line)
+  for (const line of lines.concat(state())) file.writeline(line)
   file.close()
   show('Saved. Send me that file.')
 }

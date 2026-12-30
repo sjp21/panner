@@ -26,11 +26,12 @@ export type How = {
   readonly soundIsLate?: number
   readonly deviceThinksSoundIsLate?: number
   readonly beatIsToldLate?: number
+  readonly phaseWobbles?: boolean
 }
 
 export type Buffers = Partial<Record<TableName, PretendBuffer>>
 
-function songThrough(buffers: Buffers, { rate = 48_000, perBar = 4, soundIsLate = 0, deviceThinksSoundIsLate = soundIsLate, beatIsToldLate = 0 }: How) {
+function songThrough(buffers: Buffers, { rate = 48_000, perBar = 4, soundIsLate = 0, deviceThinksSoundIsLate = soundIsLate, beatIsToldLate = 0, phaseWobbles = false }: How) {
   const params: Record<string, number> = { pBar: perBar, pSoundIsLate: deviceThinksSoundIsLate, pPlaying: 0 }
   const run = pretendGen(`${audio}/song.genexpr`, buffers, params)
   const told: (number | undefined)[] = []
@@ -40,7 +41,9 @@ function songThrough(buffers: Buffers, { rate = 48_000, perBar = 4, soundIsLate 
       const known = told[sample - beatIsToldLate]
       params['pPlaying'] = known === undefined ? 0 : 1
       params['pBeatsToldLate'] = known ?? 0
-      each(run((beat ?? 0) % 1), sample, beat)
+      const isShakyBlock = phaseWobbles && Math.floor(sample / 64) % 10 === 9
+      const phaseAt = (isShakyBlock ? told[sample - 64] : beat) ?? 0
+      each(run(phaseAt % 1), sample, beat)
     }
     for (const { from, to, tempo = 120 } of played) {
       const beatsPerSample = tempo / 60 / rate

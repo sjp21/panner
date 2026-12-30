@@ -33,7 +33,7 @@ const nearTone = (stretch, { row, position }, atAnyPosition = false) => [...stre
 
 /** @param {string} report @returns {{ passed: boolean, lines: string[] }} */
 export function judge(report) {
-  const lines = report.split(/\r?\n/).filter((line) => /^(Max|RATE|READ|LATE|PROBLEM)/.test(line))
+  const lines = report.split(/\r?\n/).filter((line) => /^(Max|RATE|READ|HOST|TABLES|NOW|STAMPS|AVERAGES|LATE|PROBLEM)/.test(line))
   const byInput = readReport(report)
   lines.push(`Inputs with sound: ${[...byInput.keys()].join(', ')}`, `Bars: ${report.split(/\r?\n/).filter((line) => line.startsWith('BAR')).map((line) => line.slice(4)).join(' | ')}`)
   let failures = lines.filter((line) => /^(LATE|PROBLEM)/.test(line)).length

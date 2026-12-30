@@ -6,7 +6,6 @@ Param pBeatsToldLate(0);
 Param pPlaying(0);
 Param pBar(4);
 Param pSoundIsLate(0);
-Param pNumbersUsed(0);
 Delay parts(384000);
 Delay bars(384000);
 History lastNumber(0);
@@ -29,17 +28,22 @@ if (playing) {
 	at = nearestWholeBeat + exactPhase;
 	part = floor(at / pBar * 8 + rounding);
 }
-isJump = playing && (was < 1 || part < lastPart || part > lastPart + 1 || at < lastAt - rounding);
+wobbleOfPhase = 0.02;
+isJump = playing && (was < 1 || part > lastPart + 1 || at < lastAt - wobbleOfPhase);
+if (playing && isJump < 1) {
+	at = max(at, lastAt);
+	part = max(part, lastPart);
+}
 isNew = isJump || (playing && part > lastPart);
 if (was > 0 && (playing < 1 || isNew)) {
 	poke(tLog, lastAt, number % 64, 2);
 }
 if (isNew) {
-	number = max(number, pNumbersUsed) + 1;
+	number = number + 1;
 	if (isJump || part % 8 == 0) {
 		bar = number;
 		for (i = 0; i < 32; i += 1) {
-			poke(tKind, peek(tWanted, 0, i), number % 32, i);
+			poke(tKind, peek(tWanted, i, 0), number % 32, i);
 		}
 	}
 	poke(tLog, at, number % 64, 1);
@@ -53,8 +57,9 @@ bars.write(playing ? bar : -bar);
 waitsToWake = 1024;
 halfShort = 2048;
 halfLong = 8192;
-lateShort = pSoundIsLate + waitsToWake + halfShort;
-lateLong = pSoundIsLate + waitsToWake + halfLong;
+soundIsLate = floor(pSoundIsLate + 0.5);
+lateShort = soundIsLate + waitsToWake + halfShort;
+lateLong = soundIsLate + waitsToWake + halfLong;
 poke(tNow, bars.read(lateShort), 0, 0);
 poke(tNow, parts.read(lateShort), 1, 0);
 poke(tNow, bars.read(lateLong), 2, 0);

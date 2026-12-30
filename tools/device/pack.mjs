@@ -17,7 +17,7 @@ const little = (/** @type {number} */ n) => Buffer.from(number(n)).reverse()
  * @param {readonly { name: string, kind: 'JSON' | 'TEXT', data: string }[]} files the device itself first
  * @returns {Buffer}
  */
-export function pack(files) {
+function pack(files) {
   const bodies = files.map(({ data }) => Buffer.from(data))
   let at = 16
   const entries = files.map((file, i) => {
@@ -31,4 +31,17 @@ export function pack(files) {
   })
   const chunk = Buffer.concat([Buffer.from('mx@c'), number(16), number(0), number(at), ...bodies, field('dlst', Buffer.concat(entries))])
   return Buffer.concat([Buffer.from('ampf'), little(4), Buffer.from('aaaa'), Buffer.from('meta'), little(4), little(7), Buffer.from('ptch'), little(chunk.length), chunk])
+}
+
+/**
+ * @param {string} name @param {object} patcher
+ * @param {{ readonly name: string, readonly code: string }} script
+ * @param {readonly { readonly name: string, readonly patch: object }[]} [abstractions]
+ */
+export function packDevice(name, patcher, script, abstractions = []) {
+  const asPatch = (/** @type {object} */ patch) => `${JSON.stringify({ patcher: patch }, null, 1)}\n\0`
+  const patches = [{ name, patch: patcher }, ...abstractions].map((one) => /** @type {const} */ ({ name: one.name, kind: 'JSON', data: asPatch(one.patch) }))
+  const canChangeTheSet = /live\.(?:object|remote~|path|observer)/.exec(patches.map(({ data }) => data).join())
+  if (canChangeTheSet) throw new Error(`The patch holds ${canChangeTheSet[0]}, which can change the user's set or is not needed.`)
+  return pack([...patches, { name: script.name, kind: 'TEXT', data: script.code }])
 }

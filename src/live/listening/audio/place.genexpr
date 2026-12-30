@@ -23,16 +23,16 @@ if (in5 == 0) {
 		if (peek(tKind, number % 32, pSource) > 0) {
 			number = peek(tNow, pWindow * 2 + 1, 0);
 		}
-		table = number % 32;
-		into = table * wholeTable;
-		if (peek(tStamp, table * 2 + pWindow, pSource) != number) {
+		slotOfNumber = number % 32;
+		into = slotOfNumber * wholeTable;
+		if (peek(tStamp, slotOfNumber * 2 + pWindow, pSource) != number) {
 			first = isLong ? 0 : 22 * oneRow;
 			count = isLong ? 22 * oneRow : 38 * oneRow;
 			for (i = 0; i < count; i += 1) {
 				poke(tEnergy, 0, into + first + i, pSource);
 				poke(tEnergy, 0, into + alikeOrWide + first + i, pSource);
 			}
-			poke(tStamp, number, table * 2 + pWindow, pSource);
+			poke(tStamp, number, slotOfNumber * 2 + pWindow, pSource);
 		}
 	}
 }

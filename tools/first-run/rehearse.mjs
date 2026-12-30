@@ -6,7 +6,7 @@ import { beatsOfSong, knownSound } from './known.mjs'
 
 /** @typedef {typeof import('../../tests/pretend-audio').playInto} PlayInto */
 
-export const firstRunScript = () => script('src/live/first-run', ['bang', 'samplerate', 'savereport'])
+export const firstRunScript = () => script('src/live/first-run', ['bang', 'hostbeats', 'hostplaying', 'samplerate', 'savereport'])
 
 /** @param {PlayInto} playInto @param {string} code @param {number} loops @param {number} [soundIsLate] in samples @returns {string} the report */
 export function rehearse(playInto, code, loops, soundIsLate = 0) {
@@ -15,6 +15,8 @@ export function rehearse(playInto, code, loops, soundIsLate = 0) {
   class Buffer {
     /** @param {string} name */
     constructor(name) { this.table = /** @type {keyof typeof buffers} */ (name.replace('9listening-', '')) }
+    framecount() { return buffers[this.table]?.frames }
+    channelcount() { return buffers[this.table]?.channels }
     /** @param {string} message @param {number} frames @param {number} channels */
     send(message, frames, channels) { if (message === 'sizeinsamps') buffers[this.table] = pretendBuffer(frames, channels) }
     /** @param {number} channel @param {number} frame @param {number} count */

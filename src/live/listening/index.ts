@@ -9,7 +9,7 @@ const tableSize = 2 * rows * positions
 export const tableSizes = {
   tNow: { frames: 5, channels: 1 },
   tLog: { frames: numbersLogged, channels: 5 },
-  tWanted: { frames: 1, channels: inputs },
+  tWanted: { frames: inputs, channels: 1 },
   tKind: { frames: numbersKept, channels: inputs },
   tEnergy: { frames: numbersKept * tableSize, channels: inputs },
   tStamp: { frames: numbersKept * 2, channels: inputs },
@@ -81,7 +81,7 @@ export function listening(tables: Tables, sampleRate: number): Listening {
       lastHandedOut = Math.max(lastHandedOut, last)
       return bars
     },
-    hearInPartsFromNextBar: (input, isWanted) => { tables.write('tWanted', input, 0, [isWanted ? 1 : 0]) },
+    hearInPartsFromNextBar: (input, isWanted) => { tables.write('tWanted', 0, input, [isWanted ? 1 : 0]) },
     heard: (input, { fromBeat, toBeat, parts }) => {
       const first = parts[0].number
       const isInParts = tables.read('tKind', input, first % numbersKept, 1)[0] === 1

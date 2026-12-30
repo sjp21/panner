@@ -50,6 +50,14 @@ describe('which bars were played', () => {
     play([{ from: 0, to: 24 }], (_, sample) => { if (firstAt === 0 && ears.finishedSinceLastAsked().length > 0) firstAt = sample })
     expect(firstAt).toBe(4 * rate / 2 + 700 + waitsToWake + halfOfTheLongWindow)
   })
+  test('a phase that now and then falls back by 64 samples is no jump', () => {
+    const { ears, play } = pretendSong({ phaseWobbles: true })
+    play([{ from: 0, to: 8 }], () => undefined)
+    const bars = ears.finishedSinceLastAsked()
+    expect(spans(bars)).toEqual([[0, 4], [4, 8]])
+    expect(jumps(bars)).toEqual([true, false])
+    expect(bars.map(({ parts }) => parts.length)).toEqual([8, 8])
+  })
   test('a bar cannot be asked for once its table was used again', () => {
     const { ears, play } = pretendSong({ rate })
     let first: PlayedBar | undefined
