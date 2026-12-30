@@ -59,7 +59,20 @@ Written 2026-12-30 for agents that start fresh: one writes the tests, one builds
 - **Review:** reads the documents first, then tries to break the result.
 
 ## How the parts fit
-`src/live/port.ts` holds the only door to Live: read a value, watch a value, ask for a level as text, the time, and "do this later". `follow(live, send)` in `src/live/follow.ts` does all the thinking, and touches neither Max nor Live by itself, so it can be tested against a pretend Live. `src/live/index.ts` is the only file that uses `LiveAPI`, `Task`, `outlet` and `File`.
+Each part hides one hard thing. A part uses only parts below it in this table, never the other way around.
+
+| Part of `src/live` | What it hides |
+|---|---|
+| `index.ts` | Max. The only file that uses `LiveAPI`, `Task`, `outlet` and `File` |
+| `list.ts` | What the test device shows and reports |
+| `follow.ts` | When something is sent. `follow(live, send)` puts the parts below together |
+| `telling.ts` | What `core` was told, so that it only hears of what is different |
+| `edits.ts`, with `clicked.ts` | What counts as an edit |
+| `tracks.ts` | Which tracks there are, their sliders and groups, and what was deleted and came back |
+| `asking.ts` | How Live has to be asked: in short pieces, never from inside a report, past repeats and late first reports |
+| `clips.ts`, `values.ts`, `messages.ts`, `port.ts` | Which bars change when a clip does, how Live writes an answer, what the messages look like, and the door to Live: read a value, watch a value, ask for a level as text, the time, and "do this later" |
+
+Everything outside, also the tests, comes in through `without-max.ts`: `follow`, `listFor` and the type of the door. Only `index.ts` needs Max, so the rest can be tested against a pretend Live.
 
 Max runs `live` as JavaScript from 2010 (ES5): no `Map`, `Set`, `includes`, `find`, `Object.values` or promises. The compiler only knows ES5 there, so it says so.
 
@@ -84,12 +97,36 @@ Max runs `live` as JavaScript from 2010 (ES5): no `Map`, `Set`, `includes`, `fin
 
 `output_routing_type` is text: `{"output_routing_type": {"display_name": "Master", "identifier": 7}}`.
 
+## What else the code knows about Live and Max
+The code has no comments, so this is where the reasons are. A test or `npm run device` fails without each of them, except the last.
+
+| What | So |
+|---|---|
+| A repeat can differ in the last digits | Numbers that are this close count as the same |
+| Live never says that a track changed groups, or that its output did because of that | Each announced list of tracks makes the group and output be read again. A group's new name makes the outputs of its tracks be read again |
+| Something that was deleted and undone can have the same number, but nothing that was watched on it works any more | What was missing from the list at any moment is taken as new |
+| When a return comes or goes, watching the sends cannot be counted on | All sends are watched anew |
+| Moving a track in or out of a group repeats almost everything about it, also the edges of the clicked clip | That is not a fade |
+| Only Live knows how loud a fader is below 0.4 (`LIVE_CHECKLIST.md`, "The fader is measured") | It is asked in words, and never from inside the report |
+| How `output_routing_type` and names look when announced is not written down anywhere | They are read again |
+| Announcements of clips come many times a second during a drag | Between two readings of all clips, Live gets twice the time that the last one took, and at least 150 ms |
+| A recording ends without a word about its length | Its clip is read again 100 ms after playing stops. The 100 is a guess |
+| Without Warp, some places inside a clip are in seconds, and the documents do not say which | Both are tried |
+| Without a loop, the loop's edges are the clip's own markers, and a trim may or may not move them along | Both count as a trim |
+| A clip in the Session view is on no track's list | It is not part of the song |
+| Clicking a clip can come before its last change was read | The clip that was clicked before is read first |
+| Max [never clears a `Task` away](https://docs.cycling74.com/legacy/max8/vignettes/jstaskobject) | There is one, for everything |
+| Thousands of `LiveAPI` objects slow Max down | One is pointed at one thing after the other for reading |
+| A mistake in the script makes Max stop it without a word | Each piece of work catches its mistakes, and the device shows the first |
+| Names that Max makes, such as `autowatch`, may not exist yet when the script gives them a value | The script is not strict |
+| The layout of an `.amxd` file is not documented | It was copied from Cycling '74's own devices, which `tools/device/pack.mjs` rebuilds byte for byte. Devices made this way have run in Live 11.3.43 |
+
 ## What it sends
 Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own number as text.
 
 1. **At the start** nothing is sent until everything was looked at once. Then `clock`, `song`, `loop brace`, `sources`, one `mixer moved` for every track, return and group in it, one `send changed` for every send that is `overridden`, then `selected` and `playback`.
 2. **Later** only what really changed, within a quarter of a second, and never more than about 20 times a second for one thing. The last state always arrives. `clock` comes right before every `mixer moved`, and at least once a second.
-3. **Looking takes time** (about 2 ms for everything watched, thousands in a big set), so it is done in short pieces with `after`, never all at once. Nothing is read or watched from inside a report, because Live does not allow it: note it, and do it in the next piece.
+3. **Looking takes time** (about 2 ms for everything watched, thousands in a big set), so it is done in short pieces with `after`, never all at once. After each piece, Live gets at least half as long as the piece took. Nothing is read or watched from inside a report, because Live does not allow it: note it, and do it in the next piece.
 
 | Message | Rule |
 |---|---|
