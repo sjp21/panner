@@ -38,6 +38,7 @@ export type Manners = {
 type Watch = { readonly told: (values: Values) => void; readonly property: string; thing: Thing | undefined; hadFirst: boolean; stopped: boolean; uselessSince: number | undefined }
 type Job = { readonly at: number; readonly work: () => void; readonly isPiece: boolean }
 
+const plainClip = { looping: false, muted: false, warping: true, gain: 0.4, pitch: 0 }
 const lateFirstReport = 9
 const leaksAfter = 5000
 const betweenAutomationReports = 27
@@ -498,14 +499,14 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
       const { loopLength: length = end - start, ...rest } = more
       const clip = add<Clip>({
         kind: 'clip', id: newId(), track, audio: !track.midi, start, end, startMarker: 0, endMarker: length, loopStart: 0, loopEnd: length,
-        looping: false, muted: false, warping: true, gain: 0.4, pitch: 0, ...rest,
+        ...plainClip, ...rest,
       })
       track.clips = [...track.clips, clip]
       tell(track, 'arrangement_clips')
       return clip
     },
     addSessionClip: (track: Track): Clip => add<Clip>({
-      kind: 'clip', id: newId(), track, audio: true, start: 0, end: 8, startMarker: 0, endMarker: 8, loopStart: 0, loopEnd: 8, looping: true, muted: false, warping: true, gain: 0.4, pitch: 0,
+      kind: 'clip', id: newId(), track, audio: true, start: 0, end: 8, startMarker: 0, endMarker: 8, loopStart: 0, loopEnd: 8, ...plainClip, looping: true,
     }),
     removeClip: (clip: Clip) => {
       const { track } = clip

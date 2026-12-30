@@ -53,13 +53,8 @@ Written 2026-12-30 for agents that start fresh: one writes the tests, one builds
 
 **What it is not:** no `measured`, no `group measured`, no passes, no Set up button. In step 1 nothing at all is written to Live. No picture.
 
-## Who does what
-- **Tests:** `tests/pretend-live.ts` and `tests/live-*.test.ts`, written from this page and the documents, without reading `src/live/follow.ts` or anything it imports. The answers never come from the code.
-- **Build:** `src/live/`, and `tools/device.mjs`, which packs the device. It may not change an expected answer. If a test looks wrong, say so, with the line in the documents that disagrees.
-- **Review:** reads the documents first, then tries to break the result.
-
 ## How the parts fit
-Each part hides one hard thing. A part uses only parts below it in this table, never the other way around.
+Each part hides one hard thing. A part imports only parts below it in this table. One thing goes up: `tracks.ts` tells whoever listens that a track came, left or changed, and `follow.ts` makes that `edits.ts`.
 
 | Part of `src/live` | What it hides |
 |---|---|
@@ -98,19 +93,21 @@ Max runs `live` as JavaScript from 2010 (ES5): no `Map`, `Set`, `includes`, `fin
 `output_routing_type` is text: `{"output_routing_type": {"display_name": "Master", "identifier": 7}}`.
 
 ## What else the code knows about Live and Max
-The code has no comments, so this is where the reasons are. A test or `npm run device` fails without each of them, except the last.
+The code has no comments, so this is where the reasons are. A test or `npm run device` fails without each of them, except where it says so.
 
 | What | So |
 |---|---|
 | A repeat can differ in the last digits | Numbers that are this close count as the same |
 | Live never says that a track changed groups, and may not say that its output changed with it | Each announced list of tracks makes the group and output be read again. A group's new name makes the outputs of its tracks be read again. **Still wrong, if Live does say nothing:** a track that is moved into a group and then sent to `Master` by hand stays drawn, because `Master` was the last output that Live announced |
+| Something that is gone answers `[]`, or no words at all when asked for a level | Nothing is made of it |
+| `core` forgets the sliders and sends of what leaves the list, also a MIDI track without its instrument | They are sent again when it is back |
 | Something that was deleted and undone can have the same number, but nothing that was watched on it works any more | What was missing from the list at any moment is taken as new |
-| When a return comes or goes, watching the sends cannot be counted on | All sends are watched anew |
+| When a return comes or goes, watching the sends cannot be counted on | All sends are watched anew. Shown for one that was deleted and undone at once; for the others it is only careful |
 | Moving a track in or out of a group repeats almost everything about it, also the edges of the clicked clip | That is not a fade |
 | Only Live knows how loud a fader is below 0.4 (`LIVE_CHECKLIST.md`, "The fader is measured") | It is asked in words, and never from inside the report |
 | How `output_routing_type` and names look when announced is not written down anywhere | They are read again |
-| Announcements of clips come many times a second during a drag | Between two readings of all clips, Live gets twice the time that the last one took, and at least 150 ms |
-| A recording ends without a word about its length | Its clip is read again 100 ms after playing stops. The 100 is a guess |
+| Announcements of clips come many times a second during a drag | Between two readings of all clips, Live gets twice the time that the last one took, and at least 150 ms. A test fails only if both are gone |
+| A recording ends without a word about its length | Its clip is read again 100 ms after playing stops. The 100 is a guess, and no test holds it |
 | Without Warp, some places inside a clip are in seconds, and the documents do not say which | Both are tried |
 | Without a loop, the loop's edges are the clip's own markers, and a trim may or may not move them along | Both count as a trim |
 | A clip in the Session view is on no track's list | It is not part of the song |
@@ -119,7 +116,7 @@ The code has no comments, so this is where the reasons are. A test or `npm run d
 | Thousands of `LiveAPI` objects slow Max down | One is pointed at one thing after the other for reading |
 | A mistake in the script makes Max stop it without a word | Each piece of work catches its mistakes, and the device shows the first |
 | Names that Max makes, such as `autowatch`, may not exist yet when the script gives them a value | The script is not strict |
-| The layout of an `.amxd` file is not documented | It was copied from Cycling '74's own devices, which `tools/device/pack.mjs` rebuilds byte for byte. Devices made this way have run in Live 11.3.43 |
+| The layout of an `.amxd` file is not documented | No test. It was copied from Cycling '74's own devices, which `tools/device/pack.mjs` rebuilds byte for byte. Devices made this way have run in Live 11.3.43 |
 
 ## What it sends
 Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own number as text.
@@ -173,9 +170,12 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 - A device added inside a rack is not noticed, only one added to the track itself. `WALKTHROUGHS.md`, 4, promises every device. To be decided with the user.
 - The first look at 84 tracks, 5,000 clips and 3 returns asks Live about 15,000 things: 3 seconds at 0.1 ms each, 11 at 0.5, 43 at 2. What it really takes is in the device's report.
 - With the tool on a group, the group is listed like any other.
+- Fourteen or more automated faders below -18 dB, on a computer where Live takes 2 ms for each question, would keep `live` too busy to send anything but sliders. Seen only with the pretend Live. How long Live really takes was not measured by itself.
 
 ## Where step 1 stands (2026-12-30)
 Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. 
+
+**The code was taken apart into the parts above after these runs, and has not run in Live since.** The old and the new code did the same in more than 20,000 random runs with the pretend Live. A second fresh agent then found two small differences, both fixed with a test.
 
 Run in the real Live 11.3.43 three times on 2026-12-30, on 64 tracks, 14 groups and 3 returns:
 - **Passed:** names, pan, fader and sends, by the user's eyes. In the second run also: every quick click on on/off and solo, and all 52 tracks and groups that go to their group. The one track that cannot be shown goes to an external output, as in the set file.
@@ -188,9 +188,6 @@ Run in the real Live 11.3.43 three times on 2026-12-30, on 64 tracks, 14 groups 
 - `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.
 - A set of 100 tracks with 50 clips each and 3 returns: no piece of work reads or watches more than about 20 things.
 - Every message goes through `parse` and is accepted.
-
-## Where to stop
-Stop when the device exists and the checks pass. Everything in Live is then **blocked** until the user has run it. Do not start step 2.
 
 # Step 2 of `live`: listening
 Approved by the user on 2026-12-30, after step 1 passed in Live. This is the design. Nothing of it is built yet.

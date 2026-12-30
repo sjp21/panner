@@ -95,8 +95,8 @@ export async function tryOut(code) {
   shows(/Song ends at bar 37/)
   shows(/Selected: Lead vox\nPan C {3}Fader 0\.0 dB {3}On {3}Not soloed\nSends to: none {3}In group: none/)
 
-  /** What the user does, and what the newest line then has to say. @type {[() => void, RegExp][]} */
-  const steps = [
+  /** @type {[() => void, RegExp][]} */
+  const actionsAndTheNewestLineAfterwards = [
     [() => { live.turn(vocal.pan, 0.7) }, /s {3}Lead vox: pan 35R$/],
     [() => { live.turn(vocal.fader, 0.7) }, /Lead vox: fader -6\.0 dB$/],
     [() => { live.turn(vocal.fader, 0.3024) }, /Lead vox: fader -24\.0 dB$/],
@@ -108,7 +108,7 @@ export async function tryOut(code) {
     [() => { live.addDevice(vocal) }, /Lead vox: edited, all bars$/],
     [() => { live.remove(kick) }, /Kick 808: is gone$/],
   ]
-  for (const [act, expected] of steps) {
+  for (const [act, expected] of actionsAndTheNewestLineAfterwards) {
     act()
     live.wait(1500)
     assert.match(screen[9] ?? '', expected)

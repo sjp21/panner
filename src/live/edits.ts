@@ -8,6 +8,7 @@ import { idsIn, numberIn } from './values'
 const leastRestBetweenReadings = 150
 const liveFinishesARecordingIn = 100
 
+type Edit = { readonly source: Of; readonly edit: number; readonly bars: readonly number[] | 'all' }
 export type Edits = ReturnType<typeof editsFor>
 export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo: number; readonly isPlaying: boolean }, changed: () => void) {
   const { get, later, after, now } = asking
@@ -112,14 +113,17 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
     changedDevices: ({ id }: Track) => { editedWhole[id] = true },
     stoppedPlaying: () => { after(liveFinishesARecordingIn, readGrownClips) },
     end: () => tracks.ofSong().reduce((end, { clips }) => Object.keys(clips).reduce((end, clip) => Math.max(end, clips[clip]?.to ?? 0), end), 0),
-    take: (ids: readonly Of[], beatsPerBar: number) => {
-      const found = ids.map((id) => ({ source: id, bars: editedWhole[id] ? 'all' as const : barsOf(editedParts[id] ?? [], beatsPerBar) })).filter(({ bars }) => bars.length > 0)
+    handOver: (ids: readonly Of[], beatsPerBar: number, take: (edit: Edit) => void) => {
+      for (const source of ids) {
+        const bars = editedWhole[source] ? 'all' as const : barsOf(editedParts[source] ?? [], beatsPerBar)
+        if (bars.length === 0) continue
+        const edit = lastNumber[source] = (lastNumber[source] ?? 0) + 1
+        take({ source, edit, bars })
+        editedParts[source] = undefined
+        editedWhole[source] = false
+      }
       editedParts = {}
       editedWhole = {}
-      return found.map(({ source, bars }) => {
-        const edit = lastNumber[source] = (lastNumber[source] ?? 0) + 1
-        return { source, edit, bars }
-      })
     },
   }
 }

@@ -1,7 +1,8 @@
 import { listFor, type List } from './list'
 import type { LiveSet, Of, Values } from './port'
 
-const showEvery = 100
+const shortestTimeBetweenTwoClicks = 100
+const showEvery = shortestTimeBetweenTwoClicks
 const rows = 26
 const emptyRow = 3
 

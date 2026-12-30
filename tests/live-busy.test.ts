@@ -90,6 +90,45 @@ test('a level that cannot be understood is a failure, and stops nothing else', (
   expect(sent).toContain('song')
 })
 
+test('a message that cannot be passed on: the edits are sent the next time', () => {
+  const live = pretendLive()
+  const [vocal, guitar] = [live.addTrack({ name: 'Vocal' }), live.addTrack({ name: 'Guitar' })]
+  let isBroken = false
+  const edited: string[] = []
+  const keepsGoing = (milliseconds: number, work: () => void) => { live.door.after(milliseconds, () => { try { work() } catch { isBroken = false } }) }
+  follow({ ...live.door, after: keepsGoing }, (message) => {
+    if (message.kind !== 'edited') return
+    if (isBroken) throw new Error('broken')
+    edited.push(message.source)
+  })
+  live.wait(2000)
+  isBroken = true
+  live.addClip(vocal, 0, 4)
+  live.addClip(guitar, 0, 4)
+  live.wait(2000)
+  live.setTempo(130)
+  live.wait(300)
+  expect({ isBroken, edited }).toEqual({ isBroken: false, edited: [vocal.id, guitar.id] })
+})
+
+test('while fourteen low faders keep Live busy half of the time, a new color still arrives', () => {
+  const { live, news, vocal, tracks, leave } = open({ questionTakes: 1 }, (live) => {
+    const vocal = live.addTrack({ name: 'Vocal' })
+    return { vocal, tracks: [vocal, ...Array.from({ length: 13 }, () => live.addTrack())] }
+  })
+  for (const { fader } of tracks) live.automate(fader, (beat) => 0.2 + (beat % 4) / 40)
+  live.play()
+  live.wait(1000)
+  const isListedAgain = () => news().some(({ message }) => message.kind === 'sources')
+  for (let color = 1; color <= 8; color += 1) {
+    live.recolor(vocal, color)
+    const from = live.now()
+    while (!isListedAgain() && live.now() - from < 300) live.wait(10)
+    expect(live.now() - from, 'milliseconds until the color is known').toBeLessThan(300)
+  }
+  leave()
+})
+
 test('a fader that automation pulls all the way down, while something else is being read', () => {
   const { live, sent, vocal, other } = open({}, (live) => ({ vocal: live.addTrack({ name: 'Vocal' }), other: live.addTrack({ name: 'Other' }) }))
   live.remove(other)

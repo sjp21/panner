@@ -8,8 +8,19 @@ type Song = {
   readonly loopStart: number; readonly loopLength: number; readonly isPlaying: boolean; readonly at: number
 }
 
+function lastWords() {
+  const all: Record<Of, { readonly track: Track; readonly text: string } | undefined> = {}
+  return {
+    about: (track: Track, id: Of) => (all[id]?.track === track ? all[id].text : undefined),
+    are: (track: Track, id: Of, text: string) => { all[id] = { track, text } },
+    forget: (id: Of) => { all[id] = undefined },
+  }
+}
+
 export function tellingFor(tracks: Tracks, now: () => number, send: (message: Sent) => void) {
   const states: Record<string, string | undefined> = {}
+  const mixers = lastWords()
+  const sends = lastWords()
   let listed: Record<Of, boolean> = {}
   let selected: Of | undefined
 
@@ -20,6 +31,8 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
     states[message.kind] = text
     send(message)
   }
+
+  const hasItsSliders = (track: Track) => mixers.about(track, track.id) !== undefined
 
   function sourceOf(track: Track): SentSource {
     const groups = tracks.groupsAround(track)
@@ -38,19 +51,21 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
       onAutomation: on.automation, faderAutomation: fader.automation, panAutomation: pan.automation,
     }
     const text = JSON.stringify(mixer)
-    if (track.toldMixer === text) return
-    track.toldMixer = text
+    if (mixers.about(track, id) === text) return
+    mixers.are(track, id, text)
     clock()
     send({ kind: 'mixer moved', of: id, mixer })
   }
-  function tellSends({ id: from, sends }: Track, before: Record<Of, boolean>): void {
-    sends.forEach((one, i) => {
+  function tellSends(track: Track, before: Record<Of, boolean>): void {
+    const from = track.id
+    track.sends.forEach((one, i) => {
       const to = tracks.returns()[i]
       if (to === undefined || !listed[to]) return
-      const isNewToCore = one.told === undefined || !before[from] || !before[to]
+      const told = sends.about(track, one.id)
+      const isNewToCore = told === undefined || !before[from] || !before[to]
       const text = [one.value, one.automation, one.state].join(' ')
-      if (!isNewToCore && one.told === text) return
-      one.told = text
+      if (!isNewToCore && told === text) return
+      sends.are(track, one.id, text)
       const isHeldByHand = one.automation === 'overridden'
       if (!isNewToCore || isHeldByHand) send({ kind: 'send changed', from, to, automation: one.automation })
     })
@@ -75,15 +90,16 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
         groups: all.filter(({ kind }) => kind === 'group').map(({ id, name, color }) => ({ id, label: name, color })),
       })
       for (const track of all) {
-        if (!before[track.id]) track.toldMixer = undefined
-        if (track.toldMixer === undefined) tellMixer(track)
+        const isNewToCore = !before[track.id]
+        if (isNewToCore) mixers.forget(track.id)
+        if (!hasItsSliders(track)) tellMixer(track)
       }
       for (const track of all) tellSends(track, before)
-      for (const edit of edits.take(all.map(({ id }) => id).filter((id) => before[id]), beatsPerBar)) send({ kind: 'edited', ...edit })
+      edits.handOver(all.map(({ id }) => id).filter((id) => before[id]), beatsPerBar, (edit) => { send({ kind: 'edited', ...edit }) })
       tellSelected(selectedNow)
       tellState({ kind: 'playback', playing: song.isPlaying, at: song.at })
     },
-    moves: () => { for (const track of tracks.listed()) if (track.toldMixer !== undefined) tellMixer(track) },
+    moves: () => { for (const track of tracks.listed()) if (hasItsSliders(track)) tellMixer(track) },
     soloed: () => tracks.listed().filter(({ id, solo }) => listed[id] && solo === 1).map(({ id }) => id),
   }
 }

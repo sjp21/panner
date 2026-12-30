@@ -63,14 +63,14 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
   function hold(): Hold {
     const stops: (() => void)[] = []
     held.push(stops)
-    const isHeld = () => stops.length > 0
+    let isReleased = false
     function watch(of: Of, property: string, told: (now: Values, isFirst: boolean) => void): void {
       asked++
       let isFirst = true
       stops.push(live.watch(of, property, (now) => {
         const wasFirst = isFirst
         isFirst = false
-        if (isHeld() && !isStopped) told(now, wasFirst)
+        if (!isReleased && !isStopped) told(now, wasFirst)
       }))
     }
     const keep: Hold['keep'] = (of, property, { read, changed = anythingChanged, repeated }) => {
@@ -89,8 +89,13 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
       keepNumber: (of, property, write, changed) => { keep(of, property, { read: (now) => { if (!isNaN(numberIn(now))) write(numberIn(now)) }, changed }) },
       listen: (of, property, told) => { watch(of, property, (_, isFirst) => { if (!isFirst) told() }) },
       release: () => {
-        held = held.filter((one) => one !== stops)
-        for (const stop of stops.splice(0)) later(() => { asked++; stop() })
+        isReleased = true
+        const letGo = () => {
+          asked++
+          stops.shift()?.()
+          if (stops.length === 0) held = held.filter((one) => one !== stops)
+        }
+        stops.forEach(() => { later(letGo) })
       },
     }
   }

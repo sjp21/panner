@@ -86,12 +86,10 @@ describe.each(manners)('first reports $first', (how) => {
         expect(edits(world.after(() => trimBy(world, clip, by)))).toEqual({ [clip.track.id]: bars })
       })
     })
-    test('without Warp, where Live counts in seconds: at least from the old edge to the new one', () => {
+    test('without Warp, where Live counts in seconds: only from the old edge to the new one', () => {
       const world = openSmall(how)
       clicked(world, world.unwarpedInBars7And8)
-      const { [world.synth.id]: bars, ...others } = edits(world.after(() => trimBy(world, world.unwarpedInBars7And8, { start: 1 })))
-      expect(others).toEqual({})
-      expect([[7], [7, 8]]).toContainEqual(bars)
+      expect(edits(world.after(() => trimBy(world, world.unwarpedInBars7And8, { start: 1 })))).toEqual({ [world.synth.id]: [7] })
     })
     test('an edge that is dragged slowly', () => {
       const world = openSmall(how)
@@ -162,6 +160,16 @@ describe.each(manners)('first reports $first', (how) => {
     })
   })
 
+  test('a clip that is changed right after it was clicked, before its gain is watched', () => {
+    const { live, after, vocal, inBars3And4 } = openSmall(how)
+    const isWatched = (what: string) => live.watching().some((watched) => watched.startsWith(what))
+    expect(edits(after(() => {
+      live.click(inBars3And4)
+      while (!isWatched('clip ')) live.wait(1)
+      expect(isWatched('clip gain')).toBe(false)
+      live.changeClip(inBars3And4, { gain: 0.9 })
+    }))).toEqual({ [vocal.id]: [3, 4] })
+  })
   test('a clip in the Session view is not part of the song: clicking and changing it is no edit', () => {
     const { live, after, vocal } = openSmall(how)
     const clip = live.addSessionClip(vocal)

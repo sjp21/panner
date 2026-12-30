@@ -11,18 +11,6 @@ function watching(how: Manners, of: 'guitar' | 'song' | 'pan', property: string)
 }
 
 describe('what it says', () => {
-  test('lists, for one value, for objects and for no object', () => {
-    const live = pretendLive()
-    const guitar = live.addTrack({ name: 'Lead guitar' })
-    const get = live.door.get
-    expect(get(guitar.id, 'name')).toEqual(['Lead guitar'])
-    expect(get('live_set', 'tracks')).toEqual(['id', Number(live.toolTrack.id), 'id', Number(guitar.id)])
-    expect(get('live_set', 'return_tracks')).toEqual([])
-    expect(get('live_set', 'master_track')).toEqual(['id', Number(live.master.id)])
-    expect(get('live_set view', 'detail_clip')).toEqual(['id', 0])
-    expect(get(guitar.id, 'output_routing_type')).toEqual(['{"output_routing_type": {"display_name": "Master", "identifier": 7}}'])
-    expect(live.problems).toEqual([])
-  })
   test('the first report comes at once or a little later', () => {
     const now = watching({ first: 'at once' }, 'pan', 'value')
     expect(now.reports).toEqual([[0]])
@@ -36,10 +24,6 @@ describe('what it says', () => {
     live.rename(guitar, 'Lead vox')
     live.rename(guitar, 'Vox')
     expect(reports).toEqual([['Guitar'], ['"Lead vox"'], ['"Lead vox"'], ['Vox'], ['Vox']])
-  })
-  test.each([[0.3024, '-24.0 dB'], [0.157, '-40.0 dB'], [0, '-inf dB']])('a fader at %d is "%s"', (value, words) => {
-    const live = pretendLive()
-    expect(live.door.words(live.addTrack().fader.id, value)).toBe(words)
   })
   test.each(['same number', 'new number'] as const)('something that is gone answers nothing, is announced without values, and is not followed after an undo with the %s', (undone) => {
     const { live, guitar, reports } = watching({ undone }, 'pan', 'value')
@@ -55,28 +39,6 @@ describe('what it says', () => {
     expect(reports).toHaveLength(before)
     expect(guitar.pan.id === id).toBe(undone === 'same number')
     expect(live.door.get(guitar.pan.id, 'value')).toEqual([1])
-  })
-  test('a track is not told that its clip went to another track', () => {
-    const { live, guitar, reports } = watching({}, 'guitar', 'arrangement_clips')
-    const bass = live.addTrack()
-    const clip = live.addClip(guitar, 0, 4)
-    const before = reports.length
-    live.moveClip(clip, 8, bass)
-    expect(reports).toHaveLength(before)
-    expect(live.door.get(guitar.id, 'arrangement_clips')).toEqual([])
-  })
-  test('time passes in order, and the song with it', () => {
-    const live = pretendLive()
-    const order: string[] = []
-    live.door.after(20, () => order.push('second'))
-    live.door.after(10, () => {
-      order.push('first')
-      live.door.after(5, () => order.push('in between'))
-    })
-    live.play()
-    live.wait(500)
-    expect(order).toEqual(['first', 'in between', 'second'])
-    expect(live.door.get('live_set', 'current_song_time')).toEqual([expect.closeTo(1, 6)])
   })
 })
 

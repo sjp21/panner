@@ -51,7 +51,8 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
       add(() => { hold.keep(id, property, { changed }) })
     }
     for (const property of ['loop_start', 'loop_end']) add(() => { hold.keep(id, property, { changed, repeated: () => { maybeFade(one) } }) })
-    add(readAgain)
+    const seeWhatChangedBeforeAllWasWatched = readAgain
+    add(seeWhatChangedBeforeAllWasWatched)
     if (isAudio) return
     add(() => {
       hold.listen(id, 'notes', () => {

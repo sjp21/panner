@@ -4,6 +4,8 @@ import { follow } from '../src/live/without-max'
 import { pretendLive, type PretendLive } from './pretend-live'
 import { mixerMessage } from './song'
 
+type Sent = Parameters<Parameters<typeof follow>[1]>[0]
+
 const everything = (live: PretendLive) => {
   const guitar = live.addTrack({ name: 'Rhythm guitar' })
   const kick = live.addTrack({ name: 'Kick' })
@@ -163,6 +165,28 @@ test('during the first look Live gets a third of the time, however slow it is', 
   expect(shareOfTimeItStoodStill).toBeLessThan(0.7)
 })
 
+test('a value that Live only gives in its first report', () => {
+  const live = pretendLive()
+  live.setTempo(92.5)
+  const vocal = live.addTrack()
+  const clip = live.addClip(vocal, 8, 16)
+  live.click(clip)
+  const notThere = ['tempo', 'tracks', 'detail_clip']
+  const get: typeof live.door.get = (of, property) => {
+    const at = notThere.indexOf(property)
+    if (at < 0) return live.door.get(of, property)
+    notThere.splice(at, 1)
+    return []
+  }
+  const sent: Sent[] = []
+  follow({ ...live.door, get }, (message) => { sent.push(message) })
+  live.wait(2000)
+  live.changeClip(clip, { gain: 0.9 })
+  live.wait(300)
+  expect(sent.filter(({ kind }) => kind === 'song')).toEqual([{ kind: 'song', end: 16, beatsPerBar: 4, tempo: 92.5 }])
+  expect(sent.filter(({ kind }) => kind === 'edited')).toEqual([{ kind: 'edited', source: vocal.id, edit: 1, bars: [3, 4] }])
+})
+
 describe('time', () => {
   test('a clock at least once a second, also when nothing happens', () => {
     const { live, sent } = open({}, () => ({}))
@@ -191,6 +215,16 @@ describe('when the device is taken out', () => {
     live.addTrack()
     live.wait(5000)
     expect({ sent: sent.length, watching: live.watching(), problems: live.problems }).toEqual({ sent: before, watching: [], problems: [] })
+  })
+  test('nor when something was deleted right before', () => {
+    for (let milliseconds = 0; milliseconds < 30; milliseconds += 1) {
+      const { live, following, guitar, leave } = open({}, (live) => ({ guitar: live.addTrack() }))
+      live.remove(guitar)
+      live.wait(milliseconds)
+      following.stop()
+      leave()
+      expect(live.watching(), `${milliseconds} ms after`).toEqual([])
+    }
   })
   test.each(manners)('nor when that happens during the first look, first reports $first', (how) => {
     const live = pretendLive(how)

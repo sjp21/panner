@@ -8,9 +8,9 @@ export function idsIn(values: Values): string[] {
   return words.filter((id, i) => words[i - 1] === 'id' && id !== '0')
 }
 
-const tiny = 1e-6
+const otherLastDigits = 1e-6
 export const isSame = (a: Values, b: Values): boolean =>
-  a.length === b.length && a.every((value, i) => value === b[i] || Math.abs(Number(value) - Number(b[i])) < tiny)
+  a.length === b.length && a.every((value, i) => value === b[i] || Math.abs(Number(value) - Number(b[i])) < otherLastDigits)
 
 export function outputIn(values: Values): string {
   try {

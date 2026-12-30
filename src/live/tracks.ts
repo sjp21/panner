@@ -5,7 +5,7 @@ import type { Of } from './port'
 import { idsIn, isNamed, levelOf, numberIn, outputIn, textIn } from './values'
 
 type Slider = { readonly id: Of; value: number; automation: Automation }
-export type Send = Slider & { readonly hold: Hold; state: number; told: string | undefined }
+export type Send = Slider & { readonly hold: Hold; state: number }
 export type Track = {
   readonly id: Of
   readonly kind: 'track' | 'return' | 'group'
@@ -18,7 +18,6 @@ export type Track = {
   sends: readonly Send[]
   level: { readonly value: number; readonly db: number | '-inf' }
   readonly clips: Record<Of, Stretch | undefined>
-  toldMixer: string | undefined
 }
 
 const automations = ['none', 'active', 'overridden'] as const
@@ -44,8 +43,8 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
   }
   const soon = ({ id }: Track, what: string, job: (track: Track) => void) => {
     once(`${what} of ${id}`, () => {
-      const track = tracks[id]
-      if (track) job(track)
+      const trackNow = tracks[id]
+      if (trackNow) job(trackNow)
     })
   }
 
@@ -114,7 +113,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
       id, kind: isReturn ? 'return' : isGroup ? 'group' : 'track', mixer, hold: asking.hold(),
       on: slider('track_activator'), pan: slider('panning'), fader: slider('volume'),
       name: '', color: 0, solo: 0, output: '', panningMode: 0, hasOutput: true,
-      group: undefined, devices: undefined, sends: [], level: { value: NaN, db: '-inf' }, clips: {}, toldMixer: undefined,
+      group: undefined, devices: undefined, sends: [], level: { value: NaN, db: '-inf' }, clips: {},
     }
     tracks[id] = track
     watch(track)
@@ -161,7 +160,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     track.sends = now.map((id) => {
       const known = before.filter((one) => one.id === id)[0]
       if (known && !areNew) return known
-      const one: Send = { id, hold: asking.hold(), value: 0, automation: 'none', state: 0, told: known?.told }
+      const one: Send = { id, hold: asking.hold(), value: 0, automation: 'none', state: 0 }
       later(() => {
         if (!isHere(track) || track.sends.indexOf(one) < 0) return
         keepSlider(one.hold, one)

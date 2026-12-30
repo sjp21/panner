@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
+import { sourceId } from '../src/core/make'
 import { edits, entry, kinds, listIn, listOf, manners, mixerIn, only, open, raws, sendOf } from './following'
-import type { PretendLive, Track } from './pretend-live'
+import type { Device, PretendLive, Track } from './pretend-live'
 import { mixerMessage } from './song'
 
 const small = (live: PretendLive) => {
@@ -188,6 +189,28 @@ describe.each(manners)('first reports $first', (how) => {
       expect(mixerIn(added, keys)).toEqual(mixerMessage())
       expect(listIn(after(() => live.removeDevice(keys, synth)))).toEqual(listOf([]))
     })
+    test('its sliders and the sends held by hand are sent again when it is back, because core forgot them', () => {
+      const { live, after, keys, reverb } = open(how, (live) => {
+        const [keys, reverb] = [live.addTrack({ name: 'Keys', midi: true }), live.addReturn()]
+        live.turn(keys.pan, 0.5)
+        live.automate(sendOf(keys, 0), () => 0.5)
+        live.turn(sendOf(keys, 0), 0.2)
+        return { keys, reverb }
+      })
+      for (let time = 0; time < 2; time += 1) {
+        let synth: Device | undefined
+        const added = after(() => { synth = live.addDevice(keys, { instrument: true }) })
+        expect(mixerIn(added, keys)).toEqual(mixerMessage({ pan: 25 }))
+        expect(raws(only(added, 'send changed'))).toEqual([{ kind: 'send changed', from: keys.id, to: reverb.id, automation: 'overridden' }])
+        if (synth) live.removeDevice(keys, synth)
+        live.wait(1000)
+      }
+    })
+    test('the tool is dragged to another track: that one is left out, and the one it was on is listed', () => {
+      const { live, after, vocal, guitar } = open(how, (live) => ({ vocal: live.addTrack({ name: 'Vocal' }), guitar: live.addTrack({ name: 'Guitar' }) }))
+      const [device] = live.toolTrack.devices
+      expect(listIn(after(() => { if (device) live.moveDevice(device, live.toolTrack, vocal, 0) }))).toEqual(listOf([entry(live.toolTrack), entry(guitar)]))
+    })
   })
 
   describe('what is selected', () => {
@@ -255,10 +278,17 @@ describe.each(manners)('first reports $first', (how) => {
       expect(edits(after(() => { live.addClip(set.vocal, 0, 4) }))).toEqual({ [set.vocal.id]: [1] })
     })
     test('a track that is back before anyone looked is still followed', () => {
-      const { live, sent, after, ...set } = open(how, withPanAndSendSetByHand)
+      const { live, sent, after, ...set } = open({ ...how, questionTakes: 5 }, withPanAndSendSetByHand)
       live.remove(set.vocal)
       live.undo()
+      for (let i = 1; i <= 40; i += 1) {
+        live.turn(set.guitar.pan, i / 50)
+        live.wait(20)
+      }
+      live.turn(set.guitar.pan, 0)
       live.wait(1500)
+      const pans = sent.flatMap(({ message }) => (message.kind === 'mixer moved' && message.of === sourceId(set.vocal.id) ? [message.mixer.pan] : []))
+      expect([...new Set(pans)], 'never the pan of a track that is still being read').toEqual([-25])
       expect(listIn(sent)).toEqual(list(set, { vocal: { feeds: [set.delay] } }))
       expect(mixerIn(sent, set.vocal)).toEqual(mixerMessage({ pan: -25 }))
       expect(mixerIn(after(() => live.turn(set.vocal.pan, 1)), set.vocal)).toEqual(mixerMessage({ pan: 50 }))
@@ -295,6 +325,13 @@ describe.each(manners)('first reports $first', (how) => {
       const six: unknown = expect.closeTo(6, 6)
       expect(mixerIn(back, set.delay)).toEqual({ ...mixerMessage(), faderDb: six })
       expect(raws(only(back, 'send changed'))).toEqual([{ kind: 'send changed', from: set.vocal.id, to: set.delay.id, automation: 'overridden' }])
+    })
+    test('a return that is back before anyone looked: the sends to it are still followed', () => {
+      const { live, after, ...set } = open(how, small)
+      live.remove(set.delay)
+      live.undo()
+      live.wait(1500)
+      expect(listIn(after(() => live.turn(sendOf(set.vocal, 1), 0.5)))).toEqual(list(set, { vocal: { feeds: [set.delay] } }))
     })
     test('something that was selected can be selected again, after only the track of the tool was left', () => {
       const { live, after, news, vocal } = open(how, (live) => {

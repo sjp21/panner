@@ -51,24 +51,24 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
 
   let isStarted = false
   let isSendingPlanned = false
-  let isOverdue = false
+  let mustSendAtTheNextPause = false
   function sendSoon(): void {
     if (isSendingPlanned) return
     isSendingPlanned = true
     after(millisecondsUntilSending, () => {
       isSendingPlanned = false
       if (asking.isDone()) sendChanges()
-      else isOverdue = true
+      else mustSendAtTheNextPause = true
       telling.moves()
     })
   }
   function noJobIsLeft(): void {
     edits.doneReading()
-    if (isOverdue) sendChanges()
+    if (mustSendAtTheNextPause) sendChanges()
     sendSoon()
   }
   function sendChanges(): void {
-    isOverdue = false
+    mustSendAtTheNextPause = false
     if (!isStarted) telling.clock()
     telling.changes(song, edits, selected)
     if (!isStarted) keepClock()
