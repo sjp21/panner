@@ -15,6 +15,12 @@ test('runs that only differ in their folder and their times are the same', () =>
   expect(differences(run(1, {}), run(2, {}))).toEqual([])
 })
 
+test('how often a click was tried is not a difference, but what follows it is', () => {
+  const click = (tries: number, next: string) => ({ lint: `Failed: one\nError: locator.click: too late\nCall log:\n  - waiting for a button\n    ${tries} × waiting for it to stand still${'\n      - done'.repeat(tries)}\n\nFailed: ${next}` })
+  expect(differences(run(1, click(28, 'two')), run(2, click(29, 'two')))).toEqual([])
+  expect(differences(run(1, click(28, 'two')), run(2, click(28, 'three')))).not.toEqual([])
+})
+
 test('fewer test files are fine when the tests pass', () => {
   const passing = ' ✓ tests/a.test.ts > one 12ms\n ✓ tests/b.test.ts > two 3ms\n Test Files  2 passed (2)'
   expect(differences(run(1, { passing }), run(2, { passing: 'This cannot change what any test does.' }))).toEqual([])
@@ -60,7 +66,7 @@ test('a change to the list of breaks needs only the new ones compared', () => {
   expect(comparisonFor(['tools/prove/breaks.mjs', 'src/core/mixer.ts'])).toBe('new')
 })
 
-test.each(['src/core/mixer.ts', 'src/view/index.ts', 'tests/known-answers.test.ts', 'README.md', 'studies/a.mjs', 'live-tests/pan.wav', 'tools/breaks/load.mjs', 'tools/mutate.mjs'])('a change to %s needs no comparison', (file) => {
+test.each(['src/core/mixer.ts', 'src/view/index.ts', 'tests/known-answers.test.ts', 'README.md', 'studies/a.mjs', 'live-tests/pan.wav', 'tools/breaks/load.mjs', 'tools/mutate.mjs', 'tools/prove/page.mjs'])('a change to %s needs no comparison', (file) => {
   expect(comparisonFor([file])).toBe('none')
 })
 

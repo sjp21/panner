@@ -14,7 +14,7 @@ const ordinary = [
 ]
 
 // A new test is ordinary. Changing or deleting one can hide a mistake.
-const ordinaryWhenNew = [/^tests\/(?!.*(?:\.config\.|node_modules\/)).+\.ts$/, /^live-tests\//]
+const ordinaryWhenNew = [/^(?:tests|browser)\/(?!.*(?:\.config\.|node_modules\/)).+\.ts$/, /^live-tests\//]
 
 /**
  * @param {ChangedFile} file

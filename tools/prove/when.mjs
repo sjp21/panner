@@ -3,12 +3,14 @@
 
 /** These never change how the tools of `npm run check` work. Settings do, wherever they are. */
 const ordinary = [
-  /^(?:src|tests)\/(?!setup\.ts$|.*\.config\.).*\.m?ts$/,
+  /^(?:src|tests|browser)\/(?!setup\.ts$|.*\.config\.).*\.m?ts$/,
   /^(?:studies|live-tests|\.claude|\.githooks)\//,
   /^[^/]+\.(?:md|png|html)$/,
   /^\.github\/workflows\/guardrail-notice\.yml$/,
   /^tools\/breaks\//,
   /^tools\/(?:mutate|judge-breaks|harmless-breaks|guardrail-files|guardrail-notice)\.mjs$/,
+  // These mistakes start the browser tests afresh each time. There is no shortcut to compare with.
+  /^tools\/prove\/page\.mjs$/,
 ]
 const list = 'tools/prove/breaks.mjs'
 
