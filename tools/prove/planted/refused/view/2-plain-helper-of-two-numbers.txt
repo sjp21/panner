@@ -1,5 +1,5 @@
 src/view/planted-2-plain-helper-of-two-numbers.ts
-This takes any number, so nothing knows any more that it was given a shown
+Do not add decibels or LUFS
 
 import type { SongDb } from '../core/types'
 import { inDb } from '../core/make'

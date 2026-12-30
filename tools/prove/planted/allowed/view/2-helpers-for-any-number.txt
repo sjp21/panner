@@ -1,0 +1,5 @@
+src/view/planted-2-helpers-for-any-number.ts
+
+export const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
+export const mix = (from: number, to: number, far: number) => from + (to - from) * far
+export const averageOf = (list: readonly number[]) => list.reduce((sum, one) => sum + one, 0) / Math.max(1, list.length)

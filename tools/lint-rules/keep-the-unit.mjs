@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
 import ts from 'typescript'
+import { fieldIn } from './follow.mjs'
 import { brandsOf, isPlainNumber, levelOf } from './units.mjs'
 
 /** @import { TSESTree } from '@typescript-eslint/utils' */
@@ -12,7 +13,7 @@ export const keepTheUnit = ESLintUtils.RuleCreator.withoutDocs({
     schema: [],
     messages: {
       list: 'This takes the list as plain numbers, so levels in it could be added, or another kind of number put in it. Give it the type that the list has, such as readonly SongDb[] or readonly Energy[].',
-      number: 'This takes any number, so nothing knows any more that it was given a {{unit}}, and it could be added. Give it the type of that value, such as ShownLevel, or leave its type out.',
+      number: 'This takes any number, so nothing knows any more that it was given a {{unit}}, and it could be added. Give it the type of that value, such as Gain or ShownLevel.',
       copy: 'A copy with other contents still counts as the real thing, such as a whole bar with a piece left out. Make it again in src/core/make.ts.',
     },
   },
@@ -33,18 +34,17 @@ export const keepTheUnit = ESLintUtils.RuleCreator.withoutDocs({
       return made !== undefined && !made.getSourceFile().isDeclarationFile
     }
 
-    /** @param {Type} given @param {Type} taken @returns {{ messageId: 'list' | 'number', unit: string } | undefined} */
+    /** @param {Type} given @param {Type} taken @returns {'list' | 'number' | undefined} */
     const lost = (given, taken) => {
       const [holds, takes] = [heldBy(given), heldBy(taken)]
       if (holds && takes) {
         const canBeFilled = ['push', 'set'].some((name) => taken.getProperty(name) !== undefined)
         const isLost = isPlainNumber(checker, takes) ? brandsOf(holds).length > 0 && (canBeFilled || levelOf(checker, holds) !== undefined)
           : canBeFilled && isRefilled(holds, takes)
-        return isLost ? { messageId: 'list', unit: '' } : undefined
+        return isLost ? 'list' : undefined
       }
-      const unit = levelOf(checker, given)
-      if (unit !== undefined && isPlainNumber(checker, taken)) return { messageId: 'number', unit }
-      return isRefilled(given, taken) ? { messageId: 'list', unit: '' } : undefined
+      if (levelOf(checker, given) !== undefined && isPlainNumber(checker, taken)) return 'number'
+      return isRefilled(given, taken) ? 'list' : undefined
     }
     /** Whether a field of it can be written as a plain number, but holds one kind of number. @param {Type} given @param {Type} taken */
     const isRefilled = (given, taken) => !given.isUnion() && !taken.isUnion() && brandsOf(given).length === 0 && (taken.flags & ts.TypeFlags.Object) !== 0 && taken.getProperties().some((field) => {
@@ -53,6 +53,12 @@ export const keepTheUnit = ESLintUtils.RuleCreator.withoutDocs({
       return same !== undefined && !isFixed && brandsOf(checker.getTypeOfSymbol(same)).length > 0 && isPlainNumber(checker, checker.getTypeOfSymbol(field))
     })
 
+    /** @param {ts.Node} node */
+    const isForAnotherFile = ({ parent }) => {
+      const field = ts.isPropertyAssignment(parent) && ts.isObjectLiteralExpression(parent.parent) ? fieldIn(checker.getContextualType(parent.parent), parent.name.getText())
+        : ts.isBinaryExpression(parent) && ts.isPropertyAccessExpression(parent.left) ? checker.getSymbolAtLocation(parent.left.name)?.valueDeclaration : undefined
+      return field !== undefined && field.getSourceFile() !== parent.getSourceFile()
+    }
     /** @param {TSESTree.Node} node */
     const check = (node) => {
       // Written out here, so nothing else holds it. What goes in it can still lose its unit.
@@ -61,7 +67,10 @@ export const keepTheUnit = ESLintUtils.RuleCreator.withoutDocs({
       const expression = services.esTreeNodeToTSNodeMap.get(node)
       const taken = ts.isExpression(expression) ? checker.getContextualType(expression) : undefined
       const found = taken && lost(services.getTypeAtLocation(node), taken)
-      if (found) context.report({ node, messageId: found.messageId, data: { unit: found.unit } })
+      const unit = levelOf(checker, services.getTypeAtLocation(node))
+      // no-adding-levels follows a level by itself, except into a field that another file made.
+      if (!found || (found === 'number' && unit !== 'gain' && !isForAnotherFile(expression))) return
+      context.report({ node, messageId: found, data: { unit } })
     }
 
     return {

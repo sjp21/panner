@@ -1,12 +1,24 @@
-import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
+import { ESLintUtils } from '@typescript-eslint/utils'
 import ts from 'typescript'
-import { levelOf } from './units.mjs'
+import { before, follow, from } from './follow.mjs'
+import { levelOf, unitOf } from './units.mjs'
 
 /** @import { TSESTree } from '@typescript-eslint/utils' */
+/** @import { Known } from './follow.mjs' */
 
-const reshaping = new Set(['round', 'floor', 'ceil', 'trunc', 'abs', 'max', 'min', 'Number'])
+/** @typedef {{ readonly unit: string, readonly of: string, readonly isScaled: boolean, readonly isFromEnergy?: boolean }} Level What it is a level of, as it is written here, whether it was put on another scale, and whether it was worked out from energy here. */
 
-/** Refuses adding gains, decibels and LUFS, also once they are rounded, limited or scaled. */
+const { SyntaxKind, TypeFlags } = ts
+const calculating = new Set([SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.SlashToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.PercentToken])
+/** The mark for what was put on another scale. */
+const scaled = 'scaled'
+/** Text can be read back into a number, so it counts too. @param {ts.Type} type */
+const mayBeNumber = (type) => (type.isUnion() ? type.types : [type]).some(({ flags }) => (flags & (TypeFlags.NumberLike | TypeFlags.StringLike | TypeFlags.Any | TypeFlags.Unknown | TypeFlags.TypeParameter)) !== 0)
+
+/** Whether this name is in it. @param {ts.Node} node @param {string} name @returns {boolean} */
+const names = (node, name) => (ts.isIdentifier(node) && node.text === name) || (ts.forEachChild(node, (part) => names(part, name)) ?? false)
+
+/** Refuses adding gains, decibels and LUFS, also once they are rounded, limited or scaled, and by any other name. */
 export const noAddingLevels = ESLintUtils.RuleCreator.withoutDocs({
   meta: {
     type: 'problem',
@@ -20,95 +32,140 @@ export const noAddingLevels = ESLintUtils.RuleCreator.withoutDocs({
   create(context) {
     const services = ESLintUtils.getParserServices(context)
     const checker = services.program.getTypeChecker()
-    const { sourceCode } = context
+    const { walk, into } = follow(services.program, services.esTreeNodeToTSNodeMap.get(context.sourceCode.ast))
 
-    /** What a function gives back, as far as it can be read here. @param {TSESTree.Node} node @returns {TSESTree.Node[]} */
-    const results = (node) => {
-      if (node.type === AST_NODE_TYPES.ObjectExpression) return node.properties.flatMap((property) => (property.type === AST_NODE_TYPES.Property ? results(property.value) : []))
-      if (node.type !== AST_NODE_TYPES.ArrowFunctionExpression && node.type !== AST_NODE_TYPES.FunctionExpression) return []
-      if (node.body.type !== AST_NODE_TYPES.BlockStatement) return [node.body]
-      return node.body.body.flatMap((statement) => (statement.type === AST_NODE_TYPES.ReturnStatement && statement.argument ? [statement.argument] : []))
+    /** Decibels that were worked out here: 10 or 20 times a logarithm. @param {ts.BinaryExpression} node */
+    const isInDecibels = ({ left, right }) => [[left, right], [right, left]].some(([times, log]) =>
+      times && log && /^[12]0$/.test(times.getText()) && ts.isCallExpression(log) && log.expression.getText() === 'Math.log10')
+
+    /** @param {Known} start @returns {Omit<Level, 'of'> | undefined} */
+    const levelIn = (start) => {
+      /** @type {Omit<Level, 'of'>[]} */
+      const found = []
+      walk([start], (value) => {
+        const { node, given, mark } = value
+        if (!ts.isExpression(node)) return undefined
+        const type = checker.getTypeAtLocation(node)
+        const [unit, level] = [unitOf(checker, type), levelOf(checker, type)]
+        // Energy times a gain is energy.
+        if (level !== undefined && !(level === 'gain' && mark === scaled)) found.push({ unit: level, isScaled: mark === scaled })
+        if (unit !== undefined || !mayBeNumber(type)) return []
+        if (ts.isPrefixUnaryExpression(node)) return [{ node: node.operand, given }]
+        if (ts.isBinaryExpression(node) && calculating.has(node.operatorToken.kind)) {
+          const { kind } = node.operatorToken
+          if (kind === SyntaxKind.AsteriskAsteriskToken || kind === SyntaxKind.PercentToken || (kind === SyntaxKind.MinusToken && isDistance({ node, given }))) return []
+          const isScaling = kind === SyntaxKind.AsteriskToken || kind === SyntaxKind.SlashToken
+          if (isScaling && isInDecibels(node)) {
+            found.push({ unit: 'shown level', isScaled: true, isFromEnergy: true })
+            return []
+          }
+          return [node.left, node.right].map((side) => ({ node: side, given, ...(isScaling && { mark: scaled }) }))
+        }
+        const others = before(value)
+        return others.length > 0 ? others : undefined
+      })
+      return found.find(({ isScaled }) => !isScaled) ?? found[0]
     }
-    /**
-     * The unit of what this still is a level of, whatever was done to it. With onScale, also once it is on another scale.
-     * @param {TSESTree.Node} node @param {boolean} onScale @returns {string | undefined}
-     */
-    const levelIn = (node, onScale) => {
-      const unit = levelOf(checker, services.getTypeAtLocation(node))
-      if (unit !== undefined) return unit
-      /** @param {readonly TSESTree.Node[]} nodes */
-      const first = (nodes) => nodes.map((one) => levelIn(one, onScale)).find((name) => name !== undefined)
-      if (node.type === AST_NODE_TYPES.UnaryExpression) return first([node.argument])
-      if (node.type === AST_NODE_TYPES.ConditionalExpression) return first([node.consequent, node.alternate])
-      if (node.type === AST_NODE_TYPES.LogicalExpression) return first([node.left, node.right])
-      if (node.type === AST_NODE_TYPES.CallExpression) {
-        const { callee } = node
-        const name = callee.type === AST_NODE_TYPES.MemberExpression ? callee.property : callee
-        if (name.type === AST_NODE_TYPES.Identifier && reshaping.has(name.name)) return first(node.arguments)
-        if (name.type === AST_NODE_TYPES.Identifier && name.name === 'toFixed' && callee.type === AST_NODE_TYPES.MemberExpression) return first([callee.object])
-        const isNumber = (services.getTypeAtLocation(node).flags & ts.TypeFlags.NumberLike) !== 0
-        return isNumber ? first(node.arguments.flatMap(results)) : undefined
+    /** @type {WeakMap<Known['given'], Map<ts.Node, boolean>>} */
+    const distances = new WeakMap()
+    /** How far two levels are apart is not a level. @param {{ readonly node: ts.BinaryExpression, readonly given: Known['given'] }} one */
+    const isDistance = ({ node, given }) => {
+      /** @type {Map<ts.Node, boolean>} */
+      const known = distances.get(given) ?? new Map()
+      distances.set(given, known)
+      const answer = known.get(node)
+      if (answer !== undefined) return answer
+      // One side can be made from this difference, as in a running mean. That does not make it a level of its own.
+      known.set(node, true)
+      known.set(node, [node.left, node.right].every((side) => levelIn({ node: side, given })))
+      return known.get(node) === true
+    }
+    /** @param {ts.Type} type @param {number} flag */
+    const isOf = (type, flag) => (type.flags & flag) !== 0
+    /** @param {ts.Expression} node */
+    const isText = (node) => isOf(checker.getTypeAtLocation(node), TypeFlags.StringLike)
+    /** @param {ts.Expression} node */
+    const isWrittenOut = (node) => checker.getTypeAtLocation(node).isNumberLiteral()
+    /** Whether it can happen more than once to the same number, so that it adds up. @param {ts.BinaryExpression} node */
+    const isRepeated = ({ left, parent }) => {
+      const made = ts.isIdentifier(left) ? checker.getSymbolAtLocation(left)?.valueDeclaration : undefined
+      /** @param {ts.Node | undefined} node */
+      const holds = (node) => made !== undefined && node !== undefined && node.pos <= made.pos && node.end >= made.end
+      /** @param {ts.Node} around @returns {boolean} */
+      const isInside = (around) => {
+        if (ts.isForStatement(around) && holds(around.initializer)) return true
+        if (holds(around)) return false
+        return ts.isIterationStatement(around, false) || ts.isFunctionLike(around) || ts.isSourceFile(around) || isInside(around.parent)
       }
-      if (node.type !== AST_NODE_TYPES.BinaryExpression || !/^[-+*/]$/.test(node.operator)) return undefined
-      const [left, right] = [levelIn(node.left, onScale), levelIn(node.right, onScale)]
-      // How far two levels are apart is not a level.
-      if (left !== undefined && right !== undefined && node.operator === '-') return undefined
-      const either = left ?? right
-      // Energy times a gain is energy.
-      return /^[*/]$/.test(node.operator) && (either === 'gain' || !onScale) ? undefined : either
+      return isInside(parent)
     }
+
+    /** The unit of what is added here, if it must not be. @param {Known} part @returns {string | undefined} */
+    const addedIn = ({ node, given }) => {
+      if (!ts.isBinaryExpression(node)) return undefined
+      const { left, right, parent } = node
+      const { kind } = node.operatorToken
+      /** @param {ts.Expression} side @returns {Level | undefined} */
+      const levelAt = (side) => {
+        const found = levelIn({ node: side, given })
+        return found && { ...found, of: leaf(side) }
+      }
+      /** The part of a sum that the level comes from. @param {ts.Expression} side @returns {string} */
+      const leaf = (side) => {
+        const part = ts.isParenthesizedExpression(side) ? side.expression : ts.isBinaryExpression(side) ? [side.left, side.right].find((one) => levelIn({ node: one, given })) : undefined
+        return part ? leaf(part) : side.getText()
+      }
+      /** What is added to this name, somewhere in the expression. @param {ts.Expression} sum @param {string} name @returns {Level | undefined} */
+      const addedTo = (sum, name) => {
+        if (ts.isParenthesizedExpression(sum)) return addedTo(sum.expression, name)
+        if (!ts.isBinaryExpression(sum)) return undefined
+        const isAdding = sum.operatorToken.kind === SyntaxKind.PlusToken || sum.operatorToken.kind === SyntaxKind.MinusToken
+        const other = isAdding ? [sum.left, sum.right].filter((side) => !names(side, name)) : []
+        return (other.length === 1 && other[0] ? levelAt(other[0]) : undefined) ?? addedTo(sum.left, name) ?? addedTo(sum.right, name)
+      }
+      /** Whether this side is the same sum, from the time before, as in reduce(). @param {ts.Expression} side */
+      const isBefore = (side) => {
+        let isFound = false
+        walk([{ node: side, given }], ({ node: one, given: here }) => {
+          isFound ||= one === node
+          return ts.isBinaryExpression(one) && calculating.has(one.operatorToken.kind) ? [{ node: one.left, given: here }, { node: one.right, given: here }] : undefined
+        })
+        return isFound
+      }
+
+      // A total that grows, or a number that glides from one level to the next.
+      const isGrowing = kind === SyntaxKind.PlusEqualsToken || kind === SyntaxKind.MinusEqualsToken
+      if (isGrowing || (kind === SyntaxKind.EqualsToken && ts.isIdentifier(left))) {
+        if (isText(left) || isText(right)) return undefined
+        const level = isGrowing ? levelAt(right) ?? levelAt(left) : addedTo(right, left.getText())
+        return level && (!level.isScaled || isRepeated(node)) ? level.unit : undefined
+      }
+      if (kind === SyntaxKind.MinusToken) return ts.isPrefixUnaryExpression(right) && right.operator === SyntaxKind.MinusToken ? levelAt(right.operand)?.unit : undefined
+      if (kind !== SyntaxKind.PlusToken || isText(left) || isText(right)) return undefined
+      const [atLeft, atRight] = [levelAt(left), levelAt(right)]
+      const direct = [atLeft, atRight].find((level) => level && !level.isScaled)
+      // One of the two can be how much a fader or an effect turns the other up, as long as no average is made of them.
+      const around = ts.isParenthesizedExpression(parent) ? parent.parent : parent
+      const isAveraged = ts.isBinaryExpression(around) && (around.operatorToken.kind === SyntaxKind.AsteriskToken || around.operatorToken.kind === SyntaxKind.SlashToken)
+      const isMove = atLeft?.isFromEnergy && atRight?.isFromEnergy && !isAveraged
+      if (atLeft && atRight && !isMove && (direct || atLeft.of !== atRight.of)) return atLeft.unit
+      if (direct && (direct.unit === 'gain' || ![left, right].some(isWrittenOut))) return direct.unit
+      const isKept = ts.isBinaryExpression(parent) && parent.operatorToken.kind === SyntaxKind.EqualsToken && ts.isIdentifier(parent.left)
+      return !isKept && ((atRight && isBefore(left)) || (atLeft && isBefore(right))) ? (atLeft ?? atRight)?.unit : undefined
+    }
+
     /** @param {TSESTree.Node} node @param {string} unit */
     const refuse = (node, unit) => { context.report({ node, messageId: unit === 'gain' ? 'added' : 'shown', data: { unit } }) }
-    /** @param {TSESTree.Node} node */
-    const isText = (node) => (services.getTypeAtLocation(node).flags & ts.TypeFlags.StringLike) !== 0
-    /** @param {TSESTree.Node} node */
-    const isWrittenOut = (node) => services.getTypeAtLocation(node).isNumberLiteral()
-    /** Whether a level is added to this, somewhere in the expression. @param {TSESTree.Node} node @param {string} name @returns {string | undefined} */
-    const addedTo = (node, name) => {
-      if (node.type !== AST_NODE_TYPES.BinaryExpression) return undefined
-      if (/^[-+]$/.test(node.operator)) {
-        const [left, right] = [node.left, node.right].map((side) => ({ side, isIt: sourceCode.getTokens(side).some(({ value }) => value === name) }))
-        const other = left?.isIt ? right : right?.isIt ? left : undefined
-        const unit = other && !other.isIt ? levelIn(other.side, true) : undefined
-        if (unit !== undefined) return unit
-      }
-      return addedTo(node.left, name) ?? addedTo(node.right, name)
-    }
-
     return {
-      'BinaryExpression[operator="+"]'(/** @type {TSESTree.BinaryExpression} */ node) {
-        if (isText(node.left) || isText(node.right)) return
-        const sides = [node.left, node.right]
-        const units = sides.map((side) => levelIn(side, true)).filter((unit) => unit !== undefined)
-        const direct = sides.map((side) => levelIn(side, false)).find((unit) => unit !== undefined)
-        if (units[0] !== undefined && units.length === 2) refuse(node, units[0])
-        else if (direct !== undefined && (direct === 'gain' || !sides.some(isWrittenOut))) refuse(node, direct)
-      },
-      'BinaryExpression[operator="-"] > UnaryExpression.right[operator="-"]'(/** @type {TSESTree.UnaryExpression} */ node) {
-        const unit = levelIn(node.argument, true)
+      'BinaryExpression, AssignmentExpression'(/** @type {TSESTree.BinaryExpression | TSESTree.AssignmentExpression} */ node) {
+        const unit = addedIn(from(services.esTreeNodeToTSNodeMap.get(node)))
         if (unit !== undefined) refuse(node, unit)
       },
-      // A total that grows, or a number that glides from one level to the next.
-      'AssignmentExpression[operator=/^[-+]=$/]'(/** @type {TSESTree.AssignmentExpression} */ node) {
-        const unit = levelIn(node.right, true) ?? levelIn(node.left, true)
-        if (unit !== undefined && !isText(node.left) && !isText(node.right)) refuse(node, unit)
-      },
-      'AssignmentExpression[operator="="][left.type="Identifier"]'(/** @type {TSESTree.AssignmentExpression} */ node) {
-        const unit = isText(node.right) ? undefined : addedTo(node.right, sourceCode.getText(node.left))
+      CallExpression(node) {
+        /** @type {string | undefined} */
+        let unit
+        into(from(services.esTreeNodeToTSNodeMap.get(node)), (part) => { unit ??= addedIn(part) })
         if (unit !== undefined) refuse(node, unit)
-      },
-      // The same, inside the function that reduce() is given: its first parameter is the total.
-      'CallExpression[callee.property.name=/^reduce/] > :function.arguments'(/** @type {TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression} */ node) {
-        const [total] = node.params
-        const { callee } = /** @type {TSESTree.CallExpression} */ (node.parent)
-        const list = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : undefined
-        const isMade = list?.type === AST_NODE_TYPES.CallExpression && list.callee.type === AST_NODE_TYPES.MemberExpression && sourceCode.getText(list.callee.property) === 'map'
-        const made = isMade ? list.arguments.flatMap(results).map((one) => levelIn(one, true)).find((unit) => unit !== undefined) : undefined
-        for (const result of total?.type === AST_NODE_TYPES.Identifier ? results(node) : []) {
-          const isAdded = result.type === AST_NODE_TYPES.BinaryExpression && result.operator === '+'
-          const unit = isText(result) ? undefined : addedTo(result, sourceCode.getText(total)) ?? (isAdded ? made : undefined)
-          if (unit !== undefined) refuse(result, unit)
-        }
       },
     }
   },

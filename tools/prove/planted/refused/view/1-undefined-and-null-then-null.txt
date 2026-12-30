@@ -1,5 +1,5 @@
 src/view/planted-1-undefined-and-null-then-null.ts
-This takes any number, so nothing knows any more that it was given a shown
+"nothing heard yet" shares its answer with something else here
 
 import type { Spot } from '../core/types'
 import { answerFor } from '../core/spot'

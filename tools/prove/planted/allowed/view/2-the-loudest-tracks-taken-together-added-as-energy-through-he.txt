@@ -1,0 +1,15 @@
+src/view/planted-2-the-loudest-tracks-taken-together-added-as-energy-through-he.ts
+
+import { inDb } from '../core/make'
+import type { Details, SongDb } from '../core/types'
+
+const toEnergy = (level: SongDb): number => 10 ** (inDb(level) / 10)
+const toDb = (energy: number): number => 10 * Math.log10(energy)
+const sum = (numbers: readonly number[]): number => numbers.reduce((total, one) => total + one, 0)
+
+export function together(details: Details): string {
+  if (details.loudest === 'nothing heard yet') return 'Not played yet'
+  if (details.loudest.length === 0) return 'Open'
+  const all = toDb(sum(details.loudest.map(({ level }) => toEnergy(level))))
+  return `Together ${all.toFixed(1)} dB`
+}

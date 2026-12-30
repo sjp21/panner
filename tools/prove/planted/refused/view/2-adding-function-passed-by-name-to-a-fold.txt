@@ -1,0 +1,18 @@
+src/view/planted-2-adding-function-passed-by-name-to-a-fold.ts
+Do not add decibels or LUFS
+
+import { inDb } from '../core/make'
+import type { Details } from '../core/types'
+
+const plus = (a: number, b: number) => a + b
+const fold = <T>(list: readonly T[], start: T, join: (a: T, b: T) => T): T => {
+  let so = start
+  for (const one of list) so = join(so, one)
+  return so
+}
+
+export function togetherText(details: Details): string {
+  if (details.loudest === 'nothing heard yet') return 'Not played yet'
+  const levels: readonly number[] = details.loudest.map(({ level }) => inDb(level))
+  return levels.length > 0 ? `Together ${fold(levels, 0, plus).toFixed(1)} dB` : 'Open'
+}

@@ -45,7 +45,7 @@ export const mistakes = [
   wrongSpots('everything is as loud as the loudest', `spot.state === 'heard' ? { ...spot, level: songDb(0) } : spot`),
   wrong('before anything is heard, it looks and reads like silence', `(was.oldest === 'nothing heard yet' ? { oldest: 0, at: () => ({ state: 'silent' }) } : {})`),
   wrongSpots('bars that nobody has played look like silence', `was.choices.chosen.section.kind === 'loop' && spot.state === 'nothing heard yet' ? { state: 'silent' } : spot`),
-  wrong('a click reads bars that nobody has played as silence', `{ details: (place, row) => { const all = was.details(place, row); return was.choices.chosen.section.kind === 'loop' && all.spot.state === 'nothing heard yet' ? { ...all, spot: { state: 'silent' } } : all } }`),
+  wrong('a click reads bars that nobody has played as silence', `{ details: (place, row) => { const all = was.details(place, row); return was.choices.chosen.section.kind === 'loop' && all.spot.state === 'nothing heard yet' ? { ...all, spot: { state: 'silent' }, loudest: [] } : all } }`),
   { name: 'a click reads the picture from before the last message', core: `const [before, now] = [{}, {}]
     look = (model) => { const was = right.look(model); before.picture = now.picture ?? was; now.picture = was; const { picture } = before; return { ...was, details: (place, row) => picture.details(place, row) } }` },
   { name: 'the page saves which section was chosen', before: `window.addEventListener('change', () => { localStorage.setItem('section', 'loop') })` },

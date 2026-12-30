@@ -1,0 +1,18 @@
+src/view/planted-2-blur-in-decibels-with-a-running-total-over-nearby-places.ts
+Do not add decibels or LUFS
+
+import { inDb, places } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Picture, Place, Row } from '../core/types'
+
+const floor = -62
+
+const levelAt = (picture: Picture, p: Place, r: Row): number =>
+  answerFor<number>(picture.at(p, r), { heard: (level) => inDb(level), silent: floor, 'nothing heard yet': floor - 1 })
+
+export function smoothLevel(picture: Picture, p: Place, r: Row): number {
+  const near = places.slice(Math.max(0, p - 4), p + 5)
+  let total = 0
+  for (const one of near) total += levelAt(picture, one, r)
+  return total / near.length
+}

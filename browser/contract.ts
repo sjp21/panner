@@ -2,7 +2,8 @@
 // - Whole song and Loop are radio buttons with visible names. The buttons themselves may be hidden.
 // - The card at the pointer has the role "tooltip". The first level in it, in dB, is that of everything at the spot. It
 //   may go away where nothing is.
-// - What a click adds is in a region called "Details".
+// - What a click adds is in a region called "Details". Where nobody has played, it says something else than where it is
+//   silent, also while no track is selected.
 // - The lines are worded as in WALKTHROUGHS.md.
 declare global {
   interface Window {

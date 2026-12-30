@@ -1,0 +1,29 @@
+src/view/planted-2-tagged-store-counts-time-and-swaps-the-level.ts
+
+import { inLufs } from '../core/make'
+import type { Lufs } from '../core/types'
+
+type Shown =
+  | { readonly kind: 'stopped' }
+  | { readonly kind: 'playing'; readonly seconds: number; readonly db: number; readonly loudest: number }
+
+type Action =
+  | { readonly kind: 'stop' }
+  | { readonly kind: 'tick'; readonly passed: number }
+  | { readonly kind: 'measured'; readonly loudness: Lufs }
+
+const start = { kind: 'playing', seconds: 0, db: -70, loudest: -70 } as const
+
+export function reduceShown(state: Shown, action: Action): Shown {
+  const now = state.kind === 'playing' ? state : start
+  switch (action.kind) {
+    case 'stop':
+      return { kind: 'stopped' }
+    case 'tick':
+      return { ...now, seconds: now.seconds + action.passed }
+    case 'measured': {
+      const db = inLufs(action.loudness)
+      return { ...now, db, loudest: Math.max(now.loudest, db) }
+    }
+  }
+}

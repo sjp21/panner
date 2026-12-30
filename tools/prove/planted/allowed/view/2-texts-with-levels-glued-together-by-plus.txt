@@ -1,0 +1,17 @@
+src/view/planted-2-texts-with-levels-glued-together-by-plus.ts
+
+import { inDb } from '../core/make'
+import type { Details, Picture } from '../core/types'
+
+const signed = (db: number) => (db > 0 ? '+' : '') + db.toFixed(1) + ' dB'
+
+export function cardText(picture: Picture, { loudest }: Details): string {
+  if (loudest === 'nothing heard yet') return 'Play the section once to see it'
+  let text = ''
+  for (let i = 0; i < loudest.length; i += 1) {
+    const one = loudest[i]
+    if (one === undefined) continue
+    text += (i > 0 ? '\n' : '') + picture.label(one.source) + ' ' + signed(inDb(one.level))
+  }
+  return text === '' ? 'Open' : text
+}

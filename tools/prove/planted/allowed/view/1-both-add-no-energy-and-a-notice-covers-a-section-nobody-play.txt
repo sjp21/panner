@@ -1,0 +1,15 @@
+src/view/planted-1-both-add-no-energy-and-a-notice-covers-a-section-nobody-play.ts
+
+import { inDb, places } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Picture, Place, Row } from '../core/types'
+
+const energyAt = (picture: Picture, p: Place, r: Row): number =>
+  answerFor<number>(picture.at(p, r), { heard: (level) => 10 ** (inDb(level) / 10), silent: 0, 'nothing heard yet': 0 })
+
+export function lineUnderPointer(picture: Picture, p: Place, r: Row): string {
+  const energy = places.slice(Math.max(0, p - 4), p + 5).reduce((sum, near) => sum + energyAt(picture, near, r), 0)
+  const db = 10 * Math.log10(energy)
+  const text = db < -45 ? 'Open' : `${db.toFixed(0)} dB`
+  return answerFor<string>(picture.at(p, r), { heard: () => text, silent: text, 'nothing heard yet': 'Nobody has played this section yet' })
+}

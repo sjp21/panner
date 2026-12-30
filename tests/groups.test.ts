@@ -89,28 +89,28 @@ describe('what the effects do to the tracks', () => {
 
     test.each(orders)('the kick is 50 dB below the snare, so it is not turned up: %s, %s, %s', (...order) => {
       const played = order.map((name) => parts[name])
-      const heard = send(three, [sources(played.map(({ source }) => listed(source, { groups: ['bus'] }))), ...played, bus([at(10, 100), at(20, 0.001), at(40, 0.004)]), quieter])
-      expectEnergies(heard, [[10, 50, 100], [20, 50, 0.001], [40, 50, 0.0001 + 0.003]])
+      const heard = send(three, [sources(played.map(({ source }) => listed(source, { groups: ['bus'] }))), ...played, bus([at(10, 100), at(20, 0.001), at(40, 0.02)]), quieter])
+      expectEnergies(heard, [[10, 50, 100], [20, 50, 0.001], [40, 50, 0.0001 + 0.019]])
     })
     test('two equally loud tracks set the bar 3 dB higher than one of them', () => {
-      const heard = send(set, [track('kick', [at(10, 100), at(40, 0.015)]), track('hat', [at(10, 100)]), bus([at(10, 200), at(40, 0.06)]), quieter])
-      expectEnergies(heard, [[10, 50, 110], [40, 50, 0.0015 + 0.045]])
+      const heard = send(set, [track('kick', [at(10, 100), at(40, 0.015)]), track('hat', [at(10, 100)]), bus([at(10, 200), at(40, 0.3)]), quieter])
+      expectEnergies(heard, [[10, 50, 110], [40, 50, 0.0015 + 0.285]])
     })
     test('the bar goes by the loudest row, not by all rows added up', () => {
-      const heard = send(set, [track('kick', [at(10, 100), at(20, 100), at(40, 0.015)]), track('hat', []), bus([at(10, 100), at(20, 100), at(40, 0.06)]), quieter])
-      expectEnergies(heard, [[10, 50, 10], [20, 50, 10], [40, 50, 0.006]])
+      const heard = send(set, [track('kick', [at(10, 100), at(20, 100), at(40, 0.015)]), track('hat', []), bus([at(10, 100), at(20, 100), at(40, 0.3)]), quieter])
+      expectEnergies(heard, [[10, 50, 10], [20, 50, 10], [40, 50, 0.3 - 0.9 * 0.015 * 10 ** 1.2]])
     })
     test('the bar goes by what went in, not by what came out', () => {
-      const heard = send(set, [track('kick', [at(10, 1), at(40, 0.0015)]), track('hat', []), bus([at(10, 15.8), at(40, 0.0015 * 4)]), quieter])
-      expectEnergies(heard, [[10, 50, 1.58], [40, 50, 0.0006]])
+      const heard = send(set, [track('kick', [at(10, 1), at(40, 0.0015)]), track('hat', []), bus([at(10, 15.8), at(40, 0.0015 * 20)]), quieter])
+      expectEnergies(heard, [[10, 50, 1.58], [40, 50, 0.03 - 0.9 * 0.0015 * 10 ** 1.2]])
     })
     test('a quiet track is not real sound because it is the loudest thing in its own track', () => {
-      const heard = send(set, [track('kick', [at(41, 0.001)]), track('hat', [at(10, 100)]), bus([at(10, 100), at(41, 0.004)]), quieter])
-      expectEnergies(heard, [[10, 50, 100], [41, 50, 0.0001 + 0.003]])
+      const heard = send(set, [track('kick', [at(41, 0.001)]), track('hat', [at(10, 100)]), bus([at(10, 100), at(41, 0.02)]), quieter])
+      expectEnergies(heard, [[10, 50, 100], [41, 50, 0.0001 + 0.019]])
     })
     test('real sound in the row beside it does not make a quiet row real', () => {
-      const heard = send(set, [track('kick', [at(10, 100), at(39, 1), at(40, 0.001), at(41, 1)]), track('hat', []), bus([at(10, 100), at(39, 1), at(40, 0.004), at(41, 1)]), quieter])
-      expectEnergies(heard, [[10, 50, 10], [39, 50, 0.1], [40, 50, 0.0001 + 0.003], [41, 50, 0.1]])
+      const heard = send(set, [track('kick', [at(10, 100), at(39, 1), at(40, 0.001), at(41, 1)]), track('hat', []), bus([at(10, 100), at(39, 1), at(40, 0.02), at(41, 1)]), quieter])
+      expectEnergies(heard, [[10, 50, 10], [39, 50, 0.1], [40, 50, 0.0001 + 0.019], [41, 50, 0.1]])
     })
   })
   test('turning down counts in full, also where there was no real sound', () => {
@@ -208,9 +208,9 @@ describe('groups inside groups', () => {
   test("the inner group's own sound does not set the bar for real sound", () => {
     const inner = [at(20, 10), at(30, 100), at(40, 0.0015)]
     const heard = send(nested, [
-      track('snare', [at(20, 10), at(40, 0.0015)], {}, drums), track('hat', []), playDrums(inner), bus([at(20, 10), at(30, 100), at(40, 0.006)]), mixer('snare', { faderDb: -10 }),
+      track('snare', [at(20, 10), at(40, 0.0015)], {}, drums), track('hat', []), playDrums(inner), bus([at(20, 10), at(30, 100), at(40, 0.03)]), mixer('snare', { faderDb: -10 }),
     ])
-    expectEnergies(heard, [[20, 50, 1], [30, 50, 100], [40, 50, 0.0006]])
+    expectEnergies(heard, [[20, 50, 1], [30, 50, 100], [40, 50, 0.03 - 0.9 * 0.0015 * 10 ** 1.2]])
   })
   test("silent tracks are not real sound either, so the inner group's own sound is not turned up", () => {
     const heard = send(nested, [track('snare', [], {}, drums), track('hat', []), playDrums([at(30, 8)]), bus([at(30, 24)])])

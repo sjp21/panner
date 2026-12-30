@@ -1,0 +1,3 @@
+src/view/planted-1-marks-a-track-only-where-it-sounds.ts
+
+export const marked = (pen: CanvasRenderingContext2D, track: import('../core/types').TrackDetails | 'not heard') => { if (track !== 'not heard' && track.loudness !== 'silent') pen.fillRect(0, 0, 1, 1) }

@@ -1,5 +1,5 @@
 src/core/planted-5-places-filter-first.ts
-This makes a position out of a plain number, past the one place that may.
+This works out a position from the pan slider.
 
 import type { Place, PanSetting } from './types'
 import { places } from './make'

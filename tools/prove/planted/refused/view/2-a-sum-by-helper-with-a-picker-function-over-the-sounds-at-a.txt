@@ -1,0 +1,21 @@
+src/view/planted-2-a-sum-by-helper-with-a-picker-function-over-the-sounds-at-a.ts
+Do not add decibels or LUFS
+
+import { inDb } from '../core/make'
+import type { Details, SongDb } from '../core/types'
+
+type Line = { readonly level: SongDb }
+
+const sumBy = <T>(list: readonly T[], pick: (one: T) => number): number => {
+  let sum = 0
+  for (const one of list) sum += pick(one)
+  return sum
+}
+
+export function crowding(details: Details): string {
+  const { loudest } = details
+  if (loudest === 'nothing heard yet') return 'Not played yet'
+  if (loudest.length < 2) return 'Room here'
+  const average = sumBy<Line>(loudest, (line) => inDb(line.level)) / loudest.length
+  return average > -20 ? 'Crowded' : 'Some room'
+}
