@@ -1,7 +1,7 @@
 import { barsOf, changedIn, movedEdges, type Clip, type Stretch } from './clips'
 import type { Sent, SentMixer, SentSource, SentState } from './messages'
 import type { LiveSet, Of, Values } from './port'
-import { idsIn, isSame, levelOf, numberIn, outputIn, sameList, textIn } from './values'
+import { idsIn, isNamed, isSame, levelOf, numberIn, outputIn, sameList, textIn } from './values'
 import { workFor } from './work'
 
 export type Following = {
@@ -194,7 +194,10 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     const group = idsIn(live.get(track.id, 'group_track'))[0]
     // Live then repeats almost everything about the track, which is no fade.
     if (group !== track.group && clicked?.track === track.id) clicked.changedAt = live.now()
+    if (group === track.group) return
     track.group = group
+    // Not everything that changes with it is sure to be announced.
+    soonFor(track, 'output', readOutput)
   }
 
   /** The tool may sit in a rack, so this goes up until it reaches a track. */
@@ -314,7 +317,17 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     soonFor(track, 'sound', readSound)
     findOwn()
   }
-  const readName = (track: Track) => { track.name = textIn(live.get(track.id, 'name')) }
+  function readName(track: Track): void {
+    const name = textIn(live.get(track.id, 'name'))
+    if (name === track.name) return
+    track.name = name
+    if (track.kind !== 'group') return
+    // What goes to a group says so by the name of the group.
+    for (const id of order) {
+      const inside = tracks[id]
+      if (inside?.group === track.id) soonFor(inside, 'output', readOutput)
+    }
+  }
   const readOutput = (track: Track) => { track.output = outputIn(live.get(track.id, 'output_routing_type')) }
   function readSound(track: Track): void {
     if (track.kind === 'track') track.hasOutput = numberIn(live.get(track.id, 'has_audio_output')) !== 0
@@ -555,10 +568,12 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     const around = group === undefined ? undefined : tracks[group]
     return around ? [around, ...groupsAround(around)] : []
   }
+  function goesOn({ output, group }: Track): boolean {
+    return group === undefined ? output === 'Master' : isNamed(output, tracks[group]?.name ?? '')
+  }
   function sourceOf(track: Track): SentSource {
     const groups = groupsAround(track)
     const whole = [track, ...groups]
-    const goesOn = ({ output, group }: Track) => output === (group === undefined ? 'Master' : 'Group')
     const isUp = (one: Send | undefined) => one !== undefined && one.state !== 1 && (one.value > 0 || automationOf(one) === 'active')
     return {
       id: track.id, label: track.name, color: track.color, kind: track.kind === 'return' ? 'return' : 'track', groups: groups.map(({ id }) => id),
@@ -654,8 +669,9 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     outputs: () => {
       const found: Record<string, number> = {}
       const names = all().map(({ name }) => name).filter((name) => name !== '')
-      for (const { output } of all()) {
-        const shown = names.some((name) => output.indexOf(name) >= 0) ? 'a track' : output === '' ? 'nothing that could be read' : output
+      for (const track of all()) {
+        const { output, group } = track
+        const shown = group !== undefined && goesOn(track) ? 'its group' : names.some((name) => output.indexOf(name) >= 0) ? 'a track' : output === '' ? 'nothing that could be read' : output
         found[shown] = (found[shown] ?? 0) + 1
       }
       return found

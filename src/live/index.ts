@@ -3,7 +3,8 @@ import { follow, type Following } from './follow'
 import { listFor, type List } from './list'
 import type { LiveSet, Of, Values } from './port'
 
-const refreshEvery = 200
+// Solo is only looked at then, and a quick double click has to show as two lines.
+const refreshEvery = 100
 const rows = 26
 
 autowatch = 0
@@ -11,8 +12,11 @@ inlets = 1
 outlets = 1
 
 /** How much work it was, for the report. */
-const count = { reads: 0, watches: 0, reports: 0, pieces: 0, longest: 0, busy: 0, firstLook: 0, readers: 0 }
+const count = { reads: 0, watches: 0, reports: 0, pieces: 0, busy: 0, firstLook: 0, readers: 0 }
 let problems: string[] = []
+/** The five pieces of work that kept Live waiting longest. */
+let slowest: { readonly at: number; readonly took: number }[] = []
+let startedAt = 0
 let following: Following | undefined
 let list: List | undefined
 const shown: string[] = []
@@ -33,7 +37,7 @@ function guard(work: () => void): void {
   const took = now() - from
   count.pieces++
   count.busy += took
-  count.longest = Math.max(count.longest, took)
+  slowest = slowest.concat({ at: from - startedAt, took }).sort((a, b) => b.took - a.took).slice(0, 5)
 }
 
 /** What is to be done, and when. */
@@ -128,7 +132,7 @@ function show(): void {
 /** Max calls this by its name, from live.thisdevice, once Live can be asked. */
 export function bang(): void {
   if (list) return
-  const startedAt = now()
+  startedAt = now()
   const lines = list = listFor(startedAt)
   guard(() => {
     following = follow(live, (message) => {
@@ -151,7 +155,8 @@ export function savereport(...path: readonly string[]): void {
   const work = [
     `Max ${max.version}, ${max.os}`,
     `First look: ${count.firstLook} ms. Watching ${count.watches} things. Read ${count.reads} times, told ${count.reports} times.`,
-    `Work: ${count.pieces} pieces, ${count.busy} ms in all, the longest ${count.longest} ms. Made ${count.readers} readers.`,
+    `Work: ${count.pieces} pieces, ${count.busy} ms in all. Made ${count.readers} readers.`,
+    `Slowest pieces: ${slowest.map(({ at, took }) => `${took} ms at ${(at / 1000).toFixed(1)} s`).join(', ')}`,
     `Outputs: ${Object.keys(outputs).map((name) => `${name} ${outputs[name]}`).join(', ')}`,
     ...problems.map((problem) => `PROBLEM ${problem}`), '',
   ]

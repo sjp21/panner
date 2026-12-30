@@ -93,7 +93,7 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 | `loop brace` | From `loop_start` and `loop_length`, also with Loop off |
 | `sources` | The tracks in Live's order, then the returns. Groups are listed apart. `groups` innermost first. Sent again when anything in it changes |
 | ... left out | The track that holds the tool (also when the tool is inside a rack), and a track with no sound output (`has_audio_output` 0, MIDI without an instrument) until it has one. Look again when its devices change. A group is always listed |
-| ... `drawable` | `split pan` if it or a group around it has `panning_mode` 1. Else `goes to another track` if its output, or that of a group around it, is not where it should go: `Group` for something inside a group, `Master` for anything else. A track in a group that goes straight to `Master` passes the group by, so it is not drawn either. Else `yes` |
+| ... `drawable` | `split pan` if it or a group around it has `panning_mode` 1. Else `goes to another track` if its output, or that of a group around it, is not where it should go: the name of its group for something inside a group, `Master` for anything else. A track in a group that goes straight to `Master` passes the group by, so it is not drawn either. Else `yes` |
 | ... `feeds` | Every return whose send is up (value above 0) or has active automation, by its own sends or by those of a group around it, and whose `state` is not 1. The first send belongs to the first return, and so on |
 | `mixer moved` | `on` from `track_activator`. `pan`: the exact value x 50. `faderDb`: from 0.4 up `40 * (value - 0.85)`; below that Live's own text (`-24.0 dB`), and `-inf` at the bottom. The three automation states |
 | ... after a comeback | Something deleted and undone is new: its `mixer moved` and overridden sends are sent again |
@@ -119,7 +119,8 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 - A track that is new has nothing to be edited.
 
 ## Guesses, to be shown in Live
-- The output is called `Master` and `Group`.
+- Two tracks with the same name as a group cannot be told apart from that group, when a track inside it is sent to one of them.
+- Whether Live puts a number in front of the name of a group. Both are understood.
 - `state` 1 is how Live shows a send that is switched off.
 - What `str_for_value` looks like for a fader: `-24.0 dB` and `-inf dB`.
 - `notes` announces edits to MIDI notes, and only those. The user has not been asked whether note edits should count; the documents say "trims, gain and fades". Counting them is the careful choice.
@@ -133,7 +134,14 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 - With the tool on a group, the group is listed like any other.
 
 ## Where step 1 stands (2026-12-30)
-Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. **Nothing of it has run in the real Live yet.**
+Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. 
+
+First run in the real Live 11.3.43, 2026-12-30, on 64 tracks, 14 groups and 3 returns:
+- **Passed**, by the user's eyes: names, pan, fader and sends.
+- **Failed, fixed, not run again yet:** every track in a group was called not drawable. Live names a track's group as its output, never `Group`. The set file shows 52 that go to their group, and the report 52 that go to "a track".
+- **Failed, fixed, not run again yet:** quick clicks on on/off and solo. The list on the device merged what came within a second. The report fits that, but it does not prove that nothing else went wrong.
+- The first look took 15.6 s, with one piece of work of 578 ms. The next report says when the slow pieces were.
+- **Not tried:** trimming a clip, adding a device, moving tracks in and out of groups.
 
 ## Checks
 - `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.

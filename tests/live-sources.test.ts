@@ -164,6 +164,14 @@ describe.each(manners)('first reports $first', (how) => {
       expect(listIn(after(() => live.sendOutputTo(set.guitar, 'Master')))).toEqual(list(set))
       expect(listIn(after(() => live.sendOutputTo(set.band, 'Sends Only')))).toEqual(list(set, { kick: elsewhere, snare: elsewhere }))
     })
+    test('a group is known by its name, with a number in front of it or not', () => {
+      for (const namesGroups of ['plainly', 'with a number'] as const) {
+        const { live, after, ...set } = open({ ...how, namesGroups }, small)
+        expect(listIn(after(() => live.recolor(set.kick, 7)))).toEqual(list({ ...set, kick: { ...set.kick, color: 7 } }))
+        expect(listIn(after(() => live.rename(set.drums, '2 bars')))).toMatchObject({ list: [{}, { drawable: 'yes' }, { drawable: 'yes' }, {}, {}, {}] })
+        expect(listIn(after(() => live.sendOutputTo(set.kick, 'Band')))).toMatchObject({ list: [{}, { drawable: 'goes to another track' }, { drawable: 'yes' }, {}, {}, {}] })
+      }
+    })
     // Changed on 2026-12-30: what passes its group by does not get that group's pan and effects.
     test('straight to the Master, past its group', () => {
       const { live, after, ...set } = open(how, small)

@@ -106,7 +106,7 @@ function mixerNow({ pan, fader, switch: on }: Track) {
 }
 
 const how = fc.record({
-  first: fc.constantFrom('at once', 'later'), undone: fc.constantFrom('same number', 'new number'), trimsTellTheTrack: fc.boolean(), tool: fc.constantFrom('on its track', 'in racks'),
+  first: fc.constantFrom('at once', 'later'), undone: fc.constantFrom('same number', 'new number'), trimsTellTheTrack: fc.boolean(), namesGroups: fc.constantFrom('plainly', 'with a number'), tool: fc.constantFrom('on its track', 'in racks'),
 })
 test('whatever the user does, the last thing sent about everything is how it is in Live', async () => {
   await fc.assert(fc.property(how, fc.array(step, { minLength: 1, maxLength: 25 }), (how, steps) => {

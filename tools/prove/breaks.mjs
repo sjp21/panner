@@ -13,6 +13,7 @@ const fix = {
   unused: 'Delete what is listed, or use it.',
   tests: 'Fix the code, not the expected answer.',
   browser: 'Fix the page, not the test.',
+  device: 'Fix src/live or tools/device, not what tools/device/try.mjs expects.',
   rules: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.',
 }
 const castAdvice = 'Casts hide mistakes. Let TypeScript work the type out'
@@ -49,19 +50,19 @@ const typesOnly = (name, code, message) => ({
 export const breaks = [
   // Boundaries
   { name: '1 core imports from live, with import type', failing: ['boundaries'],
-    add: { [live]: `export type FromMax = string\n`, [core]: `import type { FromMax } from '../live/index'\nvoid ((x: FromMax) => x)\n` },
+    add: { 'src/live/probe.ts': `export type FromMax = string\n`, [core]: `import type { FromMax } from '../live/probe'\nvoid ((x: FromMax) => x)\n` },
     says: ['core-stands-alone', 'core is pure math and may only import from core.', fix.boundaries] },
   { name: '2 core imports from view', failing: ['boundaries'],
     add: { [view]: `export const shade = 1\n`, [core]: `import { shade } from '../view/index'\nvoid shade\n` },
     says: ['core-stands-alone', 'core is pure math and may only import from core.', fix.boundaries] },
   { name: '3a view imports from live', failing: ['boundaries'],
-    add: { [live]: `export type FromMax = string\n`, [view]: `import type { FromMax } from '../live/index'\nvoid ((x: FromMax) => x)\n` },
+    add: { 'src/live/probe.ts': `export type FromMax = string\n`, [view]: `import type { FromMax } from '../live/probe'\nvoid ((x: FromMax) => x)\n` },
     says: ['view-uses-core-only', 'never reach into live', fix.boundaries] },
   { name: '3b live imports from view', failing: ['boundaries'],
     add: { [view]: `export type Shade = string\n`, [live]: `import type { Shade } from '../view/index'\nvoid ((x: Shade) => x)\n` },
     says: ['live-stands-alone', 'It may use types from core and nothing else.', fix.boundaries] },
   { name: '13 live imports a value from core', failing: ['boundaries'],
-    add: { [core]: `export const rows = 60\n`, [live]: `import { rows } from '../core/types'\nvoid rows\n` },
+    add: { [core]: `export const rows = 60\n`, [live]: `import { rows as spare } from '../core/types'\nvoid spare\n` },
     says: ['live-uses-core-types-only', 'Write "import type"', fix.boundaries] },
 
   // What each folder's tsconfig knows
@@ -77,9 +78,9 @@ export const breaks = [
   { name: 'live uses document', failing: ['types', 'lint'],
     add: { [live]: `void (() => document.title)\n` },
     says: [`Cannot find name 'document'`, 'Only view may use the browser.', fix.types, fix.lint] },
-  { name: 'live uses something newer than ES5', failing: ['types', 'lint'],
+  { name: 'live uses something newer than ES5', failing: ['types', 'lint', 'device'],
     add: { [live]: `void (['a'].includes('a'))\n` },
-    says: [`Property 'includes' does not exist`, fix.types] },
+    says: [`Property 'includes' does not exist`, fix.types, fix.device] },
   { name: 'core pulls in Max\'s names with a reference comment', failing: ['types', 'lint', 'boundaries'],
     // The browser tests use core too, and have a Buffer and a window.max of their own.
     add: {}, says: ['Do not use a triple slash reference', 'core-stands-alone', fix.types, fix.lint, fix.boundaries] },
@@ -164,6 +165,9 @@ export const breaks = [
     says: ['Unused exports (1)', 'spare', fix.unused] },
   ...[view, live].map((file) => ({ name: `7b an export nobody uses, in ${file}`, failing: ['unused code'],
     add: { [file]: `export type Spare = string\n` }, says: ['Unused exported types (1)', 'Spare', fix.unused] })),
+  { name: '7c a function for Max that the patch never calls', failing: ['device'],
+    add: { [live]: `export function spare(): void { return }\n` },
+    says: ['hands out bang, notifydeleted, savereport, spare, and the patch calls bang, notifydeleted, savereport.', fix.device] },
   { name: 'a file nobody imports', failing: ['unused code'],
     add: { 'src/view/probe.ts': `export const spare = 2\n` },
     says: ['Unused files (1)', 'src/view/probe.ts', fix.unused] },

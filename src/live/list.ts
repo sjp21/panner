@@ -55,10 +55,10 @@ export function listFor(startedAt: number): List {
   /** How often automation moved each slider. Those moves would push everything else off the list. */
   let automated = 0
 
-  /** What is moved bit by bit stays one line. */
+  /** What is moved bit by bit stays one line. `about` is left empty for a switch: each time counts. */
   function add(id: string | undefined, about: string, what: string): void {
     const line = { at: now, who: id === undefined ? undefined : who[id] ?? { name: 'something unknown', place: 'something unknown' }, what, about: `${id} ${about}` }
-    for (let i = lines.length - 1; i >= 0 && now - (lines[i]?.at ?? 0) < 1000; i--) {
+    for (let i = lines.length - 1; about !== '' && i >= 0 && now - (lines[i]?.at ?? 0) < 1000; i--) {
       if (lines[i]?.about !== line.about) continue
       lines.splice(i, 1)
       break
@@ -97,13 +97,13 @@ export function listFor(startedAt: number): List {
     const old = mixers[id]
     mixers[id] = mixer
     if (!old || !isReady) return
-    const tell = (about: string, isDifferent: boolean, before: string, now: string, what: string) => {
+    const tell = (about: 'pan' | 'fader' | '', isDifferent: boolean, before: string, now: string, what: string) => {
       if (isDifferent && before === 'active' && now === 'active') automated++
       else if (isDifferent || before !== now) add(id, about, `${what}${handText(now)}`)
     }
     tell('pan', old.pan !== mixer.pan, old.panAutomation, mixer.panAutomation, `pan ${panText(mixer.pan)}`)
     tell('fader', old.faderDb !== mixer.faderDb, old.faderAutomation, mixer.faderAutomation, `fader ${faderText(mixer.faderDb)}`)
-    tell('on', old.on !== mixer.on, old.onAutomation, mixer.onAutomation, mixer.on ? 'on' : 'off')
+    tell('', old.on !== mixer.on, old.onAutomation, mixer.onAutomation, mixer.on ? 'on' : 'off')
   }
 
   function selectedLines(): string[] {
@@ -117,6 +117,10 @@ export function listFor(startedAt: number): List {
       `Pan ${panText(mixer.pan)}${handText(mixer.panAutomation)}   Fader ${faderText(mixer.faderDb)}${handText(mixer.faderAutomation)}   ${mixer.on ? 'On' : 'Off'}${handText(mixer.onAutomation)}   ${soloed.indexOf(selected) >= 0 ? 'Soloed' : 'Not soloed'}`,
       source ? `Sends to: ${names(source.feeds)}   In group: ${names(source.groups)}${source.drawable === 'yes' ? '' : `   Cannot be shown: ${source.drawable}`}` : 'A group',
     ]
+  }
+  function notShown(): string {
+    const why = (['split pan', 'goes to another track'] as const).map((reason) => ({ reason, times: sources.filter(({ drawable }) => drawable === reason).length })).filter(({ times }) => times > 0)
+    return `Cannot be shown: ${why.reduce((sum, { times }) => sum + times, 0)}${why.length > 0 ? ` (${why.map(({ reason, times }) => `${reason} ${times}`).join(', ')})` : ''}`
   }
   const text = ({ at, who, what }: Line, name: 'name' | 'place') => `${tenth((at - startedAt) / 1000)} s   ${who ? `${who[name]}: ` : ''}${what}`
 
@@ -160,8 +164,8 @@ export function listFor(startedAt: number): List {
     },
     solo: (at, ids) => {
       now = Math.max(now, at)
-      for (const id of ids) if (soloed.indexOf(id) < 0) add(id, 'solo', 'soloed')
-      for (const id of soloed) if (ids.indexOf(id) < 0 && who[id]) add(id, 'solo', 'no longer soloed')
+      for (const id of ids) if (soloed.indexOf(id) < 0) add(id, '', 'soloed')
+      for (const id of soloed) if (ids.indexOf(id) < 0 && who[id]) add(id, '', 'no longer soloed')
       soloed = ids
     },
     screen: () => {
@@ -169,6 +173,6 @@ export function listFor(startedAt: number): List {
       const last = lines.slice(-seen).reverse().map((line) => text(line, 'name'))
       return [`${counts}. ${playing}. Moves by automation: ${automated}`, song, loop, '', ...selectedLines(), '', 'What changed, newest first:', ...last]
     },
-    report: () => [counts, song, loop, `Moves by automation: ${automated}`, `Cannot be shown: ${sources.filter(({ drawable }) => drawable !== 'yes').length}`, '', ...lines.map((line) => text(line, 'place'))],
+    report: () => [counts, song, loop, `Moves by automation: ${automated}`, notShown(), '', ...lines.map((line) => text(line, 'place'))],
   }
 }

@@ -31,6 +31,10 @@ export function outputIn(values: Values): string {
   }
 }
 
+const withoutNumber = (name: string) => name.replace(/^\d+[- ]/, '')
+/** Live writes where a track goes as a name, perhaps with the number of the track in front. */
+export const isNamed = (output: string, name: string): boolean => name !== '' && (output === name || withoutNumber(output) === name || output === withoutNumber(name))
+
 /** The level of a fader. Live's formula holds from 0.4 up, and below that only Live knows: LIVE_CHECKLIST.md, "The fader is measured". */
 export function levelOf(value: number, words: (value: number) => string): number | '-inf' | 'gone' {
   if (value >= 0.4) return 40 * (value - 0.85)

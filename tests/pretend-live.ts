@@ -35,6 +35,8 @@ export type Manners = {
   readonly trimsTellTheTrack?: boolean
   /** Where the tool is: right on its track, or in a rack in a rack. */
   readonly tool?: 'on its track' | 'in racks'
+  /** How Live writes the group a track goes to: by its name, or with the number of a track in front. Which one is not known yet. */
+  readonly namesGroups?: 'plainly' | 'with a number'
   /** How many milliseconds Live needs for each question. It stands still meanwhile. A watch took about 2 in the real one. */
   readonly cost?: number
 }
@@ -63,7 +65,7 @@ function wordsFor(value: number): string {
 
 export type PretendLive = ReturnType<typeof pretendLive>
 
-export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, tool = 'on its track', cost = 0 }: Manners = {}) {
+export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, tool = 'on its track', namesGroups = 'plainly', cost = 0 }: Manners = {}) {
   const problems: string[] = []
   const complain = (problem: string) => { if (!problems.includes(problem)) problems.push(problem) }
 
@@ -163,7 +165,11 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   let selected: Track = toolTrack
 
   const hasSound = (track: Track) => !track.midi || track.devices.some(({ instrument }) => instrument)
-  const outputOf = (track: Track) => (hasSound(track) ? track.output : 'No Output')
+  /** Live names the group itself. Seen in the real Live on 2026-12-30: "Group" was never said, for 52 tracks that go to theirs. */
+  const outputOf = (track: Track) => {
+    if (!hasSound(track)) return 'No Output'
+    return track.output === 'Group' ? `${namesGroups === 'with a number' ? '7-' : ''}${track.group?.name ?? ''}` : track.output
+  }
 
   /** What can be read, for each kind of thing. A property that is not here does not exist, or the table in HANDOFF.md does not have it. */
   function read(thing: Thing, property: string): Values | undefined {
