@@ -4,8 +4,8 @@
 /** @typedef {{ boxes: { box: object }[], lines: { patchline: object }[] }} Drawing */
 
 export const rows = 26
-// The device itself shows less, for when the window does not open: the counts, and the last changes.
-const onDevice = [0, 9, 10, 11, 12, 13]
+// The device itself shows less, for when the window does not open: the counts, what failed, and the last changes.
+const onDevice = [0, 3, 9, 10, 11, 12]
 
 function drawing() {
   /** @type {Drawing} */
