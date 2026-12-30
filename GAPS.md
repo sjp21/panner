@@ -227,7 +227,7 @@ Most dark spots hold something very quiet. So on 2026-12-29 the user took a blin
 
 - **So 45 dB holds for this chorus,** at the volume the user listened at. Nothing changes in the picture.
 - **It does not prove** that nobody could ever hear it. With 12 rounds, someone who notices it up to about 4 times in 10 could still score this low. Other songs, louder playback and sparse music were not tried.
-- The cut was 47 dB under the whole mix. The effects of groups were copied only roughly for two of eight groups.
+- The line was at 45 dB for each spot. Everything taken out, added up, was 47 dB quieter than the whole mix. The effects of groups were copied only roughly for two of eight groups.
 
 ## To look at with the next songs
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.

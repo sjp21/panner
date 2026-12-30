@@ -297,11 +297,11 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 
 ## Agreed on 2026-12-28 and 29, not built yet
 The types above and `src/core` do not have these yet. Whoever builds one updates the types here in the same change, and takes it off this list.
-1. **The loudest bar.** While stopped, `Picture.at` gives each spot's loudest bar of the section: everything heard in one bar added up, and the highest of those. `sounds`, and `loudest` in `details`, give each sound's own loudest bar. The outline goes by the track's own loudest bar too (see 5). LUFS and `spread` stay averages. `shows` calls this something other than `'average'`. `INVARIANTS.md`, rules 22 and 23.
+1. **The loudest bar.** While stopped, `Picture.at` gives each spot's loudest bar of the section: everything heard in one bar added up, and the highest of those. `sounds`, and `loudest` in `details`, give each sound's own loudest bar, for each spot separately. The outline goes by the track's own loudest bar too (see 5). LUFS and `spread` stay averages. `shows` calls this something other than `'average'`. `INVARIANTS.md`, rules 22 and 23.
 2. **Quiet boosts.** Where what is heard from a group is at most 12 dB above what its tracks alone put in, `groupEffect` gives the whole boost to the tracks, however quiet they are at that frequency. The own sound of a group inside it does not count as tracks, as before. Anywhere else nothing changes. `DESIGN.md`, decision 22. The test for 40 dB in `tests/groups.test.ts` expects the old rule, so its answers have to be worked out again by hand. The test with a saturated bass must still pass as it is.
 3. **Which sound is a return.** `core` knows it (`Source.kind`), but `Picture` does not say it, and the look needs it for its gray.
 4. **Nothing else for the card.** `details` gives three sounds of any kind, but the card needs the loudest tracks, the wide ones and the returns apart. `sounds` has what it takes, so `view` can work it out.
-5. **The outline covers everything** (2026-12-29). A spot is inside when the selected track by itself, in its loudest bar, added up over the 4 units on either side, is at most 45 dB below zero dB. Now it is 22 dB below the track's own loudest spot, and each place counts alone. So wide sound, which is spread thin, mostly falls outside. 45 is the picture's own limit for dark, and both have to read it from one place. `view` may draw the line a little further out, as far as it paints the track, and never further in. `INVARIANTS.md`, rule 24.
+5. **The outline covers everything** (2026-12-29). A spot is inside when the selected track by itself, added up over the 4 units on either side, is at most 45 dB below zero dB in the bar where it is loudest at that spot. That is the same "level at a spot" that the picture's brightness uses (`DESIGN.md`, "The look"). Now it is 22 dB below the track's own loudest spot, and each place counts alone. So wide sound, which is spread thin, mostly falls outside. 45 is the picture's own limit for dark, and both have to read it from one place. `view` may draw the line a little further out, as far as it paints the track, and never further in. `INVARIANTS.md`, rule 24.
 6. **Nothing changes here for how left and right are compared** (2026-12-29, `DESIGN.md`, decision 24). That happens while listening, before a message is sent.
 
 ## Where each decision lives
@@ -332,7 +332,7 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 ## Keeping the look replaceable
 A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new look must need no change in `core` or `live`.
 - `core` hands over facts and never says how to draw them. `LiveColor` is allowed because it is the user's own choice in Live. No other color, size, font or pixel belongs in `core`.
-- `sounds`, added up as energy, make the same picture as `at` (`INVARIANTS.md`, rule 22). So two looks cannot disagree about what is there.
+- While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, once the loudest bar is built. So take brightness from `at`, and only the color from `sounds`.
 - **What this does not free up:** 60 rows, 33 positions, one average for each bar, and a second of smoothing during playback. A look that needs finer detail changes `core`.
 - Asking about each of 100 sounds at every spot takes about 0.03 seconds in the biggest set: `GAPS.md`, "How long it takes".
 
