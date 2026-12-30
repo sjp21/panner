@@ -11,12 +11,9 @@ export function idsIn(values: Values): string[] {
   return words.filter((id, i) => words[i - 1] === 'id' && id !== '0')
 }
 
-export const sameList = (a: readonly string[], b: readonly string[]): boolean => a.join(' ') === b.join(' ')
-
-const isNear = (a: number, b: number) => Math.abs(a - b) < 1e-6
 /** Live repeats values that did not change, and a repeat can differ in the last digits. */
 export const isSame = (a: Values, b: Values): boolean =>
-  a.length === b.length && a.every((value, i) => value === b[i] || isNear(Number(value), Number(b[i])))
+  a.length === b.length && a.every((value, i) => value === b[i] || Math.abs(Number(value) - Number(b[i])) < 1e-6)
 
 /** Where a track sends its sound, by the name Live shows. */
 export function outputIn(values: Values): string {
