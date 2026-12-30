@@ -137,12 +137,22 @@ describe('a group with effects', () => {
   })
   test('after a rest they are those of the last bar that had sound', () => {
     // Bar 2 halves the drum and adds 100 at row 40. Bar 3 is a rest, and in bar 4 the drum is back.
-    const rested = send(learned, [...rest(3), playback(false), playback(true)])
-    expect(spots(send(rested, half(4, 0.5, 100)))).toEqual([-13.01, -10])
+    const again = [playback(false), playback(true)]
+    expect(spots(send(learned, [...rest(3), ...again, ...half(4, 0.5, 100)]))).toEqual([-13.01, -10])
+    // Also after two rests, or one that was heard in a later pass.
+    expect(spots(send(learned, [...rest(3), ...rest(4), ...again, ...half(5, 0.5, 100)]))).toEqual([-13.01, -10])
+    expect(spots(send(learned, [...rest(3, { pass: 2 }), ...again, ...half(4, 0.5, 100)]))).toEqual([-13.01, -10])
+  })
+  test('a rest at one frequency says nothing about that one, also when the group plays at another', () => {
+    // In bar 3 the track plays only at row 40, and the effects do nothing there. In bar 4 it plays only at row 20 again, where they halve it.
+    const other = playSound('drum', 3, [at(40, 100)], { then: inDrums })
+    const model = send(learned, [other, { ...playDrums(3), sound: playSound('drum', 3, [at(40, 100)]).sound }, playback(false), playback(true), ...half(4, 0.5, 0)])
+    expect(spots(model)).toEqual([-13.01, false])
   })
   test('a bar where they silenced everything is no rest', () => {
     // The drum plays in bar 3 and nothing comes out, as with a gate. So nothing of it is left in bar 4 either.
-    expect(spots(send(learned, [play('drum', 3, 100, { then: inDrums }), playDrums(3, {}, 0), playback(false), playback(true), ...half(4, 0, 0)]))).toEqual([false, false])
+    const model = send(learned, [play('drum', 3, 100, { then: inDrums }), playDrums(3, {}, 0), playback(false), playback(true), play('click', 4, 1000, { pass: 2 }), ...half(4, 0, 0)])
+    expect([level(look(model), 'click'), ...spots(model)]).toEqual([0, false, false])
   })
   test('fade out with the sound when a rest is played again', () => {
     const model = send(set, [...click(1, 2), ...effects(1, 2, 50), ...rest(2), playback(true), ...effects(1, 2, 50, 2), ...rest(2, { pass: 2, to: 1 })])
