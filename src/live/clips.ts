@@ -30,19 +30,18 @@ export function movedEdges(before: Stretch, now: Stretch): Stretch[] {
 function playsTheSame(before: Clip, now: Clip, tempo: number): boolean {
   if (!isSame(before.looping, now.looping) || !isSame(before.warping, now.warping) || !isSame(before.muted, now.muted)) return false
   if (!isSame(before.gain, now.gain) || !isSame(before.pitch, now.pitch)) return false
-  // Sound that is not warped has its markers in seconds: https://docs.cycling74.com/legacy/max8/vignettes/live_object_model#Clip
+  // Without Warp some markers are in seconds, and the documentation does not say so for all of them.
   const perBeat = now.isAudio && now.warping === 0 ? 60 / tempo : 1
-  const start = (now.from - before.from) * perBeat
-  const end = (now.to - before.to) * perBeat
-  const moved = now.startMarker - before.startMarker
+  const by = (moved: number, edge: number) => isSame(moved, edge) || isSame(moved, edge * perBeat)
+  const [start, end, moved] = [now.from - before.from, now.to - before.to, now.startMarker - before.startMarker]
   if (now.looping === 1) {
     if (!isSame(before.loopStart, now.loopStart) || !isSame(before.loopEnd, now.loopEnd)) return false
     const rounds = (moved - start) / (now.loopEnd - now.loopStart)
     return isSame(rounds, Math.round(rounds))
   }
   // Without a loop, the loop's edges are the clip's own markers, and Live may or may not move them along.
-  const follows = (change: number, edge: number) => isSame(change, 0) || isSame(change, edge)
-  return isSame(moved, start) && follows(now.loopStart - before.loopStart, start) &&
+  const follows = (change: number, edge: number) => isSame(change, 0) || by(change, edge)
+  return by(moved, start) && follows(now.loopStart - before.loopStart, start) &&
     follows(now.endMarker - before.endMarker, end) && follows(now.loopEnd - before.loopEnd, end)
 }
 

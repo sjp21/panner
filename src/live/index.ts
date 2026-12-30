@@ -11,7 +11,7 @@ inlets = 1
 outlets = 1
 
 /** How much work it was, for the report. */
-const count = { reads: 0, watches: 0, reports: 0, pieces: 0, longest: 0, busy: 0, firstLook: 0 }
+const count = { reads: 0, watches: 0, reports: 0, pieces: 0, longest: 0, busy: 0, firstLook: 0, readers: 0 }
 let problems: string[] = []
 let following: Following | undefined
 let list: List | undefined
@@ -27,30 +27,56 @@ function guard(work: () => void): void {
   try {
     work()
   } catch (problem) {
-    if (problems.length < 20) problems = problems.concat(String(problem))
+    const line = typeof problem === 'object' && problem !== null && 'lineNumber' in problem ? `, line ${String(problem.lineNumber)}` : ''
+    if (problems.length < 20) problems = problems.concat(String(problem) + line)
   }
   const took = now() - from
   count.pieces++
   count.busy += took
   count.longest = Math.max(count.longest, took)
 }
-/** Held on to, so that Max does not clear one away before its time. */
-const planned: Task[] = []
+
+/** What is to be done, and when. */
+const planned: { readonly at: number; readonly work: () => void }[] = []
+/** One for everything, because Max never clears a Task away by itself: https://docs.cycling74.com/legacy/max8/vignettes/jstaskobject */
+let timer: Task | undefined
 function after(milliseconds: number, work: () => void): void {
-  const task = new Task(() => {
-    planned.splice(planned.indexOf(task), 1)
-    guard(work)
-  })
-  planned.push(task)
-  task.schedule(milliseconds)
+  const at = now() + milliseconds
+  let i = planned.length
+  while (i > 0 && (planned[i - 1]?.at ?? 0) > at) i--
+  planned.splice(i, 0, { at, work })
+  if (i === 0) wake()
+}
+function wake(): void {
+  const [first] = planned
+  if (!first || isGone) return
+  timer = timer ?? new Task(doNext)
+  timer.cancel()
+  timer.schedule(Math.max(1, first.at - now()))
+}
+/** One thing at a time, so that Live gets a turn in between. */
+function doNext(): void {
+  const first = planned[0]
+  if (first && first.at <= now()) {
+    planned.shift()
+    guard(first.work)
+  }
+  wake()
 }
 
 const pathTo = (of: Of) => (/^\d+$/.test(of) ? `id ${of}` : of)
 const asList = (found: unknown): Values => (Array.isArray(found) ? found : found === null || found === undefined ? [] : [found])
-/** Questions about one thing come one after the other, so the last one is kept. */
-let reader: { readonly of: Of; readonly api: LiveAPI } | undefined
+/** One reader that is pointed at one thing after the other. Thousands of them would slow Max down. */
+let reader: { of: Of; api: LiveAPI } | undefined
 function readerOf(of: Of): LiveAPI {
-  if (reader?.of !== of) reader = { of, api: new LiveAPI(() => undefined, pathTo(of)) }
+  if (reader?.of === of) return reader.api
+  if (reader && /^\d+$/.test(of)) {
+    reader.api.id = Number(of)
+    reader.of = of
+    if (String(reader.api.id) === of) return reader.api
+  }
+  count.readers++
+  reader = { of, api: new LiveAPI(() => undefined, pathTo(of)) }
   return reader.api
 }
 
@@ -86,7 +112,9 @@ const live: LiveSet = {
 /** One line of text at a time, and only those that are different. */
 function show(): void {
   if (list && following) list.solo(now(), following.soloed())
-  const lines = problems.length > 0 ? ['Something failed. Press Save report and send it.', String(problems[0])] : list?.screen() ?? []
+  const lines = [...list?.screen() ?? []]
+  // In the empty line under the counts, so that the rest can still be seen.
+  if (problems.length > 0) lines[3] = `Something failed. Press Save report and send it. ${String(problems[0])}`
   for (let i = 0; i < rows; i++) {
     const line = lines[i] ?? ''
     if (shown[i] !== line) outlet(0, i, line === '' ? ' ' : line)
@@ -117,10 +145,12 @@ export function savereport(...path: readonly string[]): void {
     return
   }
   file.eof = 0
+  const outputs = following?.outputs() ?? {}
   const work = [
     `Max ${max.version}, ${max.os}`,
     `First look: ${count.firstLook} ms. Watching ${count.watches} things. Read ${count.reads} times, told ${count.reports} times.`,
-    `Work: ${count.pieces} pieces, ${count.busy} ms in all, the longest ${count.longest} ms.`,
+    `Work: ${count.pieces} pieces, ${count.busy} ms in all, the longest ${count.longest} ms. Made ${count.readers} readers.`,
+    `Outputs: ${Object.keys(outputs).map((name) => `${name} ${outputs[name]}`).join(', ')}`,
     ...problems.map((problem) => `PROBLEM ${problem}`), '',
   ]
   for (const line of work.concat(list?.report() ?? [])) file.writeline(line)

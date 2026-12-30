@@ -38,13 +38,14 @@ export async function tryOut(code) {
   live.wait(1000)
 
   class LiveAPI {
-    id = 1
     stop = () => {}
     /** @param {(report: unknown[]) => void} told @param {string} path */
     constructor(told, path) {
       this.told = told
       this.of = path.replace(/^id /, '')
     }
+    get id() { return Number(this.of) }
+    set id(id) { this.of = String(id) }
     /** @param {string} property */
     get(property) { return door.get(this.of, property) }
     /** @param {string} name @param {number} value */
@@ -58,11 +59,20 @@ export async function tryOut(code) {
       if (property !== '') this.stop = door.watch(this.of, property, (values) => { this.told([property, ...values]) })
     }
   }
+  let tasks = 0
   class Task {
+    planned = 0
     /** @param {() => void} work */
-    constructor(work) { this.work = work }
+    constructor(work) {
+      this.work = work
+      tasks++
+    }
+    cancel() { this.planned++ }
     /** @param {number} milliseconds */
-    schedule(milliseconds) { door.after(milliseconds, this.work) }
+    schedule(milliseconds) {
+      const plan = ++this.planned
+      door.after(milliseconds, () => { if (plan === this.planned) this.work() })
+    }
   }
   /** @type {string[]} */
   const screen = []
@@ -116,6 +126,7 @@ export async function tryOut(code) {
   // The report leaves the user's computer, so it says "track 5" and never a name.
   assert.doesNotMatch(report, /vox|kick|808|drum|hall|layer|problem/i)
 
+  assert.equal(tasks, 1, 'Max never clears a Task away')
   assert.deepEqual(live.problems, [])
   assert.ok(live.busiest() <= 20, `one piece of work asked Live ${live.busiest()} things`)
   run('notifydeleted()')

@@ -2,7 +2,8 @@ import type { LiveSet } from './port'
 
 /** After this many questions, the rest waits, so that Live can go on. The last job may still ask a few more. */
 const enough = 12
-const breath = 1
+/** Live gets half as long again as each piece took. */
+const breath = 0.5
 
 export type Work = {
   /** Does it later, after everything that is already waiting. Each job asks Live at most eight things. */
@@ -21,16 +22,18 @@ export function workFor(live: LiveSet, done: () => void): { readonly live: LiveS
   let next = 0
   let asked = 0
   let isPlanned = false
+  let took = 0
   let isStopped = false
 
   const plan = () => {
     if (isPlanned || isStopped) return
     isPlanned = true
-    live.after(breath, piece)
+    live.after(Math.max(1, took * breath), piece)
   }
   function piece(): void {
     isPlanned = false
     asked = 0
+    const from = live.now()
     let isWell = false
     try {
       for (let job = jobs[next]; job && !isStopped && asked < enough; job = jobs[next]) {
@@ -39,6 +42,7 @@ export function workFor(live: LiveSet, done: () => void): { readonly live: LiveS
       }
       isWell = true
     } finally {
+      took = live.now() - from
       // Also when a job failed, or everything after it would wait forever.
       if (next < jobs.length || !isWell) plan()
     }

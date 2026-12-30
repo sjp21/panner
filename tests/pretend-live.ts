@@ -35,6 +35,8 @@ export type Manners = {
   readonly trimsTellTheTrack?: boolean
   /** Where the tool is: right on its track, or in a rack in a rack. */
   readonly tool?: 'on its track' | 'in racks'
+  /** How many milliseconds Live needs for each question. It stands still meanwhile. A watch took about 2 in the real one. */
+  readonly cost?: number
 }
 
 type Watch = { readonly told: (values: Values) => void; readonly property: string; thing: Thing | undefined; hadFirst: boolean; stopped: boolean; uselessSince: number | undefined }
@@ -61,7 +63,7 @@ function wordsFor(value: number): string {
 
 export type PretendLive = ReturnType<typeof pretendLive>
 
-export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, tool = 'on its track' }: Manners = {}) {
+export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, tool = 'on its track', cost = 0 }: Manners = {}) {
   const problems: string[] = []
   const complain = (problem: string) => { if (!problems.includes(problem)) problems.push(problem) }
 
@@ -213,6 +215,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   const ask = (doing: string, of: string, property: string): Thing | undefined => {
     inPiece += 1
     asked += 1
+    now += cost
     if (reporting) complain(`${doing} ${property} from inside a report`)
     const thing = Object.hasOwn(paths, of) ? paths[of] : things.get(of)
     if (!thing && !gone.has(of) && !(of === '0' && doing === 'read')) complain(`${doing} ${property} of "${of}", which never existed`)
@@ -305,7 +308,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
       if (next.isPiece) endPiece()
       else inPiece = 0
     }
-    now = until
+    now = Math.max(now, until)
     movePosition()
   }
 

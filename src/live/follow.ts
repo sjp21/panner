@@ -7,6 +7,8 @@ import { workFor } from './work'
 export type Following = {
   /** Every track, return and group in the list whose solo is on. */
   readonly soloed: () => readonly string[]
+  /** Where tracks send their sound, and how many do. A name that holds the name of a track reads "a track". For the test device. */
+  readonly outputs: () => Readonly<Record<string, number>>
   /** Stops watching everything, for when the device is taken out. */
   readonly stop: () => void
 }
@@ -16,6 +18,8 @@ const sendEvery = 50
 const clockEvery = 500
 /** A repeat of a clip's edges is a fade only if nothing really changed this long before and after it. */
 const fadeWait = 500
+/** Live may announce clips many times a second during a drag. The rest of the time is Live's own. */
+const clipsWait = 150
 /** How long Live gets to finish a recording once playing stops. A guess. */
 const recordingWait = 100
 
@@ -38,7 +42,7 @@ type Track = {
   readonly clips: Record<string, Stretch | undefined>
 }
 type Edited = { isAll: boolean; readonly stretches: Stretch[] }
-type Clicked = { readonly id: Of; readonly track: Of; readonly stops: Stops; clip: Clip; changedAt: number; isFade: boolean }
+type Clicked = { readonly id: Of; readonly track: Of; readonly stops: Stops; clip: Clip; changedAt: number; isFade: boolean; isBehind: boolean }
 
 const automations = ['none', 'active', 'overridden'] as const
 const automationOf = ({ automation }: Slider) => automations[automation] ?? 'none'
@@ -229,7 +233,10 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       keepNumber(stops, id, 'solo', (now) => { track.solo = now })
     })
     add(() => {
-      keep(stops, id, 'output_routing_type', { read: (now) => { track.output = outputIn(now) }, changed: plan })
+      // How this is announced is written down nowhere, so it is read again too.
+      const readOutput = () => { track.output = outputIn(live.get(id, 'output_routing_type')) }
+      keep(stops, id, 'output_routing_type', { read: () => undefined, changed: () => { soon(`output of ${id}`, readOutput) } })
+      readOutput()
       keep(stops, id, 'devices', { read: (now) => { devicesAre(track, idsIn(now)) }, changed: plan })
       keepNumber(stops, mixer, 'panning_mode', (now) => { track.panningMode = now })
       if (kind !== 'return') readGroup(track)
@@ -239,9 +246,15 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       keepSlider(stops, track.pan)
     })
     add(() => {
-      keepSlider(stops, track.fader)
+      const { fader } = track
+      keepNumber(stops, fader.id, 'value', (now) => { fader.value = now }, () => {
+        // Only Live knows how loud a low fader is, and it cannot be asked from inside a report.
+        soon(`level of ${id}`, () => { readLevel(track) })
+        plan()
+      })
+      keepNumber(stops, fader.id, 'automation_state', (now) => { fader.automation = now })
       readLevel(track)
-      readOutput(track)
+      readSound(track)
     })
     add(() => {
       keep(stops, mixer, 'sends', { read: () => undefined, changed: () => { soon(`sends of ${id}`, () => { readSends(track, false) }) } })
@@ -292,10 +305,10 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     if (!before || sameList(before, now)) return
     editOf(track.id).isAll = true
     // An instrument gives a MIDI track its sound. And the tool itself may have come here, or left.
-    soon(`sound of ${track.id}`, () => { readOutput(track) })
+    soon(`sound of ${track.id}`, () => { readSound(track) })
     findOwn()
   }
-  function readOutput(track: Track): void {
+  function readSound(track: Track): void {
     if (track.kind === 'track') track.hasOutput = numberIn(live.get(track.id, 'has_audio_output')) !== 0
   }
   function readLevel(track: Track): void {
@@ -320,22 +333,37 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     })
   }
 
-  /** Something may have happened to any clip on the track. */
+  /** Tracks whose clips were announced since they were last read. Something may have happened to any clip on them. */
+  let told: Record<Of, boolean> = {}
+  let clipsState: 'quiet' | 'waiting' | 'reading' = 'quiet'
+  let readFrom = 0
+  let readNext = 0
   function clipsTold(track: Track): void {
-    soon(`clips of ${track.id}`, () => {
-      const before = Object.keys(track.clips)
-      const isDifferent = readClips(track)
-      for (const clip of before) if (track.clips[clip]) readPlace(track, clip, (at) => { clipIsAt(track, clip, at) })
-      if (!isDifferent) return
-      // Live may say nothing about the track that lost a clip.
-      for (const id of order) {
-        const other = tracks[id]
-        if (other?.kind === 'track' && other !== track) soon(`list of ${id}`, () => { readClips(other) })
-      }
-    })
+    told[track.id] = true
+    if (clipsState === 'quiet') readClipsSoon()
   }
-  /** Reads which clips are on the track, and says whether that is different. */
-  function readClips(track: Track): boolean {
+  function readClipsSoon(): void {
+    clipsState = 'waiting'
+    live.after(Math.max(0, readNext - live.now()), () => { work.add(readAllClips) })
+  }
+  function readAllClips(): void {
+    const isTold = told
+    told = {}
+    clipsState = 'reading'
+    readFrom = live.now()
+    // Of all tracks, because Live may say nothing about the one that lost a clip.
+    for (const id of order) {
+      const track = tracks[id]
+      if (track?.kind === 'track') work.add(() => {
+        if (!isHere(track)) return
+        const before = Object.keys(track.clips)
+        readClips(track)
+        if (isTold[id]) for (const clip of before) if (track.clips[clip]) readPlace(track, clip, (at) => { clipIsAt(track, clip, at) })
+      })
+    }
+  }
+  /** Reads which clips are on the track. */
+  function readClips(track: Track): void {
     const now = idsIn(live.get(track.id, 'arrangement_clips'))
     const left = Object.keys(track.clips).filter((clip) => now.indexOf(clip) < 0)
     const came = now.filter((clip) => !(clip in track.clips))
@@ -353,7 +381,6 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
         if (song.isPlaying === 1) growing[clip] = track.id
       })
     }
-    return left.length + came.length > 0
   }
   function clipIsAt(track: Track, clip: Of, at: Stretch): void {
     const was = track.clips[clip]
@@ -381,6 +408,11 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     soon('click', () => {
       const id = detail
       if (clicked && clicked.id === id) return
+      // The clip that was clicked before has something to be read first, or its last change would be missed.
+      if (clicked?.isBehind) {
+        click()
+        return
+      }
       unclick()
       // A clip in the Session view is on no track's list, and is not part of the song.
       const track = order.map((one) => tracks[one]).filter((one) => id !== undefined && one?.clips[id] !== undefined)[0]
@@ -388,8 +420,8 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       const isAudio = numberIn(live.get(id, 'is_audio_clip')) === 1
       readClip(id, isAudio, (clip) => {
         const was = track.clips[id]
-        if (detail !== id || clicked || !was) return
-        clicked = { id, track: track.id, stops: [], clip, changedAt: -Infinity, isFade: false }
+        if (!clip || detail !== id || clicked || !was) return
+        clicked = { id, track: track.id, stops: [], clip, changedAt: -Infinity, isFade: false, isBehind: false }
         watchClicked(clicked)
         // It may have changed together with other clips, which Live does not say.
         track.clips[id] = clip
@@ -400,7 +432,13 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
   function watchClicked(now: Clicked): void {
     const { id, stops, clip: { isAudio } } = now
     const add = (job: () => void) => { work.add(() => { if (clicked === now) job() }) }
-    const both = { read: () => undefined, changed: readClicked }
+    const both = {
+      read: () => undefined,
+      changed: () => {
+        now.isBehind = true
+        readClicked()
+      },
+    }
     for (const property of ['end_time', 'start_marker', 'end_marker', 'looping', 'muted'].concat(isAudio ? ['warping', 'gain', 'pitch_coarse'] : [])) {
       add(() => { keep(stops, id, property, both) })
     }
@@ -419,14 +457,14 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       }))
     })
   }
-  function readClip(id: Of, isAudio: boolean, found: (clip: Clip) => void): void {
+  function readClip(id: Of, isAudio: boolean, found: (clip: Clip | undefined) => void): void {
     const read = (property: string) => numberIn(live.get(id, property))
     work.add(() => {
       const at = { from: read('start_time'), to: read('end_time'), startMarker: read('start_marker'), endMarker: read('end_marker') }
       const loop = { loopStart: read('loop_start'), loopEnd: read('loop_end'), looping: read('looping'), muted: read('muted') }
       work.add(() => {
         const sound = isAudio ? { warping: read('warping'), gain: read('gain'), pitch: read('pitch_coarse') } : { warping: NaN, gain: NaN, pitch: NaN }
-        if (!isNaN(at.from) && !isNaN(at.to)) found({ ...at, ...loop, ...sound, isAudio })
+        found(isNaN(at.from) || isNaN(at.to) ? undefined : { ...at, ...loop, ...sound, isAudio })
       })
     })
   }
@@ -436,7 +474,8 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       if (!now) return
       readClip(now.id, now.clip.isAudio, (clip) => {
         const track = tracks[now.track]
-        if (clicked !== now || !track) return
+        now.isBehind = false
+        if (clicked !== now || !track || !clip) return
         const stretches = changedIn(now.clip, clip, song.tempo)
         now.clip = clip
         track.clips[now.id] = clip
@@ -472,6 +511,12 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     })
   }
   function workDone(): void {
+    if (clipsState === 'reading') {
+      clipsState = 'quiet'
+      // At least twice as long as it took, so that Live gets most of the time.
+      readNext = live.now() + Math.max(clipsWait, 2 * (live.now() - readFrom))
+      if (Object.keys(told).length > 0) readClipsSoon()
+    }
     // Work can follow on work without end, as during a drag. So this does not wait for a quiet moment.
     if (isSendDue) sendChanges()
     else plan()
@@ -490,7 +535,8 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     const found: Track[] = []
     for (const id of order.concat(returns)) {
       const track = tracks[id]
-      if (track && id !== own && track.hasOutput) found.push(track)
+      // Its tracks need the group, also when the tool is on it.
+      if (track && (id !== own || track.kind === 'group') && track.hasOutput) found.push(track)
     }
     return found
   }
@@ -554,7 +600,6 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
   }
   function sendMixer(track: Track): void {
     const { id, on, pan, fader } = track
-    readLevel(track)
     const mixer: SentMixer = {
       on: on.value === 1, faderDb: track.level.db, pan: pan.value * 50,
       onAutomation: automationOf(on), faderAutomation: automationOf(fader), panAutomation: automationOf(pan),
@@ -595,6 +640,15 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
 
   watchSet()
   return {
+    outputs: () => {
+      const found: Record<string, number> = {}
+      const names = all().map(({ name }) => name).filter((name) => name !== '')
+      for (const { output } of all()) {
+        const shown = names.some((name) => output.indexOf(name) >= 0) ? 'a track' : output === '' ? 'nothing that could be read' : output
+        found[shown] = (found[shown] ?? 0) + 1
+      }
+      return found
+    },
     soloed: () => all().filter(({ id, solo }) => listed[id] && solo === 1).map(({ id }) => id),
     stop: () => {
       isStopped = true

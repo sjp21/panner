@@ -52,11 +52,17 @@ export function listFor(startedAt: number): List {
   const mixers: Record<string, SentMixer | undefined> = {}
   const lines: Line[] = []
 
+  /** How often automation moved each slider. Those moves would push everything else off the list. */
+  let automated = 0
+
   /** What is moved bit by bit stays one line. */
   function add(id: string | undefined, about: string, what: string): void {
     const line = { at: now, who: id === undefined ? undefined : who[id] ?? { name: 'something unknown', place: 'something unknown' }, what, about: `${id} ${about}` }
-    const last = lines[lines.length - 1]
-    if (last?.about === line.about && now - last.at < 1000) lines.pop()
+    for (let i = lines.length - 1; i >= 0 && now - (lines[i]?.at ?? 0) < 1000; i--) {
+      if (lines[i]?.about !== line.about) continue
+      lines.splice(i, 1)
+      break
+    }
     lines.push(line)
     if (lines.length > kept) lines.shift()
   }
@@ -91,9 +97,13 @@ export function listFor(startedAt: number): List {
     const old = mixers[id]
     mixers[id] = mixer
     if (!old || !isReady) return
-    if (old.pan !== mixer.pan || old.panAutomation !== mixer.panAutomation) add(id, 'pan', `pan ${panText(mixer.pan)}${handText(mixer.panAutomation)}`)
-    if (old.faderDb !== mixer.faderDb || old.faderAutomation !== mixer.faderAutomation) add(id, 'fader', `fader ${faderText(mixer.faderDb)}${handText(mixer.faderAutomation)}`)
-    if (old.on !== mixer.on || old.onAutomation !== mixer.onAutomation) add(id, 'on', `${mixer.on ? 'on' : 'off'}${handText(mixer.onAutomation)}`)
+    const tell = (about: string, isDifferent: boolean, before: string, now: string, what: string) => {
+      if (isDifferent && before === 'active' && now === 'active') automated++
+      else if (isDifferent || before !== now) add(id, about, `${what}${handText(now)}`)
+    }
+    tell('pan', old.pan !== mixer.pan, old.panAutomation, mixer.panAutomation, `pan ${panText(mixer.pan)}`)
+    tell('fader', old.faderDb !== mixer.faderDb, old.faderAutomation, mixer.faderAutomation, `fader ${faderText(mixer.faderDb)}`)
+    tell('on', old.on !== mixer.on, old.onAutomation, mixer.onAutomation, mixer.on ? 'on' : 'off')
   }
 
   function selectedLines(): string[] {
@@ -132,7 +142,8 @@ export function listFor(startedAt: number): List {
           moved(message.of, message.mixer)
           return
         case 'send changed':
-          if (isReady) add(message.from, `send ${message.to}`, `send to ${placeOf(message.to)} changed${handText(message.automation)}`)
+          if (message.automation === 'active') automated++
+          else if (isReady) add(message.from, `send ${message.to}`, `send to ${placeOf(message.to)} changed${handText(message.automation)}`)
           return
         case 'edited':
           add(message.source, 'edited', `edited, ${barsText(message.bars)}`)
@@ -156,8 +167,8 @@ export function listFor(startedAt: number): List {
     screen: () => {
       if (!isReady) return ['Looking at your set. This can take several seconds.']
       const last = lines.slice(-seen).reverse().map((line) => text(line, 'name'))
-      return [`${counts}. ${playing}.`, song, loop, '', ...selectedLines(), '', 'What changed, newest first:', ...last]
+      return [`${counts}. ${playing}. Moves by automation: ${automated}`, song, loop, '', ...selectedLines(), '', 'What changed, newest first:', ...last]
     },
-    report: () => [counts, song, loop, `Cannot be shown: ${sources.filter(({ drawable }) => drawable !== 'yes').length}`, '', ...lines.map((line) => text(line, 'place'))],
+    report: () => [counts, song, loop, `Moves by automation: ${automated}`, `Cannot be shown: ${sources.filter(({ drawable }) => drawable !== 'yes').length}`, '', ...lines.map((line) => text(line, 'place'))],
   }
 }
