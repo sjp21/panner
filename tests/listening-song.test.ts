@@ -34,6 +34,11 @@ describe('which bars were played', () => {
     expect(spans(bars)).toEqual([[0, 1.25], [9.1, 12], [9.2, 10]])
     expect(jumps(bars)).toEqual([true, true, true])
   })
+  test.each([[4.1, 4.4], [4.05, 4.95]])('a click further on by less than two eighths, from %s to %s', (leaves, lands) => {
+    const bars = played([{ from: 4, to: leaves }, { from: lands, to: 8 }])
+    expect(spans(bars)).toEqual([[4, leaves], [lands, 8]])
+    expect(jumps(bars)).toEqual([true, true])
+  })
   test('a click back within the same eighth', () => {
     const bars = played([{ from: 4, to: 4.4 }, { from: 4.1, to: 4.6 }])
     expect(spans(bars)).toEqual([[4, 4.4], [4.1, 4.6]])
@@ -67,6 +72,17 @@ describe('which bars were played', () => {
       if (first && sample % 499 === 0) answers.add(`${number < 33} ${ears.heard(0, first) === 'asked too late' ? 'too late' : 'in time'}`)
     })
     expect([...answers].sort()).toEqual(['false too late', 'true in time'])
+  })
+  test('bars are still known when nobody asked for six bars', () => {
+    const { ears, play } = pretendSong({ rate })
+    play([{ from: 0, to: 24 }], () => undefined)
+    expect(spans(ears.finishedSinceLastAsked())).toEqual([[0, 4], [4, 8], [8, 12], [12, 16], [16, 20], [20, 24]])
+  })
+  test.each([{ isWanted: true, stretches: [1, 1, 8] }, { isWanted: false, stretches: [8, 8, 1] }])('in parts or not ($isWanted) counts from the next bar', ({ isWanted, stretches }) => {
+    const { ears, play } = pretendSong({ rate })
+    ears.hearInPartsFromNextBar(0, !isWanted)
+    play([{ from: 0, to: 12 }], (_, __, beat) => { if (beat === 6) ears.hearInPartsFromNextBar(0, isWanted) })
+    expect(ears.finishedSinceLastAsked().map((bar) => ears.heard(0, bar).length)).toEqual(stretches)
   })
 })
 

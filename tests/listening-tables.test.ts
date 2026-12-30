@@ -7,10 +7,11 @@ const table = 1
 const unitOfShort = 2 / 1.5 / 4096 / 48_000
 const unitOfLong = 2 / 1.5 / 2048 / 6000
 
-function heardFrom(spots: readonly (readonly [at: number, energy: number])[]) {
+type Setting = { readonly rate?: number; readonly stamps?: readonly number[] }
+function heardFrom(spots: readonly (readonly [at: number, energy: number])[], { rate = 48_000, stamps = [table, table] }: Setting = {}) {
   const { tables } = pretendTables()
-  const ears = listening(tables, 48_000)
-  tables.write('tStamp', input, table * 2, [table, table])
+  const ears = listening(tables, rate)
+  tables.write('tStamp', input, table * 2, stamps)
   for (const [at, energy] of spots) tables.write('tEnergy', input, table * 3960 + at, [energy])
   const heard = ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })
   if (heard === 'asked too late') throw new Error(heard)
@@ -47,6 +48,31 @@ describe('from a table to a message', () => {
     const sound = heardFrom([[wide(3, 0), 5], [wide(4, 32), 6]])
     expect(inRow(sound, 3)).toEqual([[0, expect.closeTo(5, 6)]])
     expect(inRow(sound, 4)).toEqual([[32, expect.closeTo(6, 6)]])
+  })
+  test('at 44.1 kHz a sample lasts longer, so it counts for more', () => {
+    const sound = heardFrom([[alike(10, 5), 1], [alike(30, 5), 1]], { rate: 44_100 })
+    expect((sound[alike(10, 5)] ?? 0) / (2 / 1.5 / 2048 / 5512.5)).toBeCloseTo(1, 6)
+    expect((sound[alike(30, 5)] ?? 0) / (2 / 1.5 / 4096 / 44_100)).toBeCloseTo(1, 6)
+  })
+  test.each([
+    { window: 'short', stamps: [table, 0], row: 30 },
+    { window: 'long', stamps: [0, table], row: 10 },
+  ])('when only the $window window heard something, the old rows of the other one are left out', ({ stamps, row }) => {
+    const sound = heardFrom([[alike(10, 5), 1], [alike(30, 5), 1]], { stamps })
+    expect(sound.flatMap((energy, at) => (energy > 0 ? [at] : []))).toEqual([alike(row, 5)])
+  })
+  test('a table that is used again while it is read is asked for too late', () => {
+    const { tables } = pretendTables()
+    const ears = listening({
+      ...tables,
+      read: (name, channel, from, count) => {
+        const found = tables.read(name, channel, from, count)
+        if (name === 'tEnergy') tables.write('tNow', 0, 4, [table + 32])
+        return found
+      },
+    }, 48_000)
+    tables.write('tStamp', input, table * 2, [table, table])
+    expect(ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })).toBe('asked too late')
   })
   test('nothing is lost or made up, and nothing is below zero', () => {
     const full = Array.from({ length: 3960 }, (_, at) => [at, ((at * 7919) % 101) / 10] as const)
@@ -104,4 +130,14 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
     expect(position[half]).toBe(16)
     expect(position[quarter]).toBe(Math.round(32 / 3))
   })
+})
+test('at 44.1 kHz the rows stay where they are', () => {
+  const { tables } = pretendTables()
+  listening(tables, 44_100)
+  const rowOfStep = (step: number) => tables.read('tRows', 0, step, 1)[0]
+  expect(rowOfStep(85)).toBe(33)
+  expect(rowOfStep(94)).toBe(33)
+  expect(rowOfStep(95)).toBe(34)
+  expect(rowOfStep(2048 + 23)).toBe(9)
+  expect(rowOfStep(2048 + 25)).toBe(10)
 })

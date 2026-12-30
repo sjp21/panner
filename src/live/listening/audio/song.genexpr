@@ -29,7 +29,7 @@ if (playing) {
 	part = floor(at / pBar * 8 + rounding);
 }
 wobbleOfPhase = 0.02;
-isJump = playing && (was < 1 || part > lastPart + 1 || at < lastAt - wobbleOfPhase);
+isJump = playing && (was < 1 || abs(at - lastAt) > wobbleOfPhase);
 if (playing && isJump < 1) {
 	at = max(at, lastAt);
 	part = max(part, lastPart);

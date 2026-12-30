@@ -65,18 +65,16 @@ export function listening(tables: Tables, sampleRate: number): Listening {
     finishedSinceLastAsked: () => {
       const last = lastFinished()
       const bars: PlayedBar[] = []
-      let open = 0
       for (let number = Math.max(lastHandedOut + 1, last - numbersLogged + 1); number <= last; number++) {
         const log = logOf(number)
         if (!log) continue
         const { part, isJump, bar } = log
         if (bar === number) {
-          open = number
           bars.push({ fromBeat: part.fromBeat, toBeat: part.toBeat, startsWithJump: isJump, parts: [part] })
           continue
         }
         const before = bars[bars.length - 1]
-        if (before && bar === open) bars[bars.length - 1] = { ...before, toBeat: part.toBeat, parts: [...before.parts, part] }
+        if (before) bars[bars.length - 1] = { ...before, toBeat: part.toBeat, parts: [...before.parts, part] }
       }
       lastHandedOut = Math.max(lastHandedOut, last)
       return bars
