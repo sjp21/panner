@@ -155,7 +155,34 @@ Run in the real Live 11.3.43 three times on 2026-12-30, on 64 tracks, 14 groups 
 ## Where to stop
 Stop when the device exists and the checks pass. Everything in Live is then **blocked** until the user has run it. Do not start step 2.
 
-## For step 2, not now
-- Listening: shift each track by `latency_in_samples`, zeros for what automation turned off, two thirds at 50L and 50R, averaging over a quarter of a second, and Set up. See `INTERFACE.md`, "What `core` expects of `live`", and `GAPS.md`.
-- **Memory** (asked for by the user on 2026-12-30): a group of 20 tracks over 100 bars, with its volume automated throughout, takes about 380 MB in `core` at 10 reports a second and 1.5 GB at 40. So start a new stretch only when an automated slider has moved far enough to matter, and measure `core`'s memory in exactly this case before calling step 2 done.
-- An off track was still heard at Post FX in the last runs (`GAPS.md`). `DESIGN.md`, `INTERFACE.md` and `LIVE_CHECKLIST.md` still say it is silent.
+# Step 2 of `live`: listening
+Approved by the user on 2026-12-30, after step 1 passed in Live. This is the design. Nothing of it is built yet.
+
+## What it has to do
+1. **Set up:** one press fills in the inputs of every copy of the tool at Post FX, and skips those that are right.
+2. **`measured` and `group measured`** for every source and group: `INTERFACE.md`, "Messages for now" and "What `core` expects of `live`".
+3. **Save** writes the messages of one playthrough to a file, with "track 5" for a name, so that `core` can work on them outside Live. There is no window yet, so this is how the step is checked.
+
+## How it passes, in the user's Live
+- Play the known chorus once. What `core` makes of the messages matches the export: 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB and in the right place. Same limits as the test device: `spikes/listening/README.md`.
+- A click on a bar line lands in that bar, on a track with slow plugins and on one without, and on one with Track Delay (`GAPS.md`: not known yet).
+- A track that is off adds nothing. Nothing clicks.
+
+## Design
+- **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. Together they give the exact position as a signal. It is delayed by as much as the sound is late, and by half an analysis window, so that each step of the analysis knows which part of the song it heard.
+- **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. The energies go to a ring of tables, one for each number, so the script has several seconds to fetch them. A table is wiped bit by bit before its turn comes, because wiping 30 at once could click.
+- **Most sources use one table for a whole bar.** Only those whose own or whose groups' sliders are moved by automation use one for each part. The script then joins parts with the same sliders again.
+- **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
+- **Sliders are matched by song position,** never by when a message arrives. Every announced value is kept with the position at that moment.
+- **How late the sound is:** each device has `latency_in_samples`. Add them up along each path from a track to the Master, also inside racks, and take the longest. **A guess:** one set gave 49.1 ms, with 48.9 ms of plugins on one track.
+- **Off means zeros,** for a track that is off itself. Live lets it be heard all the same: `GAPS.md`.
+- **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). The test device has that already, behind a switch. Where they do not agree, the sound is spread evenly around its spot, and 50L and 50R get two thirds. The script does that when it fetches a table, with running sums, not for each step of the analysis.
+- **One copy thinks, all copies listen.** The first copy in the rack reads the set and fetches the tables of all copies, through named `buffer~` objects. Every copy fills in only its own inputs.
+- **The rule against writing to Live** gets one exception: one file, only `routing_type` and `routing_channel`, only on `this_device`.
+
+## Traps
+- An edit, a solo, a switch or a new tempo by hand in the middle of a bar: that bar does not count anyway. Throw the stretch away or send it with its old edit number, as `INTERFACE.md` says.
+- The low rows use a window of 341 ms. A bar's tables are complete only about half a second after its end.
+- Live loops without the position signal stopping. A jump has to be seen from the position itself, and raises `pass`.
+- `DESIGN.md`, `INTERFACE.md` and `LIVE_CHECKLIST.md` still say that an off track is silent at Post FX. Correct them in this step.
+- Dragging a track up or down may count as an edit of its clips. Look at that in the same run.
