@@ -103,7 +103,7 @@ The code has no comments, so this is where the reasons are. A test or `npm run d
 | What | So |
 |---|---|
 | A repeat can differ in the last digits | Numbers that are this close count as the same |
-| Live never says that a track changed groups, or that its output did because of that | Each announced list of tracks makes the group and output be read again. A group's new name makes the outputs of its tracks be read again |
+| Live never says that a track changed groups, and may not say that its output changed with it | Each announced list of tracks makes the group and output be read again. A group's new name makes the outputs of its tracks be read again. **Still wrong, if Live does say nothing:** a track that is moved into a group and then sent to `Master` by hand stays drawn, because `Master` was the last output that Live announced |
 | Something that was deleted and undone can have the same number, but nothing that was watched on it works any more | What was missing from the list at any moment is taken as new |
 | When a return comes or goes, watching the sends cannot be counted on | All sends are watched anew |
 | Moving a track in or out of a group repeats almost everything about it, also the edges of the clicked clip | That is not a fade |

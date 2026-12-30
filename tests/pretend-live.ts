@@ -30,6 +30,7 @@ export type Manners = {
   readonly trimsTellTheTrack?: boolean
   readonly tool?: 'on its track' | 'in racks'
   readonly trimsMoveTheHiddenLoop?: boolean
+  readonly tellsWhereAMovedTrackGoes?: boolean
   readonly namesGroups?: 'plainly' | 'with a number'
   readonly questionTakes?: number
 }
@@ -60,7 +61,7 @@ function wordsFor(value: number): string {
 
 export type PretendLive = ReturnType<typeof pretendLive>
 
-export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0 }: Manners = {}) {
+export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tellsWhereAMovedTrackGoes = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0 }: Manners = {}) {
   const problems: string[] = []
   const complain = (problem: string) => { if (!problems.includes(problem)) problems.push(problem) }
 
@@ -331,6 +332,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   const withEverythingInIt = (track: Track) => tracks.filter((one) => one === track || within(one, track))
   const repeatAlmostEverything = (track: Track) => {
     tell(track, 'name', 'color', 'solo', 'devices')
+    if (tellsWhereAMovedTrackGoes) tell(track, 'output_routing_type')
     if (track.kind === 'track') tell(track, 'arrangement_clips')
     if (detail?.track === track) tell(detail, 'loop_start', 'loop_end')
     tell(track.mixer, 'panning_mode', 'sends')

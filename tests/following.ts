@@ -6,8 +6,8 @@ import { follow } from '../src/live/without-max'
 import { pretendLive, type Manners, type PretendLive, type Slider, type Track } from './pretend-live'
 
 export const manners = [
-  { first: 'at once', undone: 'same number', trimsTellTheTrack: false, trimsMoveTheHiddenLoop: true, tool: 'on its track' },
-  { first: 'later', undone: 'new number', trimsTellTheTrack: true, trimsMoveTheHiddenLoop: false, tool: 'in racks' },
+  { first: 'at once', undone: 'same number', trimsTellTheTrack: false, trimsMoveTheHiddenLoop: true, tellsWhereAMovedTrackGoes: true, tool: 'on its track' },
+  { first: 'later', undone: 'new number', trimsTellTheTrack: true, trimsMoveTheHiddenLoop: false, tellsWhereAMovedTrackGoes: false, tool: 'in racks' },
 ] as const satisfies readonly Manners[]
 
 type Sent = { readonly at: number; readonly raw: unknown; readonly message: FromLive }
