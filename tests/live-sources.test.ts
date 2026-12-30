@@ -1,15 +1,8 @@
-// Which tracks there are, where they go, what is selected and soloed, and what comes back after an undo: HANDOFF.md, "What it sends".
 import { describe, expect, test } from 'vitest'
-import { edits, entry, kinds, listIn, listOf, manners, mixerIn, only, open, raws } from './following'
+import { edits, entry, kinds, listIn, listOf, manners, mixerIn, only, open, raws, sendOf } from './following'
 import type { PretendLive, Track } from './pretend-live'
 import { mixerMessage } from './song'
 
-const sendOf = ({ sends }: Track, number: number) => {
-  const send = sends[number]
-  if (!send) throw new Error(`there is no send ${number}`)
-  return send
-}
-/** Rows: guitar, the band with the drums in it, the drums with a kick and a snare, the vocal. */
 const small = (live: PretendLive) => {
   const [guitar, kick, snare, vocal] = [live.addTrack({ name: 'Guitar' }), live.addTrack({ name: 'Kick' }), live.addTrack({ name: 'Snare' }), live.addTrack({ name: 'Vocal' })]
   const drums = live.makeGroup('Drums', [kick, snare])
@@ -18,7 +11,6 @@ const small = (live: PretendLive) => {
 }
 type Small = ReturnType<typeof small>
 type More = Parameters<typeof entry>[1]
-/** The list for that set, with something else for some of it. */
 const list = ({ guitar, kick, snare, vocal, drums, band, reverb, delay }: Small, more: { readonly [Name in 'guitar' | 'kick' | 'snare' | 'vocal' | 'reverb' | 'delay']?: More } = {}) => listOf([
   entry(guitar, more.guitar), entry(kick, { groups: [drums, band], ...more.kick }), entry(snare, { groups: [drums, band], ...more.snare }), entry(vocal, more.vocal), entry(reverb, more.reverb), entry(delay, more.delay),
 ], [drums, band])
@@ -64,7 +56,7 @@ describe.each(manners)('first reports $first', (how) => {
       const { list: all, groups } = list(set)
       expect(listIn(got)).toEqual({ list: [...all.slice(0, 3), ...all.slice(4)], groups })
     })
-    test('a deleted return: the sends to the others stay with the right return', () => {
+    test('a deleted return: the second send becomes the first, and stays with its return', () => {
       const { live, after, ...set } = open(how, (live) => {
         const set = small(live)
         live.turn(sendOf(set.guitar, 0), 0.5)
@@ -75,7 +67,6 @@ describe.each(manners)('first reports $first', (how) => {
       expect(kinds(got)).toEqual(['sources'])
       const { list: all, groups } = list(set, { vocal: { feeds: [set.delay] } })
       expect(listIn(got)).toEqual({ list: [...all.slice(0, 4), entry(set.delay)], groups })
-      // The first send is the one to the delay now.
       const changed = after(() => live.turn(sendOf(set.guitar, 0), 0.3))
       expect(raws(only(changed, 'send changed'))).toEqual([{ kind: 'send changed', from: set.guitar.id, to: set.delay.id, automation: 'none' }])
       expect(listIn(changed)).toMatchObject({ list: [{ feeds: [set.delay.id] }, {}, {}, {}, {}] })
@@ -94,9 +85,8 @@ describe.each(manners)('first reports $first', (how) => {
   })
 
   describe('groups', () => {
-    test('into a group, and out again, also when the order of the tracks stays the same', () => {
+    test('into the group right above it, and out again, while the order of the tracks stays the same', () => {
       const { live, after, ...set } = open(how, small)
-      // The vocal is right below the last track of the band.
       const into = after(() => live.moveToGroup(set.vocal, set.band))
       expect(kinds(into)).toEqual(['sources'])
       expect(listIn(into)).toEqual(list(set, { vocal: { groups: [set.band] } }))
@@ -172,8 +162,7 @@ describe.each(manners)('first reports $first', (how) => {
         expect(listIn(after(() => live.sendOutputTo(set.kick, 'Band')))).toMatchObject({ list: [{}, { drawable: 'goes to another track' }, { drawable: 'yes' }, {}, {}, {}] })
       }
     })
-    // Changed on 2026-12-30: what passes its group by does not get that group's pan and effects.
-    test('straight to the Master, past its group', () => {
+    test('straight to the Master, past its group and the pan and effects of that', () => {
       const { live, after, ...set } = open(how, small)
       expect(listIn(after(() => live.sendOutputTo(set.kick, 'Master')))).toEqual(list(set, { kick: elsewhere }))
       expect(listIn(after(() => live.sendOutputTo(set.kick, 'Group')))).toEqual(list(set))
@@ -189,8 +178,8 @@ describe.each(manners)('first reports $first', (how) => {
   describe('a MIDI track', () => {
     test('is left out until it has an instrument, and again when that is gone', () => {
       const { live, after, news, keys } = open(how, (live) => ({ keys: live.addTrack({ name: 'Keys', midi: true }) }))
-      // Not an instrument, such as an arpeggiator.
-      expect(raws(after(() => { live.addDevice(keys) }))).toEqual([])
+      const arpeggiator = () => { live.addDevice(keys) }
+      expect(raws(after(arpeggiator))).toEqual([])
       news()
       const synth = live.addDevice(keys, { instrument: true })
       live.wait(2000)
@@ -214,8 +203,7 @@ describe.each(manners)('first reports $first', (how) => {
       for (const one of [set.guitar, set.band, set.delay]) expect(raws(after(() => live.select(one)))).toEqual(select(one))
       expect(raws(after(() => live.select(live.toolTrack)))).toEqual([])
       expect(raws(after(() => live.select(live.master)))).toEqual([])
-      // It was selected all along, as far as anyone was told.
-      expect(raws(after(() => live.select(set.delay)))).toEqual([])
+      expect(raws(after(() => live.select(set.delay))), 'it was selected all along').toEqual([])
       expect(raws(after(() => live.select(set.kick)))).toEqual(select(set.kick))
     })
   })
@@ -244,8 +232,7 @@ describe.each(manners)('first reports $first', (how) => {
   })
 
   describe('deleted, and brought back by an undo', () => {
-    /** With a pan and a send of its own that were set by hand. */
-    const touched = (live: PretendLive) => {
+    const withPanAndSendSetByHand = (live: PretendLive) => {
       const set = small(live)
       live.turn(set.vocal.pan, -0.5)
       live.automate(sendOf(set.vocal, 1), () => 0.5)
@@ -254,7 +241,7 @@ describe.each(manners)('first reports $first', (how) => {
       return set
     }
     test('a track is new again: its sliders and the sends held by hand are sent, and it is followed', () => {
-      const { live, after, news, ...set } = open(how, touched)
+      const { live, after, news, ...set } = open(how, withPanAndSendSetByHand)
       live.remove(set.vocal)
       live.wait(1000)
       news()
@@ -268,7 +255,7 @@ describe.each(manners)('first reports $first', (how) => {
       expect(edits(after(() => { live.addClip(set.vocal, 0, 4) }))).toEqual({ [set.vocal.id]: [1] })
     })
     test('a track that is back before anyone looked is still followed', () => {
-      const { live, sent, after, ...set } = open(how, touched)
+      const { live, sent, after, ...set } = open(how, withPanAndSendSetByHand)
       live.remove(set.vocal)
       live.undo()
       live.wait(1500)
@@ -279,7 +266,7 @@ describe.each(manners)('first reports $first', (how) => {
     })
     test('a group with everything in it', () => {
       const { live, after, news, ...set } = open(how, (live) => {
-        const set = touched(live)
+        const set = withPanAndSendSetByHand(live)
         live.turn(set.drums.pan, 1)
         return set
       })
@@ -294,7 +281,7 @@ describe.each(manners)('first reports $first', (how) => {
     })
     test('a return, and the sends to it that were held by hand', () => {
       const { live, after, news, ...set } = open(how, (live) => {
-        const set = touched(live)
+        const set = withPanAndSendSetByHand(live)
         live.turn(set.delay.fader, 1)
         return set
       })
@@ -309,13 +296,12 @@ describe.each(manners)('first reports $first', (how) => {
       expect(mixerIn(back, set.delay)).toEqual({ ...mixerMessage(), faderDb: six })
       expect(raws(only(back, 'send changed'))).toEqual([{ kind: 'send changed', from: set.vocal.id, to: set.delay.id, automation: 'overridden' }])
     })
-    test('something that was selected can be selected again', () => {
+    test('something that was selected can be selected again, after only the track of the tool was left', () => {
       const { live, after, news, vocal } = open(how, (live) => {
         const vocal = live.addTrack({ name: 'Vocal' })
         live.select(vocal)
         return { vocal }
       })
-      // Now the only one left is the tool's own track.
       live.remove(vocal)
       live.wait(1000)
       live.undo()

@@ -1,5 +1,3 @@
-// What core was told, so that it only hears of what is different: INTERFACE.md, "Messages for now". Core forgets by itself what
-// leaves the list, so that is told in full when it comes back.
 import type { Edits } from './edits'
 import type { Sent, SentSource, SentState } from './messages'
 import type { Of } from './port'
@@ -40,8 +38,8 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
       onAutomation: on.automation, faderAutomation: fader.automation, panAutomation: pan.automation,
     }
     const text = JSON.stringify(mixer)
-    if (track.told === text) return
-    track.told = text
+    if (track.toldMixer === text) return
+    track.toldMixer = text
     clock()
     send({ kind: 'mixer moved', of: id, mixer })
   }
@@ -53,11 +51,9 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
       const text = [one.value, one.automation, one.state].join(' ')
       if (!isNew && one.told === text) return
       one.told = text
-      // The list says where a new one goes. Only that it is held by hand has to be said.
       if (!isNew || one.automation === 'overridden') send({ kind: 'send changed', from, to, automation: one.automation })
     })
   }
-  /** What is not on the list, such as the master and the tool's own track, leaves selected what was selected before. */
   function tellSelected(now: Of | undefined): void {
     const before = selected === undefined || listed[selected] ? selected : 'none'
     selected = now !== undefined && listed[now] ? now : before ?? 'none'
@@ -66,7 +62,6 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
 
   return {
     clock,
-    /** Everything that is different, and only for when nothing is being read, so that the parts fit together. */
     changes: (song: Song, edits: Edits, selectedNow: Of | undefined) => {
       const [all, before] = [tracks.listed(), listed]
       listed = {}
@@ -79,16 +74,15 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
         groups: all.filter(({ kind }) => kind === 'group').map(({ id, name, color }) => ({ id, label: name, color })),
       })
       for (const track of all) {
-        if (!before[track.id]) track.told = undefined
-        if (track.told === undefined) tellMixer(track)
+        if (!before[track.id]) track.toldMixer = undefined
+        if (track.toldMixer === undefined) tellMixer(track)
       }
       for (const track of all) tellSends(track, before)
       for (const edit of edits.take(all.map(({ id }) => id).filter((id) => before[id]), beatsPerBar)) send({ kind: 'edited', ...edit })
       tellSelected(selectedNow)
       tellState({ kind: 'playback', playing: song.isPlaying, at: song.at })
     },
-    /** Only sliders that moved. What core does not know yet comes with the list. */
-    moves: () => { for (const track of tracks.listed()) if (track.told !== undefined) tellMixer(track) },
+    moves: () => { for (const track of tracks.listed()) if (track.toldMixer !== undefined) tellMixer(track) },
     soloed: () => tracks.listed().filter(({ id, solo }) => listed[id] && solo === 1).map(({ id }) => id),
   }
 }

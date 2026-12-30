@@ -1,11 +1,9 @@
-// What the user does in Live, through `live` and `core`, up to the picture. The answers come from WALKTHROUGHS.md.
-// Listening does not exist yet, so what was heard is made up here.
 import { describe, expect, test } from 'vitest'
 import { manners, open } from './following'
 import type { Manners, PretendLive, Track } from './pretend-live'
 import { lit, measuredMessage, type Knobs, type Stretch } from './song'
 
-/** The chorus is bars 29 to 36. The vocal sings in bars 29 to 31, and the click plays everywhere, so loud that it is 0 dB. */
+const chorusBars = [29, 30, 31, 32, 33, 34, 35, 36]
 const chorus = (live: PretendLive) => {
   const [click, guitar, vocal] = [live.addTrack({ name: 'Click' }), live.addTrack({ name: 'Guitar' }), live.addTrack({ name: 'Vocal' })]
   const drums = live.makeGroup('Drums', [live.addTrack({ name: 'Kick' })])
@@ -17,7 +15,6 @@ const chorus = (live: PretendLive) => {
 const rowOf = { click: 50, guitar: 30, vocal: 20 }
 type Name = keyof typeof rowOf
 
-/** The set, and a way to play some bars of it. The drums were never heard, so they are off. */
 function play(how: Manners) {
   const world = open(how, (live) => {
     const set = chorus(live)
@@ -26,7 +23,7 @@ function play(how: Manners) {
   })
   const { live } = world
   let pass = 0
-  const measured = (name: Name, bar: number, energy = name === 'click' ? 1000 : 10, knobs: Knobs = {}) => {
+  const madeUp = (name: Name, bar: number, energy = name === 'click' ? 1000 : 10, knobs: Knobs = {}) => {
     const { id } = world[name]
     const edit = Math.max(0, ...world.sent.flatMap(({ message }) => (message.kind === 'edited' && message.source === id ? [message.edit] : [])))
     const stretch: Stretch = { dots: [{ row: rowOf[name], step: 16, energy }], then: [knobs] }
@@ -36,19 +33,17 @@ function play(how: Manners) {
     pass += 1
     live.play()
     live.wait(300)
-    world.toCore(bars.flatMap((bar) => names.map((name) => measured(name, bar, undefined, knobs[name]))))
+    world.toCore(bars.flatMap((bar) => names.map((name) => madeUp(name, bar, undefined, knobs[name]))))
     live.stop()
     live.wait(2000)
   }
-  /** The line "Changed since you played it", for the loop. */
-  const changed = () => world.picture('loop').changed.map((id) => world.picture('loop').label(id))
+  const changedSincePlayed = () => world.picture('loop').changed.map((id) => world.picture('loop').label(id))
   const levelAt = (spot: string) => {
     const level = lit(world.picture('loop')).get(spot)
     return level === undefined ? 'silent' : Math.round(level * 10) / 10
   }
-  return { ...world, measured, hear, changed, levelAt }
+  return { ...world, madeUp, hear, changed: changedSincePlayed, levelAt }
 }
-const all = [29, 30, 31, 32, 33, 34, 35, 36]
 
 describe.each(manners)('first reports $first', (how) => {
   test('1 and 8: an empty picture, the whole song up to the last clip, and the loop', () => {
@@ -58,9 +53,9 @@ describe.each(manners)('first reports $first', (how) => {
     live.wait(300)
     expect(picture().choices.loop).toMatchObject({ from: 3, to: 4 })
   })
-  test('4: trimming a clip in bar 31 names the vocal, until bar 31 is replayed', () => {
+  test('4: trimming a clip in bar 31 names the vocal, if bar 31 is in the section, until it is replayed', () => {
     const { live, hear, changed, words, picture } = play(how)
-    hear(all)
+    hear(chorusBars)
     expect(changed()).toEqual([])
     live.click(words)
     live.wait(1000)
@@ -68,7 +63,6 @@ describe.each(manners)('first reports $first', (how) => {
     live.trim(words, { end: 122 })
     live.wait(2000)
     expect(changed()).toEqual(['Vocal'])
-    // Only if the section has a changed bar in it.
     live.setLoop(112, 120)
     live.wait(300)
     expect(changed()).toEqual([])
@@ -81,42 +75,42 @@ describe.each(manners)('first reports $first', (how) => {
     expect(picture('loop').shows).toMatchObject({ barsHeard: 8, barsTotal: 8 })
   })
   test('4: a take that was playing during the edit is thrown away', () => {
-    const { live, hear, changed, words, measured, toCore } = play(how)
-    hear(all)
+    const { live, hear, changed, words, madeUp, toCore } = play(how)
+    hear(chorusBars)
     live.play()
     live.wait(300)
-    toCore([{ ...measured('click', 31), pass: 9 }, { ...measured('guitar', 31), pass: 9 }, { ...measured('vocal', 31, 5), pass: 9, to: 122 }])
+    toCore([{ ...madeUp('click', 31), pass: 9 }, { ...madeUp('guitar', 31), pass: 9 }, { ...madeUp('vocal', 31, 5), pass: 9, to: 122 }])
     live.trim(words, { end: 123 })
     live.wait(300)
-    toCore([{ ...measured('vocal', 31, 5), pass: 9, from: 122 }])
+    toCore([{ ...madeUp('vocal', 31, 5), pass: 9, from: 122 }])
     live.stop()
     live.wait(2000)
     expect(changed()).toEqual(['Vocal'])
   })
   test('4: a new device counts in every bar, and switching one off is not noticed', () => {
     const { live, hear, changed, guitar } = play(how)
-    hear(all)
+    hear(chorusBars)
     live.switchDevice(guitar)
     live.wait(1000)
     expect(changed()).toEqual([])
     live.addDevice(guitar)
     live.wait(1000)
     expect(changed()).toEqual(['Guitar'])
-    hear(all.slice(1))
+    hear(chorusBars.slice(1))
     expect(changed()).toEqual(['Guitar'])
-    hear(all)
+    hear(chorusBars)
     expect(changed()).toEqual([])
   })
   test('4: a new tempo counts for everything', () => {
     const { live, hear, changed } = play(how)
-    hear(all)
+    hear(chorusBars)
     live.setTempo(130)
     live.wait(300)
     expect(changed()).toEqual(['Click', 'Guitar', 'Vocal'])
   })
   test('4: a move into a group counts for the track', () => {
     const { live, hear, changed, guitar, drums } = play(how)
-    hear(all)
+    hear(chorusBars)
     live.turn(drums.switch, 1)
     live.moveToGroup(guitar, drums)
     live.wait(300)
@@ -124,14 +118,14 @@ describe.each(manners)('first reports $first', (how) => {
     expect(changed()).not.toContain('Vocal')
   })
   test('4: a new track is named until it was heard', () => {
-    const { live, hear, changed, toCore, measured } = play(how)
-    hear(all)
+    const { live, hear, changed, toCore, madeUp } = play(how)
+    hear(chorusBars)
     const bass: Track = live.addTrack({ name: 'Bass guitar' })
     live.wait(1000)
     expect(changed()).toEqual(['Bass guitar'])
     live.play()
     live.wait(300)
-    toCore(all.map((bar) => ({ ...measured('guitar', bar), source: bass.id, edit: 0 })))
+    toCore(chorusBars.map((bar) => ({ ...madeUp('guitar', bar), source: bass.id, edit: 0 })))
     live.stop()
     live.wait(1000)
     expect(changed()).toEqual([])
@@ -154,7 +148,7 @@ describe.each(manners)('first reports $first', (how) => {
   })
   test('3: moving the guitar to 35R moves it in the picture, once the slider was still for a second', () => {
     const { live, hear, levelAt, picture, guitar } = play(how)
-    hear(all)
+    hear(chorusBars)
     expect(levelAt('row 30, place 50')).toBe(-20)
     for (let i = 1; i <= 35; i += 1) {
       live.turn(guitar.pan, i / 50)
@@ -163,8 +157,8 @@ describe.each(manners)('first reports $first', (how) => {
     live.wait(250)
     expect(picture('loop').moving).toEqual([guitar.id])
     expect(picture('loop').moving.map((id) => picture('loop').pan(id))).toEqual([expect.closeTo(35, 6)])
-    // It takes no more than a clock to end the drag.
-    live.wait(2200)
+    const untilTheClockEndsTheDrag = 2200
+    live.wait(untilTheClockEndsTheDrag)
     expect(picture('loop').moving).toEqual([])
     expect([levelAt('row 30, place 50'), levelAt('row 30, place 85')]).toEqual(['silent', -20])
   })
@@ -185,7 +179,7 @@ describe.each(manners)('first reports $first', (how) => {
   })
   test('6: a track that is turned off leaves the picture, and comes back without a replay', () => {
     const { live, hear, levelAt, changed, guitar } = play(how)
-    hear(all)
+    hear(chorusBars)
     live.turn(guitar.switch, 0)
     live.wait(300)
     expect(levelAt('row 30, place 50')).toBe('silent')
@@ -204,11 +198,11 @@ describe.each(manners)('first reports $first', (how) => {
     }
   })
   test('a track that was deleted and brought back is new: not heard, with its own sliders, and it can be selected', () => {
-    const { live, hear, changed, levelAt, picture, guitar } = play(how)
+    const { live, hear, changed: changed, levelAt, picture, guitar } = play(how)
     live.select(guitar)
     live.turn(guitar.pan, 0.7)
     live.wait(2000)
-    hear(all, { guitar: { pan: 35 } })
+    hear(chorusBars, { guitar: { pan: 35 } })
     live.remove(guitar)
     live.wait(1000)
     expect(changed()).toEqual([])
@@ -219,7 +213,7 @@ describe.each(manners)('first reports $first', (how) => {
     live.wait(300)
     expect(changed()).toEqual(['Guitar'])
     expect(picture().selected).toBe(guitar.id)
-    hear(all, { guitar: { pan: 35 } })
+    hear(chorusBars, { guitar: { pan: 35 } })
     expect(changed()).toEqual([])
     expect(levelAt('row 30, place 85')).toBe(-20)
   })

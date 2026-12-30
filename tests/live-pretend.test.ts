@@ -1,11 +1,7 @@
-// The pretend Live itself: it has to be as unkind as the real one, and notice when it is treated in a way Live does not allow.
-// These tests do not need `live`.
 import { describe, expect, test } from 'vitest'
-import type { Values } from '../src/live/port'
-import { pretendLive, type Manners } from './pretend-live'
+import { pretendLive, type Manners, type Values } from './pretend-live'
 
 const nothing = () => undefined
-/** A set with a guitar in it, and everything that one watch reports. */
 function watching(how: Manners, of: 'guitar' | 'song' | 'pan', property: string) {
   const live = pretendLive(how)
   const guitar = live.addTrack({ name: 'Guitar' })

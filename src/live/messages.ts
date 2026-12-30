@@ -1,5 +1,3 @@
-// The messages as they are sent: INTERFACE.md, "Messages for now". Plain numbers and text, which core checks and turns into its own types.
-
 export type Automation = 'none' | 'active' | 'overridden'
 export type SentMixer = {
   readonly on: boolean; readonly faderDb: number | '-inf'; readonly pan: number
@@ -10,7 +8,6 @@ export type SentSource = SentGroup & {
   readonly kind: 'track' | 'return'; readonly groups: readonly string[]; readonly feeds: readonly string[]
   readonly drawable: 'yes' | 'split pan' | 'goes to another track'
 }
-/** There is one of each, and its last state always holds. */
 export type SentState =
   | { readonly kind: 'song'; readonly end: number; readonly beatsPerBar: number; readonly tempo: number }
   | { readonly kind: 'loop brace'; readonly from: number; readonly to: number }

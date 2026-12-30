@@ -1,14 +1,11 @@
-// The plain list of the test device, and its report.
 import { expect, test } from 'vitest'
-import { listFor } from '../src/live/list'
-import { follow } from '../src/live/follow'
+import { listFor } from '../src/live/without-max'
 import { pretendLive } from './pretend-live'
 
 test('automation that plays for a minute does not push what the user did off the report', () => {
   const live = pretendLive()
   const [vocal, moving] = [live.addTrack({ name: 'Lead vox' }), Array.from({ length: 3 }, (_, i) => live.addTrack({ name: `Pad ${i}` }))]
-  const list = listFor(live.now())
-  follow(live.door, list.receive)
+  const list = listFor(live.door)
   live.wait(5000)
   live.turn(vocal.pan, -0.5)
   live.wait(2000)
@@ -31,13 +28,12 @@ test('automation that plays for a minute does not push what the user did off the
 test('every switch gets its own line, however fast, and a slider that is dragged stays one', () => {
   const live = pretendLive()
   const vocal = live.addTrack({ name: 'Lead vox' })
-  const list = listFor(live.now())
-  const following = follow(live.door, list.receive)
+  const list = listFor(live.door)
   live.wait(5000)
   const act = (work: () => void) => {
     work()
     live.wait(200)
-    list.solo(live.now(), following.soloed())
+    list.screen()
   }
   for (const on of [0, 1, 0, 1]) act(() => { live.turn(vocal.switch, on) })
   for (const solo of [true, false, true, false]) act(() => { live.setSolo(vocal, solo) })
@@ -53,9 +49,8 @@ test('the report says why tracks cannot be shown, and where they go', () => {
   live.makeGroup('Drums', [kick])
   live.sendOutputTo(vocal, 'Bass')
   live.setSplitPan(bass, true)
-  const list = listFor(live.now())
-  const following = follow(live.door, list.receive)
+  const list = listFor(live.door)
   live.wait(5000)
   expect(list.report()).toContain('Cannot be shown: 2 (split pan 1, goes to another track 1)')
-  expect(following.outputs()).toEqual({ 'its group': 1, 'a track': 1, 'Master': 2 })
+  expect(list.outputs()).toEqual({ 'its group': 1, 'a track': 1, 'Master': 2 })
 })

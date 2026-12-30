@@ -1,4 +1,3 @@
-// Looks at the whole set once, then follows it: HANDOFF.md, "Step 1 of `live`".
 import { askingFor } from './asking'
 import { editsFor } from './edits'
 import type { Sent } from './messages'
@@ -8,19 +7,14 @@ import { tracksFor, type Tracks } from './tracks'
 import { idsIn, numberIn } from './values'
 
 export type Following = {
-  /** Every track, return and group in the list whose solo is on. */
   readonly soloed: () => readonly string[]
-  /** Where tracks send their sound, and how many do. A name that holds the name of a track reads "a track". For the test device. */
   readonly outputs: () => Readonly<Record<string, number>>
-  /** Stops watching everything, for when the device is taken out. */
   readonly stop: () => void
 }
 
-// Both in milliseconds.
 const sendEvery = 50
 const clockEvery = 500
 
-/** Everything it finds goes to `send`, laid out as in INTERFACE.md, "Messages for now". */
 export function follow(live: LiveSet, send: (message: Sent) => void): Following {
   const asking = askingFor(live, sendSoon, jobsDone)
   const { get, later, once, after, now } = asking
@@ -56,18 +50,14 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
     if (!song.isPlaying) edits.stoppedPlaying()
   }
 
-  // ---- When it is sent ----
-
   let isStarted = false
   let isPlanned = false
   let isLate = false
-  /** Something is different, so it is sent soon, together with whatever else changes until then. */
   function sendSoon(): void {
     if (isPlanned) return
     isPlanned = true
     after(sendEvery, () => {
       isPlanned = false
-      // While something is being read, the parts may not fit together. Sliders that moved always do.
       if (asking.isDone()) sendChanges()
       else isLate = true
       telling.moves()
@@ -75,9 +65,7 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
   }
   function jobsDone(): void {
     edits.doneReading()
-    // Work can follow on work without end, as during a drag. So this does not wait for a quiet moment.
     if (isLate) sendChanges()
-    // The level of a fader may only be known now.
     sendSoon()
   }
   function sendChanges(): void {

@@ -1,5 +1,3 @@
-// What counts as an edit, and in which bars: HANDOFF.md. Live has no word for one. It says that the clips of a track changed, not
-// always about the right track, and not which clip.
 import type { Asking } from './asking'
 import { clickedFor } from './clicked'
 import { barsOf, movedEdges, type Stretch } from './clips'
@@ -7,20 +5,16 @@ import type { Of } from './port'
 import type { Track, Tracks } from './tracks'
 import { idsIn, numberIn } from './values'
 
-/** Live may announce clips many times a second during a drag. The rest of the time is Live's own. */
 const clipsWait = 150
-/** How long Live gets to finish a recording once playing stops. A guess. */
 const recordingWait = 100
 
 export type Edits = ReturnType<typeof editsFor>
 export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo: number; readonly isPlaying: boolean }, changed: () => void) {
   const { get, later, after, now } = asking
   const clicked = clickedFor(asking, tracks, song, add)
-  /** What was edited since this was last asked, by track. */
   let stretches: Record<Of, Stretch[] | undefined> = {}
   let whole: Record<Of, boolean> = {}
   const numbers: Record<Of, number | undefined> = {}
-  /** Clips that appeared while playing, so they may be growing: by clip, the track. */
   let growing: Record<Of, Of> = {}
 
   function add(track: Of, more: readonly Stretch[]): void {
@@ -28,8 +22,6 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
     stretches[track] = (stretches[track] ?? []).concat(more)
     changed()
   }
-
-  // ---- Where each clip is ----
 
   function readPlace(track: Track, clip: Of, found: (at: Stretch) => void): void {
     later(() => {
@@ -70,9 +62,6 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
     }
   }
 
-  // ---- When clips are read again ----
-
-  /** Tracks whose clips were announced since they were last read. Something may have happened to any clip on them. */
   let told: Record<Of, boolean> = {}
   let state: 'quiet' | 'waiting' | 'reading' = 'quiet'
   let readFrom = 0
@@ -81,7 +70,6 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
     state = 'waiting'
     after(Math.max(0, readNext - now()), () => { later(readAll) })
   }
-  /** Of all tracks, because Live may say nothing about the one that lost a clip. */
   function readAll(): void {
     const isTold = told
     told = {}
@@ -99,7 +87,6 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
   function doneReading(): void {
     if (state !== 'reading') return
     state = 'quiet'
-    // At least twice as long as it took, so that Live gets most of the time.
     readNext = now() + Math.max(clipsWait, 2 * (now() - readFrom))
     if (Object.keys(told).length > 0) readAllSoon()
   }
@@ -121,13 +108,9 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
       track.hold.keep(track.id, 'arrangement_clips', { changed: announced, repeated: announced })
       readClips(track, true)
     },
-    /** A device on it changed, which can be heard in every bar. */
     changedDevices: ({ id }: Track) => { whole[id] = true },
-    /** Live does not say again how long a recording became. */
     stoppedPlaying: () => { after(recordingWait, readGrown) },
-    /** Where the last clip ends. */
     end: () => tracks.ofSong().reduce((end, { clips }) => Object.keys(clips).reduce((end, clip) => Math.max(end, clips[clip]?.to ?? 0), end), 0),
-    /** The bars that were edited since this was last asked, and the number of that edit. */
     take: (ids: readonly Of[], beatsPerBar: number) => {
       const found = ids.map((id) => ({ source: id, bars: whole[id] ? 'all' as const : barsOf(stretches[id] ?? [], beatsPerBar) })).filter(({ bars }) => bars.length > 0)
       stretches = {}
