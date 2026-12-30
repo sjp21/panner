@@ -159,7 +159,8 @@ Stop when the device exists and the checks pass. Everything in Live is then **bl
 Approved by the user on 2026-12-30, after step 1 passed in Live. Written so that someone who has seen nothing of the earlier work can carry on. Read `CLAUDE.md` first, then "Step 1 of `live`" above, then `INTERFACE.md`, "Messages for now" and "What `core` expects of `live`".
 
 ## How the user wants it built
-- **The design principle, in their words:** "Agents cannot use comments to have workarounds for bad code. Remember the design principle, deep modules, elegant hierarchies constructed for maximum code reuse and extensibility." So: few modules, each with a small outside that hides one hard thing. A comment only for what Live or Max forces on us, with a link or a test. If our own code needs explaining, change the code.
+- **No comments in code,** one way in to each part, and no copied code (2026-12-30). A quirk of Live or Max becomes a named value with a test.
+- **The design principle, in their words:** "Agents cannot use comments to have workarounds for bad code. Remember the design principle, deep modules, elegant hierarchies constructed for maximum code reuse and extensibility." So: few modules, each with a small outside that hides one hard thing. If code needs explaining, change the code.
 - **Small.** They found 5,000 added lines for step 1 crazy. Hold every part against the question whether it is needed, and split the work into more than one pull request if it grows.
 - One agent designs and builds, because the parts depend on each other. A fresh one writes the tests from this page, and a fresh one reviews.
 - For a new check: someone else writes the mistakes it has to catch first, and they are seen to get through. Then the check is built until it catches them.
@@ -176,26 +177,33 @@ Approved by the user on 2026-12-30, after step 1 passed in Live. Written so that
 - In the same run: drag a track up one place, and see whether its clips count as edited.
 
 ## What exists
+One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(tables, sampleRate)` says which bars were played and what each input played in them. The rest of the code, the tests too, uses only that.
+
 | File | What it does | State |
 |---|---|---|
-| `src/live/audio/song.genexpr` | Runs for every sample. Numbers every part of a bar and every jump, and says which number the sound belongs to now, for each of the two windows | Tested outside Max. **Never run in Max or Live** |
-| `src/live/audio/place.genexpr` | Runs for every step of the analysis. Adds the energy to the table of that number, by row and position, and wipes the table when its turn comes | The same |
-| `src/live/steps.ts` | `stepsFor(sampleRate)` fills the table that says which rows a step belongs to | Tested |
-| `src/live/sound.ts` | `soundIn(table, long, short)` turns a fetched table into the 1980 numbers of a message, with wide sound spread evenly and two thirds at 50L and 50R. `unitOf` gives the unit | Tested |
-| `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the next one |
-| `tools/device/try-audio.mjs` | Plays made-up sound through both files with a real Fourier transform. Numbers, delays, loops, jumps, 3/4 and 7/8; tones at the right row, position and level (within 0.4 dB) in the right bar; parts; wide sound | Passes in about 15 s. **Not called by `tools/device.mjs` yet** |
+| `audio/song.genexpr` | Runs for every sample. Numbers every part of a bar and every jump, and says which number the sound belongs to now, for each of the two windows | Tested outside Max. **Never run in Max or Live** |
+| `audio/place.genexpr` | Runs for every step of the analysis. Adds the energy to the table of that number, by row and position, and wipes the table when its turn comes | The same |
+| `audio/awake.genexpr` | Lets an input rest after a second of silence | The same |
+| `steps.ts`, `sound.ts` | Which rows a step belongs to. From a table to the 1980 numbers of a message | Tested |
+| `src/live/max-buffers.ts` | The door to Max's `buffer~` objects | The same as the audio |
+| `tools/device/listener.mjs` | The patch around the audio code: 32 inputs | The same |
+| `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
+| `src/live/first-run.ts`, `tools/first-run.mjs`, `tools/first-run/`, `tests/first-run.test.ts` | Only for the first run in Live, below. **Delete them once it has passed,** with their lines in `knip.json` and `package.json` | Rehearsed outside Max |
 
-Twelve mistakes were planted by the one who wrote the check, and each is caught now. That is not the independent proof the user wants.
+`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`).
 
-**Not started:** everything on the script side (joining parts, sliders by song position, how late the sound is, fetching tables, the messages, `pass`, off as zeros), Set up, Save, and the patch.
+**Not started:** everything on the script side (sliders by song position, how late the sound is, the messages, `pass`, off as zeros), Set up and Save.
+
+## The first run in Live
+`npm run first-run` builds a device and `known sounds.wav`: 24 short tones, one for each eighth of three bars, and two low ones that last a bar, each with its own pitch, place and level. The device sits on the track that plays them, so it needs no Set up. It hears the first four bars in parts and the rest as whole bars. `npm run first-run -- <report>` compares the saved report with what is known: every tone within 1 dB and at least 90% in its place, and not more than 10 ms late.
 
 ## The tables
-- **`tNow`** (4): bar and part in use, for the short window, then for the long one. 0 is not playing.
-- **`tLog`** (64 rows by number: the number, start and end in beats, whether playback jumped there).
+- **`tNow`** (5): bar and part in use, for the short window, then for the long one, then the newest number. Below 0 it has stopped, after that number.
+- **`tLog`** (64 rows by number: the number, start and end in beats, whether playback jumped there, and the number of its bar).
 - **`tWanted`** (1 x 32 inputs) is written by the script: hear this input in parts. It counts from the next bar on, and `tKind` (32 tables x 32 inputs) keeps what counted for each.
 - **`tEnergy`** (32 tables of 3960, x 32 inputs): 60 rows of 33 positions where left and right agree, then the same again where they do not. The short window fills rows 22 to 59, the long one rows 0 to 21.
 - **`tStamp`** (table x 2 windows, x 32 inputs): the number that is really in a table. **No stamp means silence,** not an old table.
-- **`tRows`** (3072 steps x 4, from `stepsFor`) and **`tBlend`** (32 x 3072, x 3), the averages for comparing left and right.
+- **`tRows`** (3072 steps x 5, from `stepsFor`, the last for how fast the averages follow at this sample rate) and **`tBlend`** (32 x 3072, x 3), the averages for comparing left and right.
 - A table goes by its number modulo 32. With parts of an eighth of a bar, the script has about three bars to fetch one.
 
 ## Design
@@ -216,7 +224,7 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 
 ## Traps
 - **GenExpr:** the documentation does not say what a `History` reads after it was written, so read each one once, first, and write it once, last. A variable is only known inside the braces where it was first set. Words of C++ such as `short` cannot be names.
-- `eslint` allows no `node:fs` or `node:vm` in `tests/`, so the audio code is checked from `tools/device/`.
+- `plugsync~` tells the beat in a message. Until a jump is told, the sound goes to a bar past the old end, which is never a whole one. So a loop loses that much of its first bar. The first run shows how much it is.
 - An edit, a solo, a switch or a new tempo by hand in the middle of a bar: that bar does not count anyway. Throw the stretch away or send it with its old edit number, as `INTERFACE.md` says.
 - The low rows use a window of 341 ms. A bar's tables are complete only about half a second after its end. At a bar line, up to 6% of a low tone's energy is booked to the next bar.
 - Live loops without the position signal stopping. A jump has to be seen from the position itself.
@@ -224,7 +232,7 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 - Two old single reads of the tables took 123 and 309 ms, cause unknown. The ring of tables is there for that.
 
 ## Next steps
-1. Call `tryAudio()` from `tools/device.mjs`, so that `npm run check` covers it. Until then the check for unused code complains about `gen.mjs`, `try-audio.mjs`, and `short` and `long` in `steps.ts`. The comments in these files have not been trimmed yet either.
-2. Build the patch with only the two audio files and a button that reports what is in the tables, and have the user run it once. The numbering has never run in Max, so find out early.
+1. **Done:** the audio code runs in the tests.
+2. **Now:** the first run in Live, above.
 3. The script side, tested against the pretend Live of step 1.
 4. Set up with its exception, then Save, then the run on the chorus.
