@@ -21,6 +21,9 @@ process.env['STRYKER_MUTATOR_WORKER'] = '0'
 
 /** @type {Run[]} */
 let collected = []
+/** What has to be done after each test of the file. @type {(() => unknown)[]} */
+let afterwards = []
+let isInGroup = false
 /** Stops the check, because this part of Vitest does nothing here, and a test that relies on it could never fail. @param {string} name @returns {never} */
 const notHere = (name) => { throw new Error(`${name} is not known in tools/breaks yet`) }
 /**
@@ -39,6 +42,14 @@ const withEach = (add) => Object.assign(add, {
   },
   todo: () => undefined,
 })
+/** As Vitest does, also after a test that failed. @param {() => unknown} test @param {readonly (() => unknown)[]} last */
+const followedBy = (test, last) => async () => {
+  try {
+    await test()
+  } finally {
+    for (const one of last) if (one() instanceof Promise) throw new Error('What has to be waited for after each test is not known here yet')
+  }
+}
 const packages = new Map(Object.entries({
   vitest: {
     expect: Object.assign((/** @type {unknown} */ given, /** @type {string | undefined} */ message) => expect(given, message), expect, Object.fromEntries(
@@ -47,11 +58,19 @@ const packages = new Map(Object.entries({
     test: withEach((name, run) => {
       if (typeof run !== 'function') throw new Error(`"${name}": the second thing given to a test has to be the test`)
       const same = collected.filter(({ title }) => title.startsWith(`${name} #`)).length
-      collected.push({ title: `${name} #${same}`, run })
+      collected.push({ title: `${name} #${same}`, run: followedBy(run, afterwards) })
     }),
     describe: withEach((name, run) => {
-      if (run() instanceof Promise) throw new Error(`"${name}": a group of tests that has to be waited for is not known here yet`)
+      const wasInGroup = isInGroup
+      isInGroup = true
+      const found = run()
+      isInGroup = wasInGroup
+      if (found instanceof Promise) throw new Error(`"${name}": a group of tests that has to be waited for is not known here yet`)
     }),
+    afterEach: (/** @type {() => unknown} */ work) => {
+      if (isInGroup) notHere('afterEach inside a group')
+      afterwards.push(work)
+    },
     // The time limit. No test needs one here: a loop that does not end is stopped by load.mjs.
     vi: { setConfig: () => undefined },
   },
@@ -102,6 +121,8 @@ function neededBy(file) {
 /** The tests in a file, on fresh copies of everything. @param {string} file @param {(file: string) => ReturnType<typeof whole>} partOf */
 function testsIn(file, partOf) {
   collected = []
+  afterwards = []
+  isInGroup = false
   // Before every file, as Vitest does. It decides which random cases are tried, so without it no two runs are the same.
   load(setup, partOf, packages)
   load(file, partOf, packages)

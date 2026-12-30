@@ -96,12 +96,11 @@ function listNow(live: PretendLive) {
     return entry(track, { groups: around(track), feeds: live.returns().filter((_, i) => chain.some(({ sends }) => isUp(sends[i]))), drawable })
   }), live.tracks().filter(({ kind }) => kind === 'group'))
 }
-function mixerNow({ pan, fader, switch: on }: Track) {
+function mixerNow({ door }: PretendLive, { pan, fader, switch: on }: Track) {
   const closeToPan: unknown = expect.closeTo(pan.value * 50, 6)
-  // The low end has its own test. Here it only has to be low.
-  const low: unknown = expect.toSatisfy((db: unknown) => typeof db === 'number' && db < -17.9)
-  const high: unknown = expect.closeTo((fader.value - 0.85) * 40, 6)
-  const faderDb = fader.value === 0 ? '-inf' : fader.value < 0.4 ? low : high
+  const asLiveShowsIt = () => parseFloat(door.words(fader.id, fader.value))
+  const byFormula: unknown = expect.closeTo((fader.value - 0.85) * 40, 6)
+  const faderDb = fader.value === 0 ? '-inf' : fader.value < 0.4 ? asLiveShowsIt() : byFormula
   return { on: on.value === 1, pan: closeToPan, faderDb, onAutomation: automationOf(on), faderAutomation: automationOf(fader), panAutomation: automationOf(pan) }
 }
 
@@ -131,9 +130,8 @@ test('whatever the user does, the last thing sent about everything is how it is 
     const listed = [...live.tracks(), ...live.returns()].filter((track) => track !== live.toolTrack && (track.kind === 'group' || makesSound(track)))
     const picture = world.picture()
     for (const track of listed) {
-      expect(mixerIn(sent, track)).toEqual(mixerNow(track))
-      // core forgets what leaves the list, so this fails if something came back without its sliders.
-      expect(picture.pan(sourceId(track.id))).toBeCloseTo(track.pan.value * 50, 6)
+      expect(mixerIn(sent, track)).toEqual(mixerNow(live, track))
+      expect(picture.pan(sourceId(track.id)), 'what came back came with its sliders').toBeCloseTo(track.pan.value * 50, 6)
     }
 
     const { tempo, numerator, denominator, loopStart, loopLength } = live.song()
