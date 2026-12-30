@@ -1,11 +1,9 @@
-// Runs the script that goes into the device, in a pretend Max with a pretend Live, and does what the user is asked to do in Live.
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import { rows } from './patch.mjs'
 
-/** Everything here came after the JavaScript that Max 8 runs. */
-const tooNew = `
+const removeWhatIsNewerThanMax8 = `
   delete Object.assign; delete Object.values; delete Object.entries; delete Object.fromEntries; delete Object.hasOwn; delete Array.from; delete Array.of;
   delete Number.isNaN; delete Number.isInteger; delete Math.sign; delete Math.log2; delete Math.fround;
   ['includes', 'find', 'findIndex', 'findLast', 'flat', 'flatMap', 'fill', 'at', 'toSorted'].forEach(function (name) { delete Array.prototype[name]; });
@@ -13,7 +11,6 @@ const tooNew = `
   delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Promise; delete this.Symbol; delete this.Reflect; delete this.Proxy; delete this.globalThis;
 `
 
-/** The same pretend Live as in the tests, which is TypeScript. */
 async function pretend() {
   const { outputFiles: [file] } = await build({ entryPoints: ['tests/pretend-live.ts'], bundle: true, write: false, format: 'esm' })
   /** @type {unknown} */
@@ -21,10 +18,7 @@ async function pretend() {
   return /** @type {typeof import('../../tests/pretend-live')} */ (loaded)
 }
 
-/**
- * @param {string} code
- * @returns {Promise<void>} fails if anything the user would see is wrong
- */
+/** @param {string} code */
 export async function tryOut(code) {
   const { pretendLive } = await pretend()
   const live = pretendLive({ first: 'later', tool: 'in racks' })
@@ -88,7 +82,7 @@ export async function tryOut(code) {
       close() {}
     },
   }
-  runInNewContext(tooNew, max)
+  runInNewContext(removeWhatIsNewerThanMax8, max)
   const run = (/** @type {string} */ words) => { runInNewContext(words, max) }
   run(code)
   run('bang()')
@@ -123,8 +117,9 @@ export async function tryOut(code) {
   run('savereport("Macintosh HD:/report.txt")')
   const report = saved.join('\n')
   assert.match(report, /track 1: pan 35R/)
-  // The report leaves the user's computer, so it says "track 5" and never a name.
-  assert.doesNotMatch(report, /vox|kick|808|drum|hall|layer|problem/i)
+  assert.doesNotMatch(report, /vox|kick|808|drum|hall|layer/i, 'the report leaves the computer of the user')
+  assert.doesNotMatch(report, /problem/i)
+  assert.match(report, /Made [1-9] readers/, 'thousands of readers slow Max down')
 
   assert.equal(tasks, 1, 'Max never clears a Task away')
   assert.deepEqual(live.problems, [])

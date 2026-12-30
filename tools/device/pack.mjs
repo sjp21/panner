@@ -1,6 +1,3 @@
-// Puts a patch and its script in one .amxd file. The layout was copied from Cycling '74's own devices, which this method
-// rebuilds byte for byte. Devices made this way have run in Live 11.3.43.
-
 const number = (/** @type {number} */ n) => {
   const bytes = Buffer.alloc(4)
   bytes.writeUInt32BE(n)
@@ -14,13 +11,13 @@ const name = (/** @type {string} */ text) => {
 const little = (/** @type {number} */ n) => Buffer.from(number(n)).reverse()
 
 /**
- * @param {readonly { name: string, kind: 'JSON' | 'TEXT', data: string }[]} files the device itself first
+ * @param {readonly { name: string, kind: 'JSON' | 'TEXT', data: string }[]} deviceThenItsFiles
  * @returns {Buffer}
  */
-export function pack(files) {
-  const bodies = files.map(({ data }) => Buffer.from(data))
+export function pack(deviceThenItsFiles) {
+  const bodies = deviceThenItsFiles.map(({ data }) => Buffer.from(data))
   let at = 16
-  const entries = files.map((file, i) => {
+  const entries = deviceThenItsFiles.map((file, i) => {
     const size = bodies[i]?.length ?? 0
     const entry = Buffer.concat([
       field('type', Buffer.from(file.kind)), field('fnam', name(file.name)), field('sz32', number(size)), field('of32', number(at)),
