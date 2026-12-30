@@ -9,7 +9,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
 - **Live has been tested** by the user, in several runs. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. A throwaway listening device then passed on a real song: known sounds in the right place and level, and 38 of 39 parts of a chorus within 1 dB (`LIVE_CHECKLIST.md`, "Spike: listening to every track at once").
 - **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed").
-- **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one.** Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
+- **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one,** and its audio part is written. Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
 - **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. The changes to `core` that go with it are in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet".
 - `index.html` is an old clickable mockup with made-up tracks. The user likes none of its three looks. Leave the file alone until the real view replaces it.
 
@@ -156,33 +156,75 @@ Run in the real Live 11.3.43 three times on 2026-12-30, on 64 tracks, 14 groups 
 Stop when the device exists and the checks pass. Everything in Live is then **blocked** until the user has run it. Do not start step 2.
 
 # Step 2 of `live`: listening
-Approved by the user on 2026-12-30, after step 1 passed in Live. This is the design. Nothing of it is built yet.
+Approved by the user on 2026-12-30, after step 1 passed in Live. Written so that someone who has seen nothing of the earlier work can carry on. Read `CLAUDE.md` first, then "Step 1 of `live`" above, then `INTERFACE.md`, "Messages for now" and "What `core` expects of `live`".
+
+## How the user wants it built
+- **The design principle, in their words:** "Agents cannot use comments to have workarounds for bad code. Remember the design principle, deep modules, elegant hierarchies constructed for maximum code reuse and extensibility." So: few modules, each with a small outside that hides one hard thing. A comment only for what Live or Max forces on us, with a link or a test. If our own code needs explaining, change the code.
+- **Small.** They found 5,000 added lines for step 1 crazy. Hold every part against the question whether it is needed, and split the work into more than one pull request if it grows.
+- One agent designs and builds, because the parts depend on each other. A fresh one writes the tests from this page, and a fresh one reviews.
+- For a new check: someone else writes the mistakes it has to catch first, and they are seen to get through. Then the check is built until it catches them.
 
 ## What it has to do
-1. **Set up:** one press fills in the inputs of every copy of the tool at Post FX, and skips those that are right.
-2. **`measured` and `group measured`** for every source and group: `INTERFACE.md`, "Messages for now" and "What `core` expects of `live`".
+1. **Set up:** one press fills in the inputs of every copy of the tool at Post FX, and skips those that are right. This is the only thing the tool ever changes.
+2. **`measured` and `group measured`** for every source and group.
 3. **Save** writes the messages of one playthrough to a file, with "track 5" for a name, so that `core` can work on them outside Live. There is no window yet, so this is how the step is checked.
 
 ## How it passes, in the user's Live
 - Play the known chorus once. What `core` makes of the messages matches the export: 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB and in the right place. Same limits as the test device: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
-- A click on a bar line lands in that bar, on a track with slow plugins and on one without, and on one with Track Delay (`GAPS.md`: not known yet).
+- A click on a bar line lands in that bar, on a track with slow plugins and on one without, and on one with a Track Delay of 100 ms (`GAPS.md`: not known yet whether that shifts what the tool hears).
 - A track that is off adds nothing. Nothing clicks.
+- In the same run: drag a track up one place, and see whether its clips count as edited.
+
+## What exists
+| File | What it does | State |
+|---|---|---|
+| `src/live/audio/song.genexpr` | Runs for every sample. Numbers every part of a bar and every jump, and says which number the sound belongs to now, for each of the two windows | Tested outside Max. **Never run in Max or Live** |
+| `src/live/audio/place.genexpr` | Runs for every step of the analysis. Adds the energy to the table of that number, by row and position, and wipes the table when its turn comes | The same |
+| `src/live/steps.ts` | `stepsFor(sampleRate)` fills the table that says which rows a step belongs to | Tested |
+| `src/live/sound.ts` | `soundIn(table, long, short)` turns a fetched table into the 1980 numbers of a message, with wide sound spread evenly and two thirds at 50L and 50R. `unitOf` gives the unit | Tested |
+| `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the next one |
+| `tools/device/try-audio.mjs` | Plays made-up sound through both files with a real Fourier transform. Numbers, delays, loops, jumps, 3/4 and 7/8; tones at the right row, position and level (within 0.4 dB) in the right bar; parts; wide sound | Passes in about 15 s. **Not called by `tools/device.mjs` yet** |
+
+Twelve mistakes were planted by the one who wrote the check, and each is caught now. That is not the independent proof the user wants.
+
+**Not started:** everything on the script side (joining parts, sliders by song position, how late the sound is, fetching tables, the messages, `pass`, off as zeros), Set up, Save, and the patch.
+
+## The tables
+- **`tNow`** (4): bar and part in use, for the short window, then for the long one. 0 is not playing.
+- **`tLog`** (64 rows by number: the number, start and end in beats, whether playback jumped there).
+- **`tWanted`** (1 x 32 inputs) is written by the script: hear this input in parts. It counts from the next bar on, and `tKind` (32 tables x 32 inputs) keeps what counted for each.
+- **`tEnergy`** (32 tables of 3960, x 32 inputs): 60 rows of 33 positions where left and right agree, then the same again where they do not. The short window fills rows 22 to 59, the long one rows 0 to 21.
+- **`tStamp`** (table x 2 windows, x 32 inputs): the number that is really in a table. **No stamp means silence,** not an old table.
+- **`tRows`** (3072 steps x 4, from `stepsFor`) and **`tBlend`** (32 x 3072, x 3), the averages for comparing left and right.
+- A table goes by its number modulo 32. With parts of an eighth of a bar, the script has about three bars to fetch one.
 
 ## Design
-- **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. Together they give the exact position as a signal. It is delayed by as much as the sound is late, and by half an analysis window, so that each step of the analysis knows which part of the song it heard.
-- **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. The energies go to a ring of tables, one for each number, so the script has several seconds to fetch them. A table is wiped bit by bit before its turn comes, because wiping 30 at once could click.
+- **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. The position is delayed by as much as the sound is late, by the 1024 samples the sound waits so that waking an input up does not cost its start, and by half an analysis window.
+- **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. A bar goes by the number of its first part.
 - **Most sources use one table for a whole bar.** Only those whose own or whose groups' sliders are moved by automation use one for each part. The script then joins parts with the same sliders again.
-- **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
+- **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. Treat very low faders alike. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
 - **Sliders are matched by song position,** never by when a message arrives. Every announced value is kept with the position at that moment.
 - **How late the sound is:** each device has `latency_in_samples`. Add them up along each path from a track to the Master, also inside racks, and take the longest. **A guess:** one set gave 49.1 ms, with 48.9 ms of plugins on one track.
-- **Off means zeros,** for a track that is off itself. Live lets it be heard all the same: `GAPS.md`.
-- **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). The test device has that already, behind a switch. Where they do not agree, the sound is spread evenly around its spot, and 50L and 50R get two thirds. The script does that when it fetches a table, with running sums, not for each step of the analysis.
-- **One copy thinks, all copies listen.** The first copy in the rack reads the set and fetches the tables of all copies, through named `buffer~` objects. Every copy fills in only its own inputs.
-- **The rule against writing to Live** gets one exception: one file, only `routing_type` and `routing_channel`, only on `this_device`.
+- **Off means zeros,** for a track that is off itself. Live lets it be heard all the same: `GAPS.md`. Off by its automation counts as silence; off by hand never counts as heard.
+- **`pass` goes up** at each start and jump. The first part after one is taken to start on the grid if it is within 0.1 s of it.
+- **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). How much they agree is the average of left times right, divided by the averages of each, and never below zero. The rest is spread evenly by the script, not for each step of the analysis.
+- **One copy thinks, all copies listen.** Three copies sit in one rack. The first reads the set and fetches the tables of all copies, through named `buffer~` objects. Every copy fills in only its own inputs.
+- **The rule against writing to Live** gets one exception, agreed with the user in the plan: one file, only `routing_type` and `routing_channel`, only on `this_device`. It needs planted mistakes that show it lets nothing else through.
+
+## Reuse from the listening test
+It is in the git history: `git log --all -- spikes/listening/build.py`. It ran in Live, and is not product code. Worth reading: the Set up routine and `watch()` in `listening-test.js` and `build.py` (an input rests after a second of silence), how `pfft~` and `poly~` are laid out (a window of 4096 at full speed, and one of 2048 at an eighth of it, both with 4 overlaps, started at different times), and the settings for the floor (-100 dB) and the averages.
 
 ## Traps
+- **GenExpr:** the documentation does not say what a `History` reads after it was written, so read each one once, first, and write it once, last. A variable is only known inside the braces where it was first set. Words of C++ such as `short` cannot be names.
+- `eslint` allows no `node:fs` or `node:vm` in `tests/`, so the audio code is checked from `tools/device/`.
 - An edit, a solo, a switch or a new tempo by hand in the middle of a bar: that bar does not count anyway. Throw the stretch away or send it with its old edit number, as `INTERFACE.md` says.
-- The low rows use a window of 341 ms. A bar's tables are complete only about half a second after its end.
-- Live loops without the position signal stopping. A jump has to be seen from the position itself, and raises `pass`.
+- The low rows use a window of 341 ms. A bar's tables are complete only about half a second after its end. At a bar line, up to 6% of a low tone's energy is booked to the next bar.
+- Live loops without the position signal stopping. A jump has to be seen from the position itself.
 - `DESIGN.md`, `INTERFACE.md` and `LIVE_CHECKLIST.md` still say that an off track is silent at Post FX. Correct them in this step.
-- Dragging a track up or down may count as an edit of its clips. Look at that in the same run.
+- Two old single reads of the tables took 123 and 309 ms, cause unknown. The ring of tables is there for that.
+
+## Next steps
+1. Call `tryAudio()` from `tools/device.mjs`, so that `npm run check` covers it. Until then the check for unused code complains about `gen.mjs`, `try-audio.mjs`, and `short` and `long` in `steps.ts`. The comments in these files have not been trimmed yet either.
+2. Build the patch with only the two audio files and a button that reports what is in the tables, and have the user run it once. The numbering has never run in Max, so find out early.
+3. The script side, tested against the pretend Live of step 1.
+4. Set up with its exception, then Save, then the run on the chorus.
