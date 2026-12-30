@@ -7,7 +7,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 
 ## Where things stand
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
-- **Live has been tested** by the user, in several runs. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. A throwaway listening device then passed on a real song: known sounds in the right place and level, and 38 of 39 parts of a chorus within 1 dB (`spikes/listening/README.md`).
+- **Live has been tested** by the user, in several runs. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. A throwaway listening device then passed on a real song: known sounds in the right place and level, and 38 of 39 parts of a chorus within 1 dB (`LIVE_CHECKLIST.md`, "Spike: listening to every track at once").
 - **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed").
 - **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one.** Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
 - **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. The changes to `core` that go with it are in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet".
@@ -164,7 +164,7 @@ Approved by the user on 2026-12-30, after step 1 passed in Live. This is the des
 3. **Save** writes the messages of one playthrough to a file, with "track 5" for a name, so that `core` can work on them outside Live. There is no window yet, so this is how the step is checked.
 
 ## How it passes, in the user's Live
-- Play the known chorus once. What `core` makes of the messages matches the export: 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB and in the right place. Same limits as the test device: `spikes/listening/README.md`.
+- Play the known chorus once. What `core` makes of the messages matches the export: 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB and in the right place. Same limits as the test device: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
 - A click on a bar line lands in that bar, on a track with slow plugins and on one without, and on one with Track Delay (`GAPS.md`: not known yet).
 - A track that is off adds nothing. Nothing clicks.
 
