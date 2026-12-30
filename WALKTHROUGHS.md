@@ -1,6 +1,6 @@
 # Walkthroughs
 
-Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 and 2026-12-28 agreed on those days. What is marked 2026-12-29, and three things from 2026-12-28 (the look, showing brief sounds, and the group fix), were agreed but not in these words. The words still need the user's OK. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
+Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 and 2026-12-28 agreed on those days. The user confirmed the wording of part 7 and "Known limits" on 2026-12-29. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
 
 ## 1. Opening a set
 You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.

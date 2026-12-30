@@ -157,7 +157,7 @@ Left out on purpose: true peak, integrated LUFS, loudness range.
 
 ## How the mockup interprets this
 The mockup in `index.html` is behind the decisions above. It still shows gray stripes and made-up sections such as Verse and Chorus. Trust this file.
-- The outline sits 22 dB below the selected track's own loudest spot. That is out of date: see decision 10. Either way it is no prediction of what can be heard under the other tracks. It is dashed when the track is not playing in that section.
+- The outline goes by decision 10, not by the mockup. It is no prediction of what can be heard under the other tracks. It is dashed when the track is not playing in that section.
 - The spread in the details panel is the middle 80% of the track's energy.
 - LUFS is the section average when stopped, and the last 3 seconds while playing.
 - The nearby list covers 4 pan units either side.
