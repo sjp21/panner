@@ -70,7 +70,7 @@ Max runs `live` as JavaScript from 2010 (ES5): no `Map`, `Set`, `includes`, `fin
 
 | Of | Read | Watch |
 |---|---|---|
-| `live_set` | `tracks`, `return_tracks`, `tempo`, `signature_numerator`, `signature_denominator`, `loop_start`, `loop_length`, `is_playing`, `current_song_time` | All but `current_song_time` |
+| `live_set` | `tracks`, `return_tracks`, `tempo`, `signature_numerator`, `signature_denominator`, `loop_start`, `loop_length`, `is_playing`, `current_song_time`, `master_track` | All but the last two |
 | `live_set view` | `selected_track`, `detail_clip` | Both |
 | `this_device`, and what it sits in | `canonical_parent`, up to a track | |
 | A track or return | `name`, `color`, `solo`, `devices`, `output_routing_type`, `mixer_device`, `has_audio_output`; tracks only: `is_foldable` (1 is a group), `group_track`, and if not a group, `arrangement_clips` | All but `mixer_device`, `has_audio_output`, `is_foldable`, `group_track` |
@@ -93,7 +93,7 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 | `loop brace` | From `loop_start` and `loop_length`, also with Loop off |
 | `sources` | The tracks in Live's order, then the returns. Groups are listed apart. `groups` innermost first. Sent again when anything in it changes |
 | ... left out | The track that holds the tool (also when the tool is inside a rack), and a track with no sound output (`has_audio_output` 0, MIDI without an instrument) until it has one. Look again when its devices change. A group is always listed |
-| ... `drawable` | `split pan` if it or a group around it has `panning_mode` 1. Else `goes to another track` if its output, or that of a group around it, is anything but `Master`, or `Group` for something inside a group. Else `yes` |
+| ... `drawable` | `split pan` if it or a group around it has `panning_mode` 1. Else `goes to another track` if its output, or that of a group around it, is not where it should go: `Group` for something inside a group, `Master` for anything else. A track in a group that goes straight to `Master` passes the group by, so it is not drawn either. Else `yes` |
 | ... `feeds` | Every return whose send is up (value above 0) or has active automation, by its own sends or by those of a group around it, and whose `state` is not 1. The first send belongs to the first return, and so on |
 | `mixer moved` | `on` from `track_activator`. `pan`: the exact value x 50. `faderDb`: from 0.4 up `40 * (value - 0.85)`; below that Live's own text (`-24.0 dB`), and `-inf` at the bottom. The three automation states |
 | ... after a comeback | Something deleted and undone is new: its `mixer moved` and overridden sends are sent again |
