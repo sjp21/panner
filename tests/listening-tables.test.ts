@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { listening } from '../src/live/listening/index'
-import { pretendTables } from './pretend-audio'
+import { earsAt, pretendTables } from './pretend-audio'
 
 const input = 3
 const table = 1
@@ -10,7 +10,7 @@ const unitOfLong = 2 / 1.5 / 2048 / 6000
 type Setting = { readonly rate?: number; readonly stamps?: readonly number[] }
 function heardFrom(spots: readonly (readonly [at: number, energy: number])[], { rate = 48_000, stamps = [table, table] }: Setting = {}) {
   const { tables } = pretendTables()
-  const ears = listening(tables, rate)
+  const ears = earsAt(tables, rate)
   tables.write('tStamp', input, table * 2, stamps)
   for (const [at, energy] of spots) tables.write('tEnergy', input, table * 3960 + at, [energy])
   const heard = ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })
@@ -63,7 +63,7 @@ describe('from a table to a message', () => {
   })
   test('a table that is used again while it is read is asked for too late', () => {
     const { tables } = pretendTables()
-    const ears = listening({
+    const ears = earsAt({
       ...tables,
       read: (name, channel, from, count) => {
         const found = tables.read(name, channel, from, count)
@@ -89,7 +89,7 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
   const hertzOfShortStep = 11.718_75
   const hertzOfLongStep = 2.929_687_5
   const { tables } = pretendTables()
-  listening(tables, 48_000)
+  earsAt(tables, 48_000)
   const channel = (at: number) => tables.read('tRows', at, 0, 3072)
   const [firstRow, shareHere, shareAbove, position] = [channel(0), channel(1), channel(2), channel(3)]
   const at = (step: number) => [firstRow[step], shareHere[step], shareAbove[step]]
@@ -102,7 +102,7 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
     const row10StartsAt = 63.5
     expect(long(22)).toEqual([9, expect.closeTo((row10StartsAt - 62.99) / hertzOfLongStep, 2), expect.closeTo((65.92 - row10StartsAt) / hertzOfLongStep, 2)])
   })
-  test('the two windows meet at row 22, and nothing outside 20 Hz to 20 kHz counts', () => {
+  test('the two windows meet at row 22, and the rows end at 20 Hz and 20 kHz', () => {
     const row22StartsAt = 253.98
     expect(at(21)).toEqual([-1, 0, 0])
     expect(at(22)).toEqual([22, expect.closeTo((263.67 - row22StartsAt) / hertzOfShortStep, 3), 0])
@@ -110,8 +110,9 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
     expect(long(88)).toEqual([-1, 0, 0])
     expect(long(6)).toEqual([-1, 0, 0])
     expect(long(7)).toEqual([0, expect.closeTo((21.97 - 20) / hertzOfLongStep, 2), 0])
-    expect(at(1747)[0]).toBe(59)
-    expect(at(1749)).toEqual([-1, 0, 0])
+    expect(at(1706)).toEqual([59, 1, 0])
+    expect(at(1707)).toEqual([59, expect.closeTo((20_000 - 19_998.05) / hertzOfShortStep, 3), 0])
+    expect(at(1708)).toEqual([-1, 0, 0])
   })
   test('every row gets as much as it is wide', () => {
     const width = Array.from({ length: 61 }, () => 0)
@@ -121,7 +122,8 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
       width[row] = (width[row] ?? 0) + (shareHere[step] ?? 0) * hertz
       width[row + 1] = (width[row + 1] ?? 0) + (shareAbove[step] ?? 0) * hertz
     })
-    width.slice(0, 60).forEach((wide, row) => { expect(wide / (20 * 2 ** (row / 6) * (2 ** (1 / 6) - 1))).toBeCloseTo(1, 4) })
+    width.slice(0, 59).forEach((wide, row) => { expect(wide / (20 * 2 ** (row / 6) * (2 ** (1 / 6) - 1))).toBeCloseTo(1, 4) })
+    expect(width[59]).toBeCloseTo(20_000 - 18_245.6, 0)
     expect(width[60]).toBe(0)
   })
   test('the share on the right gives the position of equal power', () => {
@@ -133,11 +135,28 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
 })
 test('at 44.1 kHz the rows stay where they are', () => {
   const { tables } = pretendTables()
-  listening(tables, 44_100)
+  earsAt(tables, 44_100)
   const rowOfStep = (step: number) => tables.read('tRows', 0, step, 1)[0]
   expect(rowOfStep(85)).toBe(33)
   expect(rowOfStep(94)).toBe(33)
   expect(rowOfStep(95)).toBe(34)
   expect(rowOfStep(2048 + 23)).toBe(9)
   expect(rowOfStep(2048 + 25)).toBe(10)
+})
+test.each([44_100, 48_000])('at %i Hz every step counts for exactly what it has between 20 Hz and 20 kHz', (rate) => {
+  const { tables } = pretendTables()
+  earsAt(tables, rate)
+  const [here, above] = [1, 2].map((channel) => tables.read('tRows', channel, 0, 3072))
+  const within = (width: number, step: number, from: number, to: number) =>
+    Math.max(0, Math.min((step + 0.5) * width, to) - Math.max((step - 0.5) * width, from)) / width
+  const whereTheWindowsMeet = 20 * 2 ** (22 / 6)
+  for (let step = 0; step < 3072; step++) {
+    const expected = step < 2048 ? within(rate / 4096, step, whereTheWindowsMeet, 20_000) : within(rate / 16_384, step - 2048, 20, whereTheWindowsMeet)
+    expect((here?.[step] ?? NaN) + (above?.[step] ?? NaN), `step ${step}`).toBeCloseTo(expected, 4)
+  }
+})
+test.each([48_001, 88_200, 96_000, 192_000])('a set at %i Hz is refused, and nothing is measured', (rate) => {
+  const { buffers, tables } = pretendTables()
+  expect(listening(tables, rate)).toBe('sample rate too high')
+  expect(buffers).toEqual({})
 })

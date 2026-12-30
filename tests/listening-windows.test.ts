@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { listening } from '../src/live/listening/index'
 import { pretendGen } from '../tools/device/gen.mjs'
-import { pretendTables } from './pretend-audio'
+import { earsAt, pretendTables } from './pretend-audio'
 
 const step = 85
 const windows = [
@@ -11,7 +10,7 @@ const windows = [
 
 function analysis() {
   const { buffers, tables } = pretendTables()
-  listening(tables, 48_000)
+  earsAt(tables, 48_000)
   const isNow = (number: number) => { tables.write('tNow', 0, 0, [number, number, number, number, number]) }
   isNow(1)
   const total = (input: number, from: number) => tables.read('tEnergy', input, 3960 + from, 33).reduce((sum, energy) => sum + energy, 0)

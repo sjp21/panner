@@ -73,7 +73,13 @@ function look(): void {
 function startOnceReady(): void {
   if (!isReady || sampleRate === 0) return
   guard(() => {
-    const listener = ears = listening(tablesInMax(String(jsarguments[1])), sampleRate)
+    const listener = listening(tablesInMax(String(jsarguments[1])), sampleRate)
+    if (listener === 'sample rate too high') {
+      ears = undefined
+      show(`Panner cannot read a set at ${sampleRate} Hz. Set it to 44100 or 48000 in Live's Audio settings.`)
+      return
+    }
+    ears = listener
     for (let input = 0; input < inputs; input++) listener.hearInPartsFromNextBar(input, true)
     lines.push(`RATE ${sampleRate}`)
     show('Ready. Press play.')

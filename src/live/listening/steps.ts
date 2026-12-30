@@ -5,8 +5,9 @@ export const long: Window = { samples: 2048, slower: 8 }
 export const steps = short.samples / 2 + long.samples / 2
 const secondsToCompareLeftAndRight = 0.25
 
-const lowestHertz = (row: number) => 20 * Math.pow(2, row / 6)
-const rowOf = (hertz: number) => (hertz <= 20 ? 0 : Math.floor(6 * Math.log(hertz / 20) / Math.LN2 + 1e-9))
+const audible = { from: 20, to: 20_000 }
+const lowestHertz = (row: number) => Math.min(audible.to, audible.from * Math.pow(2, row / 6))
+const rowOf = (hertz: number) => (hertz <= audible.from ? 0 : Math.floor(6 * Math.log(hertz / audible.from) / Math.LN2 + 1e-9))
 
 export type StepTable = {
   readonly firstRow: readonly number[]
@@ -27,7 +28,7 @@ export function stepsFor(sampleRate: number): StepTable {
     for (let i = 0; i < samples / 2; i++) {
       const [low, high] = [(i - 0.5) * width, (i + 0.5) * width]
       const row = Math.max(from, rowOf(low))
-      const isHeard = row < to && high > lowestHertz(row)
+      const isHeard = row < to && low < audible.to && high > lowestHertz(row)
       const isSplit = isHeard && row + 1 < to && high > lowestHertz(row + 1)
       firstRow.push(isHeard ? row : -1)
       shareHere.push(isHeard ? (Math.min(high, lowestHertz(row + 1)) - Math.max(low, lowestHertz(row))) / width : 0)

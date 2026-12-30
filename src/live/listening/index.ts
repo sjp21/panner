@@ -2,6 +2,7 @@ import { energyOfOneUnit, positions, rows, soundIn } from './sound'
 import { long, short, steps, stepsFor } from './steps'
 
 export const inputs = 32
+const highestSampleRate = 48_000
 const numbersKept = 32
 const numbersLogged = 64
 const tableSize = 2 * rows * positions
@@ -35,7 +36,8 @@ export type Listening = {
   readonly heard: (input: number, bar: PlayedBar) => readonly Stretch[] | 'asked too late'
 }
 
-export function listening(tables: Tables, sampleRate: number): Listening {
+export function listening(tables: Tables, sampleRate: number): Listening | 'sample rate too high' {
+  if (sampleRate > highestSampleRate) return 'sample rate too high'
   for (const table of tableNames) tables.makeEmpty(table, tableSizes[table].frames, tableSizes[table].channels)
   const { firstRow, shareHere, shareAbove, positionByShareOnTheRight, easeOfAverages } = stepsFor(sampleRate)
   const byChannel = [firstRow, shareHere, shareAbove, positionByShareOnTheRight, easeOfAverages]

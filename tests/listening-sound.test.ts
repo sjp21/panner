@@ -43,6 +43,12 @@ describe('a tone lands in its own bar, row and position, as loud as it was', () 
   })
 })
 
+test.each([44_100, 48_000])('what nobody can hear is not measured: above 20 kHz it is silent, just below it is not, at %i Hz', (rate) => {
+  const loudnessOf = (hertz: number) => total(soundsOf(listenTo([{ from: 0, to: 4 }], (beat) => [tone(hertz, beat), 0], { rate })[0])[0] ?? [])
+  expect(Math.abs(db(loudnessOf(19_800), energyOfSeconds(2)))).toBeLessThan(0.4)
+  const clickOfItsStart = 1e-4 * energyOfSeconds(2)
+  for (const hertz of [20_200, 20_400, 21_500]) expect(loudnessOf(hertz)).toBeLessThan(clickOfItsStart)
+})
 test('heard in parts, each eighth of a bar holds its own sound', () => {
   const inTheThirdEighth: Sound = (beat) => [beat >= 1 && beat < 1.5 ? tone(1000, beat) : 0, 0]
   const [bar] = listenTo([{ from: 0, to: 4 }], inTheThirdEighth, { isInParts: true })

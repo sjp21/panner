@@ -1,4 +1,4 @@
-import { listening, type PlayedBar, type TableName, type Tables } from '../src/live/listening/index'
+import { listening, type Listening, type PlayedBar, type TableName, type Tables } from '../src/live/listening/index'
 import { pretendBuffer, pretendGen, type PretendBuffer } from '../tools/device/gen.mjs'
 
 const audio = 'src/live/listening/audio'
@@ -18,6 +18,11 @@ export function pretendTables() {
     write: (name, channel, from, values) => { values.forEach((value, i) => { of(name).poke(value, from + i, channel) }) },
   }
   return { buffers, tables }
+}
+export function earsAt(tables: Tables, rate = 48_000): Listening {
+  const ears = listening(tables, rate)
+  if (typeof ears === 'string') throw new Error(ears)
+  return ears
 }
 export type Played = { readonly from: number; readonly to: number; readonly tempo?: number }
 export type How = {
@@ -56,7 +61,7 @@ function songThrough(buffers: Buffers, { rate = 48_000, perBar = 4, soundIsLate 
 
 export function pretendSong(how: How = {}) {
   const { buffers, tables } = pretendTables()
-  const ears = listening(tables, how.rate ?? 48_000)
+  const ears = earsAt(tables, how.rate)
   return { ears, play: songThrough(buffers, how) }
 }
 
@@ -126,7 +131,7 @@ export function playInto(buffers: Buffers, input: number, played: readonly Playe
 
 export function listenTo(played: readonly Played[], sound: Sound, { input = 5, isInParts = false, ...how }: How & { readonly input?: number; readonly isInParts?: boolean } = {}) {
   const { buffers, tables } = pretendTables()
-  const ears = listening(tables, how.rate ?? 48_000)
+  const ears = earsAt(tables, how.rate)
   ears.hearInPartsFromNextBar(input, isInParts)
   const leftFromLongAgo = 1e9
   tables.write('tEnergy', input, 0, Array.from({ length: buffers.tEnergy?.frames ?? 0 }, () => leftFromLongAgo))

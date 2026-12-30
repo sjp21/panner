@@ -77,7 +77,7 @@ export type Lufs = Level<'LUFS'>
 export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included
 export type PanStep = Unit<number, 'pan step'>       // 0 to 32, from 50L to 50R, before pan is applied
 export type Place = Unit<number, 'place'>            // 0 to 100, from 50L to 50R, where it is heard
-export type Row = Unit<number, 'row'>                // 0 to 59, lowest frequency first
+export type Row = Unit<number, 'row'>                // 0 to 59, lowest frequency first, six to an octave from 20 Hz. The last one ends at 20 kHz
 export type Bar = Unit<number, 'bar'>                // from 1, as Live shows it
 export type Beat = Unit<number, 'beat'>              // 0 is the start of the song
 
