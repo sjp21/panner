@@ -1,6 +1,6 @@
 # Spike: can Live listen to every track at once?
 
-Status: **first version run on 2026-12-28, second version and Measure on 2026-12-29. Results below. Late sound and automated on/off and sends are still not tested.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
+Status: **first version run on 2026-12-28, second version and Measure on 2026-12-29. Results below. Late sound is still not tested.** Throwaway: delete this folder once the answers are written down. Nothing here becomes product code.
 
 The question: is listening to about 80 tracks and returns too much for the computer?
 
@@ -37,7 +37,21 @@ The set the chorus was exported from, bars 39 to 44 (14.7 seconds), 82 of 82 inp
 - Two more read 0.8 and 0.9 dB louder, inside the limit. One is clipped too, 2% of the time. The other has its fader automated down to nothing, and what is lost there cannot be brought back from an export.
 - 12 tracks that are switched off were still heard, because we listen before the on/off switch. The real tool has to leave them out itself. Not listening to them could also save work.
 - Two of the 39 are panned all the way, so only their level was checked.
+- **Measured a second time, 2026-12-30:** the same 38 of 39. The two runs differ by at most 0.12 dB on any of the 52 inputs heard in both. The one miss read the same both times, so it is not chance.
 - This proves the listening, on one song. It says nothing about the drawing, or about sound arriving late.
+
+### Does Live announce automation? 2026-12-30: yes
+One track with automation, played once through the brace.
+
+| What moved | Live announced | Looking a few times a second found |
+|---|---|---|
+| Track off and on, as `mute` | 4 changes | 4 |
+| Track off and on, as the on/off button | 4 changes | 4 |
+| Send A | 112 changes | 29 |
+
+So the tool can wait for Live to announce these. How quickly Live does so was not measured.
+
+Late sound was in the same run, but nothing was recorded: the script most likely did not recognize the track names, which must start with "click". Its half-beat limit: a sound later than half a beat shows as early.
 
 ## Second version: one rack on one track
 The user finds three devices on three tracks a workaround, so three copies now sit in one audio effect rack. To make up for that, it does less work:
@@ -76,7 +90,7 @@ A copy of a real set: 81 tracks and returns, one rack on one track, 48 kHz, Live
 | 2 | **Failed.** 48.5 off, 61.1 on: the analysis adds 12.5. Both rounds agreed within 0.3 |
 | 3 | Passed. The user heard no clicks or dropouts |
 | 4 | 0.4 more, about as much as two rounds differ |
-| 5 | Not tested, and neither was late sound |
+| 5 | Not tested in this run. Passed on 2026-12-30, see above |
 
 - With the listeners resting the meter read 48.5. The user had read 41 to 43 without any, on another day, so resting may cost about 5 more. Not measured.
 - Set up fills the inputs in track order, so a track added in the middle makes it change every input after it.
