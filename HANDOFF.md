@@ -129,7 +129,11 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 
 ## Known limits of step 1
 - A device added inside a rack is not noticed, only one added to the track itself. `WALKTHROUGHS.md`, 4, promises every device. To be decided with the user.
-- The tool on a return or a group, instead of on a track of its own, is not tested.
+- The first look at 84 tracks, 5,000 clips and 3 returns asks Live about 15,000 things: 3 seconds at 0.1 ms each, 11 at 0.5, 43 at 2. What it really takes is in the device's report.
+- With the tool on a group, the group is listed like any other.
+
+## Where step 1 stands (2026-12-30)
+Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. **Nothing of it has run in the real Live yet.**
 
 ## Checks
 - `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.

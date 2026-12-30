@@ -63,6 +63,28 @@ describe('faster than anything can be read', () => {
   })
 })
 
+test('a fader that is pulled down right before its track is deleted, which is then undone', () => {
+  const { live, sent, vocal } = open({}, (live) => ({ vocal: live.addTrack({ name: 'Vocal' }) }))
+  live.turn(vocal.fader, 0.157)
+  live.remove(vocal)
+  live.wait(400)
+  live.undo()
+  live.wait(1000)
+  const last = sent.flatMap(({ message }) => (message.kind === 'mixer moved' ? [message.mixer.fader] : [])).at(-1)
+  // As measured in LIVE_CHECKLIST.md: 0.157 is -40 dB.
+  expect(last).toBeCloseTo(0.0001, 6)
+})
+
+test('a fader that automation pulls all the way down, while something else is being read', () => {
+  const { live, sent, vocal, other } = open({}, (live) => ({ vocal: live.addTrack({ name: 'Vocal' }), other: live.addTrack({ name: 'Other' }) }))
+  live.remove(other)
+  live.wait(49)
+  live.undo()
+  live.automate(vocal.fader, () => 0)
+  live.wait(1000)
+  expect(sent.flatMap(({ message }) => (message.kind === 'mixer moved' && message.of === sourceId(vocal.id) ? [message.mixer.fader] : [])).at(-1)).toBe(0)
+})
+
 test('the tool on a group: the group is still listed, because its tracks need it', () => {
   const { sent, drums, kick } = open({}, (live) => {
     const kick = live.addTrack({ name: 'Kick' })

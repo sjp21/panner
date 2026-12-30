@@ -102,7 +102,9 @@ const live: LiveSet = {
     }
   },
   words: (slider, value) => {
-    const text: unknown = readerOf(slider).call('str_for_value', value)
+    const api = readerOf(slider)
+    if (String(api.id) === '0') return ''
+    const text: unknown = api.call('str_for_value', value)
     return String(text)
   },
   now,

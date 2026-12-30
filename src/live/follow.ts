@@ -125,6 +125,14 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     })
   }
 
+  /** The same for a track. It may have gone and come back by then, so this goes by its number. */
+  const soonFor = ({ id }: Track, what: string, job: (track: Track) => void) => {
+    soon(`${what} of ${id}`, () => {
+      const track = tracks[id]
+      if (track) job(track)
+    })
+  }
+
   // ---- Tracks ----
 
   function watchSet(): void {
@@ -225,18 +233,16 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     // It may be gone, or gone and back, before its turn comes.
     const add = (job: () => void) => { work.add(() => { if (isHere(track)) job() }) }
     add(() => {
-      const readName = () => { track.name = textIn(live.get(id, 'name')) }
       // It is announced with quotes around it when it has a space in it, so it is read again.
-      keep(stops, id, 'name', { read: () => undefined, changed: () => { soon(`name of ${id}`, readName) } })
-      readName()
+      keep(stops, id, 'name', { read: () => undefined, changed: () => { soonFor(track, 'name', readName) } })
+      readName(track)
       keepNumber(stops, id, 'color', (now) => { track.color = now })
       keepNumber(stops, id, 'solo', (now) => { track.solo = now })
     })
     add(() => {
       // How this is announced is written down nowhere, so it is read again too.
-      const readOutput = () => { track.output = outputIn(live.get(id, 'output_routing_type')) }
-      keep(stops, id, 'output_routing_type', { read: () => undefined, changed: () => { soon(`output of ${id}`, readOutput) } })
-      readOutput()
+      keep(stops, id, 'output_routing_type', { read: () => undefined, changed: () => { soonFor(track, 'output', readOutput) } })
+      readOutput(track)
       keep(stops, id, 'devices', { read: (now) => { devicesAre(track, idsIn(now)) }, changed: plan })
       keepNumber(stops, mixer, 'panning_mode', (now) => { track.panningMode = now })
       if (kind !== 'return') readGroup(track)
@@ -249,7 +255,7 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       const { fader } = track
       keepNumber(stops, fader.id, 'value', (now) => { fader.value = now }, () => {
         // Only Live knows how loud a low fader is, and it cannot be asked from inside a report.
-        soon(`level of ${id}`, () => { readLevel(track) })
+        soonFor(track, 'level', readLevel)
         plan()
       })
       keepNumber(stops, fader.id, 'automation_state', (now) => { fader.automation = now })
@@ -257,7 +263,7 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
       readSound(track)
     })
     add(() => {
-      keep(stops, mixer, 'sends', { read: () => undefined, changed: () => { soon(`sends of ${id}`, () => { readSends(track, false) }) } })
+      keep(stops, mixer, 'sends', { read: () => undefined, changed: () => { soonFor(track, 'sends', (track) => { readSends(track, false) }) } })
       readSends(track, false)
     })
     if (kind !== 'track') return
@@ -305,15 +311,19 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     if (!before || sameList(before, now)) return
     editOf(track.id).isAll = true
     // An instrument gives a MIDI track its sound. And the tool itself may have come here, or left.
-    soon(`sound of ${track.id}`, () => { readSound(track) })
+    soonFor(track, 'sound', readSound)
     findOwn()
   }
+  const readName = (track: Track) => { track.name = textIn(live.get(track.id, 'name')) }
+  const readOutput = (track: Track) => { track.output = outputIn(live.get(track.id, 'output_routing_type')) }
   function readSound(track: Track): void {
     if (track.kind === 'track') track.hasOutput = numberIn(live.get(track.id, 'has_audio_output')) !== 0
   }
   function readLevel(track: Track): void {
     const { id, value } = track.fader
-    if (track.level.value !== value) track.level = { value, db: levelOf(value, (now) => live.words(id, now)) }
+    if (track.level.value === value) return
+    const db = levelOf(value, (now) => live.words(id, now))
+    if (db !== 'gone') track.level = { value, db }
   }
 
   // ---- Clips ----
@@ -519,7 +529,8 @@ export function follow(outside: LiveSet, send: (message: Sent) => void): Followi
     }
     // Work can follow on work without end, as during a drag. So this does not wait for a quiet moment.
     if (isSendDue) sendChanges()
-    else plan()
+    // The level of a fader may only be known now.
+    plan()
   }
 
   const clock = () => { send({ kind: 'clock', now: live.now() }) }

@@ -32,9 +32,10 @@ export function outputIn(values: Values): string {
 }
 
 /** The level of a fader. Live's formula holds from 0.4 up, and below that only Live knows: LIVE_CHECKLIST.md, "The fader is measured". */
-export function levelOf(value: number, words: (value: number) => string): number | '-inf' {
+export function levelOf(value: number, words: (value: number) => string): number | '-inf' | 'gone' {
   if (value >= 0.4) return 40 * (value - 0.85)
   const shown = value > 0 ? words(value) : '-inf'
+  if (shown === '') return 'gone'
   if (shown.indexOf('inf') >= 0) return '-inf'
   const level = parseFloat(shown)
   if (isNaN(level)) throw new Error(`Live wrote the level of a fader as "${shown}"`)

@@ -11,7 +11,7 @@ export type LiveSet = {
   readonly get: (of: Of, property: string) => Values
   /** Reports the value now, then every time Live announces it, also when it did not change. Gives back how to stop. */
   readonly watch: (of: Of, property: string, told: (values: Values) => void) => () => void
-  /** Live's own words for a slider at this value, such as "-24.0 dB". */
+  /** Live's own words for a slider at this value, such as "-24.0 dB". Nothing for one that no longer exists. */
   readonly words: (slider: Of, value: number) => string
   /** Milliseconds since 1970. */
   readonly now: () => number
