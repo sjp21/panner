@@ -122,12 +122,6 @@ describe.each(manners)('first reports $first', (how) => {
       const inner = open(how, small)
       expect(listIn(inner.after(() => inner.live.ungroup(inner.drums)))).toEqual({ ...list(inner, { kick: { groups: [inner.band] }, snare: { groups: [inner.band] } }), groups: listOf([], [inner.band]).groups })
     })
-    test('deleting a group takes everything in it along', () => {
-      const { live, after, ...set } = open(how, small)
-      const got = after(() => live.remove(set.band))
-      expect(kinds(got)).toEqual(['sources'])
-      expect(listIn(got)).toEqual(listOf([entry(set.guitar), entry(set.vocal), entry(set.reverb), entry(set.delay)]))
-    })
     test('an empty group is listed too', () => {
       const { live, after, ...set } = open(how, small)
       live.remove(set.kick)

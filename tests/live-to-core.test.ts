@@ -198,7 +198,7 @@ describe.each(manners)('first reports $first', (how) => {
     }
   })
   test('a track that was deleted and brought back is new: not heard, with its own sliders, and it can be selected', () => {
-    const { live, hear, changed: changed, levelAt, picture, guitar } = play(how)
+    const { live, hear, changed, levelAt, picture, guitar } = play(how)
     live.select(guitar)
     live.turn(guitar.pan, 0.7)
     live.wait(2000)

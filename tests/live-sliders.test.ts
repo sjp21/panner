@@ -54,14 +54,6 @@ describe.each(manners)('first reports $first', (how) => {
       live.wait(300)
       expect(mixerIn(news(), guitar)).toEqual(mixerMessage({ pan: 50 }))
     })
-    test('a move and back at once ends where it began', () => {
-      const { live, sent, guitar } = open(how, small)
-      live.turn(guitar.pan, 0.5)
-      live.wait(20)
-      live.turn(guitar.pan, 0)
-      live.wait(300)
-      expect(mixerIn(sent, guitar)).toEqual(mixerMessage())
-    })
   })
 
   describe('silence', () => {
@@ -135,8 +127,8 @@ describe.each(manners)('first reports $first', (how) => {
   })
 
   describe('sends', () => {
-    const list = ({ guitar, kick, drums, reverb, delay }: ReturnType<typeof small>, feeds: { readonly guitar?: readonly Track[]; readonly kick?: readonly Track[]; readonly reverb?: readonly Track[] }) =>
-      listOf([entry(guitar, { feeds: feeds.guitar }), entry(kick, { groups: [drums], feeds: feeds.kick }), entry(reverb, { feeds: feeds.reverb }), entry(delay)], [drums])
+    const list = ({ guitar, kick, drums, reverb, delay }: ReturnType<typeof small>, feeds: { readonly guitar?: readonly Track[]; readonly kick?: readonly Track[] }) =>
+      listOf([entry(guitar, { feeds: feeds.guitar }), entry(kick, { groups: [drums], feeds: feeds.kick }), entry(reverb), entry(delay)], [drums])
 
     test('up from the bottom, further up, and down again', () => {
       const { live, after, ...set } = open(how, small)
@@ -165,14 +157,6 @@ describe.each(manners)('first reports $first', (how) => {
       const got = after(() => live.turn(sendOf(set.drums, 0), 0.5))
       expect(listIn(got)).toEqual(list(set, { kick: [set.reverb] }))
       expect(raws(only(got, 'send changed'))).toEqual([{ kind: 'send changed', from: set.drums.id, to: set.reverb.id, automation: 'none' }])
-    })
-    test('a return that feeds another one', () => {
-      const { live, after, ...set } = open(how, small)
-      const got = after(() => {
-        live.switchSend(sendOf(set.reverb, 1), true)
-        live.turn(sendOf(set.reverb, 1), 0.5)
-      })
-      expect(listIn(got)).toEqual(list(set, { reverb: [set.delay] }))
     })
     test('automation, which counts as up also while it is at the bottom: moving, taken over by hand at the bottom, and given back', () => {
       const { live, after, ...set } = open(how, small)

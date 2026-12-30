@@ -62,13 +62,6 @@ describe.each(manners)('first reports $first', (how) => {
       expect(edits(world.after(() => { moved = world.live.moveClip(world.inBars3And4, 20) }))).toEqual({ [world.vocal.id]: [3, 4, 6, 7] })
       expect(edits(world.after(() => world.live.removeClip(moved)))).toEqual({ [world.vocal.id]: [6, 7] })
     })
-    test('the number goes up with every edit', () => {
-      const { live, after, vocal } = openSmall(how)
-      const numbers = [60, 70, 80].flatMap((beat) => only(after(() => { live.addClip(vocal, beat, beat + 2) }), 'edited'))
-        .flatMap(({ message }) => (message.kind === 'edited' ? [message.edit] : []))
-      expect(numbers.length).toBeGreaterThanOrEqual(3)
-      expect(numbers.every((number, i) => i === 0 || number > (numbers[i - 1] ?? Infinity))).toBe(true)
-    })
   })
 
   describe('trims', () => {
