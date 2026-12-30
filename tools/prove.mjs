@@ -8,6 +8,7 @@ import { allowed, breaks, onTop, tricks } from './prove/breaks.mjs'
 import { differences } from './prove/differences.mjs'
 import { asText, breaksInMain } from './prove/main.mjs'
 import { limit } from './prove/limit.mjs'
+import { blind, breakThePage, mistakes } from './prove/page.mjs'
 import { loadTools, makeListening } from './prove/tools.mjs'
 
 /** @typedef {import('./prove/breaks.mjs').Break} Break */
@@ -23,7 +24,9 @@ const inMain = compare === 'new' ? await breaksInMain() : new Set()
 /** @type {(Break | { name: string, add: Record<string, string> })[]} */
 const all = [...breaks, ...(compare ? tricks : [])]
 const chosen = all.filter((item, i) => item.name.includes(only) && i % shares === share - 1 && !inMain.has(asText(item)))
-if (chosen.length === 0 && compare !== 'new') {
+// These start the browser tests afresh each time, so there is no shortcut to compare with. The first share has all of them.
+const wrongPages = compare || share !== 1 ? [] : mistakes.filter(({ name }) => name.includes(only))
+if (chosen.length === 0 && wrongPages.length === 0 && compare !== 'new') {
   console.log(`\nNo break is called "${only}" in part ${part}.`)
   process.exit(1)
 }
@@ -166,5 +169,16 @@ for (const [i, item] of chosen.entries()) {
 }
 tools.stop()
 
-console.log(wrong === 0 ? `\n${compare ? `The loaded tools and the real ones agree on all ${chosen.length} breaks` : `All ${chosen.length} breaks were caught`}, of ${all.length} in total.` : `\n${wrong} of the results above are wrong.`)
+// After the rest, because the browser tests have time limits.
+const pages = await breakThePage(wrongPages, () => makeCopy({}, undefined, resolve('node_modules')).copy, (copy) => { rmSync(copy, { recursive: true, force: true }) })
+for (const { name, by, problems } of pages) report(`on the page: ${name}`, problems, `noticed by ${by.length === 1 ? by[0] : `${by.length} browser tests`}`, by.join('\n'))
+// One mistake alone cannot show this.
+if (wrongPages.length === mistakes.length) {
+  const tests = pages[0]?.tests ?? []
+  const missed = blind(tests, pages.map(({ by }) => by))
+  report('every browser test notices something', missed.map((test) => `Notices none of the mistakes on the page: ${test}. Let it check more, or add the mistake it is there for to tools/prove/page.mjs.`), `all ${tests.length} do`, '')
+}
+
+const andPages = pages.length > 0 ? ` So were all ${pages.length} mistakes on the page.` : ''
+console.log(wrong === 0 ? `\n${compare ? `The loaded tools and the real ones agree on all ${chosen.length} breaks` : `All ${chosen.length} breaks were caught`}, of ${all.length} in total.${andPages}` : `\n${wrong} of the results above are wrong.`)
 process.exitCode = wrong === 0 ? 0 : 1

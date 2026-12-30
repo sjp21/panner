@@ -9,6 +9,8 @@ const ordinary = [
   /^\.github\/workflows\/guardrail-notice\.yml$/,
   /^tools\/breaks\//,
   /^tools\/(?:mutate|judge-breaks|harmless-breaks|guardrail-files|guardrail-notice)\.mjs$/,
+  // These mistakes start the browser tests afresh each time. There is no shortcut to compare with.
+  /^tools\/prove\/page\.mjs$/,
 ]
 const list = 'tools/prove/breaks.mjs'
 
