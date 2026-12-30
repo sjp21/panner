@@ -1,12 +1,13 @@
 // The moving picture while the song plays: WALKTHROUGHS.md 2 and "Details", DESIGN.md decisions 9 and 15, INTERFACE.md "Small print".
 // It is smoothed the way studies/moving_picture.py does it: what was heard a second ago counts 1/e as much as what is heard now.
+import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { inLufs } from '../src/core/make'
 import { choose, look, type Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
 import { click, click_, clock, everything, inDrums, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, song, sources, type Part } from './messages'
 import { steady, seconds } from './steady-sounds'
-import { atRest, listed, lit, loop, looping, send, type Dot } from './song'
+import { atRest, differences, listed, lit, loop, looping, send, type Dot } from './song'
 
 type Id = Parameters<typeof play>[0]
 /** A bar in eight stretches of a quarter of a second each. `energies` says how much each would be if it went on for the whole bar. */
@@ -164,6 +165,55 @@ describe('a group with effects', () => {
   })
   test("its own sound goes when everything in it is off", () => {
     expect(spots(send(learned, [...half(1, 2, 50), mixer('drum', { on: false })]))).toEqual([false, false])
+  })
+})
+
+describe('a group without effects, the first time through', () => {
+  // What is in the group plays the same with and without it, so the picture has to be the same too.
+  const kit = { kick: 20, hat: 40 }
+  type Heard = Readonly<Record<keyof typeof kit, number>>
+  /** Half a bar of the click, the kick, the hat, and the group they are in: exactly the two of them together. */
+  const half = (bar: number, from: 0 | 2, { kick, hat }: Heard, grouped: boolean) => {
+    const part = { from, to: from + 2 }
+    const [low, high] = [{ row: kit.kick, step: 16, energy: kick }, { row: kit.hat, step: 16, energy: hat }]
+    const inGroup = { ...part, then: grouped ? inDrums : [{}] }
+    return [
+      play('click', bar, 500, part), { ...playSound('drum', bar, [low], inGroup), source: 'kick' }, { ...playSound('drum', bar, [high], inGroup), source: 'hat' },
+      ...(grouped ? [{ ...playDrums(bar, part), sound: playSound('drum', bar, [low, high]).sound }] : []),
+    ]
+  }
+  /** Bar 1 in full and the first half of bar 2. */
+  const shown = (one: Heard, two: Heard, grouped = true) => {
+    const groups = grouped ? ['drums'] : []
+    return look(send(set, [
+      sources([click_, listed('kick', { groups }), listed('hat', { groups })]), mixer('kick'), mixer('hat'), playback(true),
+      ...half(1, 0, one, grouped), ...half(1, 2, one, grouped), ...half(2, 0, two, grouped),
+    ]))
+  }
+  const heardIn = (picture: Picture) => {
+    const levelIn = (row: number) => { const db = lit(picture).get(`row ${row}, place 50`); return db === undefined ? 'silent' : Math.round(db * 100) / 100 }
+    return { sounds: picture.sounds.map(({ id }) => id), kick: levelIn(kit.kick), hat: levelIn(kit.hat) }
+  }
+  const silent = { kick: 0, hat: 0 }
+
+  test('a kick that comes in after a silent bar is heard once', () => {
+    const picture = shown(silent, { kick: 50, hat: 0 })
+    // 2 seconds of silence, then 1 second of the kick at 100: that counts (1 - e^-1) / (1 - e^-3) = 0.665, so 66.5 against the click's 1000.
+    expect(heardIn(picture)).toEqual({ sounds: ['click', 'kick'], kick: -11.77, hat: 'silent' })
+    expect(Number(loudness(picture, 'drums'))).toBeCloseTo(Number(loudness(picture, 'kick')), 5)
+  })
+  test('a hat that comes in after a bar of only the kick is heard once', () => {
+    const picture = shown({ kick: 50, hat: 0 }, { kick: 50, hat: 50 })
+    expect(heardIn(picture)).toEqual({ sounds: ['click', 'kick', 'hat'], kick: -10, hat: -11.77 })
+  })
+  test('whatever rests and whatever plays, the picture is the same as without the group', async () => {
+    const energy = fc.oneof(fc.constant(0), fc.integer({ min: 1, max: 5000 }))
+    const bar = fc.record({ kick: energy, hat: energy })
+    await fc.assert(fc.property(bar, bar, (one, two) => {
+      const [inGroup, alone] = [shown(one, two), shown(one, two, false)]
+      expect(inGroup.sounds.map(({ id }) => id)).toEqual(alone.sounds.map(({ id }) => id))
+      expect(differences(lit(inGroup), lit(alone))).toEqual([])
+    }))
   })
 })
 
