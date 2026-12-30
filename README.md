@@ -23,4 +23,5 @@ With Node 22.12 or later: `npm install`, then `npm run check` runs every check. 
 | `tests/`, `tools/` | The tests, and the checks with their own lint rules |
 | `studies/` | The simulations behind the numbers (Python with numpy) |
 | `live-tests/` | Test tones, and two real exports from Live |
+| `look.jpg` | The look the user picked, with made-up sounds. The rules for it are in `DESIGN.md` |
 | `index.html`, `color-study.png` | An older mockup, for judging the look only |
