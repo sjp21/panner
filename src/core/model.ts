@@ -23,7 +23,7 @@ export const start = (): Model => ({ [inside]: {
   known: {
     section: { kind: 'whole song' }, playing: false, sources: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', drag: 'none',
     ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, changes: new Map(), settled: new Map(),
-    reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(), recent: new Map(), lately: new Map(),
+    reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(), recent: new Map(), lately: new Map(), switched: new Set(),
   },
 } })
 
@@ -77,7 +77,8 @@ function reaching({ on, fader, pan, onAutomation, faderAutomation, panAutomation
 function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const before = m.mixers.get(of)
   const moved = { ...m, mixers: withEntry(m.mixers, of, mixer) }
-  const next = { ...(before && isSwitchedByHand(before, mixer) ? switched(moved, of) : moved), drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
+  const isSwitched = before !== undefined && isSwitchedByHand(before, mixer)
+  const next = { ...(isSwitched ? switched(moved, of) : moved), switched: isSwitched ? new Set([...m.switched, of]) : m.switched, drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
   const same = before === undefined || reaching(before) === reaching(mixer)
   if (same) return next
   const returns = andBeyond(m.sources.filter((source) => isIn(source, of)).flatMap(({ feeds }) => feeds), m.sources)
@@ -229,7 +230,7 @@ function update(m: Known, message: FromLive): Known {
       if (!message.playing || m.playing) return { ...m, playing: message.playing, recent: message.playing ? m.recent : new Map() }
       // A bar cannot go on after a stop. And whatever changed while the song stood still, the returns now hear from the start.
       return {
-        ...m, playing: true, settled: m.changes, reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
+        ...m, playing: true, settled: m.changes, switched: new Set(), reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
       }
     case 'clock':
       return { ...m, now: message.now, drag: stillDragged(m.drag, message.now) }

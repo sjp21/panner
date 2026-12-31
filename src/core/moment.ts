@@ -8,7 +8,7 @@ import { beat, gain, rows } from './make'
 import { applyMixers, lander, livePan, rowsPast, type AtOnePan } from './mixer'
 import type { Song } from './sections'
 import { addList, mixed, turned } from './sound'
-import type { GroupId, Mixers, RawSound, Row } from './types'
+import type { Beat, GroupId, Mixers, RawSound, Row } from './types'
 
 /** What was heard this many seconds ago counts 1/e as much as what is heard now. Tried in studies/moving_picture.py. To be judged on real songs. */
 const smoothedOver = 1
@@ -85,16 +85,16 @@ function settle(m: Known, outermost: GroupId): Known {
   const heardOf = ({ id }: Inside) => { const recent = m.recent.get(id); return recent?.pass === last.pass ? recent : undefined }
   const isOff = ({ id }: Inside) => { const now = mixersOf(m, id, groupsAround(m, id) ?? []); return now !== undefined && !isShown(now) }
   const inIt = [...tracks, ...groups, { id: outermost, between: [] }]
-  const missingFrom = (one: Inside) => heardOf(one)?.to ?? last.since
-  // Within a bar the reports come in any order. So something that is off is not waited for once the next bar is there.
-  const isReady = (one: Inside) => heardOf(one)?.to === last.to || (isOff(one) && missingFrom(one) < last.bar)
-  if (!inIt.every(isReady)) return m
-  // What was turned off may still sound in the first piece that it is missing from, so that one says nothing about the effects.
+  const isAsFar = (one: Inside) => heardOf(one)?.to === last.to
+  /** Whether it is off, and made no sound from here on. What was just turned off still sounds in the first piece that it is missing from. */
+  const isGone = (one: Inside, from: Beat) => {
+    const isJustSwitched = [one.id, ...groupsAround(m, one.id) ?? []].some((id) => m.switched.has(id))
+    return isOff(one) && (!isJustSwitched || (heardOf(one)?.to ?? last.since) < from)
+  }
+  // Within a bar the reports come in any order. So what was just turned off is waited for until the next bar is there.
+  if (!inIt.every((one) => isAsFar(one) || isGone(one, last.bar))) return m
   const from = last.waiting?.from
-  const comparable = from !== undefined && inIt.every((one) => {
-    const heard = heardOf(one)
-    return heard?.to === last.to ? heard.waiting?.from === from : missingFrom(one) < from
-  })
+  const comparable = from !== undefined && inIt.every((one) => isGone(one, from) || (isAsFar(one) && heardOf(one)?.waiting?.from === from))
   // From the inside out, because a group needs to know what the groups in it do.
   const insideOut = [...groups].sort((one, other) => other.between.length - one.between.length).map(({ id }) => id)
   const known = comparable ? [...insideOut, outermost].reduce((m, group) => ({ ...m, lately: withEntry(m.lately, group, compared(m, group)) }), m) : m

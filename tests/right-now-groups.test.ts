@@ -109,10 +109,18 @@ describe('a group is as loud as it was heard', () => {
     expect(lit(look(model)).get(`row ${low}, place 0`)).toBeCloseTo(10 * Math.log10(left), 2)
   })
   test('without waiting for a track that is off, but not without one that is on', () => {
-    // Its report could still come until the next bar, and it may have been on up to there. After that nothing waits for it.
-    const heard = [...clicks(4), ...halves(4).flatMap((at) => [track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: 5, [high]: 50 })])]
-    expect(inRow(send(kit, [mixer('hat', { on: false }), ...heard]), low)).toBeCloseTo(dbOf(smoothed([50, 50, 50, 5])), 2)
+    const at = { bar: 1, from: 0, to: 2 }
+    const heard = [play('click', 1, 500, { to: 2 }), track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: 5, [high]: 50 })]
+    expect(inRow(send(kit, [playback(false), mixer('hat', { on: false }), playback(true), ...heard]), low)).toBeCloseTo(-20, 2)
     expect(inRow(send(kit, heard), low)).toBeCloseTo(-10, 2)
+  })
+  test.each([[0, 1, 2], [1, 0, 2], [1, 2, 0]])('and a track that was off all along makes no difference, whenever its silence is reported', (...order) => {
+    const off = { on: false }
+    const pieces = halves(2).flatMap((at, i) => {
+      const sent = [track('hat', at, {}, drums, off), track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: [5, 25][i] ?? 0 })]
+      return order.flatMap((n) => sent.slice(n, n + 1))
+    })
+    expect(inRow(send(kit, [playback(false), mixer('hat', off), playback(true), ...clicks(2), ...pieces]), low)).toBeCloseTo(dbOf(smoothed([5, 25])), 2)
   })
   test('and nothing waits for longer than a bar for a track that sends nothing once it is off', () => {
     const [first, ...later] = halves(4)

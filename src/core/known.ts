@@ -104,6 +104,8 @@ export type Known = {
   readonly recent: ReadonlyMap<Id, Recent>
   /** What the effects of each group did when they were last worked out. It stays after a stop, for the start of the next pass. */
   readonly lately: ReadonlyMap<GroupId, Change>
+  /** What was turned on or off by hand since the song started to play. */
+  readonly switched: ReadonlySet<Id>
 }
 
 export const withEntry = <K, V>(map: ReadonlyMap<K, V>, key: K, value: V): ReadonlyMap<K, V> => new Map([...map, [key, value]])
