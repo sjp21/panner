@@ -1,7 +1,7 @@
 src/view/planted-1-both-states-handled-by-name-but-nothing-heard-yet-is-turned.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core
 
-import type { Picture, Place, Row, Spot } from '../core/types'
+import type { Picture, Place, Row, Spot } from '../core'
 
 const silent: Spot = { state: 'silent' }
 const spotAt = (picture: Picture, place: Place, row: Row): Spot => {

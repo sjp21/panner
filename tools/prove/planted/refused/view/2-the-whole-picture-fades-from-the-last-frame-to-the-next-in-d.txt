@@ -1,9 +1,7 @@
 src/view/planted-2-the-whole-picture-fades-from-the-last-frame-to-the-next-in-d.ts
 This gives back a level as any number
 
-import { inDb, places, rows } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture } from '../core/types'
+import { inDb, places, rows, answerFor, type Picture } from '../core'
 
 const blend = (from: number, to: number, part: number): number => from + (to - from) * part
 

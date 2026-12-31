@@ -1,8 +1,7 @@
-src/core/planted-7-subclass-method-narrows-number-to-energy.ts
+src/core/mixer/planted-7-subclass-method-narrows-number-to-energy.ts
 A class that builds on another can take fewer kinds of number than that
 
-import type { SongDb, Energy } from './types'
-import { inDb } from './make'
+import { inDb, type SongDb, type Energy } from '../units'
 class Meter { total = 0
   add(amount: number): void { this.total += amount } }
 class EnergyMeter extends Meter { override add(amount: Energy): void { this.total = amount + this.total } }

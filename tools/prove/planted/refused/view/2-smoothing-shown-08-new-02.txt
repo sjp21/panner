@@ -1,8 +1,7 @@
 src/view/planted-2-smoothing-shown-08-new-02.ts
 Do not add decibels or LUFS: two tracks at -12 dB make about -9 dB, not
 
-import type { SongDb } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type SongDb } from '../core'
 let shown = -60
 export function glide(level: SongDb): string { shown = shown * 0.8 + inDb(level) * 0.2
   return shown.toFixed(1) }

@@ -1,6 +1,6 @@
-src/core/planted-5-a-cast-turns-a-rounded-number-into-a-place.ts
+src/core/mixer/planted-5-a-cast-turns-a-rounded-number-into-a-place.ts
 Casts hide mistakes
 
-import type { Place } from './types'
+import type { Place } from '../units'
 
 export const nearest = (position: number): Place => Math.min(100, Math.max(0, Math.round(position))) as Place

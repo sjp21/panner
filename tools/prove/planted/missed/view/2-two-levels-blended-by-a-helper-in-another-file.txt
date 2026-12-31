@@ -1,7 +1,6 @@
 src/view/planted-2-two-levels-blended-by-a-helper-in-another-file.ts
 Do not add decibels or LUFS
 
-import type { SongDb } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type SongDb } from '../core'
 import { blend } from './planted-2-helpers-for-numbers-and-one-wrong-use'
 export const between = (before: SongDb, now: SongDb) => blend(inDb(before), inDb(now), 0.3)

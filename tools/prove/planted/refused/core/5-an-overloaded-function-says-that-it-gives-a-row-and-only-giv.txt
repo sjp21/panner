@@ -1,7 +1,7 @@
-src/core/planted-5-an-overloaded-function-says-that-it-gives-a-row-and-only-giv.ts
+src/core/mixer/planted-5-an-overloaded-function-says-that-it-gives-a-row-and-only-giv.ts
 A function that is declared but not written passes the checks and then crashes
 
-import type { Row } from './types'
+import type { Row } from '../units'
 
 export function rowOf(hertz: number): Row
 export function rowOf(hertz: number): number {

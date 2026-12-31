@@ -1,7 +1,6 @@
 src/view/planted-2-level-kept-in-a-field-that-another-file-made.ts
 This takes any number, so nothing knows any more that it was given a shown
 
-import type { SongDb } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type SongDb } from '../core'
 import type { Kept } from './planted-2-helpers-for-numbers-and-one-wrong-use'
 export const keep = (kept: Kept, level: SongDb) => { kept.shown = inDb(level) }

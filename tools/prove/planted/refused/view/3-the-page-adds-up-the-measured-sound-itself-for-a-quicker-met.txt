@@ -1,8 +1,8 @@
 src/view/planted-3-the-page-adds-up-the-measured-sound-itself-for-a-quicker-met.ts
-view only shows what core worked out
+view-uses-the-front-door
 
-import { rows, steps } from '../core/make'
-import type { FromLive } from '../core/types'
+import { rows, type FromLive } from '../core'
+import { steps } from '../core/units'
 
 const inRows = new Float64Array(rows.length)
 export function meter(message: FromLive): Float64Array {

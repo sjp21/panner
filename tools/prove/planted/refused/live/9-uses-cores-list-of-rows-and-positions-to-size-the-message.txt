@@ -1,6 +1,6 @@
 src/live/planted-9-uses-cores-list-of-rows-and-positions-to-size-the-message.ts
-live-uses-core-types-only
+live-stands-alone
 
-import { rows, steps } from '../core/make'
+import { rows, steps } from '../core/units'
 
 export const messageLength = rows.length * steps.length

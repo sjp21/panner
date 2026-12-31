@@ -1,8 +1,8 @@
-src/core/planted-7-an-overload-promises-energy-for-energy-but-the-code-gives-de.ts
+src/core/picture/planted-7-an-overload-promises-energy-for-energy-but-the-code-gives-de.ts
 A function that is declared but not written passes the checks and then crashes
 
-import { inDb } from './make'
-import type { Energy, Spot } from './types'
+import { inDb, type Energy } from '../units'
+import type { Spot } from './types'
 
 export function amountOf(spot: Spot, as: 'energy'): Energy
 export function amountOf(spot: Spot, as: 'text'): string

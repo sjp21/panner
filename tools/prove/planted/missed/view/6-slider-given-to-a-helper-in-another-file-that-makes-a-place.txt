@@ -1,6 +1,6 @@
 src/view/planted-6-slider-given-to-a-helper-in-another-file-that-makes-a-place.ts
 This works out a position from the pan slider.
 
-import type { PanSetting } from '../core/types'
+import type { PanSetting } from '../core'
 import { nearest } from './planted-6-helper-that-makes-a-place-and-one-wrong-use'
 export const spot = (pan: PanSetting) => nearest(pan)

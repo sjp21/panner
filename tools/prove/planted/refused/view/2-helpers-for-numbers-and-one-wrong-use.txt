@@ -1,8 +1,7 @@
 src/view/planted-2-helpers-for-numbers-and-one-wrong-use.ts
 Do not add decibels or LUFS
 
-import type { SongDb } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type SongDb } from '../core'
 export const mean = (list: readonly number[]) => list.reduce((sum, one) => sum + one, 0) / Math.max(1, list.length)
 export const blend = (from: number, to: number, far: number) => from + (to - from) * far
 export type Kept = { shown: number }

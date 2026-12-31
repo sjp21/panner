@@ -1,7 +1,6 @@
 src/view/planted-2-spread-into-rest-helper.ts
 This takes the list as plain numbers
 
-import type { Details } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type Details } from '../core'
 const sum = (...numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
 export const total = (loudest: Exclude<Details['loudest'], string>) => sum(...loudest.map(({ level }) => inDb(level)))

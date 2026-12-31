@@ -1,5 +1,5 @@
-src/core/planted-5-gain-as-plain-number-gap-named-in-old-text.ts
+src/core/mixer/planted-5-gain-as-plain-number-gap-named-in-old-text.ts
 This takes the list as plain numbers
 
-import type { Gain } from './types'
+import type { Gain } from '../units'
 export const both = (a: Gain, b: Gain): number => { const [one, other]: number[] = [a, b]; return (one ?? 0) + (other ?? 0) }

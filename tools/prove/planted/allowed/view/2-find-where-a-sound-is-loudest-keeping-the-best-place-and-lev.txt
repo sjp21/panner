@@ -1,8 +1,6 @@
 src/view/planted-2-find-where-a-sound-is-loudest-keeping-the-best-place-and-lev.ts
 
-import { inDb, places, rows } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Place, Row, Sound } from '../core/types'
+import { inDb, places, rows, answerFor, type Sound, type Place, type Row } from '../core'
 
 type Best = { readonly place: Place; readonly row: Row; readonly db: number }
 

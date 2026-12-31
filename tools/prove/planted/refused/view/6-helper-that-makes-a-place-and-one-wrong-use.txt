@@ -1,7 +1,6 @@
 src/view/planted-6-helper-that-makes-a-place-and-one-wrong-use.ts
 This works out a position from the pan slider.
 
-import type { PanSetting } from '../core/types'
-import { place } from '../core/make'
+import { place, type PanSetting } from '../core'
 export const nearest = (n: number) => place(Math.round(n))
 export const middle = (pan: PanSetting) => place(50 + pan)

@@ -23,7 +23,7 @@ const inUse = (others, ...folders) => {
   const add = { ...others }
   for (const [i, { file, code }] of folders.flatMap((folder) => read(`allowed/${folder}`)).entries()) {
     add[file] = code
-    const by = file.startsWith('src/view/') ? 'src/view/index.ts' : 'src/core/sound.ts'
+    const by = file.startsWith('src/view/') ? 'src/view/index.ts' : 'src/core/mixer/sound.ts'
     const names = [...code.matchAll(/^export (?:const|function|class) (\w+)/gm)].map(([, name = ''], at) => [name, `planted${i}x${at}`])
     add[by] = `${add[by] ?? ''}import {${names.map((both) => both.join(' as ')).join(', ')}} from './${basename(file, '.ts')}'\nvoid [${names.map(([, as]) => as).join(', ')}]\n`
   }

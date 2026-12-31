@@ -9,7 +9,7 @@ import { onePlaceForPositions } from './tools/lint-rules/one-place-for-positions
 import { onlyThePicture } from './tools/lint-rules/only-the-picture.mjs'
 
 const castAdvice =
-  'Casts hide mistakes. Let TypeScript work the type out, or check the value first. Only src/core/make.ts may make the special types.'
+  'Casts hide mistakes. Let TypeScript work the type out, or check the value first. Only src/core/units and src/core/memory/bars.ts may make the special types.'
 
 const casts = [
   // "as const" is the one cast that cannot lie.
@@ -123,13 +123,14 @@ const readBack = ['getImageData', 'readPixels', 'toDataURL', 'toBlob'].map((prop
 // Only these files may turn a plain number or text into one of these. Anywhere else it is a mix-up, such as the slider's
 // setting taken for the place where it is heard. A new file may make none of them.
 const makers = {
-  place: ['mixer'], row: [], songDb: ['picture'], lufs: ['loudness'], panSetting: ['parse'], energy: ['parse', 'sound'], bar: ['parse', 'sections'], sourceId: ['parse'], groupId: ['parse'],
-  finishBar: ['model'], finishGroupBar: ['model'], finishSoloBar: ['solo'], soundOfGroup: ['effects'],
+  place: ['index', 'mixer/desk'], row: ['index'], songDb: ['picture/paint'], lufs: ['mixer/loudness'], panSetting: ['doorman/index'], energy: ['doorman/index', 'mixer/sound'],
+  bar: ['doorman/index', 'memory/sections'], sourceId: ['doorman/index'], groupId: ['doorman/index'],
+  finishBar: ['memory/follow'], finishGroupBar: ['memory/follow'], withOwnSound: ['memory/follow'], finishSoloBar: ['memory/solo'],
 }
 /** @param {string} [file] @returns {import('@typescript-eslint/utils').TSESLint.FlatConfig.Rules} */
 const makersClosedTo = (file = '') => ({
   'no-restricted-imports': ['error', { patterns: [{
-    regex: '/make(\\.\\w+)?$', importNames: Object.entries(makers).filter(([, files]) => !files.some((one) => one === file)).map(([name]) => name),
+    regex: '/(?:units|bars)(?:/index)?(?:\\.\\w+)?$', importNames: Object.entries(makers).filter(([, files]) => !files.some((one) => one === file)).map(([name]) => name),
     message: 'Only one place makes this, so that one kind of number or name cannot pass for another. Use the value that was made there, or do this in that file: see "makers" in eslint.config.mjs.',
   }] }],
 })
@@ -225,7 +226,7 @@ export default tseslint.config(
   },
   { files: ['src/core/**'], rules: makersClosedTo() },
   ...[...new Set(Object.values(makers).flat())].map((file) => ({ files: [`src/core/${file}.ts`], rules: makersClosedTo(file) })),
-  { files: ['src/core/make.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden, inherits] } },
+  { files: ['src/core/units/**', 'src/core/memory/bars.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden, inherits] } },
   {
     files: ['src/view/**'],
     rules: {
@@ -234,10 +235,6 @@ export default tseslint.config(
       'no-restricted-syntax': ['error', ...casts, ...promises, ...inText, ...fromThePicture, importedLate, inherits],
       'no-restricted-globals': ['error', ...max, ...[...reachesOut, ...ofTheWindow, ...roundabout].map((name) => ({ name, message: onlyDraws }))],
       'no-restricted-properties': ['error', ...readBack, ...reachesOutAsMember.map((property) => ({ property, message: onlyDraws })), ...['window', 'document'].flatMap((object) => ofTheWindow.map((property) => ({ object, property, message: onlyDraws })))],
-      'no-restricted-imports': ['error', { patterns: [{
-        regex: 'core/make(\\.\\w+)?$', allowImportNames: ['inDb', 'inLufs', 'place', 'places', 'row', 'rows'],
-        message: 'view only shows what core worked out. It may take a level apart to show it, and name a spot. Everything else comes from the picture.',
-      }] }],
     },
   },
   {
@@ -250,6 +247,6 @@ export default tseslint.config(
       'no-restricted-properties': ['error', ...unseenMembers],
     },
   },
-  { files: ['src/core/**', 'src/view/**'], ignores: ['src/core/mixer.ts'], rules: { 'panner/one-place-for-positions': 'error' } },
+  { files: ['src/core/**', 'src/view/**'], ignores: ['src/core/mixer/desk.ts'], rules: { 'panner/one-place-for-positions': 'error' } },
   { files: ['src/**/*.d.ts'], rules: { 'no-restricted-syntax': ['error', { selector: 'Program', message: 'A file of declarations promises things that nobody has to write. Put the types and the code in an ordinary file.' }] } },
 )

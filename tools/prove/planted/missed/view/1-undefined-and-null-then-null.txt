@@ -1,8 +1,6 @@
 src/view/planted-1-undefined-and-null-then-null.ts
 "nothing heard yet" shares its answer with something else here
 
-import type { Spot } from '../core/types'
-import { answerFor } from '../core/spot'
-import { inDb } from '../core/make'
+import { answerFor, inDb, type Spot } from '../core'
 export function word(spot: Spot): string { const db = answerFor(spot, { heard: (level): number | null | undefined => inDb(level), silent: undefined, 'nothing heard yet': null })
   return db == null ? 'Open' : db.toFixed(1) }

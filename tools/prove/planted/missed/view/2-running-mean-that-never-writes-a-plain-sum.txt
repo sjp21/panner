@@ -1,9 +1,7 @@
 src/view/planted-2-running-mean-that-never-writes-a-plain-sum.ts
 Do not add decibels or LUFS:
 
-import { inDb } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture, Place, Row } from '../core/types'
+import { inDb, answerFor, type Picture, type Place, type Row } from '../core'
 
 export function meanAlong(picture: Picture, row: Row, along: readonly Place[]): number {
   let mean = -45

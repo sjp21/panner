@@ -1,9 +1,7 @@
 src/view/planted-2-a-map-of-levels-by-row-averaged-for-each-band.ts
 This takes the list as plain numbers
 
-import { inDb, rows } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture, Place, Row } from '../core/types'
+import { inDb, rows, answerFor, type Picture, type Place, type Row } from '../core'
 
 const columnLevels = (picture: Picture, p: Place): ReadonlyMap<Row, number> => {
   const levels = new Map<Row, number>()

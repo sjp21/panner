@@ -1,7 +1,7 @@
-src/core/planted-7-an-interface-with-the-same-name-as-the-class-promises-what-t.ts
+src/core/mixer/planted-7-an-interface-with-the-same-name-as-the-class-promises-what-t.ts
 Unsafe declaration merging
 
-import type { Energy } from './types'
+import type { Energy } from '../units'
 
 export interface Bucket { readonly loudest: Energy; empty(): void }
 export class Bucket {

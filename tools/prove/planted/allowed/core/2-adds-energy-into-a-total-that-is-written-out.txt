@@ -1,6 +1,6 @@
-src/view/planted-2-adds-energy-into-a-total-that-is-written-out.ts
+src/core/mixer/planted-2-adds-energy-into-a-total-that-is-written-out.ts
 
-import type { Energy } from '../core/types'
+import type { Energy } from '../units'
 
 export const both = (x: Energy, y: Energy) => x + y
 export const totalOf = (energies: readonly Energy[]) => {

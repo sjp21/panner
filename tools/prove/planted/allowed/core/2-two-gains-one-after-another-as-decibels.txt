@@ -1,4 +1,4 @@
-src/core/planted-2-two-gains-one-after-another-as-decibels.ts
+src/core/mixer/planted-2-two-gains-one-after-another-as-decibels.ts
 
-import type { Gain } from './types'
+import type { Gain } from '../units'
 export const throughBoth = (a: Gain, b: Gain): number => 10 * Math.log10(a) + 10 * Math.log10(b)

@@ -1,9 +1,7 @@
 src/view/planted-2-answerfor-gives-number-summed-in-loop.ts
 Do not add decibels or LUFS:
 
-import type { Picture, Row } from '../core/types'
-import { answerFor } from '../core/spot'
-import { inDb, places } from '../core/make'
+import { answerFor, inDb, places, type Picture, type Row } from '../core'
 export function band(picture: Picture, row: Row): number { let total = 0
   for (const place of places) total += answerFor(picture.at(place, row), { heard: (level) => inDb(level), silent: -60, 'nothing heard yet': 0 })
   return total / places.length }

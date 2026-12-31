@@ -44,7 +44,7 @@ const parts = [
   { name: 'types', work: types(), fix: 'Make the code match the types. If a name is missing, the code is in the wrong folder: do not add types to a tsconfig.' },
   // With its name given, a settings file closer to the code cannot take over and switch the rules off.
   { name: 'lint', work: run('eslint . --config eslint.config.mjs --max-warnings 0'), fix: 'Follow the advice in each message above. Do not switch a rule off.' },
-  { name: 'boundaries', work: run('depcruise src --config .dependency-cruiser.mjs --output-type err-long'), fix: 'Move the code to the folder that is allowed to use it. See "Boundaries" in CLAUDE.md.' },
+  { name: 'boundaries', work: run('depcruise src tests browser --config .dependency-cruiser.mjs --output-type err-long'), fix: 'Move the code to the folder that is allowed to use it. See "Boundaries" in CLAUDE.md.' },
   { name: 'unused code', work: run('knip'), fix: 'Delete what is listed, or use it. Do not add it to knip.json.' },
   { name: 'tests', work: tests, fix: 'Fix the code, not the expected answer. The answers come from WALKTHROUGHS.md.' },
   // After the other tests, because those have time limits and browsers keep a computer busy. It gets the two browsers first, if they are not here yet.

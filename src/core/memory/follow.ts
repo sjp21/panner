@@ -1,39 +1,21 @@
-import { effectsIn, groupEffect, noEffect } from './effects'
+import { beat, edit, type Bar, type GroupId, type Moment, type Pass, type SourceId } from '../units'
+import type { FromLive, Group, Mixer, Source } from '../shapes'
+import { blend, groupEffect, type Stretch } from '../mixer'
+import { finishBar, finishGroupBar, isOffByHand, isSwitchedByHand, withOwnSound, type BarSpan, type Piece } from './bars'
 import { dragged, dragOfListed, stillDragged } from './drag'
 import {
-  andBeyond, feeders, groupsAround, insideOf, isIn, isOn, mixersOf, nothingHeard, sameGroups, secondsPerBar, soloedNow, through, withEntry,
+  andBeyond, feeders, groupsAround, insideOf, isIn, isOn, mixersOf, nothingHeard, sameGroups, secondsPerBar, through, withEntry,
   type Bars, type GroupMeasured, type Heard, type Id, type Inside, type Kept, type Known, type Measured, type Message, type Take,
 } from './known'
-import { beat, edit, finishBar, finishGroupBar, isOffByHand, isSwitchedByHand } from './make'
-import { applyMixers, lander, livePan } from './mixer'
-import { allSettled, hear } from './moment'
-import { emptyMemory, pictureOf, zeroOf, type Memory } from './picture'
+import { allSettled, hear } from './now'
 import type { Song } from './sections'
 import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
-import { isSameSolo, isSendInSolo, startSolo, withMix } from './soloed'
-import { joined } from './sound'
-import type { Bar, BarSpan, FromLive, Group, GroupId, Mixer, Moment, Pass, Picture, Piece, Section, Source, SourceId } from './types'
+import { isSameSolo } from './soloed'
 
-// Not exported, so nothing outside this file can look inside a Model. It has to ask look().
-const inside: unique symbol = Symbol('inside')
-type Side = { readonly known: Known; readonly memory: Memory }
-/** The last solo. It is kept apart, so that nothing heard in it gets into the full mix. */
-type Solo = Side & { readonly of: readonly Id[] }
-/** What is known so far. */
-export type Model = { readonly [inside]: { readonly mix: Side; readonly solo: Solo | 'none' } }
-
-export const start = (): Model => ({ [inside]: { solo: 'none', mix: {
-  memory: emptyMemory(),
-  known: {
-    section: { kind: 'whole song' }, playing: false, sources: [], onlyFeeding: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', soloed: [], drag: 'none',
-    ...nothingHeard(), changes: new Map(), settled: new Map(),
-    reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(),
-  },
-} } })
-
-export function choose({ [inside]: { mix, solo } }: Model, section: Section): Model {
-  const chosen = <S extends Side>(side: S): S => ({ ...side, known: { ...side.known, section } })
-  return { [inside]: { mix: chosen(mix), solo: solo === 'none' ? solo : chosen(solo) } }
+export const nothingYet: Known = {
+  section: { kind: 'whole song' }, playing: false, sources: [], onlyFeeding: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', soloed: [], drag: 'none',
+  ...nothingHeard(), changes: new Map(), settled: new Map(),
+  reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(),
 }
 
 /** Adds a stretch to what was heard. Stretches with the same sliders become one, so that most bars are kept as one piece. */
@@ -41,7 +23,7 @@ function extend<M extends (Measured | GroupMeasured) & Pick<Measured, 'through'>
   const last = parts[parts.length - 1]
   const conditions = ({ edit, mixers, soloed, through }: M) => JSON.stringify([edit, mixers, soloed, through])
   if (!last || last.to !== next.from || conditions(last) !== conditions(next)) return [...parts, next]
-  return [...parts.slice(0, -1), { ...last, to: next.to, sound: joined(last.sound, next.sound) }]
+  return [...parts.slice(0, -1), { ...last, to: next.to, sound: blend([{ sound: last.sound, level: 1 }, { sound: next.sound, level: 1 }]) }]
 }
 
 /** The bar that is playing, with one more measurement. */
@@ -166,14 +148,12 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
   const innerGroups = inIt.groups.flatMap((group) => played(group, m.ofGroups)).map(({ between, bar }) => ({ between, bar: bar?.own }))
   if ([...tracks, ...innerGroups].some(({ bar }) => !bar)) return m
 
-  const land = lander(livePan)
-  const effectOf = effectsIn(m)
   /** What went into the group while it was on, with the sliders as they were then. */
   const wasGroupOn = ({ mixers }: Piece) => mixers.groups.some((group) => group.id === id && group.mixer.on)
-  const wentIn = (inside: typeof tracks | typeof innerGroups) => inside.flatMap(({ between, bar }) => [...applyMixers((bar?.pieces ?? []).filter(wasGroupOn).map(({ sound, mixers }) => ({
-    sound, own: mixers.own, groups: mixers.groups.slice(0, between.length).map(({ id, mixer }) => ({ effect: effectOf(id, number) ?? noEffect, mixer })),
-  })), land).values()])
-  const effect = groupEffect(heard, wentIn(tracks), wentIn(innerGroups))
+  const wentIn = (inside: typeof tracks | typeof innerGroups): readonly Stretch[] => inside.flatMap(({ between, bar }) => (bar?.pieces ?? []).filter(wasGroupOn).map(({ sound, mixers }) => ({
+    sound, own: mixers.own, groups: mixers.groups.slice(0, between.length).map(({ id, mixer }) => ({ effect: m.ofGroups.bars.get(id)?.get(number)?.bar, mixer })),
+  })))
+  const effect = withOwnSound(heard, groupEffect(heard.pieces.map(({ sound }) => sound), wentIn(tracks), wentIn(innerGroups)))
   return { ...m, ofGroups: { ...m.ofGroups, bars: keep(m.ofGroups.bars, id, number, { bar: effect, at, changes: take.changes, pass, seconds: secondsPerBar(song) }) } }
 }
 
@@ -217,7 +197,7 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   return finishGroups({ ...withTake, ofSources: { ...withTake.ofSources, bars: keep(bars, source, number, { bar, at: now, changes: take.changes, pass, seconds: secondsPerBar(song) }) } })
 }
 
-function update(m: Known, message: FromLive): Known {
+export function update(m: Known, message: FromLive): Known {
   switch (message.kind) {
     case 'measured':
     case 'group measured':
@@ -264,32 +244,3 @@ function update(m: Known, message: FromLive): Known {
   }
 }
 
-/** The solo hears what is measured during it, and everything else that the full mix is told. `mix` is what is known after the message. */
-function follow(solo: Solo | 'none', mix: Known, message: FromLive): Solo | 'none' {
-  if (message.kind === 'solo' && message.soloed.length > 0 && (solo === 'none' || !isSameSolo(solo.of, message.soloed))) {
-    return { of: message.soloed, known: startSolo(mix, message.soloed), memory: emptyMemory() }
-  }
-  if (solo === 'none') return solo
-  const { of, known } = solo
-  const heard = (): Known => {
-    switch (message.kind) {
-      case 'measured':
-      case 'group measured':
-        // For the solo itself this is normal playback of a smaller mix.
-        return isSameSolo(of, message.soloed) ? update(known, { ...message, soloed: [] }) : known
-      case 'send changed':
-        return isSendInSolo(mix.sources, of, message) ? update(known, message) : known
-      default:
-        return update(known, message)
-    }
-  }
-  return { ...solo, known: withMix(heard(), mix, of) }
-}
-
-export function receive({ [inside]: { mix, solo } }: Model, message: FromLive): Model {
-  const known = update(mix.known, message)
-  return { [inside]: { mix: { ...mix, known }, solo: follow(solo, known, message) } }
-}
-
-export const look = ({ [inside]: { mix, solo } }: Model): Picture =>
-  (solo === 'none' || soloedNow(mix.known).length === 0 ? pictureOf(mix.known, mix.memory) : pictureOf(solo.known, solo.memory, () => zeroOf(mix.known, mix.memory)))

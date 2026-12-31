@@ -1,7 +1,7 @@
-src/core/planted-7-an-overload-that-gives-back-whatever-type-the-caller-asks-fo.ts
+src/core/mixer/planted-7-an-overload-that-gives-back-whatever-type-the-caller-asks-fo.ts
 A function that is declared but not written passes the checks and then crashes
 
-import type { Energy, Place } from './types'
+import type { Energy, Place } from '../units'
 
 function field<T>(of: object, name: string): T
 function field(of: object, name: string): unknown {

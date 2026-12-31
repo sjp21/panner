@@ -76,9 +76,9 @@ function breakPage(copy, { core, before = '', after = '' }) {
   const main = join(copy, page)
   writeFileSync(main, `${before}\n${readFileSync(main, 'utf8')}\n${after}\n`)
   if (core === undefined) return
-  const model = join(copy, 'src/core/model.ts')
+  const model = join(copy, 'src/core/index.ts')
   renameSync(model, join(copy, 'src/core/right.ts'))
-  writeFileSync(model, `export * from './right'\nimport * as right from './right'\nimport { inDb, songDb } from './make'\nexport let { look, choose } = right\n${core}\n`)
+  writeFileSync(model, `export * from './right'\nimport * as right from './right'\nimport { inDb, songDb } from './units'\nexport let { look, choose } = right\n${core}\n`)
 }
 
 /** @typedef {{ readonly title: string, readonly ok: boolean, readonly tests: readonly { readonly results: readonly { readonly errors: readonly { message?: string }[] }[] }[] }} Spec */

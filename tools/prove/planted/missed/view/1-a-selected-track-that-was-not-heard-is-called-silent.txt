@@ -1,8 +1,7 @@
 src/view/planted-1-a-selected-track-that-was-not-heard-is-called-silent.ts
 "not heard" shares its answer with something else here
 
-import { inLufs } from '../core/make'
-import type { Picture } from '../core/types'
+import { inLufs, type Picture } from '../core'
 
 export function selectedLine(picture: Picture): string {
   const { selected } = picture
