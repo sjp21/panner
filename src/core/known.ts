@@ -49,10 +49,13 @@ export type Recent = {
   readonly sound: RawSound
   /** How much of the smoothing is filled: 0 when the song starts, and nearly 1 after a few seconds. */
   readonly filled: number
-  /** The stretches of the last three seconds, newest first, each with its energy as the ear weighs it. */
-  readonly stretches: readonly { readonly seconds: number; readonly energy: number }[]
-  /** How far it was heard. */
+  /** The stretches of the last three seconds, newest first, past all sliders. */
+  readonly stretches: readonly LoudFor[]
+  /** Heard without a gap from here, and how far. */
   readonly pass: Pass
+  readonly since: Beat
+  /** Where the bar starts that it was last heard in. */
+  readonly bar: Beat
   readonly to: Beat
   /** What was heard since its groups' effects were last worked out. */
   readonly waiting?: Waiting
@@ -63,15 +66,16 @@ type Waiting = {
   /** Smoothed the same way, but before any effect. */
   readonly sound: RawSound
   readonly rows: OnTheWayOut
+  readonly stretches: readonly LoudFor[]
 }
+/** The energy for each second in each row, for so many seconds. */
+export type LoudFor = { readonly seconds: number; readonly inRows: Float64Array }
 /** All the energy in each row, with the sliders as they were then, and without what the effects of any group do to it. */
 export type OnTheWayOut = {
   /** As it was heard, before its own sliders. */
   readonly heard: Float64Array
   /** What went into each group it sits in, innermost first. */
   readonly into: readonly Float64Array[]
-  /** Past all sliders. */
-  readonly past: Float64Array
 }
 
 export type Known = {

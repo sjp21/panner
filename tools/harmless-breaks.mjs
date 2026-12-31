@@ -12,6 +12,11 @@ export const harmless = [
     why: 'It goes one past the end of the list, and a list of fixed length ignores that.',
   },
   {
+    file: 'src/core/effects.ts', line: 'const boost = Math.min(change, tracks > 0 && tracks >= real ? mostBoost : 1)',
+    code: 'tracks >= real', became: 'tracks > real',
+    why: 'They differ only for a row that is 40 dB under the loudest one to the last digit. Rounding on the way in moves such a row off that line, so the picture is the same.',
+  },
+  {
     file: 'src/core/sound.ts', line: 'for (let spot = 0; spot < total.length; spot++) total[spot] = (from[spot] ?? 0) * ofOne + (more[spot] ?? 0) * ofOther',
     code: 'spot < total.length', became: 'spot <= total.length',
     why: 'It goes one past the end of the list, and a list of fixed length ignores that.',

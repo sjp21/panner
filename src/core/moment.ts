@@ -1,11 +1,12 @@
 // What is heard right now, for the moving picture: DESIGN.md, decision 9.
 import { changeBetween, noEffect, type Change } from './effects'
 import {
-  groupsAround, insideOf, isShown, mixersOf, withEntry, type GroupMeasured, type Id, type Inside, type Known, type Measured, type OnTheWayOut, type Recent,
+  groupsAround, insideOf, isShown, mixersOf, withEntry, type GroupMeasured, type Id, type Inside, type Known, type LoudFor, type Measured, type OnTheWayOut, type Recent,
 } from './known'
 import { weighed } from './loudness'
-import { gain, rows } from './make'
+import { beat, gain, rows } from './make'
 import { applyMixers, lander, livePan, rowsPast, type AtOnePan } from './mixer'
+import type { Song } from './sections'
 import { addList, mixed, turned } from './sound'
 import type { GroupId, Mixers, RawSound, Row } from './types'
 
@@ -21,14 +22,14 @@ function wayOut(sound: RawSound, { own, groups }: Mixers): OnTheWayOut {
   const land = lander(livePan)
   const mixers = [own, ...groups.map(({ mixer }) => mixer)]
   return {
-    heard: rowsPast(sound, [], land), past: rowsPast(sound, mixers, land),
+    heard: rowsPast(sound, [], land),
     // A group that is off lets nothing out, so what goes in then says nothing about its effects.
     into: groups.map(({ mixer }, i) => (mixer.on ? rowsPast(sound, mixers.slice(0, i + 1), land) : silence())),
   }
 }
 function added(one: OnTheWayOut, other: OnTheWayOut): OnTheWayOut {
   const add = (rows: Float64Array, more = silence()) => { const sum = rows.slice(); addList(sum, more); return sum }
-  return { heard: add(one.heard, other.heard), into: one.into.map((into, i) => add(into, other.into[i])), past: add(one.past, other.past) }
+  return { heard: add(one.heard, other.heard), into: one.into.map((into, i) => add(into, other.into[i])) }
 }
 
 /** What the effects now leave of a sound that goes through these groups. Of what a group plays, only its own sound counts, because its tracks are there already. */
@@ -39,23 +40,23 @@ function leftOf(m: Known, id: Id, groups: readonly GroupId[]) {
 }
 
 /** The newest stretches, as far back as the LUFS goes. The oldest one may have started before that. */
-function newest(stretches: Recent['stretches']): Recent['stretches'] {
+function newest(stretches: readonly LoudFor[]): readonly LoudFor[] {
   let left = loudnessOver
-  return stretches.flatMap(({ seconds, energy }) => {
+  return stretches.flatMap(({ seconds, inRows }) => {
     const counted = Math.min(seconds, left)
     left -= counted
-    return counted > 0 ? [{ seconds: counted, energy: (energy * counted) / seconds }] : []
+    return counted > 0 ? [{ seconds: counted, inRows }] : []
   })
 }
 /** Adds what was waiting, with what the effects are known to do now. */
 export function settled(m: Known, id: Id, { waiting, ...recent }: Recent): Recent {
   if (!waiting) return recent
-  const { seconds, sound, rows: { past } } = waiting
+  const { seconds, sound, stretches } = waiting
   const left = leftOf(m, id, groupsAround(m, id) ?? [])
   const fresh = filledBy(seconds)
   return {
     ...recent, sound: mixed(recent.sound, 1 - fresh, turned(sound, left), 1), filled: recent.filled * (1 - fresh) + fresh,
-    stretches: newest([{ seconds, energy: weighed(rows.map((row) => (past[row] ?? 0) * left(row))) }, ...recent.stretches]),
+    stretches: newest([...stretches.map(({ seconds, inRows }) => ({ seconds, inRows: Float64Array.from(rows, (row) => (inRows[row] ?? 0) * left(row)) })), ...recent.stretches]),
   }
 }
 /** The same for all of these, or for everything. */
@@ -81,11 +82,19 @@ function settle(m: Known, outermost: GroupId): Known {
   const last = m.recent.get(outermost)
   if (!last) return m
   const { tracks, groups } = insideOf(m, outermost)
-  const isAsFar = ({ id }: Inside) => { const recent = m.recent.get(id); return recent?.to === last.to && recent.pass === last.pass }
+  const heardOf = ({ id }: Inside) => { const recent = m.recent.get(id); return recent?.pass === last.pass ? recent : undefined }
   const isOff = ({ id }: Inside) => { const now = mixersOf(m, id, groupsAround(m, id) ?? []); return now !== undefined && !isShown(now) }
   const inIt = [...tracks, ...groups, { id: outermost, between: [] }]
-  if (!inIt.every((one) => isAsFar(one) || isOff(one))) return m
-  const comparable = inIt.every(({ id }) => { const waiting = m.recent.get(id)?.waiting; return !waiting || waiting.from === last.waiting?.from })
+  const missingFrom = (one: Inside) => heardOf(one)?.to ?? last.since
+  // Within a bar the reports come in any order. So something that is off is not waited for once the next bar is there.
+  const isReady = (one: Inside) => heardOf(one)?.to === last.to || (isOff(one) && missingFrom(one) < last.bar)
+  if (!inIt.every(isReady)) return m
+  // What was turned off may still sound in the first piece that it is missing from, so that one says nothing about the effects.
+  const from = last.waiting?.from
+  const comparable = from !== undefined && inIt.every((one) => {
+    const heard = heardOf(one)
+    return heard?.to === last.to ? heard.waiting?.from === from : missingFrom(one) < from
+  })
   // From the inside out, because a group needs to know what the groups in it do.
   const insideOut = [...groups].sort((one, other) => other.between.length - one.between.length).map(({ id }) => id)
   const known = comparable ? [...insideOut, outermost].reduce((m, group) => ({ ...m, lately: withEntry(m.lately, group, compared(m, group)) }), m) : m
@@ -93,14 +102,16 @@ function settle(m: Known, outermost: GroupId): Known {
 }
 
 /** Adds one more stretch to what is heard right now. */
-export function hear(m: Known, message: Measured | GroupMeasured, beatsPerMinute: number): Known {
+export function hear(m: Known, message: Measured | GroupMeasured, song: Song): Known {
   if (!m.playing || message.soloed.length > 0) return { ...m, recent: new Map() }
   const id = message.kind === 'measured' ? message.source : message.group
   const { sound, mixers, pass, from, to } = message
   const groups = mixers.groups.map((group) => group.id)
-  const seconds = ((to - from) * 60) / beatsPerMinute
+  const seconds = ((to - from) * 60) / song.tempo
   const fresh = filledBy(seconds)
   const way = wayOut(sound, mixers)
+  const past = rowsPast(sound, [mixers.own, ...mixers.groups.map(({ mixer }) => mixer)], lander(livePan))
+  const stretch = { seconds, inRows: past.map((energy) => energy / seconds) }
 
   const last = m.recent.get(id)
   // After a jump it is not one piece with what was waiting.
@@ -108,10 +119,10 @@ export function hear(m: Known, message: Measured | GroupMeasured, beatsPerMinute
   const before = last && (goesOn ? last : settled(m, id, last))
   const waiting = before?.waiting
   const now: Recent = {
-    sound: before?.sound ?? turned(sound, () => 0), filled: before?.filled ?? 0, stretches: before?.stretches ?? [], pass, to,
+    sound: before?.sound ?? turned(sound, () => 0), filled: before?.filled ?? 0, stretches: before?.stretches ?? [], pass, to, since: last && goesOn ? last.since : from, bar: beat((message.bar - 1) * song.beatsPerBar),
     waiting: waiting
-      ? { ...waiting, seconds: waiting.seconds + seconds, sound: mixed(waiting.sound, 1 - fresh, sound, fresh / seconds), rows: added(waiting.rows, way) }
-      : { from, seconds, sound: turned(sound, () => fresh / seconds), rows: way },
+      ? { ...waiting, seconds: waiting.seconds + seconds, sound: mixed(waiting.sound, 1 - fresh, sound, fresh / seconds), rows: added(waiting.rows, way), stretches: newest([stretch, ...waiting.stretches]) }
+      : { from, seconds, sound: turned(sound, () => fresh / seconds), rows: way, stretches: [stretch] },
   }
   const outermost = groups[groups.length - 1] ?? (message.kind === 'group measured' ? message.group : undefined)
   return outermost ? settle({ ...m, recent: withEntry(m.recent, id, now) }, outermost) : { ...m, recent: withEntry(m.recent, id, settled(m, id, now)) }
@@ -124,5 +135,5 @@ export function throughMixers(sound: RawSound, { own, groups }: Mixers): readonl
 
 /** The energy of each of the last seconds, on average, as the ear weighs it. */
 export function lately({ stretches }: Recent): number {
-  return stretches.reduce((sum, { energy }) => sum + energy, 0) / stretches.reduce((sum, { seconds }) => sum + seconds, 0)
+  return stretches.reduce((sum, { seconds, inRows }) => sum + weighed(inRows) * seconds, 0) / stretches.reduce((sum, { seconds }) => sum + seconds, 0)
 }

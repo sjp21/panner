@@ -183,7 +183,7 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   if (!isCurrent || !song || now === undefined || message.edit < (m.edits.get(id) ?? 0)) return m
   const changes = m.settled.get(id) ?? 0
   const settled = message.soloed.length > 0 ? m.settled : withEntry(m.settled, id, m.changes.get(id) ?? 0)
-  const next = { ...hear(m, message, song.tempo), settled }
+  const next = { ...hear(m, message, song), settled }
   // From the inside out, because a group needs to know what the groups in it did.
   const depth = (group: GroupId) => groupsAround(m, group)?.length ?? 0
   const finishGroups = (heard: Known) => m.groups.map((group) => group.id).sort((a, b) => depth(b) - depth(a))
