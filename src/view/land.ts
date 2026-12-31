@@ -1,5 +1,5 @@
-import type { Place, Row } from '../core/types'
-import { rows } from '../core/make'
+import type { Place, Row } from '../core'
+import { rows } from '../core'
 import { lowest, openBelow, paint, sky, type Look } from './color'
 import { fieldsOf, fineAcross, highestRow, inFields, valueAt, type Fields, type Ground } from './ground'
 import { between, eased, read, type Numbers } from './numbers'

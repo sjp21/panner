@@ -1,4 +1,4 @@
-import type { Facts, Part } from '../memory'
+import type { Facts, Part, ZeroFrom } from '../memory'
 import { lander, loudness, mix, together, type Mix, type Stretch } from '../mixer'
 import { songDb, type Bar } from '../units'
 import { Remembered } from './remembered'
@@ -21,29 +21,31 @@ function onePainter() {
   const totals = new Remembered<Mix>()
   const loudest = new Remembered<number>()
 
-  const averageOf = (part: Part, { from, to }: Range): Mix => averages.get(part.name, [...part.madeFrom, from, to], () => {
+  const averageOf = (part: Part, { from, to }: Range): Mix => averages.get(part.name, [...part.madeFrom().inAll, from, to], () => {
     const bars = barsIn(part, { from, to })
     const played = function* (): Iterable<readonly Stretch[]> { for (const [bar] of bars) yield part.play(bar) }
     return mix(played(), 1 / bars.length)
   })
 
   /** The loudest spot in any single bar of the whole song, so that sections can be compared. */
-  const zeroOf = ({ choices: { chosen, wholeSong }, heard }: Facts['zeroFrom'][number]): number =>
-    loudest.get('any bar', [chosen.from, chosen.to, wholeSong.to, ...heard.flatMap(({ madeFrom }) => madeFrom)], () => {
+  function zeroOf({ choices: { chosen, wholeSong }, heard }: ZeroFrom): number {
+    const parts = heard.map((part) => ({ ...part, madeFrom: part.madeFrom() }))
+    return loudest.get('any bar', [chosen.from, chosen.to, wholeSong.to, ...parts.flatMap(({ madeFrom }) => madeFrom.inAll)], () => {
       // A bar after the end can no longer be replayed, so it counts only if the section shows it.
-      const numbers = new Set(heard.flatMap(({ bars }) => [...bars.keys()]).filter((bar) => bar <= wholeSong.to || (bar >= chosen.from && bar <= chosen.to)))
+      const numbers = new Set(parts.flatMap(({ bars }) => [...bars.keys()]).filter((bar) => bar <= wholeSong.to || (bar >= chosen.from && bar <= chosen.to)))
       const land = lander()
       return Math.max(0, ...[...numbers].map((bar) => {
-        const inBar = heard.filter(({ bars }) => bars.has(bar))
-        return loudest.get(`bar ${bar}`, inBar.flatMap((part) => part.madeFromIn(bar)), () => mix(inBar.map((part) => part.play(bar)), 1, land).loudest())
+        const inBar = parts.filter(({ bars }) => bars.has(bar))
+        return loudest.get(`bar ${bar}`, inBar.flatMap((part) => part.madeFrom.inBar(bar)), () => mix(inBar.map((part) => part.play(bar)), 1, land).loudest())
       }))
     })
+  }
 
   function trackOf(facts: Facts, id: Heard['id']): TrackDetails | 'not heard' {
     const { chosen } = facts.choices
     const heard = facts.heard.filter((one) => one.isIn(id) && barsIn(one, chosen).length > 0)
     if (heard.length === 0) return 'not heard'
-    const on = heard.map((one) => ({ one, alone: averageOf(one, chosen) }))
+    const on = heard.filter(({ isOn }) => isOn).map((one) => ({ one, alone: averageOf(one, chosen) }))
     const { learned, missing } = facts.reverbOf(id)
     const all = together([...on.map(({ alone }) => alone), ...learned.map((part) => averageOf(part, chosen))])
     const eachSecond = facts.playing.length > 0
@@ -56,7 +58,7 @@ function onePainter() {
   }
 
   /** The energy of zero dB. 0 if nothing was heard in full at all. */
-  function zeroIn(all: Facts['zeroFrom']): number {
+  function zeroIn(all: Iterable<ZeroFrom>): number {
     for (const from of all) {
       const found = zeroOf(from)
       if (found > 0) return found
@@ -78,7 +80,7 @@ function onePainter() {
       return totals.get('all', sounds, () => together(sounds))
     })
     // Before anything was heard in full at all, the loudest spot has to do.
-    const zero = once(() => Math.log10(Math.max(zeroIn(facts.zeroFrom), zeroOfMix()) || total().loudest()))
+    const zero = once(() => Math.log10(Math.max(zeroIn(facts.zeroFrom()), zeroOfMix()) || total().loudest()))
     const levelOf = (energy: number) => songDb(10 * (Math.log10(energy) - zero()))
     const spotIn = (sound: Mix): Sound['at'] => (place, row) => {
       const energy = sound.at(row, place)
@@ -107,8 +109,14 @@ function onePainter() {
   return { paint, zeroIn }
 }
 
-/** Remembers the full mix and the last solo apart, so that going from one to the other is quick. */
+/** Remembers the full mix and the last solo apart, so that going from one to the other is quick. What was worked out for another solo is let go. */
 export function painter(): (facts: Facts) => Picture {
-  const [mix, solo] = [onePainter(), onePainter()]
-  return (facts) => (facts.soloed.length === 0 ? mix.paint(facts) : solo.paint(facts, () => mix.zeroIn(facts.zeroOfMix)))
+  const mix = onePainter()
+  let solo = { of: '', ...onePainter() }
+  return (facts) => {
+    if (facts.soloed.length === 0) return mix.paint(facts)
+    const of = JSON.stringify([...facts.soloed].sort())
+    if (of !== solo.of) solo = { of, ...onePainter() }
+    return solo.paint(facts, () => mix.zeroIn(facts.zeroOfMix()))
+  }
 }

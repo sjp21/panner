@@ -3,7 +3,7 @@ import type { Facts } from './facts'
 import type { Section } from './sections'
 import { bothEmpty, chooseInBoth, factsShown, tellBoth, type Sides } from './sides'
 
-export type { Facts, Part } from './facts'
+export type { Facts, Part, ZeroFrom } from './facts'
 export type { Choice, Choices, Section } from './sections'
 
 const inside: unique symbol = Symbol('inside')
