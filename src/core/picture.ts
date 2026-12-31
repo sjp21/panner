@@ -7,7 +7,7 @@ import { loudness, weighed } from './loudness'
 import { isOffByHand, songDb } from './make'
 import { average, isOutOfDate, loudestIn, piecesIn, Remembered, slidersInUse, stillHolds, type Listened } from './mixdown'
 import { lander, livePan } from './mixer'
-import { effectsNow, energyLately, throughMixers } from './moment'
+import { lately, settled, throughMixers } from './moment'
 import { outlineOf, spreadOf } from './outline'
 import { choices } from './sections'
 import { heardOn } from './solo'
@@ -59,12 +59,11 @@ type Part = { readonly id: Id; readonly groups: readonly GroupId[]; readonly sou
 const rightNow = (m: Known, memory: Memory): readonly Part[] => sounding(m).flatMap(({ id, groups, mixers }) => {
   const recent = m.recent.get(id)
   if (!recent) return []
-  const { sound, filled } = recent
-  const share = (m.song ? secondsPerBar(m.song) : 1) / filled
-  const effects = effectsNow(m, id, groups)
-  return [{ id, groups, sound: () => memory.moments.get(id, [sound, JSON.stringify(mixers), share, effects.own, ...effects.around], () => {
+  const seconds = m.song ? secondsPerBar(m.song) : 1
+  return [{ id, groups, sound: () => memory.moments.get(id, [recent, JSON.stringify(mixers), seconds], () => {
     const total = new Total()
-    for (const one of throughMixers(sound, mixers, effects)) one.addTo(total, share)
+    const { sound, filled } = settled(m, id, recent)
+    for (const one of throughMixers(sound, mixers)) one.addTo(total, seconds / filled)
     return total
   }) }]
 })
@@ -95,7 +94,7 @@ function trackDetails(m: Known, memory: Memory, id: Id, isNow: boolean): TrackDe
   }
   const all = added([...alone, ...learned])
   const eachSecond = isNow
-    ? add(sounding(m).filter((one) => isIn(one, id) && isShown(one.mixers)).map((one) => energyLately(m, one.id)))
+    ? add(sounding(m).filter((one) => isIn(one, id) && isShown(one.mixers)).map(({ id }) => { const recent = m.recent.get(id); return recent ? lately(settled(m, id, recent)) : 0 }))
     : add(on.map(({ bars }, i) => {
       const lasted = heardIn(bars, from, to).map(([, { seconds }]) => seconds)
       return (weighed(alone[i]?.addedUp('row') ?? []) * lasted.length) / add(lasted)

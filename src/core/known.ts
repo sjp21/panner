@@ -45,24 +45,27 @@ export type Drag = {
 
 /** What was heard last from something, for the moving picture. */
 export type Recent = {
-  /** Energy for each second, smoothed. */
+  /** Energy for each second, smoothed, with what the effects of its groups did to it. Of a group, only its own sound. */
   readonly sound: RawSound
   /** How much of the smoothing is filled: 0 when the song starts, and nearly 1 after a few seconds. */
   readonly filled: number
-  /** The groups it sat in then, innermost first. */
-  readonly groups: readonly GroupId[]
+  /** The stretches of the last three seconds, newest first, each with its energy as the ear weighs it. */
+  readonly stretches: readonly { readonly seconds: number; readonly energy: number }[]
   /** How far it was heard. */
-  readonly until: { readonly pass: Pass; readonly beat: Beat }
-  /** Smoothed the same way as the sound. */
-  readonly smoothed: Stages
-  /** The stretches of the last three seconds, newest first, and those three seconds added up. */
-  readonly stretches: readonly { readonly seconds: number; readonly stages: Stages }[]
-  readonly lastSeconds: Stages
+  readonly pass: Pass
+  readonly to: Beat
+  /** What was heard since its groups' effects were last worked out. */
+  readonly waiting?: Waiting
 }
-/** What the effects of a group did, worked out from each of these. */
-export type Lately = { readonly [kind in 'smoothed' | 'lastSeconds']: Change }
-/** The energy in each row on the way out, with the sliders as they were then, and without what the effects of any group do to it. */
-export type Stages = {
+type Waiting = {
+  readonly from: Beat
+  readonly seconds: number
+  /** Smoothed the same way, but before any effect. */
+  readonly sound: RawSound
+  readonly rows: OnTheWayOut
+}
+/** All the energy in each row, with the sliders as they were then, and without what the effects of any group do to it. */
+export type OnTheWayOut = {
   /** As it was heard, before its own sliders. */
   readonly heard: Float64Array
   /** What went into each group it sits in, innermost first. */
@@ -77,8 +80,8 @@ export type FromListening = {
   readonly ofGroups: Kept<GroupId, GroupMeasured, GroupEffect>
   /** What was heard last from each, smoothed. Empty unless the song plays, and in the full mix also while something is soloed. */
   readonly recent: ReadonlyMap<Id, Recent>
-  /** For each group, from the last moment that everything in it was heard as far as the group. It stays after a stop, for the start of the next pass. */
-  readonly lately: ReadonlyMap<GroupId, Lately>
+  /** What the effects of each group did when they were last worked out. It stays after a stop, for the start of the next pass. */
+  readonly lately: ReadonlyMap<GroupId, Change>
 }
 export const nothingHeard = (): FromListening => ({
   ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, recent: new Map(), lately: new Map(),

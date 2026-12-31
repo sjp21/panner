@@ -58,5 +58,6 @@ export const everything = (...bars: readonly number[]) => bars.flatMap((bar) => 
 /** How loud a source is in the picture, or that it is not there. All of them are at C. */
 export const level = (shown: Pick<Picture, 'at'>, id: Name) => {
   const at = lit(shown).get(`row ${rowOf[id]}, place 50`)
-  return at === undefined ? 'silent' : Math.round(at * 100) / 100
+  // The 0 turns -0 into 0, which toBe tells apart.
+  return at === undefined ? 'silent' : Math.round(at * 100) / 100 + 0
 }

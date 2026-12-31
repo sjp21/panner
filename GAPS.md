@@ -142,8 +142,9 @@ On 2026-12-26. All of it is easy to change.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
 - **LUFS never has the reverb on returns.** While the song plays, that cannot be told apart from everyone else's, and the number would jump at every start and stop. "The last three seconds" go by the sliders at the time.
 - **Two pans moved together,** as when several tracks are selected in Live, both lose their color. So `Picture.moving` is a list.
-- **While playing, a group's effects** go by the last second, like the sound itself (2026-12-31; they were those of the last full bar). On three real songs that was wrong by 1.5 dB or more at 3, 12 and 5% of the spots. What went into the group is compared with what came out each time that everything in it has been heard as far as the group. Until then, what they did last holds.
-- **A track that is deleted, or leaves its group, while the song plays** is still in what the group played in that last second. It shows as the group's own sound, or makes the others in it too loud, and fades within a few seconds.
+- **While playing, a group's effects** are worked out piece by piece (2026-12-31; they were those of the last full bar, and on three real songs that was wrong by 1.5 dB or more at 3, 12 and 5% of the spots). A piece lasts until everything in the group has been heard equally far. What came out in it is then compared with what went in. Until then, what the effects did last holds.
+- **A track that never sends anything while it is on** keeps its groups from being compared, so they are drawn without their effects. Whether Live still sends the sound of a track that is off makes no difference.
+- **A track that is deleted, or leaves its group, while the song plays** is still in what the group plays in that piece. It shows as the group's own sound, or makes the others in it too loud, and fades within a few seconds.
 - **The first time through,** the loudest spot right now is 0 dB until one bar is full. If a slider already moves then, that bar counts with the slider as it was before the move.
 - **A track has no outline, spread or LUFS** until one bar of the section is full, also while the song plays. A group's LUFS while playing has every track in it.
 - **LUFS goes by how long a bar lasted when it was heard,** so it does not change with the tempo until a replay. In the picture, half as fast means twice the energy in a bar. So while some bars are replayed at a new tempo and others are not, they do not compare exactly: 0.4 dB apart at 10% faster. The line about changed tracks shows until the rest is replayed.
@@ -165,12 +166,12 @@ On 2026-12-26. All of it is easy to change.
 |---|---|---|
 | Another slider starts to move | about 1 second | 0.02 |
 | The same slider moves on | 0.03 | 0.02 |
-| The moving picture, for each frame | | 0.02 to 0.03, plus 0.05 to take in a stretch of every track |
-| The same with all 100 sounds asked about one by one | | 0.03 |
+| The moving picture, for each frame, with 60 groups | | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group |
+| The same with all 100 sounds asked about one by one | | 0.04 |
 | Letting go of a slider, or turning a track off | about 1 second | 0.4 to 0.6, once |
 | The average after a stop | about 0.8 | 0.3, once |
 
-So the moving picture can be redrawn about 10 to 20 times a second in the biggest set. Nothing was measured in Max's own browser, which is older.
+So the moving picture can be redrawn about 8 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 
 ## What a real chorus showed
 Six bars from one of the user's songs on 2026-12-26, exported as single tracks, and only their average. Only numbers are kept here.
