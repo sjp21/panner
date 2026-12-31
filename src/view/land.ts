@@ -1,7 +1,7 @@
 import type { Place, Row } from '../core/types'
 import { rows } from '../core/make'
-import { lowest, open, paint, sky, type Look } from './color'
-import { fieldsOf, fineAcross, inFields, valueAt, type Fields, type Ground } from './ground'
+import { lowest, openBelow, paint, sky, type Look } from './color'
+import { fieldsOf, fineAcross, highestRow, inFields, valueAt, type Fields, type Ground } from './ground'
 import { between, eased, read, type Numbers } from './numbers'
 import { rock, still } from './rock'
 
@@ -22,14 +22,11 @@ export type Land = { readonly draw: (ground: Ground) => Drawn }
 const pinWidth = 2.9
 const rowDepth = 2.25
 const lean = 0.36
-/** How far the land is read beside where it is, in pan units, so that edges look broken. */
-const fray = 1.5
-/** Some room behind the highest row, for the ground to fade into the sky. */
-const behind = 26
+const frayInPan = 1.5
+const fadeBehind = 26
 
 type PinRow = { readonly y: number; readonly left: number; readonly first: number; readonly count: number }
 
-/** The land at one size. The pins stand still, so where they are is worked out once. */
 export const landOf = ({ width, height, sharpness }: Size): Land => {
   const lift = between(height * 0.2, 44, 140) * 0.47
   const front = height - 5
@@ -42,8 +39,8 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
 
   const pinRows: PinRow[] = []
   let count = 0
-  for (let y = height + lift * 0.75; y > far - behind; y -= rowDepth * small) {
-    if (y < yOf(rows.length + 4.8)) continue
+  for (let y = height + lift * 0.75; y > far - fadeBehind; y -= rowDepth * small) {
+    if (y < yOf(highestRow)) continue
     const inRow = Math.ceil(width / step) + 2
     pinRows.push({ y, left: (((pinRows.length * lean) % 1) - 1) * step, first: count, count: inRow })
     count += inRow
@@ -60,7 +57,7 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
     for (let k = 0; k < inRow; k++) {
       const x = left + (k + 0.5) * step - width / 2
       const rough = rock(x + 2000, y * 1.25 + 900)
-      const at = inFields(row + (fray / 2) * rough, x / unit + 50 + fray * rough)
+      const at = inFields(row + (frayInPan / 2) * rough, x / unit + 50 + frayInPan * rough)
       cell[first + k] = Math.floor(at.y) * fineAcross + Math.floor(at.x)
       partX[first + k] = at.x % 1
       partY[first + k] = at.y % 1
@@ -69,7 +66,6 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
     }
   }
 
-  /** How tall each pin stands, 0 to about 1. */
   const tall = numbers()
   const level = numbers()
   const wide = numbers()
@@ -89,21 +85,20 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
       const rough = read(crag, i)
       const grain = read(odd, i)
       const crowd = 1 + 0.3 * between(here(fields.tracks) - 1, 0, 3)
-      level[i] = loud + (rough * 2.2 + grain * 2) * eased(open - 6, -30, loud)
+      level[i] = loud + (rough * 2.2 + grain * 2) * eased(openBelow - 6, -30, loud)
       wide[i] = eased(0.25, 0.75, here(fields.wide))
       reverb[i] = eased(0.3, 0.7, here(fields.reverb))
       tall[i] = Math.max(0, rise + rough * crowd * (0.02 + 0.13 * up) + grain * (0.012 + 0.035 * up))
     }
   }
 
-  /** Light from the left and the front. A pin lower than the ones around it stands in the shade. */
-  const shine = () => {
-    const window = 9
+  const lightPins = () => {
+    const near = 9
     for (const { first, count: inRow } of pinRows) {
       let sum = 0
       for (let k = 0; k < inRow; k++) {
-        sum += read(tall, first + k) - (k < window ? 0 : read(tall, first + k - window))
-        around[first + Math.max(0, k - 4)] = sum / Math.min(window, k + 1)
+        sum += read(tall, first + k) - (k < near ? 0 : read(tall, first + k - near))
+        around[first + Math.max(0, k - 4)] = sum / Math.min(near, k + 1)
       }
     }
     pinRows.forEach(({ first, count: inRow }, n) => {
@@ -122,15 +117,14 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
   const pixelsWide = Math.round(width * sharpness)
   const pixelsHigh = Math.round(height * sharpness)
 
-  /** Paints the pins from the front to the back, each only where nothing in front of it stands. */
-  const picture = (): Pixels => {
+  const paintFrontToBack = (): Pixels => {
     const data = new Uint8ClampedArray(pixelsWide * pixelsHigh * 4)
     for (let i = 0; i < data.length; i++) data[i] = i % 4 === 3 ? 255 : read(sky, i % 4)
     const top = new Int32Array(pixelsWide).fill(pixelsHigh)
     const color = new Float32Array(3)
     const look: Look = { level: lowest, wide: 0, reverb: 0, light: 0 }
     for (const { y, left, first, count: inRow } of pinRows) {
-      const fading = eased(far - behind, far + 4, y)
+      const fading = eased(far - fadeBehind, far + 4, y)
       for (let k = 0; k < inRow; k++) {
         const from = Math.round((left + k * step) * sharpness)
         const to = Math.round((left + (k + 1) * step) * sharpness)
@@ -166,9 +160,9 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
     draw: (ground) => {
       const fields = fieldsOf(ground)
       stand(fields)
-      shine()
+      lightPins()
       return {
-        pixels: picture(),
+        pixels: paintFrontToBack(),
         at: (row, place) => {
           const { x, y } = inFields(row, place)
           const rise = valueAt(fields.height, Math.floor(y) * fineAcross + Math.floor(x), x % 1, y % 1)

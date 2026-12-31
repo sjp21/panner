@@ -1,6 +1,5 @@
 import { between } from './numbers'
 
-/** A number from 0 to 1 that is always the same for the same place. */
 export const still = (x: number, y: number, kind: number) => {
   const mixed = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(kind | 0, 1274126177)
   const stirred = Math.imul(mixed ^ (mixed >>> 13), 1103515245)
@@ -9,7 +8,6 @@ export const still = (x: number, y: number, kind: number) => {
 
 const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 
-/** Hills of one size, about -1 to 1. */
 const hills = (x: number, y: number, kind: number) => {
   const left = Math.floor(x)
   const low = Math.floor(y)
@@ -26,7 +24,6 @@ const hills = (x: number, y: number, kind: number) => {
   return 1.5 * (near * (1 - v) + far * v)
 }
 
-/** Broken rock, -1.2 to 1.2: sharp crests that run across the tracks and never along them. x and y in CSS pixels. */
 export const rock = (x: number, y: number) => {
   const along = x * 0.82 + y * 0.57
   const over = y * 0.82 - x * 0.57
