@@ -1,14 +1,15 @@
 import type { Bar, GroupId, LiveColor, Moment, PanSetting, SourceId } from '../units'
 import type { Mixers, Source } from '../shapes'
-import type { Stretch } from '../mixer'
+import { noEffect, type Stretch } from '../mixer'
 import { isOffByHand } from './bars'
 import { isPanned, panned } from './drag'
 import { drawn, isIn, isShown, secondsPerBar, sounding, soloedNow, type Id, type Known } from './known'
 import { heardIn, linesOf } from './lines'
 import { lately, settled } from './now'
-import { choices, type Choices } from './sections'
+import { choices } from './sections'
 import { inForceIn, slidersInUse, stillHolds, type Listened } from './sliders'
 import { heardOn } from './solo'
+import type { Choices } from './types'
 
 /** Something that was heard, bar by bar, ready to be mixed. */
 export type Part = {
@@ -44,7 +45,7 @@ export type Facts = {
 
 function partOf(m: Known, name: string, one: Listened, bars: Part['bars']): Part {
   return {
-    name, bars, play: (bar) => inForceIn(one, bar, (group) => m.ofGroups.bars.get(group)?.get(bar)?.bar),
+    name, bars, play: (bar) => inForceIn(one, bar, (group) => m.ofGroups.bars.get(group)?.get(bar)?.bar ?? noEffect),
     madeFrom: () => {
       const inUse = slidersInUse(one)
       return { inAll: [one.bars, inUse, ...one.mixers.groups.map(({ id }) => m.ofGroups.bars.get(id))], inBar: (bar) => [one.bars.get(bar)?.bar, inUse] }
@@ -64,7 +65,7 @@ const playingNow = (m: Known): readonly Playing[] => sounding(m).flatMap((one) =
     // With the sliders where they are now. What the effects of its groups did is in the sound already.
     play: () => {
       const { sound, filled } = settled(m, one.id, recent)
-      return { stretch: { sound, own: one.mixers.own, groups: one.mixers.groups.map(({ mixer }) => ({ mixer })) }, share: seconds / filled }
+      return { stretch: { sound, own: one.mixers.own, groups: one.mixers.groups.map(({ mixer }) => ({ effect: noEffect, mixer })) }, share: seconds / filled }
     },
   }]
 })

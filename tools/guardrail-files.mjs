@@ -5,7 +5,9 @@
 
 // The front door of core, and what keeps units, whole bars and answers apart.
 const guardedCode = [
-  'src/core/index.ts', 'src/core/units/index.ts', 'src/core/shapes/index.ts', 'src/core/memory/bars.ts', 'src/core/picture/types.ts', 'src/core/picture/spot.ts',
+  /^src\/core\/(?:index|units\/index|shapes\/index|memory\/bars|picture\/spot)\.ts$/,
+  // The types of every part, also of one that is new.
+  /^src\/core\/[^/]+\/types\.ts$/,
 ]
 
 const ordinary = [
@@ -26,7 +28,7 @@ const ordinaryWhenNew = [/^(?:tests|browser)\/(?!.*(?:\.config\.|node_modules\/)
 function isGuardrail({ status, path, oldPath }) {
   const allowed = status === 'added' ? [...ordinary, ...ordinaryWhenNew] : ordinary
   const paths = oldPath === '' ? [path] : [path, oldPath]
-  return paths.some((name) => guardedCode.includes(name) || !allowed.some((pattern) => pattern.test(name)))
+  return paths.some((name) => guardedCode.some((pattern) => pattern.test(name)) || !allowed.some((pattern) => pattern.test(name)))
 }
 
 /**

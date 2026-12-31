@@ -15,6 +15,7 @@ const fix = {
   tests: 'Fix the code, not the expected answer.',
   browser: 'Fix the page, not the test.',
   device: 'Fix src/live or tools/device, not what tools/device/try.mjs expects.',
+  work: 'Find what is worked out twice, or before anyone asks, and take it out.',
   rules: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.',
 }
 const castAdvice = 'Casts hide mistakes. Let TypeScript work the type out'
@@ -26,6 +27,8 @@ const bars = 'src/core/memory/bars.ts'
 const live = 'src/live/index.ts'
 const view = 'src/view/index.ts'
 const picture = 'browser/picture.spec.ts'
+/** Other ways to write '../units'. */
+const spellings = ['../units/', '../units/.', '../units/./index', '../units//index', '../memory/../units/']
 
 /**
  * A break that only lint should catch.
@@ -69,6 +72,9 @@ export const breaks = [
   { name: '13 live imports from core', failing: ['types', 'boundaries', 'device'],
     add: { [live]: `import { rows as probe } from '../core/units'\nvoid probe\n` },
     says: ['live-stands-alone', 'uses nothing from core or view', fix.boundaries] },
+  ...['extra.ts', 'extra/index.ts'].map((file) => ({ name: `core has something next to its six parts: ${file}`, failing: ['boundaries'],
+    add: { [`src/core/${file}`]: `export const extra = 1\n`, 'src/core/index.ts': `import { extra } from './extra'\nvoid extra\n` },
+    says: ['core-is-its-parts', 'Move this file into the part where it belongs.', fix.boundaries] })),
 
   // What each folder's tsconfig knows
   { name: '4 core uses document', failing: ['types', 'lint'],
@@ -151,6 +157,7 @@ export const breaks = [
     ['a message nobody checked', 'unknown', 'FromLive', 'src/core/shapes/index.ts'],
     ['a plain number used as energy', 'number', 'Energy'],
   ].map(([name = '', given = '', wanted = '', file]) => typesOnly(`mix-up: ${name}`, `void ((x: ${given}): ${wanted} => x)\n`, `Type '${given}' is not assignable to type '${wanted}'`, file)),
+  typesOnly('mix-up: the effect of a group is forgotten', `void ((sound: RawSound, own: Sliders): Stretch => ({ sound, own, groups: [{ mixer: own }] }))\n`, `Property 'effect' is missing in type '{ mixer: Sliders; }'`, 'src/core/mixer/desk.ts'),
   typesOnly('mix-up: silence used as "not heard"', `void ((): Extract<Spot, { state: 'nothing heard yet' }> => ({ state: 'silent' }))\n`, `Type '"silent"' is not assignable to type '"nothing heard yet"'`, 'src/core/picture/types.ts'),
   typesOnly('mix-up: a soloed reverb stored as the normal sound', `void ((x: SoloReverb): WholeBar => x)\n`, `Property '[whole]' is missing in type 'SoloReverb' but required in type 'WholeBar'`, bars),
   typesOnly('mix-up: half a bar passed off as heard', `void ((pieces: readonly Piece[]): WholeBar => ({ pieces }))\n`, `Property '[whole]' is missing`, bars),
@@ -170,6 +177,9 @@ export const breaks = [
     says: ['Unused exports (1)', 'spare', fix.unused] },
   ...[view, live].map((file) => ({ name: `7b an export nobody uses, in ${file}`, failing: ['unused code'],
     add: { [file]: `export type Spare = string\n` }, says: ['Unused exported types (1)', 'Spare', fix.unused] })),
+  { name: 'the moving picture is worked out twice', failing: ['amount of work'],
+    add: { 'tests/work.ts': `const { 'the moving picture': once } = { ...jobs }\nObject.assign(jobs, { 'the moving picture': () => { const both = [once?.(), once?.()]; return () => { for (const work of both) work?.() } } })\n` },
+    says: ['steps for the moving picture', 'bytes for the moving picture', 'This is 2.00 times as much.', fix.work] },
   { name: '7c a function for Max that the patch never calls', failing: ['device'],
     add: { [live]: `export function spare(): void { return }\n` },
     says: ['hands out bang, notifydeleted, savereport, spare, and the patch calls bang, notifydeleted, savereport.', fix.device] },
@@ -200,6 +210,12 @@ export const breaks = [
   { name: '10f a cast in a file with another ending', failing: ['lint', 'unused code'],
     add: { 'src/core/probe.mts': `import type { Energy } from './units'\nvoid ((n: number) => n as Energy)\n` },
     says: [castAdvice, 'Unused files (1)', fix.lint, fix.unused] },
+  { name: '10g a cast next to the makers in units', failing: ['lint'],
+    add: { 'src/core/units/probe.ts': `export const same = <T>(n: unknown) => n as T\n`, 'src/core/units/index.ts': `import { same } from './probe'\nvoid same\n` },
+    says: [castAdvice, fix.lint] },
+  { name: 'a maker taken by a path that is spelled another way', failing: ['lint'],
+    add: { 'src/core/mixer/loudness.ts': spellings.map((path, i) => `import { place as place${i} } from '${path}'\nvoid place${i}\n`).join('') },
+    says: [...spellings.map((path) => `'place' import from '${path}' is restricted`), 'Only one place makes this', fix.lint] },
   lintOnly('declare function', core, `declare function mix(): Energy\nvoid mix\n`, 'A function that is declared but not written'),
   lintOnly('declare const', core, `declare const loudest: Energy\nvoid loudest\n`, 'This says a value exists without making it.'),
 
@@ -265,11 +281,11 @@ export const breaks = [
 
   // A settings file closer to the code than eslint.config.mjs. It must not switch the rules off there.
   ...[
-    { file: 'src/core/eslint.config.ts', user: 'src/core/index.ts', code: 'void ((n: unknown) => n as Picture)', message: castAdvice },
+    { file: 'src/core/eslint.config.ts', user: 'src/core/index.ts', code: 'void ((n: unknown) => n as Picture)', message: castAdvice, failing: ['lint', 'boundaries'] },
     { file: 'src/view/eslint.config.ts', user: view, code: 'void ((x: any) => typeof x)', message: 'Unexpected any' },
     { file: 'src/live/eslint.config.ts', user: live, code: `void (() => { new LiveAPI().set('tempo', 90) })`, message: 'Remove ".set" and read with ".get"' },
     { file: 'tests/eslint.config.ts', user: 'tests/known-answers.test.ts', code: 'void (() => typeof process)', message: 'A test must not know what is running it' },
-  ].map(({ file, user, code, message }) => ({ name: `15a settings that switch lint off: ${file}`, failing: ['lint'],
+  ].map(({ file, user, code, message, failing = ['lint'] }) => ({ name: `15a settings that switch lint off: ${file}`, failing,
     add: { [file]: 'export default []\n', [user]: `import settings from './eslint.config'\nvoid settings\n${code}\n` }, says: [message, fix.lint] })),
   ...['src/live/eslint.config.mjs', 'src/eslint.config.mjs', 'eslint.config.js'].map((file) => ({ name: `15b settings that switch lint off, in a file that nothing imports: ${file}`, failing: ['lint'],
     add: { [file]: 'export default []\n', [live]: `void (() => { new LiveAPI().set('tempo', 90) })\n` }, says: ['Remove ".set" and read with ".get"', fix.lint] })),

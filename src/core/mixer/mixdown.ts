@@ -24,7 +24,7 @@ export class Mix {
 export const together = (mixes: readonly Mix[]): Mix => Mix.together(mixes)
 
 /** Everything in these bars through its sliders, added up. `share` is how much each bar counts. With the same `land` for several mixes, each pan is worked out once. */
-export function mix(bars: Iterable<readonly Stretch[]>, share = 1, land = lander()): Mix {
+export function mix(bars: readonly (readonly Stretch[])[], share = 1, land = lander()): Mix {
   const total = new Total()
   const several = new Map<string, AtOnePan>()
   // Bars at the same pan are added up before they are placed, because placing takes longest.

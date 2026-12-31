@@ -9,7 +9,7 @@ import { onePlaceForPositions } from './tools/lint-rules/one-place-for-positions
 import { onlyThePicture } from './tools/lint-rules/only-the-picture.mjs'
 
 const castAdvice =
-  'Casts hide mistakes. Let TypeScript work the type out, or check the value first. Only src/core/units and src/core/memory/bars.ts may make the special types.'
+  'Casts hide mistakes. Let TypeScript work the type out, or check the value first. Only src/core/units/index.ts and src/core/memory/bars.ts may make the special types.'
 
 const casts = [
   // "as const" is the one cast that cannot lie.
@@ -130,7 +130,7 @@ const makers = {
 /** @param {string} [file] @returns {import('@typescript-eslint/utils').TSESLint.FlatConfig.Rules} */
 const makersClosedTo = (file = '') => ({
   'no-restricted-imports': ['error', { patterns: [{
-    regex: '/(?:units|bars)(?:/index)?(?:\\.\\w+)?$', importNames: Object.entries(makers).filter(([, files]) => !files.some((one) => one === file)).map(([name]) => name),
+    regex: '/(?:units|bars)(?![\\w-])', importNames: Object.entries(makers).filter(([, files]) => !files.some((one) => one === file)).map(([name]) => name),
     message: 'Only one place makes this, so that one kind of number or name cannot pass for another. Use the value that was made there, or do this in that file: see "makers" in eslint.config.mjs.',
   }] }],
 })
@@ -226,7 +226,7 @@ export default tseslint.config(
   },
   { files: ['src/core/**'], rules: makersClosedTo() },
   ...[...new Set(Object.values(makers).flat())].map((file) => ({ files: [`src/core/${file}.ts`], rules: makersClosedTo(file) })),
-  { files: ['src/core/units/**', 'src/core/memory/bars.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden, inherits] } },
+  { files: ['src/core/units/index.ts', 'src/core/memory/bars.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden, inherits] } },
   {
     files: ['src/view/**'],
     rules: {

@@ -1,9 +1,9 @@
 import { gain, place, rows, steps } from '../units'
 import { addList, amountsIn, evenWith, gapsBetween, type Placing, type Total } from './sound'
 import type { RawSound } from '../shapes'
+import type { PanCurve } from './types'
 import type { Gain, PanSetting, Place, Row } from '../units'
 
-type PanCurve = (pan: PanSetting) => { readonly left: Gain; readonly right: Gain }
 type Sliders = { readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting }
 
 const quarterTurn = Math.PI / 2
@@ -53,11 +53,14 @@ export function lander(curve: PanCurve = livePan): Land {
 }
 
 /** How much the effects of a group turn its tracks up or down, and how much of what comes out is the group's own sound. */
-export type GroupEffect = { readonly boost: (row: Row) => Gain; readonly left: (row: Row) => Gain }
+export type GroupEffect = {
+  readonly boost: (row: Row) => Gain // never above 12 dB: 'boosts stop at 12 dB' in tests/groups.test.ts
+  readonly left: (row: Row) => Gain
+}
 /** A stretch of a bar, with the sliders it goes through: its own, then for each group it sits in, what its effects did and its sliders. */
 export type Stretch = {
   readonly sound: RawSound; readonly own: Sliders
-  readonly groups: readonly { readonly effect?: Pick<GroupEffect, 'boost'> | undefined; readonly mixer: Sliders }[]
+  readonly groups: readonly { readonly effect: Pick<GroupEffect, 'boost'>; readonly mixer: Sliders }[]
 }
 
 /** The energy in each row, wherever it is from left to right: as it was heard, and then once it is past each of these sliders in turn. */
@@ -147,7 +150,7 @@ export function applyMixers(pieces: readonly Stretch[], land: Land, spare?: AtOn
     const level = mixers.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
     const atPan = byPan.get(pans.join()) ?? (byPan.size === 0 && spare ? spare.reuse(land(pans)) : new AtOnePan(land(pans)))
     byPan.set(pans.join(), atPan)
-    atPan.add(sound, (row) => groups.reduce((product, { effect }) => product * (effect ? effect.boost(row) : 1), level))
+    atPan.add(sound, (row) => groups.reduce((product, { effect }) => product * effect.boost(row), level))
   }
   return byPan
 }

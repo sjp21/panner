@@ -4,8 +4,9 @@ import {
 import { rawSound } from '../mixer'
 import type { Beat, Gain, GroupId, SourceId } from '../units'
 import type { FromLive, Group, Mixer, Mixers, RawSound, Source } from '../shapes'
+import type { Refused } from './types'
 
-export type Refused = { readonly refused: string }
+export type { Refused } from './types'
 
 // The layout is temporary, until the Post FX device settles it: INTERFACE.md, "Messages for now".
 

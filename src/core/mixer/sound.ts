@@ -1,8 +1,7 @@
 import { energy, places, rows, steps } from '../units'
 import type { RawSound } from '../shapes'
+import type { PlacedSound } from './types'
 import type { Energy, PanStep, Place, Row } from '../units'
-
-interface PlacedSound { readonly stage: 'after mixer'; readonly at: (row: Row, place: Place) => Energy }
 
 /** Sound as Live sends it: the 33 positions of the lowest row, then the next row up. */
 class Kept implements RawSound {

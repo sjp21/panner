@@ -1,6 +1,6 @@
 import { beat, edit, type Bar, type GroupId, type Moment, type Pass, type SourceId } from '../units'
 import type { FromLive, Group, Mixer, Source } from '../shapes'
-import { blend, groupEffect, type Stretch } from '../mixer'
+import { blend, groupEffect, noEffect, type Stretch } from '../mixer'
 import { finishBar, finishGroupBar, isOffByHand, isSwitchedByHand, withOwnSound, type BarSpan, type Piece } from './bars'
 import { dragged, dragOfListed, stillDragged } from './drag'
 import {
@@ -151,7 +151,7 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
   /** What went into the group while it was on, with the sliders as they were then. */
   const wasGroupOn = ({ mixers }: Piece) => mixers.groups.some((group) => group.id === id && group.mixer.on)
   const wentIn = (inside: typeof tracks | typeof innerGroups): readonly Stretch[] => inside.flatMap(({ between, bar }) => (bar?.pieces ?? []).filter(wasGroupOn).map(({ sound, mixers }) => ({
-    sound, own: mixers.own, groups: mixers.groups.slice(0, between.length).map(({ id, mixer }) => ({ effect: m.ofGroups.bars.get(id)?.get(number)?.bar, mixer })),
+    sound, own: mixers.own, groups: mixers.groups.slice(0, between.length).map(({ id, mixer }) => ({ effect: m.ofGroups.bars.get(id)?.get(number)?.bar ?? noEffect, mixer })),
   })))
   const effect = withOwnSound(heard, groupEffect(heard.pieces.map(({ sound }) => sound), wentIn(tracks), wentIn(innerGroups)))
   return { ...m, ofGroups: { ...m.ofGroups, bars: keep(m.ofGroups.bars, id, number, { bar: effect, at, changes: take.changes, pass, seconds: secondsPerBar(song) }) } }

@@ -1,10 +1,10 @@
 import type { FromLive } from '../shapes'
 import type { Facts } from './facts'
-import type { Section } from './sections'
 import { bothEmpty, chooseInBoth, factsShown, tellBoth, type Sides } from './sides'
+import type { Section } from './types'
 
 export type { Facts, Part, ZeroFrom } from './facts'
-export type { Choice, Choices, Section } from './sections'
+export type { Choice, Choices, Section } from './types'
 
 const inside: unique symbol = Symbol('inside')
 /** Everything that is known so far. */

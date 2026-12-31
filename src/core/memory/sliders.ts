@@ -1,6 +1,6 @@
 import { gain, type Bar, type GroupId, type SourceId } from '../units'
 import type { Mixer, Mixers } from '../shapes'
-import type { Stretch } from '../mixer'
+import type { GroupEffect, Stretch } from '../mixer'
 import type { GroupBar, OnTheWay, SoloReverb, WholeBar } from './bars'
 
 type Listenable = WholeBar | SoloReverb | GroupBar
@@ -37,7 +37,7 @@ export const stillHolds = ({ pieces }: SoloReverb, mixers: ReadonlyMap<SourceId 
   !pieces.some(({ through }) => through.some(({ id, mixer }) => isOutOfDate(mixers.get(id), mixer)))
 
 /** One bar with the sliders that go for it. A group it has joined since has nothing saved, so that one is used as it is now. */
-export const inForceIn = ({ mixers: now, bars, track }: Listened, number: Bar, effectOf: (group: GroupId) => GroupBar | undefined): readonly Stretch[] => {
+export const inForceIn = ({ mixers: now, bars, track }: Listened, number: Bar, effectOf: (group: GroupId) => Pick<GroupEffect, 'boost'>): readonly Stretch[] => {
   const heard = bars.get(number)
   return !heard ? [] : piecesIn(heard.bar).map(({ sound, mixers: then, ...piece }) => ({
     sound,

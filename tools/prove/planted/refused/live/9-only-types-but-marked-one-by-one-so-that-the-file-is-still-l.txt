@@ -1,6 +1,6 @@
 src/live/planted-9-only-types-but-marked-one-by-one-so-that-the-file-is-still-l.ts
-live-stands-alone
+TypeScript will only remove the inline type specifiers which will leave behind a side effe
 
-import type { Beat, Pass } from '../core/units'
+import { type Of, type Values } from './port'
 
-export type Stretch = { readonly from: Beat; readonly to: Beat; readonly pass: Pass }
+export type Told = (of: Of, values: Values) => void

@@ -1,5 +1,5 @@
 import type { Facts, Part, ZeroFrom } from '../memory'
-import { lander, loudness, mix, together, type Mix, type Stretch } from '../mixer'
+import { lander, loudness, mix, together, type Mix } from '../mixer'
 import { songDb, type Bar } from '../units'
 import { Remembered } from './remembered'
 import type { Picture, Sound, Spot, TrackDetails } from './types'
@@ -23,8 +23,7 @@ function onePainter() {
 
   const averageOf = (part: Part, { from, to }: Range): Mix => averages.get(part.name, [...part.madeFrom().inAll, from, to], () => {
     const bars = barsIn(part, { from, to })
-    const played = function* (): Iterable<readonly Stretch[]> { for (const [bar] of bars) yield part.play(bar) }
-    return mix(played(), 1 / bars.length)
+    return mix(bars.map(([bar]) => part.play(bar)), 1 / bars.length)
   })
 
   /** The loudest spot in any single bar of the whole song, so that sections can be compared. */

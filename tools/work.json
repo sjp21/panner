@@ -1,0 +1,23 @@
+{
+ "bytes in memory after five solos": 1550880,
+ "steps for the first picture of a song": 2998240,
+ "bytes for the first picture of a song": 2310624,
+ "steps for the same picture again": 61307,
+ "bytes for the same picture again": 0,
+ "steps for a picture while a slider moves": 135455,
+ "bytes for a picture while a slider moves": 48480,
+ "steps for the picture after the slider is let go": 1859056,
+ "bytes for the picture after the slider is let go": 1067712,
+ "steps for a selected track": 42941,
+ "bytes for a selected track": 48480,
+ "steps for a selected group": 241966,
+ "bytes for a selected group": 48480,
+ "steps for a selected group with 9 of its 12 tracks off": 75286,
+ "bytes for a selected group with 9 of its 12 tracks off": 48480,
+ "steps for taking in what plays": 500345,
+ "bytes for taking in what plays": 533568,
+ "steps for taking in the end of a bar": 724499,
+ "bytes for taking in the end of a bar": 653568,
+ "steps for the moving picture": 379954,
+ "bytes for the moving picture": 1185504
+}
