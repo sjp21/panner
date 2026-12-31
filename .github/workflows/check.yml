@@ -16,12 +16,12 @@ jobs:
   # main requires this name.
   check:
     runs-on: ubuntu-latest
-    # It takes a few minutes. A test that never ends would keep it here for hours.
-    timeout-minutes: 20
+    # It takes 10 to 20 minutes. A test that never ends would keep it here for hours.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
-          # All of it, so the last step can compare with main.
+          # All of it, so a step below can compare with main.
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
