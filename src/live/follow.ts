@@ -1,6 +1,6 @@
 import { askingFor } from './asking'
 import { editsFor } from './edits'
-import { hearingFor, type Copy, type Hearing } from './hearing'
+import { hearingFor, nothingHeard, type Copy, type Hearing } from './hearing'
 import { latenessFor } from './lateness'
 import type { Sent } from './messages'
 import type { LiveSet, Of } from './port'
@@ -11,7 +11,7 @@ import { idsIn, numberIn } from './values'
 export type Following = {
   readonly soloed: () => readonly string[]
   readonly sources: () => readonly string[]
-  readonly heard: () => { readonly bars: number; readonly tooLate: number; readonly liveWasBusy: number }
+  readonly heard: () => Readonly<typeof nothingHeard>
   readonly stop: () => void
 }
 
@@ -97,7 +97,7 @@ export function follow(live: LiveSet, send: (message: Sent) => void, copies: () 
   return {
     soloed: telling.soloed,
     sources: () => telling.listed().map(({ id }) => id),
-    heard: () => hearing?.count ?? { bars: 0, tooLate: 0, liveWasBusy: 0 },
+    heard: () => hearing?.count ?? nothingHeard,
     stop: () => {
       hearing?.stop()
       asking.stop()

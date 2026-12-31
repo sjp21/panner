@@ -52,6 +52,6 @@ export async function rehearse(code) {
   assert.ok(right.canHearTheMaster)
   assert.ok(!wrong.canHearTheMaster, 'it says yes when what comes in is the Master before its effects')
   assert.match(wrong.lines.join('\n'), /Master, Post FX, whole bars: .* off by 1[12]\.\d+ dB, .*: FAILED/)
-  assert.ok(!judge('RATE 48000\nBAR 0.0000 4.0000 normal').canHearTheMaster, 'it says yes when nothing was heard')
+  assert.ok(!judge('RATE 48000\nPIECE 0.0000 1.0000 normal').canHearTheMaster, 'it says yes when nothing was heard')
   return right.lines
 }

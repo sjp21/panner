@@ -364,6 +364,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     movePosition()
   }
   const freeze = (milliseconds: number) => { busyUntil = now + milliseconds }
+  const work = (milliseconds: number) => { now += milliseconds }
 
   let undos: (() => void)[] = []
   const partsOf = (track: Track): Thing[] => [track, track.mixer, track.pan, track.fader, track.switch, ...track.sends, ...track.clips, ...track.devices]
@@ -427,7 +428,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
 
   return {
-    freeze, door, choose: chooserOf(thisDevice), choices: () => choices,
+    freeze, work, door, choose: chooserOf(thisDevice), choices: () => choices,
     addCopy: (): { readonly door: LiveSet; readonly choose: ChooseForAnInput } => {
       const copy = makeCopy(thisDevice.inside)
       return { door: doorOf(copy), choose: chooserOf(copy) }

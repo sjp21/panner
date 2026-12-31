@@ -6,15 +6,15 @@ Buffer tSong;
 Param pBeatsToldLate(0);
 Param pPlaying(0);
 Delay parts(384000);
-Delay bars(384000);
+Delay pieces(384000);
 History lastNumber(0);
-History lastBar(0);
+History lastPiece(0);
 History lastPart(0);
 History lastAt(0);
 History wasPlaying(0);
 
 number = lastNumber;
-bar = lastBar;
+piece = lastPiece;
 part = lastPart;
 at = lastAt;
 was = wasPlaying;
@@ -41,34 +41,34 @@ if (was > 0 && (playing < 1 || isNew)) {
 }
 if (isNew) {
 	number = number + 1;
-	if (isJump || part % 8 == 0) {
-		bar = number;
+	if (isJump || part % 2 == 0) {
+		piece = number;
 		for (i = 0; i < 32; i += 1) {
 			poke(tKind, peek(tWanted, i, 0), number % 32, i);
 		}
 	}
 	poke(tLog, at, number % 64, 1);
 	poke(tLog, isJump, number % 64, 3);
-	poke(tLog, bar, number % 64, 4);
+	poke(tLog, piece, number % 64, 4);
 	poke(tLog, number, number % 64, 0);
 }
 
 parts.write(playing ? number : -number);
-bars.write(playing ? bar : -bar);
+pieces.write(playing ? piece : -piece);
 waitsToWake = 1024;
 halfShort = 2048;
 halfLong = 8192;
 lateShort = soundIsLate + waitsToWake + halfShort;
 lateLong = soundIsLate + waitsToWake + halfLong;
-poke(tNow, bars.read(lateShort), 0, 0);
+poke(tNow, pieces.read(lateShort), 0, 0);
 poke(tNow, parts.read(lateShort), 1, 0);
-poke(tNow, bars.read(lateLong), 2, 0);
+poke(tNow, pieces.read(lateLong), 2, 0);
 poke(tNow, parts.read(lateLong), 3, 0);
 poke(tNow, number, 4, 0);
 out1 = number;
 
 lastNumber = number;
-lastBar = bar;
+lastPiece = piece;
 lastPart = part;
 lastAt = at;
 wasPlaying = playing;

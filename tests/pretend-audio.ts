@@ -1,4 +1,4 @@
-import { listening, type Listening, type PlayedBar, type TableName, type Tables } from '../src/live/listening/index'
+import { listening, type Listening, type PlayedPiece, type TableName, type Tables } from '../src/live/listening/index'
 import { pretendBuffer, pretendGen, type PretendBuffer } from '../tools/device/gen.mjs'
 
 const audio = 'src/live/listening/audio'
@@ -137,13 +137,13 @@ export function playInto(all: readonly Heard[], played: readonly Played[], how: 
 export function listenTo(played: readonly Played[], sound: Sound, { input = 5, isInParts = false, ...how }: How & { readonly input?: number; readonly isInParts?: boolean } = {}) {
   const { buffers, tables } = pretendTables()
   const ears = earsAt(tables, how)
-  ears.hearInPartsFromNextBar(input, isInParts)
+  ears.hearInPartsFromNextPiece(input, isInParts)
   const leftFromLongAgo = 1e9
   tables.write('tEnergy', input, 0, Array.from({ length: buffers.tEnergy?.frames ?? 0 }, () => leftFromLongAgo))
 
-  const bars: PlayedBar[] = []
-  const collect = () => { bars.push(...ears.finishedSinceLastAsked()) }
+  const pieces: PlayedPiece[] = []
+  const collect = () => { pieces.push(...ears.finishedSinceLastAsked()) }
   playInto([{ buffers, input, sound }], played, how, collect)
   collect()
-  return bars.map((bar) => ({ ...bar, stretches: ears.heard(input, bar) }))
+  return pieces.map((piece) => ({ ...piece, stretches: ears.heard(input, piece) }))
 }

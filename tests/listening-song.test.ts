@@ -1,71 +1,73 @@
 import { describe, expect, test } from 'vitest'
-import type { PlayedBar } from '../src/live/listening/index'
+import type { PlayedPiece } from '../src/live/listening/index'
 import { pretendSong, waitsToWake, type How, type Played } from './pretend-audio'
 
 const rate = 8000
 
-function played(songs: readonly Played[], how: How = {}): readonly PlayedBar[] {
+function played(songs: readonly Played[], how: How = {}): readonly PlayedPiece[] {
   const { ears, play } = pretendSong({ rate, ...how })
-  const bars: PlayedBar[] = []
-  play(songs, (_, sample) => { if (sample % 997 === 0) bars.push(...ears.finishedSinceLastAsked()) })
-  return bars.concat(ears.finishedSinceLastAsked())
+  const pieces: PlayedPiece[] = []
+  play(songs, (_, sample) => { if (sample % 997 === 0) pieces.push(...ears.finishedSinceLastAsked()) })
+  return pieces.concat(ears.finishedSinceLastAsked())
 }
 const span = ({ fromBeat, toBeat }: { readonly fromBeat: number; readonly toBeat: number }): readonly unknown[] => [expect.closeTo(fromBeat, 2), expect.closeTo(toBeat, 2)]
-const spans = (bars: readonly PlayedBar[]) => bars.map(({ fromBeat, toBeat }) => [Math.round(fromBeat * 100) / 100, Math.round(toBeat * 100) / 100])
-const jumps = (bars: readonly PlayedBar[]) => bars.map(({ startsWithJump }) => startsWithJump)
+const spans = (pieces: readonly PlayedPiece[]) => pieces.map(({ fromBeat, toBeat }) => [Math.round(fromBeat * 100) / 100, Math.round(toBeat * 100) / 100])
+const afterJumps = (pieces: readonly PlayedPiece[]) => spans(pieces.filter(({ startsWithJump }) => startsWithJump)).map(([from]) => from)
+const quarters = (from: number, to: number, long = 1) => Array.from({ length: Math.round((to - from) / long) }, (_, i) => [from + i * long, from + (i + 1) * long])
 
-describe('which bars were played', () => {
-  test('two bars, each in eight equal parts', () => {
-    const bars = played([{ from: 8, to: 16 }])
-    expect(spans(bars)).toEqual([[8, 12], [12, 16]])
-    expect(jumps(bars)).toEqual([true, false])
-    for (const { fromBeat, parts } of bars) {
-      expect(parts).toHaveLength(8)
+describe('which pieces were played', () => {
+  test('two bars, each in four equal pieces of two parts', () => {
+    const pieces = played([{ from: 8, to: 16 }])
+    expect(spans(pieces)).toEqual(quarters(8, 16))
+    expect(afterJumps(pieces)).toEqual([8])
+    for (const { fromBeat, parts } of pieces) {
+      expect(parts).toHaveLength(2)
       parts.forEach((part, i) => { expect([part.fromBeat, part.toBeat]).toEqual(span({ fromBeat: fromBeat + i / 2, toBeat: fromBeat + (i + 1) / 2 })) })
     }
   })
   test('a loop, played one and a half times, jumps once', () => {
-    const bars = played([{ from: 4, to: 12 }, { from: 4, to: 8 }])
-    expect(spans(bars)).toEqual([[4, 8], [8, 12], [4, 8]])
-    expect(jumps(bars)).toEqual([true, false, true])
+    const pieces = played([{ from: 4, to: 12 }, { from: 4, to: 8 }])
+    expect(spans(pieces)).toEqual([...quarters(4, 12), ...quarters(4, 8)])
+    expect(pieces.map(({ startsWithJump }) => startsWithJump).lastIndexOf(true)).toBe(8)
+    expect(afterJumps(pieces)).toEqual([4, 4])
   })
-  test('a click further on and one back, both into the middle of a bar', () => {
-    const bars = played([{ from: 0, to: 1.25 }, { from: 9.1, to: 12 }, { from: 9.2, to: 10 }])
-    expect(spans(bars)).toEqual([[0, 1.25], [9.1, 12], [9.2, 10]])
-    expect(jumps(bars)).toEqual([true, true, true])
+  test('a click further on and one back, both into the middle of a piece', () => {
+    const pieces = played([{ from: 0, to: 1.25 }, { from: 9.1, to: 12 }, { from: 9.2, to: 10 }])
+    expect(spans(pieces)).toEqual([[0, 1], [1, 1.25], [9.1, 10], [10, 11], [11, 12], [9.2, 10]])
+    expect(afterJumps(pieces)).toEqual([0, 9.1, 9.2])
   })
   test.each([[4.1, 4.4], [4.05, 4.95]])('a click further on by less than two eighths, from %s to %s', (leaves, lands) => {
-    const bars = played([{ from: 4, to: leaves }, { from: lands, to: 8 }])
-    expect(spans(bars)).toEqual([[4, leaves], [lands, 8]])
-    expect(jumps(bars)).toEqual([true, true])
+    const pieces = played([{ from: 4, to: leaves }, { from: lands, to: 8 }])
+    expect(spans(pieces)).toEqual([[4, leaves], [lands, 5], ...quarters(5, 8)])
+    expect(afterJumps(pieces)).toEqual([4, lands])
   })
   test('a click back within the same eighth', () => {
-    const bars = played([{ from: 4, to: 4.4 }, { from: 4.1, to: 4.6 }])
-    expect(spans(bars)).toEqual([[4, 4.4], [4.1, 4.6]])
+    const pieces = played([{ from: 4, to: 4.4 }, { from: 4.1, to: 4.6 }])
+    expect(spans(pieces)).toEqual([[4, 4.4], [4.1, 4.6]])
   })
-  test.each([3, 3.5])('bars of %s beats have eight parts too', (perBar) => {
-    const bars = played([{ from: 0, to: perBar * 2 }], { perBar })
-    expect(spans(bars)).toEqual([[0, perBar], [perBar, perBar * 2]])
-    expect(bars.map(({ parts }) => parts.length)).toEqual([8, 8])
+  test.each([3, 3.5])('bars of %s beats have four pieces too', (perBar) => {
+    const pieces = played([{ from: 0, to: perBar * 2 }], { perBar })
+    expect(pieces.map(({ fromBeat, toBeat }) => [fromBeat, toBeat])).toEqual(quarters(0, perBar * 2, perBar / 4).map(([fromBeat = 0, toBeat = 0]) => span({ fromBeat, toBeat })))
+    expect(pieces.map(({ parts }) => parts.length)).toEqual(pieces.map(() => 2))
   })
-  test('the first bar is handed out only once its sound is in', () => {
+  test('the first piece is handed out only once its sound is in, and not later', () => {
     const { ears, play } = pretendSong({ rate, soundIsLate: 700 })
     const halfOfTheLongWindow = 8192
     let firstAt = 0
     play([{ from: 0, to: 24 }], (_, sample) => { if (firstAt === 0 && ears.finishedSinceLastAsked().length > 0) firstAt = sample })
-    expect(firstAt).toBe(4 * rate / 2 + 700 + waitsToWake + halfOfTheLongWindow)
+    expect(firstAt).toBe(rate / 2 + 700 + waitsToWake + halfOfTheLongWindow)
   })
   test('a phase that now and then falls back by 64 samples is no jump', () => {
     const { ears, play } = pretendSong({ phaseWobbles: true })
     play([{ from: 0, to: 8 }], () => undefined)
-    const bars = ears.finishedSinceLastAsked()
-    expect(spans(bars)).toEqual([[0, 4], [4, 8]])
-    expect(jumps(bars)).toEqual([true, false])
-    expect(bars.map(({ parts }) => parts.length)).toEqual([8, 8])
+    const pieces = ears.finishedSinceLastAsked()
+    expect(spans(pieces)).toEqual(quarters(0, 8))
+    expect(afterJumps(pieces)).toEqual([0])
+    expect(pieces.map(({ parts }) => parts.length)).toEqual(pieces.map(() => 2))
   })
-  test('a bar cannot be asked for once its table was used again', () => {
+  test('a piece cannot be asked for once its table was used again', () => {
     const { ears, play } = pretendSong({ rate })
-    let first: PlayedBar | undefined
+    let first: PlayedPiece | undefined
     const answers = new Set<string>()
     play([{ from: 0, to: 24 }], (number, sample) => {
       first = first ?? ears.finishedSinceLastAsked()[0]
@@ -73,16 +75,16 @@ describe('which bars were played', () => {
     })
     expect([...answers].sort()).toEqual(['false too late', 'true in time'])
   })
-  test('bars are still known when nobody asked for six bars', () => {
+  test('pieces are still known when nobody asked for six bars', () => {
     const { ears, play } = pretendSong({ rate })
     play([{ from: 0, to: 24 }], () => undefined)
-    expect(spans(ears.finishedSinceLastAsked())).toEqual([[0, 4], [4, 8], [8, 12], [12, 16], [16, 20], [20, 24]])
+    expect(spans(ears.finishedSinceLastAsked())).toEqual(quarters(0, 24))
   })
-  test.each([{ isWanted: true, stretches: [1, 1, 8] }, { isWanted: false, stretches: [8, 8, 1] }])('in parts or not ($isWanted) counts from the next bar', ({ isWanted, stretches }) => {
+  test.each([{ isWanted: true, stretches: [1, 1, 1, 2, 2, 2, 2, 2] }, { isWanted: false, stretches: [2, 2, 2, 1, 1, 1, 1, 1] }])('in parts or not ($isWanted) counts from the next piece', ({ isWanted, stretches }) => {
     const { ears, play } = pretendSong({ rate })
-    ears.hearInPartsFromNextBar(0, !isWanted)
-    play([{ from: 0, to: 12 }], (_, __, beat) => { if (beat === 6) ears.hearInPartsFromNextBar(0, isWanted) })
-    expect(ears.finishedSinceLastAsked().map((bar) => ears.heard(0, bar).length)).toEqual(stretches)
+    ears.hearInPartsFromNextPiece(0, !isWanted)
+    play([{ from: 0, to: 8 }], (_, __, beat) => { if (beat === 2.5) ears.hearInPartsFromNextPiece(0, isWanted) })
+    expect(ears.finishedSinceLastAsked().map((piece) => ears.heard(0, piece).length)).toEqual(stretches)
   })
 })
 
@@ -101,11 +103,11 @@ describe('told late', () => {
     expect(toldAt).toBe(rate / 5)
     expect(others.length).toBeGreaterThanOrEqual(15)
     others.forEach((start, i) => { expect(Math.abs(start - (i + 1) * samplesPerPart)).toBeLessThan(2) })
-    expect(spans(ears.finishedSinceLastAsked()).slice(0, 2)).toEqual([[4.47, 8], [8, 12]])
+    expect(spans(ears.finishedSinceLastAsked()).slice(0, 2)).toEqual([[4.47, 5], [5, 6]])
   })
-  test('a jump or a stop that is told 10 ms late leaves a bar of 10 ms past the end, which is never a whole one', () => {
-    const bars = played([{ from: 4, to: 12 }, { from: 4, to: 8 }], { beatIsToldLate: rate / 100 })
-    expect(spans(bars)).toEqual([[4.02, 8], [8, 12], [12, 12.02], [4.02, 8], [8, 8]])
-    expect(jumps(bars)).toEqual([true, false, false, true, false])
+  test('a jump or a stop that is told 10 ms late leaves a piece of 10 ms past the end, which is never a whole one', () => {
+    const pieces = played([{ from: 4, to: 12 }, { from: 4, to: 8 }], { beatIsToldLate: rate / 100 })
+    expect(spans(pieces)).toEqual([[4.02, 5], ...quarters(5, 12), [12, 12.02], [4.02, 5], ...quarters(5, 8), [8, 8]])
+    expect(afterJumps(pieces)).toEqual([4.02, 4.02])
   })
 })

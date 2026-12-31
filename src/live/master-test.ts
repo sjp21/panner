@@ -1,4 +1,4 @@
-import { inputs, listening, type Listening, type PlayedBar } from './listening/index'
+import { inputs, listening, type Listening, type PlayedPiece } from './listening/index'
 import { tablesInMax } from './max-buffers'
 import { chooseInMax } from './max-inputs'
 import type { RoutingOfAnInput } from './port'
@@ -8,7 +8,7 @@ autowatch = 0
 inlets = 1
 outlets = 1
 
-const barsInParts = 4
+const [piecesPerBar, barsInParts] = [4, 4]
 const taps = [
   { type: 'Master', channel: 'Pre FX' }, { type: 'Master', channel: 'Post FX' }, { type: 'Master', channel: 'Post Mixer' }, { type: 'Resampling', channel: '' },
 ] as const
@@ -20,7 +20,7 @@ let ears: Listening | undefined
 let sampleRate = 0
 let isReady = false
 let isSettingUp = false
-let barsHeard = 0
+let piecesHeard = 0
 
 const show = (text: string) => { outlet(0, 'show', text) }
 const beats = (from: number, to: number) => `${from.toFixed(4)} ${to.toFixed(4)}`
@@ -52,11 +52,11 @@ function writeSound(sound: readonly number[]): void {
     if (spots.length > 0) lines.push(`ROW ${row} ${spots.join(' ')}`)
   }
 }
-function hear(bar: PlayedBar, listener: Listening): void {
-  barsHeard++
-  lines.push(`BAR ${beats(bar.fromBeat, bar.toBeat)} ${isOn('live_set tracks 0', 'solo') ? 'solo' : 'normal'}`)
+function hear(piece: PlayedPiece, listener: Listening): void {
+  piecesHeard++
+  lines.push(`PIECE ${beats(piece.fromBeat, piece.toBeat)} ${isOn('live_set tracks 0', 'solo') ? 'solo' : 'normal'}`)
   for (let input = 0; input <= taps.length; input++) {
-    const stretches = listener.heard(input, bar)
+    const stretches = listener.heard(input, piece)
     if (stretches === 'asked too late') {
       lines.push(`LATE ${input}`)
       continue
@@ -66,13 +66,13 @@ function hear(bar: PlayedBar, listener: Listening): void {
       writeSound(sound)
     }
   }
-  if (barsHeard === barsInParts) for (let input = 0; input < inputs; input++) listener.hearInPartsFromNextBar(input, false)
+  if (piecesHeard === barsInParts * piecesPerBar) for (let input = 0; input < inputs; input++) listener.hearInPartsFromNextPiece(input, false)
 }
 function look(): void {
   guard(() => {
-    const bars = ears?.finishedSinceLastAsked() ?? []
-    for (const bar of bars) if (ears) hear(bar, ears)
-    if (bars.length > 0) show(`Heard ${barsHeard} bars.`)
+    const pieces = ears?.finishedSinceLastAsked() ?? []
+    for (const piece of pieces) if (ears) hear(piece, ears)
+    if (pieces.length > 0) show(`Heard ${Math.floor(piecesHeard / piecesPerBar)} bars.`)
   })
 }
 
@@ -86,7 +86,7 @@ function startOnceReady(): void {
     }
     ears = listener
     listener.follow({ beatsPerBar: 4, samplesTheSoundIsLate: 0 })
-    for (let input = 0; input < inputs; input++) listener.hearInPartsFromNextBar(input, true)
+    for (let input = 0; input < inputs; input++) listener.hearInPartsFromNextPiece(input, true)
     lines.push(`RATE ${sampleRate}`)
     show('Ready. Press Set up.')
   })

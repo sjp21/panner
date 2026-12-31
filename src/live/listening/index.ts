@@ -29,14 +29,14 @@ export type Tables = {
 }
 
 type Part = { readonly number: number; readonly fromBeat: number; readonly toBeat: number }
-export type PlayedBar = { readonly fromBeat: number; readonly toBeat: number; readonly startsWithJump: boolean; readonly parts: readonly [Part, ...Part[]] }
+export type PlayedPiece = { readonly fromBeat: number; readonly toBeat: number; readonly startsWithJump: boolean; readonly parts: readonly [Part, ...Part[]] }
 type Stretch = { readonly fromBeat: number; readonly toBeat: number; readonly sound: readonly number[] }
 
 export type Listening = {
   readonly follow: (song: { readonly beatsPerBar: number; readonly samplesTheSoundIsLate: number }) => void
-  readonly finishedSinceLastAsked: () => readonly PlayedBar[]
-  readonly hearInPartsFromNextBar: (input: number, isWanted: boolean) => void
-  readonly heard: (input: number, bar: PlayedBar) => readonly Stretch[] | 'asked too late'
+  readonly finishedSinceLastAsked: () => readonly PlayedPiece[]
+  readonly hearInPartsFromNextPiece: (input: number, isWanted: boolean) => void
+  readonly heard: (input: number, piece: PlayedPiece) => readonly Stretch[] | 'asked too late'
 }
 
 export function listening(tables: Tables, sampleRate: number): Listening | 'sample rate too high' {
@@ -50,13 +50,13 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
   let lastHandedOut = 0
 
   const lastFinished = () => {
-    const [bar = 0, stoppedAfter = 0] = tables.read('tNow', 0, 2, 2)
-    return bar > 0 ? bar - 1 : -stoppedAfter
+    const [piece = 0, stoppedAfter = 0] = tables.read('tNow', 0, 2, 2)
+    return piece > 0 ? piece - 1 : -stoppedAfter
   }
   const newest = () => tables.read('tNow', 0, 4, 1)[0] ?? 0
   const logOf = (number: number) => {
-    const [found = 0, fromBeat = 0, toBeat = 0, jump = 0, bar = 0] = [0, 1, 2, 3, 4].map((channel) => tables.read('tLog', channel, number % numbersLogged, 1)[0])
-    return found === number ? { part: { number, fromBeat, toBeat }, isJump: jump > 0, bar } : undefined
+    const [found = 0, fromBeat = 0, toBeat = 0, jump = 0, piece = 0] = [0, 1, 2, 3, 4].map((channel) => tables.read('tLog', channel, number % numbersLogged, 1)[0])
+    return found === number ? { part: { number, fromBeat, toBeat }, isJump: jump > 0, piece } : undefined
   }
   const soundOf = (input: number, number: number) => {
     const table = number % numbersKept
@@ -70,22 +70,22 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
     follow: ({ beatsPerBar, samplesTheSoundIsLate }) => { tables.write('tSong', 0, 0, [beatsPerBar, Math.min(longestDelay, samplesTheSoundIsLate)]) },
     finishedSinceLastAsked: () => {
       const last = lastFinished()
-      const bars: PlayedBar[] = []
+      const pieces: PlayedPiece[] = []
       for (let number = Math.max(lastHandedOut + 1, last - numbersLogged + 1); number <= last; number++) {
         const log = logOf(number)
         if (!log) continue
-        const { part, isJump, bar } = log
-        if (bar === number) {
-          bars.push({ fromBeat: part.fromBeat, toBeat: part.toBeat, startsWithJump: isJump, parts: [part] })
+        const { part, isJump, piece } = log
+        if (piece === number) {
+          pieces.push({ fromBeat: part.fromBeat, toBeat: part.toBeat, startsWithJump: isJump, parts: [part] })
           continue
         }
-        const before = bars[bars.length - 1]
-        if (before) bars[bars.length - 1] = { ...before, toBeat: part.toBeat, parts: [...before.parts, part] }
+        const before = pieces[pieces.length - 1]
+        if (before) pieces[pieces.length - 1] = { ...before, toBeat: part.toBeat, parts: [...before.parts, part] }
       }
       lastHandedOut = Math.max(lastHandedOut, last)
-      return bars
+      return pieces
     },
-    hearInPartsFromNextBar: (input, isWanted) => { tables.write('tWanted', 0, input, [isWanted ? 1 : 0]) },
+    hearInPartsFromNextPiece: (input, isWanted) => { tables.write('tWanted', 0, input, [isWanted ? 1 : 0]) },
     heard: (input, { fromBeat, toBeat, parts }) => {
       const first = parts[0].number
       const isTooLate = () => newest() >= first + numbersKept

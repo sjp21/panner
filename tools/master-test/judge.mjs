@@ -20,7 +20,7 @@ function readReport(report) {
   let round = ''
   for (const line of report.split(/\r?\n/)) {
     const [kind, first = '', from = '', to = ''] = line.split(' ')
-    if (kind === 'BAR') round = to
+    if (kind === 'PIECE') round = to
     if (kind === 'HEARD') {
       open = { round, from: Number(from), to: Number(to), sound: new Map() }
       byInput.set(Number(first), [...byInput.get(Number(first)) ?? [], open])
@@ -32,6 +32,18 @@ function readReport(report) {
     }
   }
   return byInput
+}
+/** @param {readonly Stretch[]} pieces @returns {Stretch[]} */
+function wholeBars(pieces) {
+  return pieces.flatMap((first, i) => {
+    const four = pieces.slice(i, i + 4)
+    const last = four[3]
+    if (!last || Math.abs(first.from % 4) > 0.05 || Math.abs(last.to - first.from - 4) > 0.05 || four.some(({ round }) => round !== first.round)) return []
+    /** @type {Map<string, number>} */
+    const sound = new Map()
+    for (const piece of four) for (const [spot, energy] of piece.sound) sound.set(spot, (sound.get(spot) ?? 0) + energy)
+    return [{ round: first.round, from: first.from, to: last.to, sound }]
+  })
 }
 /** @param {Stretch | undefined} stretch @param {{ row: number, position: number }} tone @param {boolean} [atAnyPosition] */
 const nearTone = (stretch, { row, position }, atAnyPosition = false) => [...stretch?.sound ?? []].reduce((sum, [spot, energy]) => {
@@ -67,7 +79,8 @@ export function judge(report) {
   for (const [input, { name, level }] of inputs.entries()) {
     const heard = (byInput.get(input) ?? []).filter(({ to }) => to <= beatsOfSong + 0.01)
     for (const { what, isInParts, round } of [{ what: 'in parts', isInParts: true, round: 'normal' }, { what: 'whole bars', isInParts: false, round: 'normal' }, { what: 'with a solo', isInParts: false, round: 'solo' }]) {
-      const all = heard.filter((stretch) => stretch.round === round && (stretch.to - stretch.from < 0.6) === isInParts)
+      const alike = heard.filter((stretch) => stretch.round === round && (stretch.to - stretch.from < 0.6) === isInParts)
+      const all = isInParts ? alike : wholeBars(alike)
       const { isGood, text } = all.some(({ sound }) => sound.size > 0) ? compare(all, isInParts, level) : { isGood: false, text: 'heard nothing' }
       lines.push(`${name}, ${what}: ${text}: ${isGood ? 'passed' : 'FAILED'}`)
       if ((input === 0 || name === 'Master, Post FX') && !isGood) canHearTheMaster = false

@@ -1,4 +1,5 @@
 import { copiesFor } from './copies'
+import type { Following } from './follow'
 import type { Copy } from './hearing'
 import { inputsFor } from './inputs'
 import { listFor, type List } from './list'
@@ -61,6 +62,13 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
     return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}${liveWasBusy > 0 ? `, ${liveWasBusy} left out because Live was busy` : ''}.`
   }
 
+  function costOfHearing({ soundsNotSilent, workOnThem, longestWork, sent, waitedToBeSent, longestWait }: ReturnType<Following['heard']>): readonly string[] {
+    return [
+      `Work on what was heard: ${workOnThem} ms for ${soundsNotSilent} sounds, one input at most ${longestWork} ms`,
+      `Sent after its quarter of a bar ended: ${Math.round(waitedToBeSent / Math.max(1, sent))} ms on average, ${longestWait} at most`,
+    ]
+  }
+
   checkWhoIsInCharge()
   return {
     here: copies.here,
@@ -80,7 +88,7 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
       if (!list) return [copies.all().some(({ isInCharge }) => isInCharge) ? 'Another copy of Panner is in charge. This one hears more tracks for it.' : 'Starting.']
       return list.screen().map((line, i) => (i === listeningRow ? listeningText() : line))
     },
-    report: () => (list ? [listeningText(), `In the order of the set: ${inputs.places().join(' ')}`, ...list.report()] : ['Another copy of Panner is in charge.']),
+    report: () => (list ? [listeningText(), ...costOfHearing(list.heard()), `In the order of the set: ${inputs.places().join(' ')}`, ...list.report()] : ['Another copy of Panner is in charge.']),
     playthrough: () => list?.playthrough() ?? [],
     firstLook: () => list?.firstLook() ?? 0,
     stop: () => {
