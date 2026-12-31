@@ -213,11 +213,71 @@ describe('from the inputs to messages', () => {
     } })
     expect(takesOf(messages, lead).map(({ bar, edit }) => [bar, edit])).toEqual([[1, 0], [2, 0], [3, 1]])
   })
+
+  test('Live being busy at the end of one round costs the two bars around it, and nothing later', () => {
+    const { lead, live, setUp, play } = open((live) => {
+      const lead = live.addTrack({ name: 'Lead' })
+      live.automate(lead.fader, (beat) => (beat < 4 ? 0.85 : 0.6))
+      return { lead }
+    })
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 8 }, { from: 0, to: 8 }, { from: 0, to: 8 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 7.7) return
+      isDone = true
+      live.freeze(280)
+    } })
+    const heard = takesOf(messages, lead).map(({ bar, pass, mixers: { own } }) => [pass, bar, Math.round(10 * Math.log10(own.fader))])
+    expect(heard).toEqual([[1, 1, 0], [2, 2, -10], [3, 1, 0], [3, 2, -10]])
+  })
+  test('a bar in which Live was too busy to be looked at is left out', () => {
+    const { lead, live, setUp, play, status } = open((live) => {
+      const lead = live.addTrack({ name: 'Lead' })
+      live.automate(lead.fader, (beat) => (beat < 8 ? 0.85 : 0.6))
+      return { lead }
+    })
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 16 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 7) return
+      isDone = true
+      live.freeze(2000)
+    } })
+    expect(takesOf(messages, lead).map(({ bar, mixers: { own } }) => [bar, Math.round(10 * Math.log10(own.fader))])).toEqual([[1, 0], [4, -10]])
+    expect(status()).toMatch(/2 full bars heard, 2 left out because Live was busy\.$/)
+  })
+  test('a playthrough survives Live standing still for ten seconds', () => {
+    const { lead, live, tools, setUp, play } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }), { copies: 3 })
+    setUp()
+    play([{ from: 0, to: 8 }], new Map([[lead, tone(1000)]]))
+    const before = tools[0]?.playthrough().length ?? 0
+    live.freeze(10_000)
+    live.wait(15_000)
+    expect(tools[0]?.playthrough().length).toBeGreaterThanOrEqual(before)
+    expect(tools.map((tool) => tool.screen().length > 1)).toEqual([true, false, false])
+  })
+  test('after the sample rate was changed and changed back, the tool still hears', () => {
+    const { lead, live, tools, setUp, play } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    setUp()
+    for (const rate of [96_000, 48_000]) {
+      tools[0]?.setSampleRate(rate)
+      live.wait(3000)
+    }
+    expect(takesOf(play([{ from: 0, to: 8 }], new Map([[lead, tone(1000)]])), lead).map(({ bar }) => bar)).toEqual([1, 2])
+  })
+  test('hours in a loop do not fill the memory', () => {
+    const { live, tools } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    const [lead] = live.tracks().filter(({ name }) => name === 'Lead')
+    if (lead) live.automate(lead.fader, (beat) => 0.6 + 0.2 * Math.sin(beat))
+    live.play()
+    live.wait(20 * 60_000)
+    expect(tools[0]?.playthrough().length).toBeLessThanOrEqual(20_001)
+  })
 })
 
 describe('Set up and several copies', () => {
   const many = (count: number) => (live: PretendLive) => ({ tracks: Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` })) })
-  const heardIn = (live: PretendLive) => live.listensTo().filter((what) => what !== 'No Input')
+  const heardIn = (live: PretendLive) => live.listensTo().filter((what) => what.endsWith(', Post FX'))
 
   test.each<Manners>([{}, { namesGroups: 'with a number', tool: 'in racks' }])('one press fills the inputs after the effects, and a second press changes nothing', (manners) => {
     const { live, tracks, setUp, status } = open(many(40), { copies: 2, manners })
@@ -241,10 +301,17 @@ describe('Set up and several copies', () => {
     const after = live.listensTo()
     expect(after.filter((what, i) => what !== before[i])).toEqual(['New, Post FX'])
   })
+  test('three copies on a big set ask Live little while nothing happens', () => {
+    const { live, setUp } = open(many(81), { copies: 3 })
+    setUp()
+    const before = live.asked()
+    live.wait(60_000)
+    expect((live.asked() - before) / 60).toBeLessThan(60)
+  })
   test('says how many do not fit, and asks for another copy', () => {
     const { setUp, status } = open(many(35))
     setUp()
-    expect(status()).toBe('3 tracks, groups and returns do not fit. Add another copy of Panner next to this one, and press Set up again.')
+    expect(status()).toBe('4 tracks, groups and returns do not fit. Add another copy of Panner next to this one, and press Set up again.')
   })
   test('while the song plays, Set up changes nothing and says so', () => {
     const { live, setUp, status } = open(many(3))
@@ -261,6 +328,7 @@ describe('Set up and several copies', () => {
     live.play()
     live.wait(5000)
     expect(live.problems).toEqual([])
+    expect(heardIn(live).length).toBeGreaterThan(0)
     expect(heardIn(live).length).toBeLessThan(20)
   })
   test('tracks with the same name each get an input of their own', () => {
@@ -269,6 +337,27 @@ describe('Set up and several copies', () => {
     expect(heardIn(live)).toEqual(['Vox, Post FX', 'Vox, Post FX', 'Vox, Post FX'])
     expect(status()).toMatch(/^Hears all 3/)
     expect(tools).toHaveLength(1)
+  })
+  test('a track without sound is not offered by Live, and does not shift the others with that name', () => {
+    const { live, bass, setUp, status } = open((live) => {
+      live.addTrack({ name: '1-MIDI', midi: true })
+      live.addTrack({ name: 'Bass', midi: true })
+      const [second, third, bass] = [live.addTrack({ name: '2-MIDI' }), live.addTrack({ name: '3-MIDI' }), live.addTrack({ name: 'Bass' })]
+      return { second, third, bass }
+    })
+    setUp()
+    expect(heardIn(live)).toEqual(['2-MIDI, Post FX', '3-MIDI, Post FX', 'Bass, Post FX'])
+    expect(status()).toMatch(/^Hears all 3/)
+    expect(bass.name).toBe('Bass')
+  })
+  test('each of two default names is booked to its own track', () => {
+    const { second, third, setUp, play } = open((live) => {
+      live.addTrack({ name: '1-MIDI', midi: true })
+      return { second: live.addTrack({ name: '2-MIDI' }), third: live.addTrack({ name: '3-MIDI' }) }
+    })
+    setUp()
+    const messages = play([{ from: 0, to: 4 }], new Map([[third, tone(1000)]]))
+    expect([second, third].map((track) => takesOf(messages, track).map(({ sound }) => loudest(sound).level > -60))).toEqual([[false], [true]])
   })
   test('one copy is in charge, and another takes over when that one is gone', () => {
     const { live, tools, remove } = open(many(3), { copies: 3 })
@@ -286,6 +375,28 @@ describe('Set up and several copies', () => {
     setUp()
     const messages = play([{ from: 0, to: 8 }], new Map([[first, tone(200)], [last, tone(4000)]]))
     expect([first, last].map((track) => takesOf(messages, track).map(({ bar, sound }) => [bar, loudest(sound).row]))).toEqual([[[1, rowOf(200)], [2, rowOf(200)]], [[1, rowOf(4000)], [2, rowOf(4000)]]])
+  })
+  test('a copy that joins during a short loop is matched to the round that it heard', () => {
+    const { tracks: [first, last], live, tools, setUp, play } = open((live) => {
+      const { tracks } = many(33)(live)
+      return { tracks: [tracks[0], tracks[32]] }
+    }, { copies: 2 })
+    if (!first || !last) throw new Error('two tracks are needed')
+    setUp()
+    const tempo = 240
+    live.setTempo(tempo)
+    let [round, before] = [0, Infinity]
+    const loudEveryOtherRound: Sound = (beat) => tone(1000, round % 2 === 0 ? -10 : -40)(beat)
+    const messages = play(Array.from({ length: 9 }, () => ({ from: 0, to: 4, tempo })), new Map([[first, loudEveryOtherRound], [last, loudEveryOtherRound]]), { meanwhile: (beat) => {
+      if (beat < before) round++
+      before = beat
+      if (round === 2) tools[1]?.setSampleRate(96_000)
+      if (round === 4) tools[1]?.setSampleRate(48_000)
+    } })
+    const isLoud = (track: Track) => new Map(takesOf(messages, track).map(({ pass, sound }) => [Number(pass), loudest(sound).level > -25]))
+    const [ofFirst, ofLast] = [isLoud(first), isLoud(last)]
+    expect(ofLast.size).toBeGreaterThan(3)
+    expect([...ofLast].filter(([pass, loud]) => ofFirst.get(pass) !== loud)).toEqual([])
   })
   test('a set above 48 kHz is refused, and the user is told', () => {
     expect(open(many(2), { rate: 96_000 }).status()).toBe("Panner cannot hear a set at 96000 Hz. Set it to 44100 or 48000 in Live's Audio settings.")

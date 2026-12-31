@@ -88,11 +88,13 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
     hearInPartsFromNextBar: (input, isWanted) => { tables.write('tWanted', 0, input, [isWanted ? 1 : 0]) },
     heard: (input, { fromBeat, toBeat, parts }) => {
       const first = parts[0].number
+      const isTooLate = () => newest() >= first + numbersKept
+      if (isTooLate()) return 'asked too late'
       const isInParts = tables.read('tKind', input, first % numbersKept, 1)[0] === 1
       const stretches = isInParts
         ? parts.map((part) => ({ fromBeat: part.fromBeat, toBeat: part.toBeat, sound: soundOf(input, part.number) }))
         : [{ fromBeat, toBeat, sound: soundOf(input, first) }]
-      return newest() >= first + numbersKept ? 'asked too late' : stretches
+      return isTooLate() ? 'asked too late' : stretches
     },
   }
 }

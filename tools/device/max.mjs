@@ -29,7 +29,9 @@ export function pretendMax() {
     send(message, frames, channels) { if (message === 'sizeinsamps') buffers[this.name] = pretendBuffer(frames, channels) }
     /** @param {number} channel @param {number} frame @param {number} count */
     peek(channel, frame, count) {
-      const found = Array.from({ length: count }, (_, i) => buffers[this.name]?.peek(frame + i, channel - 1))
+      const buffer = buffers[this.name]
+      if (!buffer) return undefined
+      const found = Array.from({ length: count }, (_, i) => buffer.peek(frame + i, channel - 1))
       return count === 1 ? found[0] : found
     }
     /** @param {number} channel @param {number} frame @param {readonly number[]} values */
@@ -125,6 +127,7 @@ export function pretendMax() {
       return { screen, run, leave: () => {
         copies.splice(copies.indexOf(run), 1)
         run('notifydeleted()')
+        for (const table of Object.keys(buffers)) if (table.startsWith(`${name}-`)) delete buffers[table]
       } }
     },
   }

@@ -1,6 +1,6 @@
 import type { Sent, SentMeasured } from './messages'
 
-const mostKept = 3000
+const mostKept = 20_000
 const quietestKept = 1e-6
 
 function soundText(sound: readonly number[]): string {
@@ -14,7 +14,7 @@ const measuredIn = (message: Sent): SentMeasured | undefined => (message.kind ==
 export function playthroughRecorder(withoutNameOf: (id: string) => string) {
   const latest: Record<string, Sent | undefined> = {}
   let sinceStart: string[] = []
-  let kept = 0
+  let measured = 0
   let leftOut = 0
 
   function withoutNames(message: Sent): Sent {
@@ -30,19 +30,15 @@ export function playthroughRecorder(withoutNameOf: (id: string) => string) {
   return {
     note: (message: Sent) => {
       const isMeasured = measuredIn(message) !== undefined
-      if (isMeasured && kept >= mostKept) {
-        leftOut++
-        return
-      }
       if (message.kind === 'playback' && message.playing) {
         sinceStart = ['clock', 'song', 'loop brace', 'sources'].concat(Object.keys(latest).filter((key) => key.indexOf('mixer moved') === 0)).map((key) => latest[key]).filter((one) => one !== undefined).map(lineOf)
-        kept = leftOut = 0
+        measured = leftOut = 0
       }
-      if (isMeasured) kept++
+      if (isMeasured) measured++
       else latest[message.kind === 'mixer moved' ? `mixer moved ${message.of}` : message.kind] = message
-      sinceStart.push(lineOf(message))
+      if (sinceStart.length < mostKept) sinceStart.push(lineOf(message))
+      else leftOut++
     },
-    kept: () => kept,
-    lines: () => [`${kept} measured, ${leftOut} left out`, ...sinceStart],
+    lines: () => [`${measured} measured, ${leftOut} messages left out`, ...sinceStart],
   }
 }

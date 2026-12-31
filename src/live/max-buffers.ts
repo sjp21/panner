@@ -1,6 +1,6 @@
 import type { TableName, Tables } from './listening/index'
 
-const asListEvenOfOne = (found: number | readonly number[]): readonly number[] => (typeof found === 'number' ? [found] : found)
+const asList = (found: number | readonly number[] | undefined): readonly number[] => (typeof found === 'number' ? [found] : found ?? [])
 
 export function tablesInMax(prefix: string): Tables {
   const known: Partial<Record<TableName, Buffer>> = {}
@@ -11,7 +11,7 @@ export function tablesInMax(prefix: string): Tables {
       buffer.send('sizeinsamps', frames, channels)
       buffer.send('clear')
     },
-    read: (table, channel, fromFrame, count) => asListEvenOfOne(bufferOf(table).peek(channel + 1, fromFrame, count)),
+    read: (table, channel, fromFrame, count) => asList(bufferOf(table).peek(channel + 1, fromFrame, count)),
     write: (table, channel, fromFrame, values) => { bufferOf(table).poke(channel + 1, fromFrame, values.slice()) },
   }
 }

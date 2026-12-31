@@ -90,15 +90,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     })
   }
   function findTrackOfTool(): void {
-    once('track of the tool', () => {
-      const master = idsIn(get('live_set', 'master_track'))[0]
-      const up = (id: Of) => {
-        const above = idsIn(get(id, 'canonical_parent'))[0]
-        if (above === undefined || above === master || order.concat(returns).indexOf(above) >= 0) trackOfTool = above
-        else later(() => { up(above) })
-      }
-      up('this_device')
-    })
+    once('track of the tool', () => { asking.findTrackOfTool(() => order.concat(returns), (track) => { trackOfTool = track }) })
   }
   function forget(id: Of): void {
     const track = tracks[id]
@@ -225,7 +217,6 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     mixerOf, watchLists, look, ofSong, groupsAround, isHere,
     returns: () => returns,
     withId: (id: Of) => tracks[id],
-    places: () => order.concat(returns).map((id) => ({ id, name: tracks[id]?.name ?? '' })),
     listed: () => known(order.concat(returns)).filter(({ id, kind, hasOutput }) => (id !== trackOfTool || kind === 'group') && hasOutput),
     goesOn: ({ output, group }: Track) => (group === undefined ? output === 'Master' : isNamed(output, tracks[group]?.name ?? '')),
   }

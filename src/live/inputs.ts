@@ -2,9 +2,10 @@ import { askingFor } from './asking'
 import type { ChooseForAnInput, LiveSet, Of, RoutingOfAnInput } from './port'
 import { choicesIn, idsIn, numberIn, textIn, withoutNumber, type Choice } from './values'
 
+export const inputPassedOn = 0
 const afterTheEffects = 'Post FX'
 const unused = 'No Input'
-const looksAgainAfter = 2000
+const looksAgainAfter = 20_000
 const [liveKeepsAChoiceWithin, triesForEach] = [20, 100]
 
 type Offered = { readonly choice: Choice; readonly source: Of | undefined }
@@ -12,14 +13,14 @@ type Named = { readonly id: Of; readonly name: string }
 
 function sourcesBehind(choices: readonly Choice[], sources: readonly Named[]): Offered[] {
   const offered: { choice: Choice; source: Of | undefined }[] = choices.map((choice) => ({ choice, source: undefined }))
-  let next = 0
-  for (const { id, name } of sources) {
-    const isIt = ({ choice, source }: Offered) => source === undefined && withoutNumber(choice.display_name) === withoutNumber(name)
-    const at = offered.map((_, i) => (next + i) % offered.length).filter((i) => offered[i] && isIt(offered[i]))[0]
-    const found = at === undefined ? undefined : offered[at]
-    if (at === undefined || !found) continue
-    found.source = id
-    next = at + 1
+  const isFound: Record<Of, boolean> = {}
+  for (const nameOf of [(name: string) => name, withoutNumber]) {
+    for (const { id, name } of sources) {
+      const found = isFound[id] ? undefined : offered.filter(({ choice, source }) => source === undefined && nameOf(choice.display_name) === nameOf(name))[0]
+      if (!found) continue
+      found.source = id
+      isFound[id] = true
+    }
   }
   return offered
 }
@@ -32,21 +33,27 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
 
   const inputs = () => idsIn(get('this_device', 'audio_inputs'))
   const places = () => idsIn(get('live_set', 'tracks')).concat(idsIn(get('live_set', 'return_tracks')))
+  const isPlaying = () => numberIn(get('live_set', 'is_playing')) === 1
   const chosen = (input: Of, property: RoutingOfAnInput) => choicesIn(get(input, property))[0]
 
   function readOffered(done: (offered: readonly Offered[], inputs: readonly Of[]) => void): void {
     later(() => {
       const all = inputs()
-      const sources = places().map((id) => ({ id, name: '' }))
-      for (const source of sources) later(() => { source.name = textIn(get(source.id, 'name')) })
-      later(() => { done(sourcesBehind(all[0] === undefined ? [] : choicesIn(get(all[0], 'available_routing_types')), sources), all) })
+      let sources = places().map((id) => ({ id, name: '' }))
+      asking.findTrackOfTool(() => sources.map(({ id }) => id), (track) => {
+        for (const source of sources) later(() => {
+          if (source.id === track || numberIn(get(source.id, 'has_audio_output')) === 0) sources = sources.filter((one) => one !== source)
+          else source.name = textIn(get(source.id, 'name'))
+        })
+        later(() => { done(sourcesBehind(all[0] === undefined ? [] : choicesIn(get(all[0], 'available_routing_types')), sources), all) })
+      })
     })
   }
   function look(done: () => void): void {
     readOffered((offered, all) => {
       const found: (Of | undefined)[] = all.map(() => undefined)
       all.forEach((input, i) => {
-        later(() => {
+        if (i !== inputPassedOn) later(() => {
           const type = chosen(input, 'routing_type')
           if (chosen(input, 'routing_channel')?.display_name === afterTheEffects) found[i] = offered.filter(({ choice }) => choice.identifier === type?.identifier)[0]?.source
         })
@@ -58,20 +65,23 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
     })
   }
   function lookAgain(): void {
-    after(looksAgainAfter, () => { look(lookAgain) })
+    after(looksAgainAfter, () => {
+      if (isPlaying()) lookAgain()
+      else look(lookAgain)
+    })
   }
 
   function fill(wanted: readonly (Of | undefined)[]): void {
     const thisFilling = ++filling
     readOffered((offered, all) => {
-      const jobs = all.map((input, i) => {
-        const source = wanted[i]
-        return { input, place: i, isUsed: source !== undefined, type: offered.filter((one) => (source === undefined ? one.choice.display_name === unused : one.source === source))[0]?.choice, triesLeft: triesForEach }
-      })
+      const jobs = all.map((input, place) => {
+        const source = wanted[place]
+        return { input, place, isUsed: source !== undefined, type: offered.filter((one) => (source === undefined ? one.choice.display_name === unused : one.source === source))[0]?.choice, triesLeft: triesForEach }
+      }).filter(({ place }) => place !== inputPassedOn)
       next()
       function next(): void {
         const [job] = jobs
-        if (thisFilling !== filling || numberIn(get('live_set', 'is_playing')) === 1) return
+        if (thisFilling !== filling || isPlaying()) return
         if (!job) {
           look(() => undefined)
           return

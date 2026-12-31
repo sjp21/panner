@@ -237,15 +237,18 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 
 ## How the copies work together
 - Each copy tells the others every second that it is there, its sample rate, and what each of its inputs hears. Tracks go by their place in the set, because an id means nothing in another copy. The messages go through `[s panner-copies]`.
-- After 1.5 seconds the copy with the lowest name is in charge. It reads the set, fetches the tables of all copies, and shows the list. When it has been silent for 3 seconds, another takes over.
+- The first input of each copy is what its own track plays, and the tool passes that on. Set up leaves it alone, or that track would play twice. So a copy hears up to 31 sources.
+- After 1.5 seconds the copy with the lowest name is in charge. It reads the set, fetches the tables of all copies, and shows the list. When the others have not heard it in three rounds, another takes over. Rounds, not seconds, so that Live standing still changes nothing.
 - Set up only changes inputs that are wrong. The copy in charge makes the plan; each copy writes its own inputs, one at a time, and stops when the song starts to play.
-- An input is matched to a track by name, in the order Live offers them, because Live offers nothing better. Tracks with the same name are taken in order.
+- An input is matched to a track by name, because Live offers nothing better: first by the whole name, then without the number in front. Tracks with the same name are taken in order. Live does not offer tracks without sound, nor the tool's own (seen in the reports of the listening test: always the tracks and returns plus 4).
 
 ## What it leaves out on purpose
 - A bar in which the tempo, the time signature or what is soloed changed. So while the tempo is automated, nothing counts as heard.
+- A bar with a gap of more than a quarter of a second between two looks at the sliders, because Live was busy. The device counts them.
 - A bar in which a switch was used by hand, or a track moved to another group.
 
 ## Known limits of step 2
+- The latency test adds up the latencies by the same rule as the code, so only a run in Live can show that the rule is right.
 - Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
 - During a solo, the bar reaches `core` about half a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from up to half a second later.
 - The latency of a rack is that of the rack or of its slowest chain, whichever is longer. A device added inside a rack is not noticed until something on the track itself changes.

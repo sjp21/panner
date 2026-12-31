@@ -56,9 +56,9 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
     const sources = list?.sources()
     if (!list || !sources) return ''
     const heard = sources.filter((id) => all.some(({ hears }) => hears.indexOf(id) >= 0)).length
-    const { bars, tooLate } = list.heard()
+    const { bars, tooLate, liveWasBusy } = list.heard()
     if (heard < sources.length) return answer ?? `Hears ${heard} of ${sources.length} tracks, groups and returns. Stop playback and press Set up.`
-    return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}.`
+    return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}${liveWasBusy > 0 ? `, ${liveWasBusy} left out because Live was busy` : ''}.`
   }
 
   checkWhoIsInCharge()

@@ -18,6 +18,7 @@ type Piece = { readonly from: number; readonly to: number; readonly sound: reado
 const lookEvery = 100
 const lateStart = 0.1
 const patienceWithOtherCopies = 1500
+const longestTimeNotLooked = 250
 const quietestThatMatters = -60
 const [sameFader, samePan] = [1, 2]
 const restForEachMillisecond = 0.5
@@ -55,8 +56,8 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
   const songs = timelineOf<{ readonly bar: string; readonly soloed: readonly Of[] }>((one) => JSON.stringify(one))
   const states: Record<Of, Timeline<State> | undefined> = {}
   const waiting: Record<string, { readonly bar: PlayedBar; readonly since: number }[] | undefined> = {}
-  const told: Record<string, string | undefined> = {}
-  const count = { bars: 0, tooLate: 0 }
+  const told: Record<string, { readonly ears: Listening; readonly text: string } | undefined> = {}
+  const count = { bars: 0, tooLate: 0, liveWasBusy: 0 }
   const jobs: (() => void)[] = []
   let isWorking = false
   let isStopped = false
@@ -85,11 +86,11 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
     for (const { name, ears, inputs } of copies()) {
       const wanted = { song: { beatsPerBar: beatsPerBar(), samplesTheSoundIsLate: samplesTheSoundIsLate() }, inParts: inputs.map((id) => id !== undefined && isWantedInParts[id] === true) }
       const text = JSON.stringify(wanted)
-      if (told[name] !== text) {
+      if (told[name]?.ears !== ears || told[name]?.text !== text) {
         ears.follow(wanted.song)
         wanted.inParts.forEach((isWanted, input) => { ears.hearInPartsFromNextBar(input, isWanted) })
       }
-      told[name] = text
+      told[name] = { ears, text }
       waiting[name] = (waiting[name] ?? []).concat(ears.finishedSinceLastAsked().map((bar) => ({ bar, since: now })))
     }
     matchBars(now)
@@ -102,8 +103,10 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
     for (let next = waiting[first.name]?.[0]; next; next = waiting[first.name]?.[0]) {
       const { bar, since } = next
       const tolerance = (lateStart * song.tempo) / 60
-      const isSame = (other: PlayedBar) => Math.abs(other.fromBeat - bar.fromBeat) <= tolerance && Math.abs(other.toBeat - bar.toBeat) <= tolerance
-      const found = others.map((copy) => ({ copy, at: (waiting[copy.name] ?? []).map((one) => isSame(one.bar)).indexOf(true) }))
+      const halfABar = (beatsPerBar() * 30_000) / song.tempo
+      const isSame = (other: { readonly bar: PlayedBar; readonly since: number }) =>
+        Math.abs(other.bar.fromBeat - bar.fromBeat) <= tolerance && Math.abs(other.bar.toBeat - bar.toBeat) <= tolerance && Math.abs(other.since - since) <= halfABar
+      const found = others.map((copy) => ({ copy, at: (waiting[copy.name] ?? []).map(isSame).indexOf(true) }))
       if (found.some(({ at }) => at < 0) && now - since < patienceWithOtherCopies) return
       waiting[first.name]?.shift()
       const heardBy = [{ copy: first, bar }]
@@ -129,6 +132,10 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
     const start = end - length * millisecondsPerBeat
     const [only, ...changes] = songs.during(start, end)
     if (!only || changes.length > 0 || only.bar !== `${song.tempo} ${length}`) return
+    if (position.longestTimeNotLooked(start, end) > longestTimeNotLooked) {
+      count.liveWasBusy++
+      return
+    }
     count.bars++
     const thisPass = pass
     const whenAt = (beat: number) => start + (beat - from) * millisecondsPerBeat
@@ -153,7 +160,8 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
     if (stretches.length === 1 && !areAlike(during.map(modes))) return
     const length = (to - from) / stretches.length
     const pieces = joined(stretches.map(({ sound }, i) => {
-      const state = states[id]?.at(whenAt(from + (i + 0.5) * length)) ?? first
+      const seenByTheNextLook = whenAt(from + (i + 0.5) * length) + lookEvery
+      const state = states[id]?.at(seenByTheNextLook) ?? first
       return { from: from + i * length, to: from + (i + 1) * length, state, sound: state.mixers.own.on ? sound : sound.map(() => 0) }
     }))
     for (const { from, to, sound, state: { mixers } } of pieces) {

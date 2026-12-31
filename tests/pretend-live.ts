@@ -82,6 +82,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
 
   let now = 1_800_000_000_000
+  let busyUntil = now
   let jobs: Job[] = []
   let inPiece = 0
   let busiest = 0
@@ -157,7 +158,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
   const makeCopy = (inside: Track | Chain): Device => {
     const copy = makeDevice(inside)
-    copy.inputs = Array.from({ length: inputsOfTheTool }, () => add<Input>({ kind: 'input', id: newId(), type: 'No Input', channel: '' }))
+    copy.inputs = Array.from({ length: inputsOfTheTool }, (_, i) => add<Input>({ kind: 'input', id: newId(), type: i === 0 ? toolTrack : 'No Input', channel: i === 0 ? 'Pre FX' : '' }))
     inside.devices.push(copy)
     return copy
   }
@@ -176,7 +177,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     return track.output === 'Group' ? `${namesGroups === 'with a number' ? '7-' : ''}${track.group?.name ?? ''}` : track.output
   }
 
-  const typesOffered = (): Input['type'][] => ['Ext. In', ...tracks.filter(hasSound), ...returns, master, 'Resampling', 'No Input']
+  const typesOffered = (): Input['type'][] => ['Ext. In', ...tracks.filter((track) => hasSound(track) && track !== toolTrack), ...returns, master, 'Resampling', 'No Input']
   const choiceOf = (type: Input['type']) => {
     if (typeof type === 'string') return choice(type, ['Ext. In', 'Resampling', 'No Input'].indexOf(type))
     return choice(`${namesGroups === 'with a number' && tracks.includes(type) ? `${tracks.indexOf(type) + 1}-` : ''}${type.name}`, Number(type.id))
@@ -293,6 +294,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     const input = inputs[place]
     choices += 1
     if (!input) return complain(`chose for input ${place}, which does not exist`)
+    if (place === 0) complain('changed the sound that the device passes on')
     if (playing) complain('changed an input while the song plays')
     if (property === 'routing_channel') {
       if (!placesToListen.includes(display_name)) return complain(`chose ${display_name}, which was not offered`)
@@ -347,6 +349,10 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
       const next = jobs.reduce<Job | undefined>((first, job) => (job.at <= until && (!first || job.at < first.at) ? job : first), undefined)
       if (!next) break
       jobs = jobs.filter((job) => job !== next)
+      if (next.isPiece && next.at < busyUntil) {
+        jobs.push({ ...next, at: busyUntil })
+        continue
+      }
       now = Math.max(now, next.at)
       if (now < began) throw new Error('The clock went back')
       movePosition()
@@ -357,6 +363,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     now = Math.max(now, until)
     movePosition()
   }
+  const freeze = (milliseconds: number) => { busyUntil = now + milliseconds }
 
   let undos: (() => void)[] = []
   const partsOf = (track: Track): Thing[] => [track, track.mixer, track.pan, track.fader, track.switch, ...track.sends, ...track.clips, ...track.devices]
@@ -420,7 +427,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
 
   return {
-    door, choose: chooserOf(thisDevice), choices: () => choices,
+    freeze, door, choose: chooserOf(thisDevice), choices: () => choices,
     addCopy: (): { readonly door: LiveSet; readonly choose: ChooseForAnInput } => {
       const copy = makeCopy(thisDevice.inside)
       return { door: doorOf(copy), choose: chooserOf(copy) }

@@ -19,27 +19,29 @@ export function timelineOf<T>(textOf: (value: T) => string) {
   }
 }
 
-const jumpsFrom = 150
-
 export function positionOverTime() {
-  let past: { readonly at: number; readonly beat: number; readonly millisecondsPerBeat: number; goesOnUntil: number }[] = []
+  let past: { readonly at: number; readonly beat: number; readonly millisecondsPerBeat: number; until: number }[] = []
+  let looks: readonly number[] = []
   return {
     note: (at: number, song: { readonly beat: number; readonly tempo: number; readonly isPlaying: boolean }) => {
       const last = past[past.length - 1]
-      if (last) {
-        const expected = last.beat + (at - last.at) / last.millisecondsPerBeat
-        const wentOn = song.isPlaying && Math.abs(song.beat - expected) * last.millisecondsPerBeat < jumpsFrom
-        last.goesOnUntil = wentOn ? at : Math.min(at, last.at + jumpsFrom)
-      }
+      if (last && last.until === last.at) last.until = at
       past = past.filter((one) => one.at > at - keptFor)
-      if (song.isPlaying) past.push({ at, beat: song.beat, millisecondsPerBeat: 60_000 / song.tempo, goesOnUntil: Infinity })
+      looks = looks.filter((one) => one > at - keptFor).concat(at)
+      if (song.isPlaying) past.push({ at, beat: song.beat, millisecondsPerBeat: 60_000 / song.tempo, until: at })
     },
     whenReached: (beat: number, after: number): number | undefined => {
-      for (const { at, beat: from, millisecondsPerBeat, goesOnUntil } of past) {
+      for (const { at, beat: from, millisecondsPerBeat, until } of past) {
         const when = at + (beat - from) * millisecondsPerBeat
-        if (when > after && when >= at && when <= goesOnUntil) return when
+        if (when > after && when >= at && when <= until) return when
       }
       return undefined
+    },
+    longestTimeNotLooked: (from: number, to: number): number => {
+      return looks.reduce((longest, at, i) => {
+        const before = looks[i - 1] ?? at
+        return at > from && before < to ? Math.max(longest, at - before) : longest
+      }, 0)
     },
   }
 }

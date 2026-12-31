@@ -74,6 +74,18 @@ describe('from a table to a message', () => {
     tables.write('tStamp', input, table * 2, [table, table])
     expect(ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })).toBe('asked too late')
   })
+  test('sound that is asked for too late is not read at all, so that the script can catch up', () => {
+    const { tables } = pretendTables()
+    const asked: string[] = []
+    const ears = earsAt({ ...tables, read: (name, ...where) => {
+      asked.push(name)
+      return tables.read(name, ...where)
+    } })
+    tables.write('tNow', 0, 4, [table + 32])
+    asked.length = 0
+    expect(ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })).toBe('asked too late')
+    expect(asked).toEqual(['tNow'])
+  })
   test('nothing is lost or made up, and nothing is below zero', () => {
     const full = Array.from({ length: 3960 }, (_, at) => [at, ((at * 7919) % 101) / 10] as const)
     const sound = heardFrom(full)

@@ -1,5 +1,5 @@
 import type { LiveSet, Of, Values } from './port'
-import { isSame, numberIn } from './values'
+import { idsIn, isSame, numberIn } from './values'
 
 const enoughForOnePiece = 12
 const restForEachMillisecond = 0.5
@@ -101,8 +101,18 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
     }
   }
 
+  function findTrackOfTool(tracks: () => readonly Of[], found: (track: Of | undefined) => void): void {
+    const master = idsIn(get('live_set', 'master_track'))[0]
+    const up = (id: Of) => {
+      const above = idsIn(get(id, 'canonical_parent'))[0]
+      if (above === undefined || above === master || tracks().indexOf(above) >= 0) found(above)
+      else later(() => { up(above) })
+    }
+    up('this_device')
+  }
+
   return {
-    get, later, after, hold, now: live.now,
+    get, later, after, hold, findTrackOfTool, now: live.now,
     words: (slider: Of, value: number) => (asked++, live.words(slider, value)),
     once: (name: string, job: () => void) => {
       if (waiting[name]) return
