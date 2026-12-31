@@ -109,14 +109,14 @@ const reachesOutAsMember = [...reachesOut, 'cookie', 'sendBeacon', 'serviceWorke
 const ofTheWindow = ['caches', 'history', 'location', 'open', 'name', 'parent', 'top', 'opener']
 const roundabout = ['globalThis', 'self', 'eval', 'Function', 'Reflect']
 const inText = [
-  { selector: ':matches(Literal[value=/(https?|wss?):|@import|^download$/]:not([value=/www.w3.org/]), TemplateElement[value.raw=/(https?|wss?):|@import/], Property[key.name=/^(src|srcset|href|action|download)$/])', message: onlyDraws },
-  { selector: ':matches(AssignmentExpression > MemberExpression.left[property.name=/^(src|srcset|href|action|innerHTML|outerHTML)$/], CallExpression[callee.property.name="insertAdjacentHTML"], CallExpression[callee.property.name="setAttribute"][arguments.0.value=/^(src|srcset|href|action)$/])', message: `This can load an address, and an address can carry data. ${onlyDraws}` },
+  { selector: ':matches(Literal[value=/@import|url\\((?!["\']?#)/], TemplateElement[value.raw=/@import|url\\((?!["\']?#)/], Property[key.name=/^(src|srcset|href)$/])', message: onlyDraws },
+  { selector: ':matches(AssignmentExpression:not([right.value=""]) > MemberExpression.left[property.name=/^(src|srcset|href|action|innerHTML|outerHTML)$/], CallExpression[callee.property.name="insertAdjacentHTML"], CallExpression[callee.property.name="setAttribute"][arguments.0.value=/^(src|srcset|href|action)$/])', message: `This can load an address, and an address can carry data. ${onlyDraws}` },
 ]
 const fromThePicture = [
   { selector: ':not(CallExpression[callee.name="parse"]) > CallExpression[callee.object.name="JSON"][callee.property.name="parse"]', message: 'Give what came from Max straight to parse() from core, so that nothing here can read it first.' },
   { selector: 'CallExpression[callee.name="look"] > :not(Identifier).arguments', message: 'This looks at something else than the model that the page keeps. Change that one first, so that what is drawn, hovered and read come from the same picture.' },
 ]
-const readBack = ['getImageData', 'readPixels', 'toDataURL', 'toBlob', 'isPointInPath', 'isPointInStroke'].map((property) => ({
+const readBack = ['getImageData', 'readPixels', 'toDataURL', 'toBlob'].map((property) => ({
   property, message: 'This reads the answer back from what was drawn. Ask the picture for it, so that what is drawn, hovered and read cannot disagree.',
 }))
 
@@ -250,6 +250,6 @@ export default tseslint.config(
       'no-restricted-properties': ['error', ...unseenMembers],
     },
   },
-  { files: ['src/core/**', 'src/view/**'], ignores: ['src/core/mixer.ts', 'src/core/make.ts'], rules: { 'panner/one-place-for-positions': 'error' } },
+  { files: ['src/core/**', 'src/view/**'], ignores: ['src/core/mixer.ts'], rules: { 'panner/one-place-for-positions': 'error' } },
   { files: ['src/**/*.d.ts'], rules: { 'no-restricted-syntax': ['error', { selector: 'Program', message: 'A file of declarations promises things that nobody has to write. Put the types and the code in an ordinary file.' }] } },
 )

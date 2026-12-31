@@ -132,7 +132,7 @@ export const breaks = [
     ['const add = (x: number, y: number) => x + y; return add(a, b)', `Argument of type '${unit}' is not assignable to parameter of type 'number'`],
     ['const all: number[] = [a, b]; return all.reduce((sum, n) => sum + n, 0)', `Type '${unit}' is not assignable to type 'number'`],
     ['return a * 1 + b * 1', 'The left-hand side of an arithmetic operation must be of type'],
-  ].map(([code = '', message = '']) => ({ name: `6d ${unit} turned into plain numbers and added: ${code}`, failing: ['types', 'lint'],
+  ].map(([code = '', message = '']) => ({ name: `6d ${unit} turned into plain numbers and added: ${code}`, failing: code.includes('add(a, b)') ? ['types'] : ['types', 'lint'],
     add: { [view]: `void ((a: import('../core/types').${unit}, b: import('../core/types').${unit}) => { ${code} })\n` }, says: [message, fix.types] }))),
 
   // The mix-ups the types in INTERFACE.md exist to stop

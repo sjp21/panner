@@ -1,5 +1,5 @@
 src/view/planted-2-the-whole-picture-fades-from-the-last-frame-to-the-next-in-d.ts
-Do not add decibels or LUFS
+This gives back a level as any number
 
 import { inDb, places, rows } from '../core/make'
 import { answerFor } from '../core/spot'

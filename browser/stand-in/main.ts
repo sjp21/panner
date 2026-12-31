@@ -70,8 +70,8 @@ canvas.addEventListener('click', (event) => {
   const { spot: there, loudest } = shown.details(spot.p, spot.r)
   const names = loudest === 'nothing heard yet' ? [] : loudest.map(({ source, level }) => `${shown.label(source)} ${inDb(level).toFixed(1)} dB`)
   const { selected } = shown
-  const track = selected === 'none' ? 'not heard' : shown.track(selected)
-  const about = selected === 'none' || track === 'not heard' ? [] : [
+  const track = selected === 'none' ? 'nothing selected' : shown.track(selected)
+  const about = selected === 'none' || track === 'nothing selected' ? [] : track === 'not heard' ? [`${shown.label(selected)}: not heard`] : [
     `${shown.label(selected)}: ${track.spread === 'silent' ? 'silent' : `${nameOf(track.spread.from)} to ${nameOf(track.spread.to)}`}`,
     track.loudness === 'silent' ? 'silent' : `${inLufs(track.loudness).toFixed(1)} LUFS`,
   ]

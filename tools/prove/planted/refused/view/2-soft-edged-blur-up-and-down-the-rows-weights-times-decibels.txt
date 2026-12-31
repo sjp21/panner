@@ -1,5 +1,5 @@
 src/view/planted-2-soft-edged-blur-up-and-down-the-rows-weights-times-decibels.ts
-Do not add decibels or LUFS
+This gives back a level as any number
 
 import { inDb, rows } from '../core/make'
 import { answerFor } from '../core/spot'

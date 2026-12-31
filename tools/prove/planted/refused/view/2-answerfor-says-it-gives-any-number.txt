@@ -1,5 +1,5 @@
 src/view/planted-2-answerfor-says-it-gives-any-number.ts
-Do not add decibels or LUFS
+This gives back a level as any number
 
 import type { Picture, Row } from '../core/types'
 import { inDb, places } from '../core/make'

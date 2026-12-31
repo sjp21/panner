@@ -1,5 +1,5 @@
 src/live/planted-9-loads-core-with-require.ts
-This says a value exists without making it
+live-uses-core-types-only
 
 declare const require: (path: string) => { readonly parse: (message: object) => object }
 

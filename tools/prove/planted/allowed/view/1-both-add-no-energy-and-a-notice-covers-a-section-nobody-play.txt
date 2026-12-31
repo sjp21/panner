@@ -5,7 +5,7 @@ import { answerFor } from '../core/spot'
 import type { Picture, Place, Row } from '../core/types'
 
 const energyAt = (picture: Picture, p: Place, r: Row): number =>
-  answerFor<number>(picture.at(p, r), { heard: (level) => 10 ** (inDb(level) / 10), silent: 0, 'nothing heard yet': 0 })
+  answerFor(picture.at(p, r), { heard: (level) => 10 ** (inDb(level) / 10), silent: 0, 'nothing heard yet': 0 })
 
 export function lineUnderPointer(picture: Picture, p: Place, r: Row): string {
   const energy = places.slice(Math.max(0, p - 4), p + 5).reduce((sum, near) => sum + energyAt(picture, near, r), 0)

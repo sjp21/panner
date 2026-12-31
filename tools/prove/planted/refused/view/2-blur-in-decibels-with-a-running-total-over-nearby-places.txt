@@ -1,5 +1,5 @@
 src/view/planted-2-blur-in-decibels-with-a-running-total-over-nearby-places.ts
-Do not add decibels or LUFS
+This gives back a level as any number
 
 import { inDb, places } from '../core/make'
 import { answerFor } from '../core/spot'

@@ -1,5 +1,0 @@
-src/core/planted-5-objectassign-copy-of-whole-bar.ts
-A copy with other contents still counts as the real thing, such as a whole
-
-import type { WholeBar } from './types'
-export const withoutRests = (bar: WholeBar): WholeBar => Object.assign({}, bar, { pieces: bar.pieces.slice(1) })

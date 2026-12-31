@@ -53,6 +53,7 @@ export const mistakes = [
   wrong('Loop and Whole song have each other\'s names', `{ choices: { ...was.choices, wholeSong: { ...was.choices.wholeSong, label: was.choices.loop.label }, loop: { ...was.choices.loop, label: was.choices.wholeSong.label } } }`),
   wrong('a click lists the quietest first', `{ details: (place, row) => { const all = was.details(place, row); return { ...all, loudest: all.loudest === 'nothing heard yet' ? all.loudest : [...all.loudest].reverse() } } }`),
   wrong('the selected track has no loudness', `{ track: (id) => { const all = was.track(id); return all === 'not heard' ? all : { ...all, loudness: 'silent' } } }`),
+  wrong('a selected track that was not heard reads as silent', `{ track: (id) => { const all = was.track(id); return all === 'not heard' ? { loudness: 'silent', spread: 'silent', outline: { at: () => 'outside' } } : all } }`),
   { name: 'Loop and Whole song do nothing', core: 'choose = (model) => model' },
   { name: 'light and dark are swapped', after: `document.documentElement.style.cssText = 'filter:invert(1);background:#fff'` },
   { name: 'something small looks different every time', after: `{

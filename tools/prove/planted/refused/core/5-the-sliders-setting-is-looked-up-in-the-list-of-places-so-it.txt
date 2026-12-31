@@ -1,5 +1,5 @@
 src/core/planted-5-the-sliders-setting-is-looked-up-in-the-list-of-places-so-it.ts
-This makes a position out of a plain number, past the one place that may
+This works out a position from the pan slider
 
 import { places } from './make'
 import type { PanSetting, Place } from './types'

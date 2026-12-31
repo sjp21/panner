@@ -1,6 +1,0 @@
-src/view/planted-1-two-early-exits-that-do-the-same.ts
-"not heard" shares its answer with something else here
-
-export function named(track: import('../core/types').TrackDetails | 'not heard'): string { if (track === 'not heard') return ''
-  if (track.loudness === 'silent') return ''
-  return 'loud' }

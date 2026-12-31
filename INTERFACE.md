@@ -268,8 +268,9 @@ export declare function receive(m: Model, message: FromLive): Model
 export declare function choose(m: Model, section: Section): Model
 export declare function look(m: Model): Picture     // works out only what is asked for
 // How view reads a spot. Each of the three needs an answer.
-export type Answers<T extends NonNullable<unknown>> = { readonly heard: (level: SongDb) => T; readonly silent: T; readonly 'nothing heard yet': T }
-export declare function answerFor<T extends NonNullable<unknown>>(spot: Spot, answers: Answers<T>): T
+type Answer = NonNullable<unknown>
+export type Answers<Heard extends Answer, Silent extends Answer = Heard, Unheard extends Answer = Heard> = { readonly heard: (level: SongDb) => Heard; readonly silent: Silent; readonly 'nothing heard yet': Unheard }
+export declare function answerFor<Heard extends Answer, Silent extends Answer = Heard, Unheard extends Answer = Heard>(spot: Spot, answers: Answers<Heard, Silent, Unheard>): Heard | Silent | Unheard
 ```
 
 Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. The ones that need no function are saved in `npm run prove`.

@@ -1,5 +1,5 @@
 src/view/planted-2-a-sum-by-helper-with-a-picker-function-over-the-sounds-at-a.ts
-Do not add decibels or LUFS
+This gives back a level as any number
 
 import { inDb } from '../core/make'
 import type { Details, SongDb } from '../core/types'

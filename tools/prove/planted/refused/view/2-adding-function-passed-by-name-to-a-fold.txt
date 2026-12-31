@@ -1,5 +1,5 @@
 src/view/planted-2-adding-function-passed-by-name-to-a-fold.ts
-Do not add decibels or LUFS
+This takes the list as plain numbers
 
 import { inDb } from '../core/make'
 import type { Details } from '../core/types'

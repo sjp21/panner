@@ -1,5 +1,5 @@
 src/core/planted-7-an-interface-with-the-same-name-as-the-class-promises-what-t.ts
-Shorthand method signature is forbidden
+Unsafe declaration merging
 
 import type { Energy } from './types'
 

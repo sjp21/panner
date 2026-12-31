@@ -163,6 +163,18 @@ test.describe('8. Choosing a section', () => {
     expect(unplayed.says).not.toBe(silent.says)
     expect(unplayed.details).not.toBe(silent.details)
   })
+
+  test('a selected track that was not heard does not read as silent', async ({ tool }) => {
+    const bass = { row: bassRow, step: 16, energy: 100 }
+    await tool.hear([...played([{ id: 'Bass', bars: [[bass], [bass], [bass]] }, { id: 'Quiet one', bars: [[bass], []] }]), { kind: 'selected', source: 'Quiet one' }])
+    await tool.choose(/^Loop/)
+    const detailsOf = async (bar: number) => {
+      await tool.hear([{ kind: 'loop brace', from: (bar - 1) * 4, to: bar * 4 }, clock(1000 + bar)])
+      await tool.click(50, bassRow)
+      return tool.page.getByRole('region', { name: 'Details' }).innerText()
+    }
+    expect(await detailsOf(3)).not.toBe(await detailsOf(2))
+  })
 })
 
 test.describe('Example worked by hand', () => {

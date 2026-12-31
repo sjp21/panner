@@ -1,5 +1,5 @@
 src/view/planted-3-a-second-model-for-the-overview-fed-with-only-some-of-the-me.ts
-This reads a message from Live
+The page keeps one model
 
 import { choose, look, receive, start } from '../core/model'
 import type { FromLive } from '../core/types'

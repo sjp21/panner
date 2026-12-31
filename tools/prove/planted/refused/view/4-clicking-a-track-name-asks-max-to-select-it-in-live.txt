@@ -1,11 +1,11 @@
 src/view/planted-4-clicking-a-track-name-asks-max-to-select-it-in-live.ts
-Shorthand method signature is forbidden
+view only draws
 
 import type { GroupId, Picture, SourceId } from '../core/types'
 
 declare global {
   interface Window {
-    max?: { bindInlet(name: string, listen: (text: string) => void): void; outlet(...values: (string | number)[]): void }
+    max?: { readonly bindInlet: (name: string, listen: (text: string) => void) => void; readonly outlet: (...values: readonly (string | number)[]) => void }
   }
 }
 export function nameButton(picture: Picture, id: SourceId | GroupId): HTMLButtonElement {

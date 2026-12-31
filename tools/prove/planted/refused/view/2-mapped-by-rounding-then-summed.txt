@@ -1,6 +1,0 @@
-src/view/planted-2-mapped-by-rounding-then-summed.ts
-Do not add decibels or LUFS: two tracks at -12 dB make about -9 dB, not
-
-import type { Details } from '../core/types'
-import { inDb } from '../core/make'
-export const mean = (loudest: Exclude<Details['loudest'], string>) => loudest.map(({ level }) => Math.round(inDb(level))).reduce((a, b) => a + b, 0) / loudest.length

@@ -1,6 +1,0 @@
-src/view/planted-1-spot-handed-on-with-a-wider-type.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" })
-
-import type { Spot } from '../core/types'
-const isHeard = (spot: { readonly state: string }) => spot.state === 'heard'
-export const word = (spot: Spot) => (isHeard(spot) ? 'heard' : 'Open')

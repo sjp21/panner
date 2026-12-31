@@ -1,5 +1,5 @@
 src/view/planted-2-a-map-of-levels-by-row-averaged-for-each-band.ts
-Do not add decibels or LUFS
+This takes the list as plain numbers
 
 import { inDb, rows } from '../core/make'
 import { answerFor } from '../core/spot'

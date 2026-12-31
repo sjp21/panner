@@ -1,5 +1,5 @@
 src/view/planted-1-true-false-undefined-then.ts
-error TS
+does not satisfy the constraint
 
 import type { Spot } from '../core/types'
 import { answerFor } from '../core/spot'

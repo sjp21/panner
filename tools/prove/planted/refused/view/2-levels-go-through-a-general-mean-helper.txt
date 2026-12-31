@@ -1,5 +1,5 @@
 src/view/planted-2-levels-go-through-a-general-mean-helper.ts
-This takes the list as plain numbers, so levels in it could be added, or
+This takes the list as plain numbers
 
 import { inDb } from '../core/make'
 import type { Details } from '../core/types'

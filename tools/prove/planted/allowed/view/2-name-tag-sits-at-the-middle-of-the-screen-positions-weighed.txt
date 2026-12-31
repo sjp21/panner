@@ -7,7 +7,7 @@ import type { Row, Sound } from '../core/types'
 export function tagX(sound: Sound, r: Row, width: number): number {
   const points = places.map((p) => ({
     x: (p / 100) * width,
-    energy: answerFor<number>(sound.at(p, r), { heard: (level) => 10 ** (inDb(level) / 10), silent: 0, 'nothing heard yet': 0 }),
+    energy: answerFor(sound.at(p, r), { heard: (level) => 10 ** (inDb(level) / 10), silent: 0, 'nothing heard yet': 0 }),
   }))
   const energy = points.reduce((sum, point) => sum + point.energy, 0)
   if (energy === 0) return width / 2

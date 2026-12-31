@@ -1,5 +1,5 @@
 src/view/planted-2-level-at-a-spot-added-up-over-four-units-on-either-side-with.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+Do not add decibels or LUFS
 
 import { inDb, places } from '../core/make'
 import type { Picture, Row } from '../core/types'

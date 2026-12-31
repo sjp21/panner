@@ -1,5 +1,5 @@
 src/view/planted-1-lookup-table-gives-two-states-the-same-word.ts
-"nothing heard yet" shares its answer with something else here
+Read a spot with answerFor
 
 import type { Spot } from '../core/types'
 
