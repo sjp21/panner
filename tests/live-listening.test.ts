@@ -275,6 +275,49 @@ describe('from the inputs to messages', () => {
   })
 })
 
+describe('a group and everything in it', () => {
+  const band = () => open((live) => {
+    const [moving, plain, silent] = [live.addTrack({ name: 'Moving' }), live.addTrack({ name: 'Plain' }), live.addTrack({ name: 'Silent' })]
+    const [off, deep] = [live.addTrack({ name: 'Off' }), live.addTrack({ name: 'Deep' })]
+    live.automate(moving.fader, (beat) => (beat % 4 < 1.5 ? 0.85 : 0.6))
+    live.turn(off.switch, 0)
+    const inner = live.makeGroup('Inner', [deep])
+    live.automate(inner.pan, (beat) => (beat % 4 < 3 ? -0.5 : 0.5))
+    return { plain, moving, outer: live.makeGroup('Outer', [moving, plain, silent, off, inner]), all: [moving, plain, silent, off, deep, inner] }
+  })
+  const piecesOf = (messages: readonly FromLive[], track: Track) => {
+    const bars = new Map<string, { from: number; to: number; joined: boolean }>()
+    for (const { pass, bar, from, to } of takesOf(messages, track)) {
+      const before = bars.get(`${pass} ${bar}`)
+      bars.set(`${pass} ${bar}`, before ? { from: before.from, to, joined: before.joined && before.to === from } : { from, to, joined: true })
+    }
+    return Object.fromEntries(bars)
+  }
+  test('all are heard from the same beat to the same beat in every bar and round, silent and off ones too', () => {
+    const { all, outer, moving, plain, setUp, play } = band()
+    setUp()
+    const messages = play([{ from: 0, to: 12 }, { from: 4, to: 12 }], new Map([[moving, tone(1000)], [plain, tone(200)], [outer, tone(1000)]]))
+    expect(takesOf(messages, moving).length).toBeGreaterThan(takesOf(messages, outer).length)
+    const whole = (from: number) => ({ from, to: from + 4, joined: true })
+    expect(piecesOf(messages, outer)).toEqual({ '1 1': whole(0), '1 2': whole(4), '1 3': whole(8), '2 2': whole(4), '2 3': whole(8) })
+    for (const track of all) expect(piecesOf(messages, track), track.name).toEqual(piecesOf(messages, outer))
+  })
+  test('a track that is switched by hand misses that bar only, and is level with its group again after the next one', () => {
+    const { all, outer, plain, live, setUp, play } = band()
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 16 }], new Map([[plain, tone(200)], [outer, tone(200)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 6) return
+      isDone = true
+      live.turn(plain.switch, 0)
+    } })
+    const { '1 2': missed, ...others } = piecesOf(messages, outer)
+    expect(missed).toEqual({ from: 4, to: 8, joined: true })
+    expect(piecesOf(messages, plain)).toEqual(others)
+    for (const track of all.filter((track) => track !== plain)) expect(piecesOf(messages, track), track.name).toEqual({ '1 2': missed, ...others })
+  })
+})
+
 describe('Set up and several copies', () => {
   const many = (count: number) => (live: PretendLive) => ({ tracks: Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` })) })
   const heardIn = (live: PretendLive) => live.listensTo().filter((what) => what.endsWith(', Post FX'))

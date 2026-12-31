@@ -253,7 +253,8 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 - During a solo, the bar reaches `core` about half a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from up to half a second later.
 - The latency of a rack is that of the rack or of its slowest chain, whichever is longer. A device added inside a rack is not noticed until something on the track itself changes.
 - Most sounds come as one piece per bar, so the moving picture would change once a bar. `DESIGN.md`, decision 9, wants the current moment. **To be decided with the user.**
-- `core` can work out a group's effects sooner when a group and everything in it come in the same parts. Now only what is automated comes in parts.
+- **A group and everything in it end each bar on the same beat, in the same pass,** silent and off ones too. `tests/live-listening.test.ts` checks it ("a group and everything in it"). So `core` can work out a group's effects once per bar. Within a bar it can't, because only what is automated comes in parts.
+- A track misses a bar when it is switched by hand, moved to another group, new, or read too late. Its group's effects then stay as they were for that bar and the next one. A track without an input (Set up not pressed, or no room) never reports, and then its group's effects are never worked out.
 
 ## The tables
 - **`tNow`** (5): bar and part in use, for the short window, then for the long one, then the newest number. Below 0 it has stopped, after that number.

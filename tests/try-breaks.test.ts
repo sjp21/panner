@@ -3,6 +3,7 @@
 import ts from 'typescript'
 import { expect, test } from 'vitest'
 import { load, prepare } from '../tools/breaks/load.mjs'
+import { loadEveryTestOfCore } from '../tools/breaks/loading.mjs'
 import { startWorkers } from '../tools/breaks/workers.mjs'
 
 /** These files are only here, not on the disk. */
@@ -156,4 +157,29 @@ test('the first of a list, and adds', async () => { addUp(); expect(await Promis
   const breaks = [breakAt('adds', 'a + b', 'a - b'), breakAt('first', 'list[0] ?? 0', 'list[1] ?? 0'), breakAt('unseen', 'steps++\n', 'steps--\n')]
   const outcomes = await startWorkers(2, core, examples).tryAll(breaks, new Map())
   expect(Object.fromEntries([...outcomes].map(([id, { verdict }]) => [id, verdict]))).toEqual({ adds: 'caught', first: 'caught', unseen: 'missed' })
+})
+
+test('tests may use a tool that is plain JavaScript and reads a file', async () => {
+  const examples = files({
+    'tests/tool.mjs': `
+import { existsSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+export const tripled = (value) => (existsSync('/') ? runInNewContext('3 * value', { value }) : 0)
+`,
+    'tests/tool.test.ts': `
+import { expect, test } from 'vitest'
+import { add } from '../core/sums'
+import { tripled } from './tool.mjs'
+test('adds', () => { expect(tripled(add(2, 1))).toBe(9) })
+`,
+  })
+  const breaks = [breakAt('adds', 'a + b', 'a - b'), breakAt('unseen', 'steps++\n', 'steps--\n')]
+  const outcomes = await startWorkers(2, core, examples).tryAll(breaks, new Map())
+  expect(Object.fromEntries([...outcomes].map(([id, { verdict }]) => [id, verdict]))).toEqual({ adds: 'caught', unseen: 'missed' })
+})
+
+test('every test of core loads in npm run mutate, which otherwise only GitHub would find out', () => {
+  const { loaded, stopped } = loadEveryTestOfCore()
+  expect(stopped).toEqual([])
+  expect(loaded).toEqual(expect.arrayContaining(['tests/live-listening.test.ts', 'tests/live-to-core.test.ts', 'tests/live-random.test.ts']))
 })
