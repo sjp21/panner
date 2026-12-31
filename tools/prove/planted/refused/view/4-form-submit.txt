@@ -1,0 +1,8 @@
+src/view/planted-4-form-submit.ts
+This can load an address, and an address can carry data. view only draws.
+
+export function send(text: string) { const form = document.createElement('form')
+  form.action = 'report'
+  form.append(Object.assign(document.createElement('input'), { name: 'text', value: text }))
+  document.body.append(form)
+  form.submit() }

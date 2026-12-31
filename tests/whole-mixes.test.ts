@@ -73,6 +73,7 @@ test('rule 5: the details of a spot are about what the picture shows there, also
       expect(picture.sounds.some(({ id }) => id === mover)).toBe(isThere)
       const wrong = [...new Set([...mix.sound.guitar.map(({ row }) => row), ...Object.values(ownRow), knownRow])].flatMap((number) => places.filter((place) => {
         const [spot, { spot: again, loudest }] = [picture.at(place, row(number)), picture.details(place, row(number))]
+        if (loudest === 'nothing heard yet') return true
         const all = spot.state === 'heard' ? 10 ** (inDb(spot.level) / 10) : 0
         const named = loudest.reduce((sum, { level }) => sum + 10 ** (inDb(level) / 10), 0)
         const isSame = JSON.stringify(again) === JSON.stringify(spot)

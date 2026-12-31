@@ -8,6 +8,7 @@ import { allowed, breaks, onTop, tricks } from './prove/breaks.mjs'
 import { differences } from './prove/differences.mjs'
 import { limit } from './prove/limit.mjs'
 import { blind, breakThePage, mistakes } from './prove/page.mjs'
+import { missed, planted, saidAbout, withPlanted } from './prove/planted.mjs'
 import { loadTools, makeListening } from './prove/tools.mjs'
 
 /** @typedef {import('./prove/breaks.mjs').Break} Break */
@@ -18,7 +19,7 @@ import { loadTools, makeListening } from './prove/tools.mjs'
 const { values: { part, compare }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' }, compare: { type: 'boolean' } }, allowPositionals: true })
 const [share = 0, shares = 0] = part.split('/').map(Number)
 /** @type {(Break | { name: string, add: Record<string, string> })[]} */
-const all = [...breaks, ...(compare ? tricks : [])]
+const all = [...breaks, ...planted, ...(compare ? tricks : [])]
 const chosen = all.filter((item, i) => item.name.includes(only) && i % shares === share - 1)
 // These start the browser tests afresh each time, so there is no shortcut to compare with. The first share has all of them.
 const wrongPages = compare || share !== 1 ? [] : mistakes.filter(({ name }) => name.includes(only))
@@ -119,8 +120,9 @@ async function checkCopy(real, add, top) {
 }
 
 /** @param {Break} item @param {Result} result */
-function problemsOf({ says, failing }, result) {
+function problemsOf({ says, failing, each = [] }, result) {
   const problems = says.filter((text) => !result.flat.includes(text)).map((text) => `Not in the output: ${text}`)
+  problems.push(...each.filter(([file, text]) => !saidAbout(result.output, file).includes(text)).map(([file, text]) => `Not said about ${file}: ${text}`))
   if (result.status === 0) problems.push('npm run check passed.')
   if (result.failing.join() !== failing.join()) problems.push(`Should fail: ${failing.join(', ')}. Failed: ${result.failing.join(', ')}.`)
   return problems
@@ -131,7 +133,7 @@ const safely = (...given) => checkCopy(...given).catch((/** @type {unknown} */ e
   return /** @type {Result} */ ({ status: null, output, flat: output, failing: [] })
 })
 // When comparing, the loaded tools still get every break, because `npm run prove` gives them every break too.
-const permitted = safely(false, allowed)
+const permitted = safely(false, withPlanted(allowed))
 const tried = compare ? all : chosen
 /** @type {Map<(typeof all)[number], Promise<Result>>} */
 const results = new Map()
@@ -153,7 +155,7 @@ report('the tools are not installed', [
 
 if (compare) await Promise.all(results.values())
 /** @type {(Promise<Result> | undefined)[]} */
-const realResults = compare ? [safely(true, allowed), ...chosen.map(({ name, add }) => safely(true, add, onTop[name]))] : []
+const realResults = compare ? [safely(true, withPlanted(allowed)), ...chosen.map(({ name, add }) => safely(true, add, onTop[name]))] : []
 const realPermitted = await realResults.shift()
 if (realPermitted) report('what the rules must allow, with the real tools', differences(realPermitted, await permitted), 'the same', realPermitted.output)
 
@@ -177,4 +179,5 @@ if (wrongPages.length === mistakes.length) {
 
 const andPages = pages.length > 0 ? ` So were all ${pages.length} mistakes on the page.` : ''
 console.log(wrong === 0 ? `\n${compare ? `The loaded tools and the real ones agree on all ${chosen.length} breaks` : `All ${chosen.length} breaks were caught`}, of ${all.length} in total.${andPages}` : `\n${wrong} of the results above are wrong.`)
+console.log(`${missed.length} stored mistakes still get through. They are in tools/prove/planted/missed/, and nothing tries them.`)
 process.exitCode = wrong === 0 ? 0 : 1

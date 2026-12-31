@@ -1,0 +1,5 @@
+src/core/planted-5-all-the-makers-at-once.ts
+Only one place makes this, so that one kind of number or name cannot pass for another
+
+import * as make from './make'
+export const made = make.place(50)

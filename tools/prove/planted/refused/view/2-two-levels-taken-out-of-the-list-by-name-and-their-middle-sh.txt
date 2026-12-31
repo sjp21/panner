@@ -1,0 +1,12 @@
+src/view/planted-2-two-levels-taken-out-of-the-list-by-name-and-their-middle-sh.ts
+Do not add decibels or LUFS:
+
+import { inDb } from '../core/make'
+import type { Details } from '../core/types'
+
+export function between(loudest: Exclude<Details['loudest'], string>): string {
+  const [first, second] = loudest.map(({ level }) => inDb(level))
+  if (first === undefined || second === undefined) return ''
+  const middle = (first + second) / 2
+  return `both around ${middle.toFixed(0)} dB`
+}

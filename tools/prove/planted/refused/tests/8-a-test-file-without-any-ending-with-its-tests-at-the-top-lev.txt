@@ -1,0 +1,11 @@
+tests/drag-more.ts
+Unused files
+
+import { describe, expect, test } from 'vitest'
+import { look, start } from '../src/core/model'
+
+describe('Before anything is heard', () => {
+  test('nothing is moving', () => {
+    expect(look(start()).moving).toEqual([])
+  })
+})

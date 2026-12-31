@@ -1,0 +1,8 @@
+src/view/planted-2-puts-a-level-on-a-scale-by-adding-a-fixed-number-to-it.ts
+
+import { inDb } from '../core/make'
+import type { SongDb } from '../core/types'
+
+const floor = 45
+export const brightness = (level: SongDb) => Math.min(1, Math.max(0, (inDb(level) + floor) / floor))
+export const barTop = (level: SongDb, height: number) => height - (inDb(level) + floor) * (height / floor)

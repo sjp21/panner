@@ -1,0 +1,6 @@
+src/core/planted-7-namespace-with-only-a-value.ts
+This says that something exists without making it. Make it, or mark it as
+
+import type { Energy } from './types'
+declare namespace Scale { const zero: Energy }
+export const isLoud = (one: Energy) => one > Scale.zero

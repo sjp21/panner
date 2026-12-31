@@ -1,0 +1,5 @@
+src/view/planted-4-puts-the-help-was-read-mark-in-a-cookie.ts
+view only draws
+
+export const wasHelpRead = () => document.cookie.split('; ').includes('help=read')
+export const markHelpRead = () => { document.cookie = 'help=read; max-age=31536000' }

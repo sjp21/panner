@@ -1,0 +1,4 @@
+src/view/planted-4-a-message-to-max.ts
+view only draws
+
+export const send = (max: { readonly outlet: (...given: readonly unknown[]) => void }) => { max.outlet('set', 'tempo', 90) }

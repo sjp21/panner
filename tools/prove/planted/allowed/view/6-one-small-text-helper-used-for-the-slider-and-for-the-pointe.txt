@@ -1,0 +1,12 @@
+src/view/planted-6-one-small-text-helper-used-for-the-slider-and-for-the-pointe.ts
+
+import type { PanSetting, Place } from '../core/types'
+
+const sideName = (fromCenter: number): string => {
+  const size = Math.round(Math.abs(fromCenter))
+  if (size === 0) return 'C'
+  return fromCenter < 0 ? `${size}L` : `${size}R`
+}
+
+export const pointedName = (p: Place): string => sideName(p - 50)
+export const sliderName = (pan: PanSetting): string => sideName(pan)

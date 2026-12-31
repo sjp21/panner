@@ -3,7 +3,7 @@
 
 /** @typedef {{ status: string, path: string, oldPath: string, version: string }} ChangedFile */
 
-const guardedCode = ['src/core/types.ts', 'src/core/make.ts']
+const guardedCode = ['src/core/types.ts', 'src/core/make.ts', 'src/core/spot.ts']
 
 const ordinary = [
   // Except settings, which can switch rules off for the files around them, and node_modules, where ESLint never looks.

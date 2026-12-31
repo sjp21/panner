@@ -1,0 +1,7 @@
+src/view/planted-3-hover-reads-the-color-of-the-pixel-and-works-the-level-back.ts
+This reads the answer back from what was drawn
+
+export function levelUnder(pen: CanvasRenderingContext2D, event: MouseEvent): string {
+  const [red = 0] = pen.getImageData(event.offsetX, event.offsetY, 1, 1).data
+  return red === 0 ? 'Open' : `${((red / 255 - 1) * 45).toFixed(1)} dB`
+}

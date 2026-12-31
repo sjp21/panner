@@ -1,0 +1,8 @@
+src/core/planted-5-finds-a-track-by-the-identity-it-already-has-and-copies-it.ts
+
+import type { GroupId, Source, SourceId } from './types'
+
+export const labelsOf = (list: readonly Source[]): ReadonlyMap<SourceId, string> => new Map(list.map(({ id, label }) => [id, label]))
+export const inGroup = (list: readonly Source[], group: GroupId): readonly SourceId[] =>
+  list.filter(({ groups }) => groups.includes(group)).map(({ id }) => id)
+export const renamed = (source: Source, label: string): Source => ({ ...source, label })

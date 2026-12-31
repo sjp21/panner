@@ -1,0 +1,12 @@
+src/view/planted-4-asks-for-the-next-frame-and-tells-the-rest-of-the-page-with.ts
+
+export function onNextFrame(canvas: HTMLCanvasElement, draw: () => void) {
+  let request = 0
+  return () => {
+    cancelAnimationFrame(request)
+    request = requestAnimationFrame(() => {
+      draw()
+      canvas.dispatchEvent(new CustomEvent('drawn'))
+    })
+  }
+}

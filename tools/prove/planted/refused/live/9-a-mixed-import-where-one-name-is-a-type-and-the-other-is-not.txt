@@ -1,0 +1,7 @@
+src/live/planted-9-a-mixed-import-where-one-name-is-a-type-and-the-other-is-not.ts
+live-uses-core-types-only
+
+import { secondsPerBar, type Id } from '../core/known'
+
+export type Waiting = { readonly of: Id; readonly seconds: number }
+export const waitFor = (of: Id, end: Parameters<typeof secondsPerBar>[0]): Waiting => ({ of, seconds: secondsPerBar(end) })

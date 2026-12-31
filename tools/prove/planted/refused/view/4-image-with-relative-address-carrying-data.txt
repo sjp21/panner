@@ -1,0 +1,5 @@
+src/view/planted-4-image-with-relative-address-carrying-data.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export function tell(level: string) { const dot = new Image()
+  dot.src = 'log.png?level=' + level }

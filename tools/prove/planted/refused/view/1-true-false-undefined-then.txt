@@ -1,0 +1,6 @@
+src/view/planted-1-true-false-undefined-then.ts
+does not satisfy the constraint
+
+import type { Spot } from '../core/types'
+import { answerFor } from '../core/spot'
+export const free = (spot: Spot): boolean => !answerFor<boolean | undefined>(spot, { heard: () => true, silent: false, 'nothing heard yet': undefined })

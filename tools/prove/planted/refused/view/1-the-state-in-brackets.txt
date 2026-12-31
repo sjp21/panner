@@ -1,0 +1,4 @@
+src/view/planted-1-the-state-in-brackets.ts
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+
+export const word = (spot: import('../core/types').Spot) => spot['state']

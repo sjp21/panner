@@ -1,0 +1,8 @@
+src/view/planted-2-two-tracks-turned-into-decibels-under-two-names.ts
+Do not add decibels or LUFS
+
+export function together(first: number, second: number): string {
+  const one = 10 * Math.log10(first)
+  const other = 10 * Math.log10(second)
+  return `${((one + other) / 2).toFixed(1)} dB`
+}

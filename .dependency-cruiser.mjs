@@ -16,6 +16,13 @@ export default {
       to: { pathNot: '^src/(view|core)/' },
     },
     {
+      name: 'view-asks-the-picture',
+      comment: 'view gets everything it shows from the one Picture that look() returns, so that what is drawn, hovered and read cannot disagree. Ask the picture, or add what is missing to Picture.',
+      severity: 'error',
+      from: { path: '^src/view/' },
+      to: { path: '^src/core/', pathNot: '^src/core/(model|parse|make|spot|types)\\.ts$' },
+    },
+    {
       name: 'live-uses-core-types-only',
       comment: 'live runs in Max, apart from core. Write "import type" to use a type from core. If you need the math itself, send a message to core and do it there.',
       severity: 'error',

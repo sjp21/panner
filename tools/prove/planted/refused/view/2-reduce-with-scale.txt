@@ -1,0 +1,6 @@
+src/view/planted-2-reduce-with-scale.ts
+Do not add decibels or LUFS: two tracks at -12 dB make about -9 dB, not
+
+import type { Details } from '../core/types'
+import { inDb } from '../core/make'
+export const mean = (loudest: Exclude<Details['loudest'], string>) => loudest.reduce((sum, { level }) => sum + inDb(level) / loudest.length, 0)

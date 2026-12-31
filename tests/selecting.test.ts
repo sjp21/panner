@@ -135,7 +135,7 @@ describe('the three loudest at a spot', () => {
   const clicked = (shown: Picture, atRow: number, atPlace = 50) => {
     const { spot, loudest } = shown.details(place(atPlace), row(atRow))
     expect(spot).toEqual(shown.at(place(atPlace), row(atRow)))
-    return { spot, loudest: loudest.map(({ source, level }) => `${source} ${inDb(level).toFixed(1)}`) }
+    return { spot, loudest: loudest === 'nothing heard yet' ? loudest : loudest.map(({ source, level }) => `${source} ${inDb(level).toFixed(1)}`) }
   }
   test('come loudest first, with their own levels', () => {
     // 100, 30, 1, 200 and 50, below the click at 1000.
@@ -148,7 +148,7 @@ describe('the three loudest at a spot', () => {
     const shown = loop(send(everyone([100, 30, 0]), [mixer('b', { on: false })]), 1)
     expect(clicked(shown, 30).loudest).toEqual(['a -10.0'])
     expect(clicked(shown, 30, 51)).toEqual({ spot: { state: 'silent' }, loudest: [] })
-    expect(clicked(loop(band, 2), 30)).toEqual({ spot: { state: 'nothing heard yet' }, loudest: [] })
+    expect(clicked(loop(band, 2), 30)).toEqual({ spot: { state: 'nothing heard yet' }, loudest: 'nothing heard yet' })
   })
   test("a group's own sound can be one of them", () => {
     const added = { ...playDrums(1), sound: playSound('drum', 1, [at(20, 10), at(40, 100)]).sound }
