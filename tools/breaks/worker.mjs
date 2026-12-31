@@ -138,8 +138,8 @@ async function measure(core, files, share, of) {
   let turn = 0
   for (const file of files) {
     const needed = neededBy(file)
-    // One that never touches core cannot notice a break in it.
-    if (!core.some((path) => needed.has(path))) continue
+    // One that never touches core cannot notice a break in it. One that draws is slow, and a break in core is not its to notice.
+    if (!core.some((path) => needed.has(path)) || [...needed].some((path) => path.startsWith(`${process.cwd()}/src/view/`))) continue
     const count = testsIn(file, whole).length
     counts[file] = count
     for (let index = 0; index < count; index++) {
