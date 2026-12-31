@@ -12,9 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Open an issue if the nightly comparison has not passed for two days, unless one is open
+        # A comparison takes an hour and can start late, so two days get twelve hours extra. A run from someone else's copy of
+        # the repository does not count.
         run: |
           passed=$(gh api -X GET "repos/$GH_REPO/actions/workflows/nightly.yml/runs" -f branch=main -f status=success \
-            -f created=">=$(date -u -d '2 days ago' +%FT%TZ)" -q .total_count) || passed=0
+            -f created=">=$(date -u -d '60 hours ago' +%FT%TZ)" \
+            -q '[.workflow_runs[] | select(.head_repository.full_name == env.GH_REPO)] | length') || passed=0
           open=$(gh api -X GET "repos/$GH_REPO/issues" -f state=open -f creator='github-actions[bot]' \
             -q 'map(select(.title | startswith("The nightly comparison"))) | length')
           echo "Passed in the last two days: $passed. Open issues about it: $open."
@@ -25,6 +28,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BODY: |
-            @${{ github.repository_owner }} The comparison of the fast checks with the real tools has not passed on `main` for two days. GitHub may have skipped it. Until it passes, a green `check` may have missed a mistake.
+            @${{ github.repository_owner }} The comparison of the fast checks with the real tools has not passed on `main` for two days. GitHub may have skipped it. Until it passes, a green `check` may have missed a mistake. Close this once it passes: while it is open, no new alarm comes.
 
             Its runs, and the button to start it by hand: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/nightly.yml

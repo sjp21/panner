@@ -39,6 +39,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BODY: |
-            @${{ github.repository_owner }} The fast checks and the real tools did not give the same answers on `main`, or the comparison did not finish. Until this is fixed, a green `check` may have missed a mistake.
+            @${{ github.repository_owner }} The fast checks and the real tools did not give the same answers on `main`, or the comparison did not finish. Until this is fixed, a green `check` may have missed a mistake. Close this once it passes: while it is open, no alarm comes for missed nights.
 
             What went wrong: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
