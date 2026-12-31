@@ -258,7 +258,7 @@ Ask the user; do not guess.
 - **A track with Split Stereo Pan in a group** has to be heard like any other, but it goes into the comparison with its ordinary pan slider, so how much of it went into the group is a guess.
 - **Tracks routed into a group from outside it** count as the group's own sound.
 - Edits to several clips at once may not be noticed.
-- **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one.
+- **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one. While a return is soloed, an edit in one bar of a track that feeds it counts for every bar of that return, until they are replayed in the solo.
 - **Editing a track that cannot be drawn** (Split Stereo Pan, or sent to another track) shows no line, although its reverb on a return is then out of date.
 - **Automated tempo.** Each new tempo counts as an edit to everything, so a song whose tempo moves would always ask for a replay. None of the user's sets has one.
 - **Plugins that delay the sound.** Measured in Live on 2026-12-30: the sound of every track arrives late by the slowest plugin chain in the set (49.1 ms, with plugins of 48.9 ms on one track). Without a shift, that much of each bar is booked to the next one. Live gives each device's delay as `latency_in_samples`. Finding the slowest chain from that is not tried yet. Details: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".

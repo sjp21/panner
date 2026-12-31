@@ -82,7 +82,7 @@ export type OnTheWayOut = {
 export type FromListening = {
   readonly ofSources: Kept<SourceId, Measured, WholeBar>
   readonly ofGroups: Kept<GroupId, GroupMeasured, GroupEffect>
-  /** What was heard last from each, smoothed. Empty unless the song plays, and in the full mix also while something is soloed. */
+  /** What was heard last from each, smoothed. Empty unless the song plays. */
   readonly recent: ReadonlyMap<Id, Recent>
   /** What the effects of each group did when they were last worked out. It stays after a stop, for the start of the next pass. */
   readonly lately: ReadonlyMap<GroupId, Change>
