@@ -1,0 +1,5 @@
+src/core/planted-7-a-second-signature.ts
+A function that is declared but not written passes the checks and then crashes
+
+export function toEnergy(level: import('./types').SongDb): import('./types').Energy
+export function toEnergy(level: unknown): unknown { return level }

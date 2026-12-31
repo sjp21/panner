@@ -1,0 +1,20 @@
+src/view/planted-3-the-page-remembers-the-selected-track-and-the-changes-from-t.ts
+This reads a message from Live
+
+import { look, receive, start } from '../core/model'
+import type { FromLive, GroupId, Picture, SourceId } from '../core/types'
+
+let model = start()
+let selected: SourceId | GroupId | 'none' = 'none'
+const changed = new Set<SourceId | GroupId>()
+
+export function hear(message: FromLive): Picture {
+  model = receive(model, message)
+  if (message.kind === 'selected') selected = message.source
+  if (message.kind === 'edited') changed.add(message.source)
+  if (message.kind === 'measured') changed.delete(message.source)
+  return look(model)
+}
+export const changedLine = (picture: Picture) =>
+  (changed.size === 0 ? '' : `Changed since you played it: ${[...changed].map((id) => picture.label(id)).join(', ')}`)
+export const nameTag = (picture: Picture) => (selected === 'none' ? '' : picture.label(selected))

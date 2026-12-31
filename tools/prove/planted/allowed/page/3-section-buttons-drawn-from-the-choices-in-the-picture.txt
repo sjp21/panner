@@ -1,0 +1,14 @@
+src/view/planted-3-section-buttons-drawn-from-the-choices-in-the-picture.ts
+
+import { choose, type Model } from '../core/model'
+import type { Choice, Picture } from '../core/types'
+
+export function buttonsFor({ choices }: Picture, current: () => Model, use: (model: Model) => void): readonly HTMLElement[] {
+  return [choices.wholeSong, choices.loop].map((choice: Choice) => {
+    const button = Object.assign(document.createElement('input'), { type: 'radio', name: 'section', checked: choice === choices.chosen })
+    button.addEventListener('change', () => { use(choose(current(), choice.section)) })
+    const label = document.createElement('label')
+    label.append(button, `${choice.label} (bars ${choice.from}-${choice.to})`)
+    return label
+  })
+}

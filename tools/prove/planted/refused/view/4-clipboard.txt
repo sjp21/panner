@@ -1,0 +1,4 @@
+src/view/planted-4-clipboard.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export const share = (text: string) => navigator.clipboard.writeText(text)

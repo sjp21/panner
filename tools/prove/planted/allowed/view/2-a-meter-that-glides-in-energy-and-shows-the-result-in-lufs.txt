@@ -1,0 +1,13 @@
+src/view/planted-2-a-meter-that-glides-in-energy-and-shows-the-result-in-lufs.ts
+
+import { inLufs } from '../core/make'
+import type { Lufs } from '../core/types'
+
+export function makeSteadyMeter(): (loudness: Lufs) => string {
+  let energy = 0
+  return (loudness) => {
+    const target = 10 ** (inLufs(loudness) / 10)
+    energy += (target - energy) * 0.2
+    return `${(10 * Math.log10(energy)).toFixed(1)} LUFS`
+  }
+}

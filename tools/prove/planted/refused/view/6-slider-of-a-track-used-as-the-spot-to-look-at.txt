@@ -1,0 +1,9 @@
+src/view/planted-6-slider-of-a-track-used-as-the-spot-to-look-at.ts
+This works out a position from the pan slider.
+
+import type { Picture, Row, SourceId } from '../core/types'
+import { place } from '../core/make'
+export const spotOf = (picture: Picture, id: SourceId, r: Row) => {
+  const pan = picture.pan(id)
+  return pan === 'not known yet' ? undefined : picture.at(place(Math.round(pan)), r)
+}

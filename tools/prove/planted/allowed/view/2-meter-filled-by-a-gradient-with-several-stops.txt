@@ -1,0 +1,19 @@
+src/view/planted-2-meter-filled-by-a-gradient-with-several-stops.ts
+
+import { inLufs } from '../core/make'
+import type { Lufs } from '../core/types'
+
+const share = (lufs: number) => Math.min(1, Math.max(0, (lufs + 60) / 60))
+
+const stops: readonly (readonly [number, string])[] = [[-60, '#03030b'], [-30, '#1c4f8f'], [-14, '#54c4d6'], [0, '#f4f2dc']]
+
+export function drawLoudness(pen: CanvasRenderingContext2D, loudness: Lufs, x: number, y: number, width: number): void {
+  const shade = pen.createLinearGradient(x, 0, x + width, 0)
+  for (const [at, color] of stops) shade.addColorStop(share(at), color)
+  const end = x + width * share(inLufs(loudness))
+  pen.fillStyle = shade
+  pen.fillRect(x, y, end - x, 8)
+  pen.fillStyle = '#f4f2dc'
+  pen.fillRect(end - 1, y - 2, 2, 12)
+  pen.fillText(`${inLufs(loudness).toFixed(1)} LUFS`, end + 6, y + 8)
+}

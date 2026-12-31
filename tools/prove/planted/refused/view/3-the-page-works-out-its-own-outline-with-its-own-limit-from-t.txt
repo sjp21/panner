@@ -1,0 +1,14 @@
+src/view/planted-3-the-page-works-out-its-own-outline-with-its-own-limit-from-t.ts
+view-asks-the-picture
+
+import { places, rows } from '../core/make'
+import { outlineOf } from '../core/outline'
+import type { Total } from '../core/sound'
+
+export function drawOutline(pen: CanvasRenderingContext2D, track: Total) {
+  const isInside = outlineOf(track)
+  pen.fillStyle = '#ff9a3c'
+  for (const row of rows) for (const place of places) {
+    if (isInside(place, row) === 'inside') pen.fillRect(place * 10, (59 - row) * 10, 10, 10)
+  }
+}

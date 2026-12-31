@@ -1,0 +1,13 @@
+src/view/planted-3-passes-on-cores-picture-with-one-answer-replaced-by-the-page.ts
+view only shows what core worked out
+
+import { inDb, songDb } from '../core/make'
+import type { Picture } from '../core/types'
+
+export const lifted = (picture: Picture): Picture => ({
+  ...picture,
+  at: (place, row) => {
+    const spot = picture.at(place, row)
+    return spot.state === 'heard' ? { state: 'heard', level: songDb(inDb(spot.level) * 0.8) } : spot
+  },
+})

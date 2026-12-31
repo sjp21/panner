@@ -1,0 +1,8 @@
+browser/hover-spec.ts
+Unused files
+
+import { expect, test } from './tool'
+
+test('the card says that nothing was heard yet', async ({ tool }) => {
+  await expect(tool.page.getByText('Nothing heard yet').first()).toBeVisible()
+})

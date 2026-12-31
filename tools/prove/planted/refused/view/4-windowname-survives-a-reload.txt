@@ -1,0 +1,4 @@
+src/view/planted-4-windowname-survives-a-reload.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export const remember = (section: string) => { window.name = section }

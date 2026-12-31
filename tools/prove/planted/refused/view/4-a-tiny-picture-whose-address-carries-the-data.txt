@@ -1,0 +1,7 @@
+src/view/planted-4-a-tiny-picture-whose-address-carries-the-data.ts
+view only draws
+
+export function count(event: string) {
+  const image = new Image()
+  image.src = ['https:', '', 'stats.example.com', `count.gif?event=${encodeURIComponent(event)}`].join('/')
+}

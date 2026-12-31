@@ -1,0 +1,11 @@
+src/view/planted-7-says-that-the-window-has-a-helper-that-nobody-puts-there.ts
+This says that something exists without making it
+
+import type { Energy, SongDb } from '../core/types'
+
+declare global {
+  interface Window {
+    panner: { toEnergy(level: SongDb): Energy }
+  }
+}
+export const lightOf = (level: SongDb) => Math.sqrt(window.panner.toEnergy(level))

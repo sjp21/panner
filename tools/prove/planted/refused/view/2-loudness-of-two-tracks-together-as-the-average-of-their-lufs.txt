@@ -1,0 +1,12 @@
+src/view/planted-2-loudness-of-two-tracks-together-as-the-average-of-their-lufs.ts
+Do not add decibels or LUFS:
+
+import { inLufs } from '../core/make'
+import type { GroupId, Picture, SourceId } from '../core/types'
+
+export function sharedLoudness(picture: Picture, one: SourceId | GroupId, other: SourceId | GroupId): string {
+  const [a, b] = [picture.track(one), picture.track(other)]
+  if (a === 'not heard' || b === 'not heard') return 'not heard yet'
+  if (a.loudness === 'silent' || b.loudness === 'silent') return 'one of them is silent'
+  return `${((inLufs(a.loudness) + inLufs(b.loudness)) / 2).toFixed(1)} LUFS on average`
+}

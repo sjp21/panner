@@ -1,0 +1,8 @@
+src/view/card.spec.ts
+view-uses-core-only
+
+import { expect, test } from '../../browser/tool'
+
+test('the page has a picture', async ({ tool }) => {
+  await expect(tool.page.locator('canvas')).toBeVisible()
+})

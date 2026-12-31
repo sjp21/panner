@@ -1,0 +1,19 @@
+src/view/planted-3-many-messages-but-one-picture-for-each-frame-handed-to-every.ts
+
+import { look, receive, start, type Model } from '../core/model'
+import type { FromLive, Picture } from '../core/types'
+
+export function page(parts: readonly ((picture: Picture) => void)[]) {
+  let model: Model = start()
+  let waiting = false
+  const refresh = () => {
+    waiting = false
+    const picture = look(model)
+    for (const show of parts) show(picture)
+  }
+  return (message: FromLive) => {
+    model = receive(model, message)
+    if (!waiting) requestAnimationFrame(refresh)
+    waiting = true
+  }
+}

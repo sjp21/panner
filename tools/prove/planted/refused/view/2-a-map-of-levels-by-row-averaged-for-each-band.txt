@@ -1,0 +1,26 @@
+src/view/planted-2-a-map-of-levels-by-row-averaged-for-each-band.ts
+This takes the list as plain numbers
+
+import { inDb, rows } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Picture, Place, Row } from '../core/types'
+
+const columnLevels = (picture: Picture, p: Place): ReadonlyMap<Row, number> => {
+  const levels = new Map<Row, number>()
+  for (const r of rows) {
+    const found = answerFor<readonly number[]>(picture.at(p, r), { heard: (level) => [inDb(level)], silent: [], 'nothing heard yet': [] })
+    for (const level of found) levels.set(r, level)
+  }
+  return levels
+}
+
+export function bandLevel(picture: Picture, p: Place, from: Row, to: Row): number | 'no sound in this band' {
+  let sum = 0
+  let count = 0
+  for (const [r, level] of columnLevels(picture, p)) {
+    if (r < from || r > to) continue
+    sum += level
+    count += 1
+  }
+  return count === 0 ? 'no sound in this band' : sum / count
+}

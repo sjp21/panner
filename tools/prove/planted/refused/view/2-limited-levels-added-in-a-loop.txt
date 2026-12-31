@@ -1,0 +1,5 @@
+src/view/planted-2-limited-levels-added-in-a-loop.ts
+Do not add decibels or LUFS:
+
+import { inDb } from '../core/make'
+export function all(levels: readonly import('../core/types').SongDb[]): number { let sum = 0; for (const level of levels) sum += Math.max(-60, inDb(level)); return sum }

@@ -1,0 +1,6 @@
+src/view/planted-1-typeof-track-string.ts
+Where nobody has played
+
+import type { Picture, SourceId } from '../core/types'
+export const text = (picture: Picture, id: SourceId): string => { const track = picture.track(id)
+  return typeof track === 'string' || track.loudness === 'silent' ? 'silent' : 'loud' }

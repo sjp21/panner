@@ -1,0 +1,11 @@
+tests/outline.spec.ts
+Unused files
+
+import { expect, test } from 'vitest'
+import { outlineOf } from '../src/core/outline'
+import { place, row } from '../src/core/make'
+import { Total } from '../src/core/sound'
+
+test('silence has no outline', () => {
+  expect(outlineOf(new Total())(place(50), row(10))).toBe('outside')
+})

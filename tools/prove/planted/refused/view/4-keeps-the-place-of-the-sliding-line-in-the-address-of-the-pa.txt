@@ -1,0 +1,8 @@
+src/view/planted-4-keeps-the-place-of-the-sliding-line-in-the-address-of-the-pa.ts
+view only draws
+
+import { place } from '../core/make'
+
+const saved = Number(new URLSearchParams(location.hash.slice(1)).get('line') ?? 50)
+export const firstLine = place(Math.min(100, Math.max(0, Math.round(saved) || 0)))
+export const keepLine = (at: number) => { history.replaceState(null, '', `#line=${at}`) }

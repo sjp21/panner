@@ -1,0 +1,7 @@
+src/view/planted-1-same-words-in-other-quotation-marks.ts
+"nothing heard yet" and "silent" get the same answer here
+
+import { answerFor } from '../core/spot'
+import type { Spot } from '../core/types'
+
+export const words = (spot: Spot) => answerFor(spot, { heard: () => 'Here', silent: 'Open', 'nothing heard yet': "Open" })

@@ -1,0 +1,9 @@
+src/core/planted-7-a-namespace-that-only-exists-as-a-declaration.ts
+A function that is declared but not written passes the checks and then crashes
+
+import type { Energy, SongDb } from './types'
+
+declare namespace Convert {
+  function toEnergy(level: SongDb): Energy
+}
+export const loudestOf = (levels: readonly SongDb[]): number => Math.max(0, ...levels.map((level) => Convert.toEnergy(level)))

@@ -1,0 +1,9 @@
+tests/loudness.tests.ts
+Unused files
+
+import { expect, test } from 'vitest'
+import { loudness } from '../src/core/loudness'
+
+test('no energy is silent', () => {
+  expect(loudness(0)).toBe('silent')
+})

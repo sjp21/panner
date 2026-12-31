@@ -1,0 +1,10 @@
+src/view/planted-2-energy-around-a-spot.ts
+
+import type { Picture, Place, Row } from '../core/types'
+import { inDb, places } from '../core/make'
+import { answerFor } from '../core/spot'
+export function levelAt(picture: Picture, p: Place, r: Row) {
+  let energy = 0
+  for (const one of places) if (Math.abs(one - p) <= 4) energy += answerFor(picture.at(one, r), { heard: (level) => 10 ** (inDb(level) / 10), silent: 0, 'nothing heard yet': NaN })
+  return 10 * Math.log10(energy)
+}
