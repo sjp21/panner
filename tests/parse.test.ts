@@ -29,6 +29,8 @@ describe('good messages are taken as they are', () => {
     { kind: 'clock', now: 1798243200000 },
     { kind: 'song', end: 320, beatsPerBar: 3.5, tempo: 93.5 },
     { kind: 'loop brace', from: 0, to: 0.25 },
+    { kind: 'solo', soloed: [] },
+    { kind: 'solo', soloed: ['7', '9'] },
   ])('$kind', (message) => {
     expect(parse(message)).toEqual(message)
   })
@@ -78,8 +80,8 @@ describe('malformed messages are refused, with the reason', () => {
     [undefined, 'message should be an object'],
     [null, 'message should be an object'],
     ['clock', 'message should be an object'],
-    [{}, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace'],
-    [{ kind: 'tempo' }, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace'],
+    [{}, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace, solo'],
+    [{ kind: 'tempo' }, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace, solo'],
 
     [{ ...measured, source: undefined }, 'source should be a name'],
     [{ ...measured, source: 7 }, 'source should be a name'],
@@ -166,6 +168,8 @@ describe('malformed messages are refused, with the reason', () => {
     [{ kind: 'song', end: 1, beatsPerBar: 4, tempo: 0.009 }, 'tempo should be from 0.01 to 100000, not 0.009'],
     [{ kind: 'song', end: 1, beatsPerBar: 4, tempo: 100_001 }, 'tempo should be from 0.01 to 100000, not 100001'],
     [{ kind: 'loop brace', from: 4, to: 4 }, 'to should come after from'],
+    [{ kind: 'solo' }, 'soloed should be a list'],
+    [{ kind: 'solo', soloed: ['7', ''] }, 'soloed 2 should be a name'],
   ] satisfies [unknown, string][]).map(([message, refused]) => ({ message, refused })))('$refused', ({ message, refused }) => {
     expect(parse(message)).toEqual({ refused })
   })
