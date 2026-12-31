@@ -39,7 +39,7 @@ function cut(stretches: Recent['stretches']): Recent['stretches'] {
   return stretches.flatMap(({ seconds, stages }) => {
     const counted = Math.min(seconds, left)
     left -= counted
-    return counted > 0 ? [{ seconds: counted, stages: counted < seconds ? times(stages, counted / seconds) : stages }] : []
+    return counted > 0 ? [{ seconds: counted, stages: times(stages, counted / seconds) }] : []
   })
 }
 
@@ -97,7 +97,8 @@ export function hear(m: Known, message: Measured | GroupMeasured, beatsPerMinute
   const recent = withEntry(m.recent, id, {
     sound: before ? mixed(before.sound, 1 - fresh, sound, fresh / seconds) : turned(sound, () => fresh / seconds),
     smoothed: before ? added(times(before.smoothed, 1 - fresh), now) : now,
-    filled: (before?.filled ?? 0) * (1 - fresh) + fresh, groups, until: { pass: message.pass, beat: message.to }, stretches, lastSeconds: stretches.reduce((sum, { stages }) => added(sum, stages), times(stages, 0)),
+    filled: (before?.filled ?? 0) * (1 - fresh) + fresh, groups, until: { pass: message.pass, beat: message.to },
+    stretches, lastSeconds: stretches.reduce((sum, { stages }) => added(sum, stages), times(stages, 0)),
   })
   // From the inside out, because a group needs to know what the groups in it do.
   return [...(message.kind === 'group measured' ? [message.group] : []), ...groups].reduce((m, group) => {

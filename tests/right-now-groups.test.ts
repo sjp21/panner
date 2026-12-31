@@ -4,7 +4,7 @@ import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { inLufs } from '../src/core/make'
 import { look, type Model } from '../src/core/model'
-import { click_, mixer, named, play, playback, set, song, sources } from './messages'
+import { click_, clock, mixer, named, play, playback, set, song, sources } from './messages'
 import { seconds as lasts, steady } from './steady-sounds'
 import { listed, lit, measuredMessage, send, type Dot, type Knobs } from './song'
 
@@ -71,6 +71,43 @@ describe('a group is as loud as it was heard', () => {
     if (!next) throw new Error('nothing to test')
     const model = send(played([steadily, steadily]), [play('click', 2, 500, { to: next.to }), track('kick', next, { [low]: 500 }, drums), track('hat', next, {}, drums)])
     expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([50, 50, 500]) / 10), 2)
+  })
+  test('however long each stretch is', () => {
+    // Two seconds of 10 for each second, of which half is let through, and then half a second of 100, of which a tenth is.
+    const model = send(kit, [
+      play('click', 1, 1000), track('kick', { bar: 1, from: 0, to: 4 }, { [low]: 20 }, drums), track('hat', { bar: 1, from: 0, to: 4 }, {}, drums), group('drums', { bar: 1, from: 0, to: 4 }, { [low]: 10 }),
+      play('click', 2, 250, { to: 1 }), track('kick', { bar: 2, from: 0, to: 1 }, { [low]: 50 }, drums), track('hat', { bar: 2, from: 0, to: 1 }, {}, drums), group('drums', { bar: 2, from: 0, to: 1 }, { [low]: 5 }),
+    ])
+    const [older, newer] = [Math.exp(-0.5) - Math.exp(-2.5), 1 - Math.exp(-0.5)]
+    expect(inRow(model, low)).toBeCloseTo(dbOf((2 * (5 * older + 10 * newer)) / (older + newer)), 2)
+  })
+  test('and its own fader is no effect', () => {
+    const quiet = { faderDb: -20 }
+    const at = { bar: 1, from: 0, to: 2 }
+    const model = send(kit, [
+      mixer('drums', quiet), play('click', 1, 500, { to: 2 }), track('kick', at, { [low]: 500 }, [{ group: 'drums', ...quiet }]), track('hat', at, {}, [{ group: 'drums', ...quiet }]), group('drums', at, { [low]: 500 }, [], quiet),
+    ])
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick'])
+    expect(inRow(model, low)).toBeCloseTo(-20, 2)
+  })
+  test('and the pan of a track is no effect', () => {
+    // Everything of the kick is on the left, and at 20R Live lets this much of the left through.
+    const left = 2 * Math.sin((0.3 * Math.PI) / 2) ** 2
+    const right20 = { pan: 20 }
+    const at = { bar: 1, from: 0, to: 2 }
+    const kick = { ...measuredMessage('kick', 1, { dots: [{ row: low, step: 0, energy: 500 }], then: [right20, ...drums] }), to: 2 }
+    const model = send(kit, [
+      mixer('kick', right20), clock(50_000), play('click', 1, 500, { to: 2 }), kick, track('hat', at, {}, drums),
+      { ...measuredMessage('drums', 1, { dots: [{ row: low, step: 0, energy: 500 * left }] }), to: 2, kind: 'group measured', group: 'drums' },
+    ])
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick'])
+    expect(lit(look(model)).get(`row ${low}, place 0`)).toBeCloseTo(10 * Math.log10(left), 2)
+  })
+  test('without waiting for a track that is off, but not without one that is on', () => {
+    const at = { bar: 1, from: 0, to: 2 }
+    const heard = [play('click', 1, 500, { to: 2 }), track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: 5, [high]: 50 })]
+    expect(inRow(send(kit, [mixer('hat', { on: false }), ...heard]), low)).toBeCloseTo(-20, 2)
+    expect(inRow(send(kit, heard), low)).toBeCloseTo(-10, 2)
   })
   test('also in LUFS, of the last three seconds', () => {
     const tone = steady[0]
