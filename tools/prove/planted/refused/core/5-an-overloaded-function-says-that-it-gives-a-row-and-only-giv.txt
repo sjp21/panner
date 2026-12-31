@@ -1,0 +1,9 @@
+src/core/planted-5-an-overloaded-function-says-that-it-gives-a-row-and-only-giv.ts
+A function that is declared but not written passes the checks and then crashes
+
+import type { Row } from './types'
+
+export function rowOf(hertz: number): Row
+export function rowOf(hertz: number): number {
+  return Math.floor(6 * Math.log2(hertz / 20))
+}

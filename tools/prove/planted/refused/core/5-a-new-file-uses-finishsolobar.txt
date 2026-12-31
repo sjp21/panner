@@ -1,0 +1,5 @@
+src/core/planted-5-a-new-file-uses-finishsolobar.ts
+Only one place makes this, so that one kind of number or name cannot pass for another
+
+import { finishSoloBar } from './make'
+export const made = finishSoloBar

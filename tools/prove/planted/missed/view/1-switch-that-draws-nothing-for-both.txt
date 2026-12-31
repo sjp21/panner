@@ -1,0 +1,6 @@
+src/view/planted-1-switch-that-draws-nothing-for-both.ts
+"nothing heard yet" shares its answer with something else here
+
+export function line(pen: CanvasRenderingContext2D, kind: 'nothing heard yet' | 'silent' | 'heard') { switch (kind) { case 'nothing heard yet': return
+  case 'silent': return
+  case 'heard': pen.fillText('Yes', 0, 0) } }

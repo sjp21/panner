@@ -1,0 +1,9 @@
+browser/keyboard.ts
+Unused files
+
+import { expect, test } from './tool'
+
+test('the section can be chosen with the keyboard', async ({ tool }) => {
+  await tool.page.getByRole('radio', { name: 'Whole song' }).press('ArrowRight')
+  await expect(tool.page.getByRole('radio', { name: 'Loop' })).toBeChecked()
+})

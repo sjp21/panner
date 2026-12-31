@@ -1,0 +1,9 @@
+src/core/planted-7-energies-list-assigned-to-a-number-list-then-filled.ts
+This takes the list as plain numbers, so levels in it could be added, or
+
+import type { SongDb, Energy } from './types'
+import { inDb } from './make'
+export function energiesOf(levels: readonly SongDb[]): readonly Energy[] { const energies: Energy[] = []
+  const all: number[] = energies
+  for (const level of levels) all.push(inDb(level))
+  return energies }

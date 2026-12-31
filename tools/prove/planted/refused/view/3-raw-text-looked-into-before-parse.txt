@@ -1,0 +1,6 @@
+src/view/planted-3-raw-text-looked-into-before-parse.ts
+Give what came from Max straight to parse() from core, so that nothing
+
+const names: string[] = []
+export function hear(text: string): void { const raw: unknown = JSON.parse(text)
+  if (typeof raw === 'object' && raw !== null && 'label' in raw && typeof raw.label === 'string') names.push(raw.label) }

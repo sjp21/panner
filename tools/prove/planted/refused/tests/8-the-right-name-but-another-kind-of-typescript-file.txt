@@ -1,0 +1,10 @@
+tests/spread.test.mts
+Unused files
+
+import { expect, test } from 'vitest'
+import { spreadOf } from '../src/core/outline'
+import { Total } from '../src/core/sound'
+
+test('silence has no spread', () => {
+  expect(spreadOf(new Total())).toBe('silent')
+})

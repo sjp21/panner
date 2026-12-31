@@ -1,0 +1,9 @@
+src/core/planted-7-map-of-energies-filled-by-helper.ts
+This takes the list as plain numbers, so levels in it could be added, or
+
+import type { SongDb, Energy } from './types'
+import { inDb } from './make'
+const collect = (into: Map<string, number>, name: string, level: SongDb) => { into.set(name, inDb(level)) }
+export function energiesOf(level: SongDb): ReadonlyMap<string, Energy> { const energies = new Map<string, Energy>()
+  collect(energies, 'Bass', level)
+  return energies }

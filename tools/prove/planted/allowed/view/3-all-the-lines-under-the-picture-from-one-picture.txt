@@ -1,0 +1,12 @@
+src/view/planted-3-all-the-lines-under-the-picture-from-one-picture.ts
+
+import type { Picture } from '../core/types'
+
+export function lines(picture: Picture): readonly string[] {
+  const names = (ids: Picture['changed']) => ids.map((id) => picture.label(id)).join(', ')
+  return [
+    picture.changed.length > 0 && `Changed since you played it: ${names(picture.changed)}. Replay to update.`,
+    picture.reverbBehind && 'Reverb is from before your last change. Replay to update.',
+    ...picture.cannotShow.map(({ source, why }) => `${picture.label(source)} is not shown: ${why}`),
+  ].filter((line) => typeof line === 'string')
+}

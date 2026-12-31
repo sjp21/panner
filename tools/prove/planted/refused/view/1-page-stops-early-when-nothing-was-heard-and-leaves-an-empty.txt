@@ -1,0 +1,17 @@
+src/view/planted-1-page-stops-early-when-nothing-was-heard-and-leaves-an-empty.ts
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+
+import { places, rows } from '../core/make'
+import type { Picture } from '../core/types'
+
+export function render(pen: CanvasRenderingContext2D, line: HTMLElement, picture: Picture) {
+  pen.fillStyle = '#03030b'
+  pen.fillRect(0, 0, pen.canvas.width, pen.canvas.height)
+  line.textContent = ''
+  if (picture.oldest === 'nothing heard yet') return
+  line.textContent = `Played ${new Date(picture.oldest).toLocaleTimeString()}`
+  pen.fillStyle = '#f4f2dc'
+  for (const row of rows) for (const place of places) {
+    if (picture.at(place, row).state === 'heard') pen.fillRect(place * 10, (59 - row) * 10, 10, 10)
+  }
+}

@@ -1,0 +1,5 @@
+src/core/planted-5-a-place-found-by-comparing-it-with-the-slider.ts
+This works out a position from the pan slider
+
+import { places } from './make'
+export const placeAt = (pan: import('./types').PanSetting) => places.find((place) => place >= 50 + pan)

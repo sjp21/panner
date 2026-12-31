@@ -1,0 +1,4 @@
+src/view/planted-3-takes-a-message-apart.ts
+This reads a message from Live
+
+export const toldAt = ({ kind }: import('../core/types').FromLive) => kind

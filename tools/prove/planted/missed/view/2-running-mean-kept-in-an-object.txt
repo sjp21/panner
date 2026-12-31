@@ -1,0 +1,23 @@
+src/view/planted-2-running-mean-kept-in-an-object.ts
+Do not add decibels or LUFS
+
+import { inDb } from '../core/make'
+import type { Details, SongDb } from '../core/types'
+
+type Loud = { readonly level: SongDb }
+type Summary = { readonly energy: number; readonly typical: number; readonly count: number }
+
+const empty: Summary = { energy: 0, typical: 0, count: 0 }
+
+const summarise = (list: readonly Loud[]): Summary =>
+  list.reduce<Summary>((so, { level }) => {
+    const db = inDb(level)
+    const count = so.count + 1
+    return { energy: so.energy + 10 ** (db / 10), typical: so.typical + (db - so.typical) / count, count }
+  }, empty)
+
+export function summaryLine({ loudest }: Details): string {
+  if (loudest === 'nothing heard yet') return 'Play the section once'
+  const { typical, count } = summarise(loudest)
+  return count === 0 ? 'Open' : `${count} tracks, typically ${typical.toFixed(0)} dB`
+}

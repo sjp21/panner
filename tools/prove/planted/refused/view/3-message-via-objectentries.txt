@@ -1,0 +1,5 @@
+src/view/planted-3-message-via-objectentries.ts
+This reads a message from Live. Give it to receive() as it is, and take
+
+import type { FromLive } from '../core/types'
+export const facts = (message: FromLive) => new Map<string, unknown>(Object.entries(message))

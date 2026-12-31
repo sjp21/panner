@@ -1,0 +1,5 @@
+src/core/planted-7-a-class-that-is-declared.ts
+This says that something exists without making it
+
+declare class Levels { loudest: import('./types').Energy }
+export const loudest = (levels: Levels) => levels.loudest

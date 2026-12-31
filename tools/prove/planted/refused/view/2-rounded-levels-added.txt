@@ -1,0 +1,5 @@
+src/view/planted-2-rounded-levels-added.ts
+Do not add decibels or LUFS:
+
+import { inDb } from '../core/make'
+export const both = (a: import('../core/types').SongDb, b: import('../core/types').SongDb) => Math.round(inDb(a)) + Math.round(inDb(b))

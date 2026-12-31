@@ -1,0 +1,5 @@
+src/view/planted-6-places-around-a-place.ts
+
+import type { Place } from '../core/types'
+import { places } from '../core/make'
+export const near = (p: Place) => places.slice(Math.max(0, p - 4), p + 5)

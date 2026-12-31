@@ -1,0 +1,9 @@
+src/core/planted-5-uses-positions-as-numbers-for-sums-and-for-a-place-in-a-list.ts
+
+import { places, rows } from './make'
+import type { Place, Row } from './types'
+
+export const indexOf = (row: Row, place: Place): number => row * places.length + place
+export const middleOf = (from: Place, to: Place): number => (from + to) / 2
+export const hertzOf = (row: Row): number => 20 * 2 ** ((row + 0.5) / 6)
+export const isHigh = (row: Row): boolean => row > rows.length / 2

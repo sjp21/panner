@@ -1,0 +1,16 @@
+src/view/planted-2-indb-passed-by-name.ts
+Do not add decibels or LUFS
+
+import type { Picture, Row } from '../core/types'
+import { inDb, places } from '../core/make'
+import { answerFor } from '../core/spot'
+const reach = 4
+export function softened(picture: Picture, row: Row): readonly number[] {
+  const levels = places.map((place) => answerFor(picture.at(place, row), { heard: inDb, silent: -60, 'nothing heard yet': -61 }))
+  return levels.map((_, i) => {
+    const near = levels.slice(Math.max(0, i - reach), i + reach + 1)
+    let blurred = 0
+    for (const level of near) blurred += level / near.length
+    return blurred
+  })
+}

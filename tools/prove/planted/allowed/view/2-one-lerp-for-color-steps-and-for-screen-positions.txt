@@ -1,0 +1,23 @@
+src/view/planted-2-one-lerp-for-color-steps-and-for-screen-positions.ts
+
+import { inDb } from '../core/make'
+import type { SongDb } from '../core/types'
+
+const lerp = (from: number, to: number, far: number) => from + (to - from) * far
+
+const scale = [[-62, 0.13], [-45, 0.19], [-36, 0.32], [-26, 0.46], [-16, 0.63], [-7, 0.82], [0, 0.97]] as const
+
+export function lightOf(level: SongDb): number {
+  const db = inDb(level)
+  for (let i = 1; i < scale.length; i += 1) {
+    const [low, dark] = scale[i - 1] ?? scale[0]
+    const [high, bright] = scale[i] ?? scale[0]
+    if (db < high) return lerp(dark, bright, Math.max(0, (db - low) / (high - low)))
+  }
+  return 0.97
+}
+
+export const pinTip = (x: number, floor: number, level: SongDb, lean: number) => ({
+  x: lerp(x, x + lean, 0.5),
+  y: lerp(floor, floor - 40, lightOf(level)),
+})

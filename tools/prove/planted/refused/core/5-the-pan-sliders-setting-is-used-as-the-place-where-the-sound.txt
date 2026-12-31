@@ -1,0 +1,7 @@
+src/core/planted-5-the-pan-sliders-setting-is-used-as-the-place-where-the-sound.ts
+Only one place makes this, so that one kind of number or name cannot pass for another
+
+import { place } from './make'
+import type { Mixer, Place } from './types'
+
+export const seatOf = ({ pan }: Mixer): Place => place(Math.round(50 + pan))

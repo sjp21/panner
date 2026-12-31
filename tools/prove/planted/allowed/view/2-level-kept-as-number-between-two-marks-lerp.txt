@@ -1,0 +1,5 @@
+src/view/planted-2-level-kept-as-number-between-two-marks-lerp.ts
+
+import type { SongDb } from '../core/types'
+import { inDb } from '../core/make'
+export const x = (level: SongDb, left: number, width: number) => left + (inDb(level) - -60) / 60 * width

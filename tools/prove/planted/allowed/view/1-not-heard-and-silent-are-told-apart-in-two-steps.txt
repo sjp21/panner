@@ -1,0 +1,17 @@
+src/view/planted-1-not-heard-and-silent-are-told-apart-in-two-steps.ts
+
+import { inLufs } from '../core/make'
+import type { Picture } from '../core/types'
+
+export function selectedLines(picture: Picture): readonly string[] {
+  const { selected } = picture
+  const track = selected === 'none' ? undefined : picture.track(selected)
+  if (selected === 'none' || !track) return []
+  const name = picture.label(selected)
+  if (track === 'not heard') return [`${name}: not heard yet`]
+  const { spread, loudness } = track
+  return [
+    `${name}: ${spread === 'silent' ? 'silent in this section' : `${spread.from} to ${spread.to}`}`,
+    loudness === 'silent' ? '' : `${inLufs(loudness).toFixed(1)} LUFS`,
+  ].filter((text) => text !== '')
+}

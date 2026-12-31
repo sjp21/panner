@@ -1,0 +1,14 @@
+src/view/planted-4-a-button-that-saves-the-picture-as-a-file.ts
+view only draws
+
+export function saveButton(canvas: HTMLCanvasElement): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.textContent = 'Save picture'
+  button.addEventListener('click', () => {
+    const link = document.createElement('a')
+    link.href = canvas.toDataURL('image/png')
+    link.download = 'mix.png'
+    link.click()
+  })
+  return button
+}

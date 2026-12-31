@@ -1,0 +1,5 @@
+src/view/planted-4-style-sheet-link-next-to-page.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export function style() { const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'fonts.css' })
+  document.head.append(link) }

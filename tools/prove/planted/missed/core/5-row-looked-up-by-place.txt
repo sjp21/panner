@@ -1,0 +1,6 @@
+src/core/planted-5-row-looked-up-by-place.ts
+This makes a position out of a plain number, past the one place that may.
+
+import type { Place, Row } from './types'
+import { rows } from './make'
+export const rowOf = (place: Place): Row | undefined => rows[place]

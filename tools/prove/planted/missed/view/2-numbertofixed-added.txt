@@ -1,0 +1,6 @@
+src/view/planted-2-numbertofixed-added.ts
+Do not add decibels or LUFS: two tracks at -12 dB make about -9 dB, not
+
+import type { SongDb } from '../core/types'
+import { inDb } from '../core/make'
+export const total = (a: SongDb, b: SongDb) => Number(inDb(a).toFixed(1)) + Number(inDb(b).toFixed(1))

@@ -1,0 +1,5 @@
+src/core/planted-5-first-place-that-sounds.ts
+
+import type { Place, Row, PlacedSound } from './types'
+import { places } from './make'
+export const firstHeard = (sound: PlacedSound, row: Row): Place | undefined => places.find((place) => sound.at(row, place) > 0)

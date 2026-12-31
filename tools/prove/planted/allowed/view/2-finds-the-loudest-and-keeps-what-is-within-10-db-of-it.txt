@@ -1,0 +1,13 @@
+src/view/planted-2-finds-the-loudest-and-keeps-what-is-within-10-db-of-it.ts
+
+import { inDb } from '../core/make'
+import type { Picture, Place, Row, SourceId, GroupId } from '../core/types'
+
+export function standingAt(picture: Picture, place: Place, inBand: readonly Row[]): readonly (SourceId | GroupId)[] {
+  const levels = picture.sounds.map((sound) => ({
+    id: sound.id,
+    db: Math.max(...inBand.map((row) => sound.at(place, row)).map((spot) => (spot.state === 'heard' ? inDb(spot.level) : -Infinity))),
+  }))
+  const loudest = Math.max(-45, ...levels.map(({ db }) => db))
+  return levels.filter(({ db }) => db >= loudest - 10).map(({ id }) => id)
+}

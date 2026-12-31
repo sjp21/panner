@@ -1,0 +1,20 @@
+src/view/planted-2-soft-edged-blur-up-and-down-the-rows-weights-times-decibels.ts
+This gives back a level as any number
+
+import { inDb, rows } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Picture, Place, Row } from '../core/types'
+
+const weights = [0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25]
+
+export function softened(picture: Picture, p: Place, r: Row): number {
+  const levels = weights.map((weight, i) => {
+    const near = rows[r + i - 3]
+    if (near === undefined) return { weight: 0, value: 0 }
+    const value = answerFor<number>(picture.at(p, near), { heard: (level) => inDb(level), silent: -62, 'nothing heard yet': -70 })
+    return { weight, value }
+  })
+  const top = levels.reduce((sum, { weight, value }) => sum + weight * value, 0)
+  const bottom = levels.reduce((sum, { weight }) => sum + weight, 0)
+  return top / bottom
+}

@@ -1,0 +1,5 @@
+src/core/planted-5-loudest-place-by-its-place-in-a-sorted-list.ts
+
+import type { Place, Row, PlacedSound } from './types'
+import { places } from './make'
+export const loudest = (sound: PlacedSound, row: Row): Place | undefined => [...places].sort((a, b) => sound.at(row, b) - sound.at(row, a))[0]

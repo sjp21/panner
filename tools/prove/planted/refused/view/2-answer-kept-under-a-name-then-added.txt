@@ -1,0 +1,14 @@
+src/view/planted-2-answer-kept-under-a-name-then-added.ts
+Do not add decibels or LUFS
+
+import type { Picture, Place, Row } from '../core/types'
+import { inDb } from '../core/make'
+import { answerFor } from '../core/spot'
+export function softened(picture: Picture, row: Row, near: readonly Place[]) {
+  let total = 0
+  for (const p of near) {
+    const db = answerFor(picture.at(p, row), { heard: (level) => inDb(level), silent: -60, 'nothing heard yet': -61 })
+    total += db
+  }
+  return total / near.length
+}

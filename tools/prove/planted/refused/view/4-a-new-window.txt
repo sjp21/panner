@@ -1,0 +1,4 @@
+src/view/planted-4-a-new-window.ts
+view only draws
+
+export const help = () => window.open('about:blank')

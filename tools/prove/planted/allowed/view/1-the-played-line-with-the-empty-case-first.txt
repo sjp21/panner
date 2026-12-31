@@ -1,0 +1,12 @@
+src/view/planted-1-the-played-line-with-the-empty-case-first.ts
+
+import type { Picture } from '../core/types'
+
+const minute = 60_000
+export function playedLine({ oldest, shows }: Picture, now: number): string {
+  if (shows.kind === 'right now') return ''
+  if (oldest === 'nothing heard yet') return 'Nothing heard yet.'
+  const minutes = Math.floor((now - oldest) / minute)
+  const bars = shows.barsHeard < shows.barsTotal ? ` ${shows.barsHeard} of ${shows.barsTotal} bars heard.` : ''
+  return `Played ${minutes === 0 ? 'just now' : `${minutes} min ago`}.${bars}`
+}

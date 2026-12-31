@@ -1,0 +1,7 @@
+src/core/planted-5-the-sliders-setting-is-looked-up-in-the-list-of-places-so-it.ts
+This works out a position from the pan slider
+
+import { places } from './make'
+import type { PanSetting, Place } from './types'
+
+export const placeOf = (pan: PanSetting): Place | undefined => places[Math.round(pan) + 50]

@@ -1,0 +1,13 @@
+src/view/planted-4-moves-the-sliding-line-with-the-arrow-keys-and-remembers-it.ts
+
+import { place } from '../core/make'
+import type { Place } from '../core/types'
+
+export function slider(handle: HTMLElement, moved: (to: Place) => void) {
+  let saved: Place = place(50)
+  handle.addEventListener('keydown', ({ key }) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0
+    saved = place(Math.min(100, Math.max(0, saved + by)))
+    moved(saved)
+  })
+}
