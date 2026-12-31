@@ -10,7 +10,7 @@ import { hear } from './moment'
 import { emptyMemory, pictureOf, zeroOf, type Memory } from './picture'
 import type { Song } from './sections'
 import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
-import { heardInSolo, isSameSolo, startSolo, withMix } from './soloed'
+import { isSameSolo, startSolo, withMix } from './soloed'
 import { joined } from './sound'
 import type { Bar, BarSpan, FromLive, Group, GroupId, Mixer, Moment, Pass, Picture, Piece, Section, Source, SourceId } from './types'
 
@@ -271,8 +271,6 @@ function follow(solo: Solo | 'none', mix: Known, message: FromLive): Solo | 'non
       case 'group measured':
         // For the solo itself this is normal playback of a smaller mix.
         return isSameSolo(of, message.soloed) ? update(known, { ...message, soloed: [] }) : known
-      case 'sources':
-        return update(known, { ...message, list: heardInSolo(message.list, of) })
       default:
         return update(known, message)
     }
