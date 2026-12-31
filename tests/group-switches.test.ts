@@ -50,11 +50,41 @@ test('a drum that automation turns off exactly at the end of a bar does not ask 
   expect(levels(send(two([mixer('drum', on)]), [synthPlays, off, both, drum]))).toEqual(right)
 })
 
-test('a drum that was off all through a bar does not hold up its group, even if it tells about the next bar first', () => {
+test('a drum that only told about the end of a bar holds up its group, also if it was off then', () => {
   const [half1, half2] = [{ to: 2 }, { from: 2 }]
-  const off = (bar: number, part: object) => play('drum', bar, 0, { ...part, ...mutedDrum })
-  const late = send(two([mixer('drum', { on: false })]), [synthPlays, off(1, half1), group(1, 0, 5, half1), off(1, half2), off(2, half1), group(1, 0, 5, half2)])
-  expect(levels(late)).toEqual({ drum: 'silent', synth: -20, changed: [] })
+  const model = send(two([mixer('drum', { on: false })]), [synthPlays, group(1, 5, 5, half1), play('drum', 1, 0, { ...half2, ...mutedDrum }), group(1, 0, 5, half2)])
+  expect(levels(model).changed).toEqual(['drums'])
+})
+
+/** The same drum and synth in the group, which is itself in another one: the bus. The bus has no effects either. */
+const nested = (before: readonly object[]) => send(start(), [
+  clock(100), song(), sources([listed('click'), ...['drum', 'synth'].map((id) => listed(id, { groups: ['drums', 'bus'] }))], ['drums', 'bus'].map((id) => ({ id, label: id, color: 0 }))),
+  ...['click', 'drum', 'synth', 'drums', 'bus'].map((id) => mixer(id)), ...before, playback(true), play('click', 1, 1000),
+])
+const inBoth = (drums: Knobs, bus: Knobs): readonly Knobs[] => [{ ...drums, group: 'drums' }, { ...bus, group: 'bus' }]
+const drumsIn = (bus: Knobs, drums: Knobs = {}) => ({ then: [drums, { ...bus, group: 'bus' }] })
+const busPlays = (bus: Knobs, energy: number, part: object = {}) => ({ ...group(1, energy, energy, { ...part, then: [bus] }), group: 'bus' })
+
+test('a drum that is muted partway through a bar stays away too while a group further out is off', () => {
+  const [off, on]: readonly [Knobs, Knobs] = [{ on: false, onAutomation: 'active' }, { onAutomation: 'active' }]
+  const [half1, half2] = [{ to: 2 }, { from: 2 }]
+  const model = send(nested([mixer('bus', off)]), [
+    play('drum', 1, 5, { ...half1, then: [{}, ...inBoth({}, off)] }), play('synth', 1, 5, { ...half1, then: [{}, ...inBoth({}, off)] }),
+    group(1, 5, 5, { ...half1, ...drumsIn(off) }), busPlays(off, 0, half1),
+    mixer('drum', { on: false }), mixer('bus', on),
+    play('drum', 1, 0, { ...half2, then: [{ on: false }, ...inBoth({}, on)] }), play('synth', 1, 5, { ...half2, then: [{}, ...inBoth({}, on)] }),
+    group(1, 0, 5, { ...half2, ...drumsIn(on) }), { ...group(1, 0, 5, { ...half2, then: [on] }), group: 'bus' },
+  ])
+  // The bus is on for half the bar, and the synth plays in all of it.
+  expect(levels(model)).toEqual({ drum: 'silent', synth: -23.01, changed: ['drums', 'bus'] })
+})
+
+test('a group that is off by hand does not hold up the group around it', () => {
+  const off: Knobs = { on: false }
+  const model = send(nested([mixer('drums', off)]), [
+    ...(['drum', 'synth'] as const).map((id) => play(id, 1, 10, { then: [{}, ...inBoth(off, {})] })), group(1, 10, 10, drumsIn({}, off)), busPlays({}, 0),
+  ])
+  expect(loop(model, 1).changed).toEqual([])
 })
 
 test('that a drum was off in one bar says nothing about the next one, or about the same bar the next time', () => {

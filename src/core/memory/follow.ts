@@ -30,7 +30,7 @@ function extend<M extends (Measured | GroupMeasured) & Pick<Measured, 'through'>
 function withPart<M extends Measured | GroupMeasured>(before: Take<M> | undefined, part: M, changes: number): Take<M> {
   const first = before?.parts[0]
   const goesOn = first?.bar === part.bar && first.pass === part.pass
-  return before && goesOn ? { ...before, parts: extend(before.parts, part) } : { parts: [part], changes, ...(before && { last: before.parts }) }
+  return before && goesOn ? { ...before, parts: extend(before.parts, part) } : { parts: [part], changes }
 }
 
 /** Keeps a bar that was heard, instead of what was heard of it before. */
@@ -132,14 +132,15 @@ function wasOff(m: Known, id: Id, between: readonly GroupId[], take: Take<Measur
     const now = mixersOf(m, id, between)
     return now !== undefined && !isShown(now) && !m.switched.has(id)
   }
-  // The next bar may have begun before the group told about the end of this one.
-  const parts = [take.parts, take.last ?? []].find(([first]) => first?.bar === number && first.pass === pass)
-  return parts?.[0]?.from === span.from && parts[parts.length - 1]?.to === span.to && !parts.some(({ mixers }) => isOn(mixers))
+  const { parts } = take
+  const isAll = parts[0]?.bar === number && parts[0].pass === pass && parts[0].from === span.from && parts[parts.length - 1]?.to === span.to
+  // A group further out that is off does not stop it from reaching this one.
+  return isAll && !parts.some(({ mixers: { own, groups } }) => isOn({ own, groups: groups.slice(0, between.length + 1) }))
 }
 
 /**
- * Works out what a group's effects did in the bar it just played. That needs everything in it that is on, heard in the same
- * pass, and no change to any of it on the way. Until then the bar waits, because a track may send its last stretch after the group.
+ * Works out what a group's effects did in the bar it just played. That needs everything in it that was on for any of the bar, heard
+ * in the same pass, and no change to any of it on the way. Until then the bar waits, because a track may send its last stretch after the group.
  */
 function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
   const take = m.ofGroups.takes.get(id)

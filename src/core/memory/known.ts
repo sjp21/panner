@@ -20,8 +20,8 @@ export type Heard<B> = Exclude<BarState<B>, { state: 'not heard' }> & {
   /** How long the bar lasted then. */
   readonly seconds: number
 }
-/** What was heard of the bar that is playing, and of the one before it. */
-export type Take<M> = { readonly parts: readonly M[]; readonly changes: number; readonly last?: readonly M[] }
+/** What was heard of the bar that is playing. */
+export type Take<M> = { readonly parts: readonly M[]; readonly changes: number }
 export type Bars<B> = ReadonlyMap<Bar, Heard<B>>
 /** What is kept for each source, or for each group. A bar that is missing was not heard. */
 export type Kept<I, M, B> = { readonly takes: ReadonlyMap<I, Take<M>>; readonly bars: ReadonlyMap<I, Bars<B>> }
