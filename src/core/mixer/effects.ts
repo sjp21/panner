@@ -1,7 +1,8 @@
 import type { RawSound } from '../shapes'
 import { gain, rows } from '../units'
-import { applyMixers, lander, rowsPast, type GroupEffect, type Stretch } from './desk'
+import { applyMixers, lander, rowsPast, type Stretch } from './desk'
 import { addList } from './sound'
+import type { GroupEffect } from './types'
 
 // Both are first guesses, tried in studies/group_effects.py: DESIGN.md, decision 22.
 /** 12 dB. */

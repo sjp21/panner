@@ -7,8 +7,8 @@ const dots = Array.from({ length: 60 * 33 }, (_, i) => ({ row: Math.floor(i / 33
 const barsOf = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [i + 1, [{ dots }]]))
 const ids = Array.from({ length: 12 }, (_, i) => `track ${i}`)
 const clock = (now: number) => ({ kind: 'clock', now })
-const song = () => send(hear(ids.map((id, i) => ({ id, now: [{ pan: i }, { pan: -10 }], bars: barsOf(8) }))), [clock(1e6)])
-const noGroups = () => hear(ids.map((id) => ({ id, bars: barsOf(8) })))
+const song = () => send(hear(ids.map((id, i) => ({ id, now: [{ pan: i }, { pan: -10 }], bars: barsOf(4) }))), [clock(1e6)])
+const noGroups = () => hear(ids.map((id) => ({ id, bars: barsOf(4) })))
 const oneGroup = () => send(noGroups(), [
   { kind: 'sources', list: ids.map((id) => listed(id, { groups: ['drums'] })), groups: [{ id: 'drums', label: 'drums', color: 0 }] },
   { kind: 'mixer moved', of: 'drums', mixer: mixerMessage() },
@@ -56,6 +56,7 @@ export const jobs: Readonly<Record<string, () => () => void>> = {
     const model = drawn(send(oneGroup(), ids.slice(3).map((of) => ({ kind: 'mixer moved', of, mixer: { ...mixerMessage(), on: false } }))))
     return () => details(look(model).track(groupId('drums')))
   },
+  'the same picture of a solo again': () => { const model = afterSolos(); return () => drawn(model) },
   'taking in what plays': () => { const [model, heard] = [drawn(playing()), heardNow(5, 6)]; return () => send(model, heard) },
   'taking in the end of a bar': () => { const [model, heard] = [drawn(playing()), heardNow(5, 8)]; return () => send(model, heard) },
   'the moving picture': () => { const model = send(drawn(playing()), heardNow(5, 6)); return () => drawn(model) },

@@ -72,8 +72,8 @@ export const breaks = [
   { name: '13 live imports from core', failing: ['types', 'boundaries', 'device'],
     add: { [live]: `import { rows as probe } from '../core/units'\nvoid probe\n` },
     says: ['live-stands-alone', 'uses nothing from core or view', fix.boundaries] },
-  ...['extra.ts', 'extra/index.ts'].map((file) => ({ name: `core has something next to its six parts: ${file}`, failing: ['boundaries'],
-    add: { [`src/core/${file}`]: `export const extra = 1\n`, 'src/core/index.ts': `import { extra } from './extra'\nvoid extra\n` },
+  ...Object.entries({ './extra': 'extra.ts', './seventh': 'seventh/index.ts' }).map(([path, file]) => ({ name: `core has something next to its six parts: ${file}`, failing: ['boundaries'],
+    add: { [`src/core/${file}`]: `export const extra = 1\n`, 'src/core/index.ts': `import { extra } from '${path}'\nvoid extra\n` },
     says: ['core-is-its-parts', 'Move this file into the part where it belongs.', fix.boundaries] })),
 
   // What each folder's tsconfig knows

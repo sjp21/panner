@@ -26,6 +26,8 @@ for (const name of /** @type {const} */ (['Float64Array', 'Float32Array'])) {
     },
   }) })
 }
+// The code that V8 makes quicker on the way leaves out some of the counting, and when it does that depends on the computer.
+setFlagsFromString('--no-opt')
 setFlagsFromString('--expose-gc')
 /** @type {unknown} */
 const gc = runInNewContext('gc')
