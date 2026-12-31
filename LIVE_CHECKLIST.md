@@ -179,3 +179,15 @@ With the group at Post FX, the meter kept moving with the group's fader at -inf.
 | Automated pan and volume are announced as they move | **Yes,** 35 to 40 times a second. Taking hold of an automated pan by hand is reported too, as "overridden" |
 
 **New trap:** when stopped, clicking somewhere else in the song changes the reported pan and volume of an automated track. That is not a drag. Only treat a change as a drag if the slider is not automated, or its automation is overridden.
+
+## To run: what is heard in a solo
+Not run yet. About three minutes, in a copy of a real set, without the tool. The picture of a solo counts on the first two answers (`DESIGN.md`, decision 33).
+
+Pick a group with at least two tracks that play at the same time, such as drums. Put Live's **Spectrum** as the last device on the **group**.
+
+| # | Do this | Look or listen | Counted on |
+|---|---|---|---|
+| 1 | Solo one track in the group and play | Does the group's Spectrum show only that track? | Yes |
+| 2 | Un-solo it. Solo a track outside the group and play | Does the group's Spectrum go quiet? | Yes |
+| 3 | Solo the group, and also one track in it (hold Cmd for the second) | Do you hear the whole group, or only that track? | The whole group |
+| 4 | Un-solo both. Solo the reverb return and play | Do you hear the reverb, and nothing dry? | Yes |

@@ -1,4 +1,4 @@
-import { andBeyond, isIn, type Id, type Known } from './known'
+import { andBeyond, isIn, nothingHeard, type FromListening, type Id, type Known } from './known'
 import type { SourceId } from './types'
 
 /** Two lists of what is soloed that mean the same, in any order. */
@@ -13,11 +13,12 @@ export function heardInSolo(sources: Known['sources'], soloed: readonly Id[]): K
 
 /** A mix of only what can be heard in the solo, in which nothing was heard yet. */
 export const startSolo = (mix: Known, soloed: readonly Id[]): Known => ({
-  ...mix, sources: heardInSolo(mix.sources, soloed), ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, recent: new Map(),
+  ...mix, ...nothingHeard(), sources: heardInSolo(mix.sources, soloed),
 })
 
 /** The same solo, with everything that the full mix knows, except what was heard in it. */
 export const withMix = (solo: Known, mix: Known, soloed: readonly Id[]): Known => {
-  const { ofSources, ofGroups, changes, settled, recent, drag } = solo
-  return { ...mix, sources: heardInSolo(mix.sources, soloed), ofSources, ofGroups, changes, settled, recent, drag }
+  const { ofSources, ofGroups, recent, lately, changes, settled, drag } = solo
+  const heard: FromListening = { ofSources, ofGroups, recent, lately }
+  return { ...mix, ...heard, sources: heardInSolo(mix.sources, soloed), changes, settled, drag }
 }

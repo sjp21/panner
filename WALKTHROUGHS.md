@@ -1,6 +1,6 @@
 # Walkthroughs
 
-Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 and 2026-12-28 agreed on those days. The user confirmed the wording of part 7 and "Known limits" on 2026-12-29. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
+Status: **signed off by the user on 2026-12-25,** with the changes marked 2026-12-26 and 2026-12-28 agreed on those days. The user confirmed the wording of part 7 and "Known limits" on 2026-12-29. They asked for part 12, and the change to part 5, on 2026-12-31, but have not read the wording yet. Each one says what the user does and what the tool should do. Code is tested against this file. Only the user changes what it promises.
 
 ## 1. Opening a set
 You open a song and the tool's own window. The window stays open while you work on other tracks. The picture is empty and says nothing has been heard yet. The section choices are **Whole song** and **Loop**. Whole song is chosen.
@@ -26,7 +26,7 @@ You trim a vocal clip in bar 31. The picture does not change, but a highlighted 
 - A new fade counts too. Live only hints at fades, so dragging a clip's edge and putting it back may also list the track.
 
 ## 5. Seeing one track with its reverb
-You select the vocal. The outline shows the vocal alone and says "reverb on Return A not included". You solo it and play the loop once. The outline now includes its reverb. The main picture does not change, during the solo or after. If you then move the vocal's fader, the reverb in its outline goes up or down with it, by as many dB. If the vocal's fader is all the way down for any of a bar, that bar teaches nothing. (2026-12-28.)
+You select the vocal. The outline shows the vocal alone and says "reverb on Return A not included". You solo it and play the loop once. While it is soloed, the picture shows only the vocal and its reverb (part 12). You un-solo it, and the full mix is back as it was. The outline now includes the reverb. (2026-12-31; the picture used to ignore solo.) If you then move the vocal's fader, the reverb in its outline goes up or down with it, by as many dB. If the vocal's fader is all the way down for any of a bar, that bar teaches nothing. (2026-12-28.)
 
 ## 6. Turning a track off
 You turn the synth off. It leaves the picture at once. The return keeps the synth's reverb until you replay, and the line from walkthrough 3 says so. You turn the synth back on and it returns, with no replay needed for bars it was already heard in.
@@ -58,6 +58,18 @@ Your drums go through a group with EQ and saturation. Each drum track is drawn a
 
 ## 11. Closing the set
 You close and reopen it. Everything is empty again, as in walkthrough 1.
+
+## 12. Soloing
+(New on 2026-12-31. It takes the place of "the picture ignores solo".)
+
+You solo the vocal and play a few bars. The picture shows only what you hear: the vocal, after its own effects and those of its groups, and its reverb and delay on the returns, in gray. You stop, and the picture still shows only that, from the bars you played in the solo. You un-solo it, and the full mix comes straight back, without playing it again. A solo never changes what the tool remembers of the full mix.
+- **A group:** you see every track in it, each at its own place, and what the group's effects add. **Several tracks:** you see those. **A return:** you see that return, and any return it feeds.
+- **Before you play anything in the solo,** the picture is empty and says that nothing has been heard in this solo yet. It does not show an estimate from the full mix.
+- **Solo the same thing again** and what you played in it is back. Solo something else and it starts empty.
+- **Brightness is on the same scale as the full mix.** So a quiet track stays as dim as it is in the mix, and you can compare the two. If the solo is louder than anything in the mix, its loudest spot is zero dB until you un-solo.
+- **A track in a group with a compressor** can be louder in the solo than in the full mix, because the compressor then reacts to that track alone. That is also what you hear.
+- **The lines under the picture** are about the solo while it is on: how many bars, how long ago, and what changed.
+- To see a track against the rest of the mix, select it instead. It gets the orange outline.
 
 ## While you move a pan
 While you move a track's pan in Live, its color drops out and only its outline moves. The picture shows everything else, and zero dB holds still. When you let go, the track comes back and zero dB updates once. Live does not say when you let go, so the tool waits until the slider has been still for one second. A pan moved by its automation is not a drag, so the track stays in the picture.

@@ -177,6 +177,38 @@ test.describe('8. Choosing a section', () => {
   })
 })
 
+test.describe('12. Soloing', () => {
+  test('the picture shows only what is soloed, says so before it is played, and the full mix comes back with no replay', async ({ tool }) => {
+    await tool.hear(played(example))
+    await tool.choose(/^Loop/)
+    const spots = [{ place: 50, row: bassRow }, { place: 75, row: guitarRow }]
+    const mix = await tool.light(spots)
+    const unplayed = tool.page.getByText(/nothing (?:has been )?heard in this solo yet/i)
+    await expect(unplayed).toBeHidden()
+    await tool.hear([{ kind: 'solo', soloed: ['Guitar'] }])
+    await expect(unplayed).toBeVisible()
+    // The tool still hears the bass, because Live silences it later. The reverb now has only the guitar in it, at 50R.
+    const all = { pass: 2, soloed: ['Guitar'] }
+    await tool.hear([
+      { kind: 'playback', playing: true, at: 0 },
+      ...example.map(({ id, knobs = {}, bars }) => ({ ...measuredMessage(id, 1, { dots: id === 'Reverb' ? [{ row: guitarRow, step: 32, energy: 1 }] : bars[0] ?? [], then: [knobs] }), ...all })),
+      { kind: 'playback', playing: false, at: 4 }, clock(2000),
+    ])
+    await expect(unplayed).toBeHidden()
+    expect((await tool.point(50, bassRow)).level).toBe('no level')
+    expect((await tool.point(25, guitarRow)).level).toBe('no level')
+    // As loud as before, without the reverb of the others: 10 and 1, against the bass's 100.
+    expect((await tool.point(75, guitarRow)).level).toBeCloseTo(-10, 0)
+    expect((await tool.point(100, guitarRow)).level).toBeCloseTo(-20, 0)
+    const [bass = 1, guitarThere = 0] = await tool.light(spots)
+    expect(bass).toBeLessThan(guitarThere)
+    await tool.hear([{ kind: 'solo', soloed: [] }])
+    expect(await tool.light(spots)).toEqual(mix)
+    expect((await tool.point(50, bassRow)).level).toBeCloseTo(0, 0)
+    expect((await tool.point(75, guitarRow)).level).toBeCloseTo(-9.6, 0)
+  })
+})
+
 test.describe('Example worked by hand', () => {
   test('pointing gives the answers in the table', async ({ tool }) => {
     await tool.hear(played(example))

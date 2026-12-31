@@ -37,7 +37,7 @@ describe('when it shows', () => {
     expect([level(stopped, 'guitar'), level(stopped, 'reverb')]).toEqual([-20, -20])
     expect(look(send(model, [playback(false), playback(true)])).shows.kind).toBe('average')
   })
-  test('not during a solo, when the picture stays the average it was', () => {
+  test('a stretch of a solo is never heard in the full mix, whatever Live says is soloed now', () => {
     const solo = { pass: 2, soloed: ['guitar'] }
     const soloed = send(playing, steps('guitar', 1, [100], solo))
     expect(lit(look(soloed))).toEqual(lit(look(playing)))
@@ -125,17 +125,16 @@ describe('a group with effects', () => {
     play('drum', bar, 50, { then: inDrums, pass: 2, to: 2 }), { ...group(bar, times, added), sound: playSound('drum', bar, [at(rowOf.drum, 50 * times), at(40, added / 2)]).sound, to: (bar - 1) * 4 + 2, pass: 2 },
   ]
   const spots = (model: Model) => { const shown = lit(look(model)); return [shown.get(`row ${rowOf.drum}, place 50`), shown.get('row 40, place 50')].map((db) => db !== undefined && Math.round(db * 100) / 100) }
-  test('are those of the bar that plays, if it was heard before', () => {
+  test('are the same when a bar is played again', () => {
     expect(spots(send(learned, half(1, 2, 50)))).toEqual([-6.99, -13.01])
     expect(spots(send(learned, half(2, 0.5, 100)))).toEqual([-13.01, -10])
   })
-  test('and otherwise of the last bar that was heard', () => {
-    // Bar 2 was the last. Half of the drum is left then.
+  test('and in a bar that was never heard', () => {
     expect(spots(send(learned, half(3, 0.5, 100)))).toEqual([-13.01, -10])
     const again = send(learned, effects(1, 2, 50, 2))
     expect(spots(send(again, half(3, 2, 50)))[0]).toBeCloseTo(-6.99, 1)
   })
-  test('after a rest they are those of the last bar that had sound', () => {
+  test('and after a rest', () => {
     // Bar 2 halves the drum and adds 100 at row 40. Bar 3 is a rest, and in bar 4 the drum is back.
     const again = [playback(false), playback(true)]
     expect(spots(send(learned, [...rest(3), ...again, ...half(4, 0.5, 100)]))).toEqual([-13.01, -10])
@@ -159,14 +158,14 @@ describe('a group with effects', () => {
     // Two seconds of sound and half a second of silence: (e^-0.5 - e^-2.5) / (1 - e^-2.5) is 0.571, so 2.43 dB below -6.99 and -13.01.
     expect(spots(model)).toEqual([-9.42, -15.44])
   })
-  test('the last bar heard is not always the last one in the song', () => {
+  test('in whatever order the bars were heard', () => {
     const [one, two] = [effects(1, 2, 50, 1), effects(2, 0.5, 100, 2)]
     const start = [...click(1, 2, 3), playback(true)]
     expect(spots(send(set, [...one, ...two, ...start, ...half(3, 0.5, 100)]))).toEqual([-13.01, -10])
     // Bar 2 was heard first, then both in one go.
     expect(spots(send(set, [...effects(2, 1, 0, 1), ...effects(1, 2, 50, 2), ...two, ...start, ...half(3, 0.5, 100)]))).toEqual([-13.01, -10])
   })
-  test('are also learned from a bar where automation has the group on for only a part', () => {
+  test('also after a bar where automation has the group on for only a part', () => {
     const [isOn, isOff] = [{ onAutomation: 'active' }, { onAutomation: 'active', on: false }] as const
     const [firstDrum, firstGroup] = half(2, 0.5, 100)
     const sliders = (knobs: object) => play('drum', 2, 0, { then: [{}, { group: 'drums', ...knobs }] }).mixers
@@ -177,16 +176,11 @@ describe('a group with effects', () => {
     // Half of the drum is left, as in the part where the group was on.
     expect(spots(send(partly, [playback(false), playback(true), ...half(3, 0.5, 100)]))[0]).toBe(-13.01)
   })
-  test('are known as soon as the bar is full', () => {
-    const [firstDrum, firstGroup] = half(1, 2, 50)
-    const [lastDrum, lastGroup] = half(1, 2, 50).map((message) => ({ ...message, from: 2, to: 4 }))
-    const model = send(set, [...click(1), playback(true), firstDrum, firstGroup, lastDrum])
-    expect(spots(model)).toEqual([-10, false])
-    expect(spots(send(model, [lastGroup]))).toEqual([-6.99, -13.01])
-  })
-  test('are left out while none is known', () => {
-    const first = send(set, [...click(1), playback(true), ...half(1, 2, 50)])
+  test('are left out only until the group is heard for the first time', () => {
+    const [drum, group] = half(1, 2, 50)
+    const first = send(set, [...click(1), playback(true), drum])
     expect(spots(first)).toEqual([-10, false])
+    expect(spots(send(first, [group]))).toEqual([-6.99, -13.01])
   })
   test("its own sound goes when everything in it is off", () => {
     expect(spots(send(learned, [...half(1, 2, 50), mixer('drum', { on: false })]))).toEqual([false, false])

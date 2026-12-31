@@ -5,7 +5,7 @@ import { place, row } from '../src/core/make'
 import { choose, look, type Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
 import {
-  click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, sendChanged, set, song, sources, type Part,
+  click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part,
 } from './messages'
 import { atRest, differences, lit, loop, send } from './song'
 
@@ -272,7 +272,7 @@ test('rules 1, 9 and 18: any order of playing, editing and moving gives what the
   }))
 })
 
-test('rule 16: a solo never changes the picture or the lines', async () => {
+test('rule 16: once nothing is soloed any more, the picture and the lines are as if there had been no solo', async () => {
   const solo = fc.record({ after: fc.nat(), what: thing, bar, amount })
   await fc.assert(fc.property(steps, fc.array(solo, { minLength: 1, maxLength: 5 }), (steps, solos) => {
     const { steps: all, messages } = script(steps)
@@ -283,7 +283,7 @@ test('rule 16: a solo never changes the picture or the lines', async () => {
         const heard = [...everything(bar), play('guitar', bar, amount), play('guitar', bar, amount, { then: inDrums }), play('reverb', bar, amount)]
           .map((message) => ({ ...message, pass: 1e6 + i, edit: 1e6, soloed: [what] }))
         // While the song plays, or with a start and a stop of its own.
-        return playing ? heard : [playback(true), ...heard, playback(false)]
+        return [soloing(what), ...(playing ? heard : [playback(true), ...heard, playback(false)]), soloing()]
       }),
     ])
     const soloed = everyBar(send(before, withSolos))

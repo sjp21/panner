@@ -9,7 +9,7 @@ import { click_, clock, delay, drum, drums, edited, everything, guitar, inDrums,
 import { atRest, differences, listed, lit, loop, looping, measuredMessage, send, type Dot, type Knobs } from './song'
 
 /** What is lit, by row, for a picture in which everything sits at C. */
-const byRow = (shown: Pick<Picture, 'at'>) => Object.fromEntries([...lit(shown)].map(([spot, db]) => [spot.replace('row ', '').replace(', place 50', ''), Math.round(db * 100) / 100]))
+const byRow = (shown: Pick<Picture, 'at'>) => Object.fromEntries([...lit(shown)].map(([spot, db]) => [spot.replace('row ', '').replace(', place 50', ''), Math.round(db * 100) / 100 + 0]))
 const { guitar: guitarRow, reverb: reverbRow, delay: delayRow, drum: drumRow, click: clickRow, synth: hatRow } = rowOf
 
 /** The full mix was heard in bars 1 and 2: everything at 10, which is -20 dB, and the click at 0 dB. */

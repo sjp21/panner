@@ -142,14 +142,20 @@ On 2026-12-26. All of it is easy to change.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
 - **LUFS never has the reverb on returns.** While the song plays, that cannot be told apart from everyone else's, and the number would jump at every start and stop. "The last three seconds" go by the sliders at the time.
 - **Two pans moved together,** as when several tracks are selected in Live, both lose their color. So `Picture.moving` is a list.
-- **While playing, a group's effects** are taken from the last time that bar was heard, or else from the bar heard last. At a frequency where nothing went into the group and nothing came out in that bar, it is the last bar with sound there. If there is none, nothing is changed there. What they do to this very moment is only known at the end of the bar.
-- **Still counted twice for one bar:** a part that comes in at a frequency where the group's own effects had only added something, such as saturation or hiss, however quiet. It is about 3 dB too loud until that bar is full. Fixing it means working out the group's own sound from what its tracks play at that moment.
+- **While playing, a group's effects** go by the last second, like the sound itself (2026-12-31; they were those of the last full bar). On three real songs that was wrong by 1.5 dB or more at 3, 12 and 5% of the spots. What went into the group is compared with what came out each time that everything in it has been heard as far as the group. Until then, what they did last holds.
+- **A track that is deleted, or leaves its group, while the song plays** is still in what the group played in that last second. It shows as the group's own sound, or makes the others in it too loud, and fades within a few seconds.
 - **The first time through,** the loudest spot right now is 0 dB until one bar is full. If a slider already moves then, that bar counts with the slider as it was before the move.
 - **A track has no outline, spread or LUFS** until one bar of the section is full, also while the song plays. A group's LUFS while playing has every track in it.
 - **LUFS goes by how long a bar lasted when it was heard,** so it does not change with the tempo until a replay. In the picture, half as fast means twice the energy in a bar. So while some bars are replayed at a new tempo and others are not, they do not compare exactly: 0.4 dB apart at 10% faster. The line about changed tracks shows until the rest is replayed.
 - **A switch turned on or off during a solo** keeps what was learned before, but that bar teaches nothing. Nor does a return that plays while a return before it is off.
 - **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
 - **A sound that stopped** fades by 4 dB a second and never quite reaches silence. `view` has to hide what is too soft to matter.
+
+**Decided while building solo** (2026-12-31, for the user to judge; all of it is easy to change):
+- **Before anything is played in a solo,** the picture is empty and says so. Showing the track as it was in the full mix would be quicker to look at, but it would be an estimate: the reverb would be missing, and the group's effects would be those of the full mix.
+- **Zero dB is that of the full mix,** so a quiet track does not light up when it is soloed.
+- **Only the last solo is remembered.** It is there again when the same thing is soloed again.
+- **Selecting a track that is not soloed** shows no outline until the solo ends.
 
 **To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`moment.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 

@@ -1,8 +1,9 @@
 // What core knows, and the questions that several of its files ask about it.
+import type { Change } from './effects'
 import { isOffByHand } from './make'
 import { choices, type Song } from './sections'
 import type {
-  Bar, BarSpan, BarState, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, OnTheWay, Pass, RawSound, Section, SoloReverb, Source, SourceId, WholeBar,
+  Bar, BarSpan, BarState, Beat, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, OnTheWay, Pass, RawSound, Section, SoloReverb, Source, SourceId, WholeBar,
 } from './types'
 
 export type Id = SourceId | GroupId
@@ -48,13 +49,42 @@ export type Recent = {
   readonly sound: RawSound
   /** How much of the smoothing is filled: 0 when the song starts, and nearly 1 after a few seconds. */
   readonly filled: number
-  /** The bar that is playing. */
-  readonly bar: Bar
-  /** The stretches of the last three seconds, newest first, each with its energy as the ear weighs it. */
-  readonly stretches: readonly { readonly seconds: number; readonly energy: number }[]
+  /** The groups it sat in then, innermost first. */
+  readonly groups: readonly GroupId[]
+  /** How far it was heard. */
+  readonly until: { readonly pass: Pass; readonly beat: Beat }
+  /** Smoothed the same way as the sound. */
+  readonly smoothed: Stages
+  /** The stretches of the last three seconds, newest first, and those three seconds added up. */
+  readonly stretches: readonly { readonly seconds: number; readonly stages: Stages }[]
+  readonly lastSeconds: Stages
+}
+/** What the effects of a group did, worked out from each of these. */
+export type Lately = { readonly [kind in 'smoothed' | 'lastSeconds']: Change }
+/** The energy in each row on the way out, with the sliders as they were then, and without what the effects of any group do to it. */
+export type Stages = {
+  /** As it was heard, before its own sliders. */
+  readonly heard: Float64Array
+  /** What went into each group it sits in, innermost first. */
+  readonly into: readonly Float64Array[]
+  /** Past all sliders. */
+  readonly past: Float64Array
 }
 
-export type Known = {
+/** What comes from listening. A solo has its own (soloed.ts), so what is added here must be asked for there too. */
+export type FromListening = {
+  readonly ofSources: Kept<SourceId, Measured, WholeBar>
+  readonly ofGroups: Kept<GroupId, GroupMeasured, GroupEffect>
+  /** What was heard last from each, smoothed. Empty unless the song plays, and in the full mix also while something is soloed. */
+  readonly recent: ReadonlyMap<Id, Recent>
+  /** For each group, from the last moment that everything in it was heard as far as the group. It stays after a stop, for the start of the next pass. */
+  readonly lately: ReadonlyMap<GroupId, Lately>
+}
+export const nothingHeard = (): FromListening => ({
+  ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, recent: new Map(), lately: new Map(),
+})
+
+export type Known = FromListening & {
   readonly section: Section
   readonly now?: Moment
   readonly song?: Song
@@ -65,8 +95,6 @@ export type Known = {
   readonly mixers: ReadonlyMap<Id, Mixer>
   /** The number of the last edit to each. */
   readonly edits: ReadonlyMap<Id, Edit>
-  readonly ofSources: Kept<SourceId, Measured, WholeBar>
-  readonly ofGroups: Kept<GroupId, GroupMeasured, GroupEffect>
   /** How often something that feeds a return, or plays in a group, has changed. */
   readonly changes: ReadonlyMap<Id, number>
   /** The same count, at the moment that the next measurement of that return or group began. */
@@ -78,8 +106,6 @@ export type Known = {
   readonly reverbs: Reverbs
   /** For each track, return or group: the returns whose send the user holds by hand, against its automation. */
   readonly heldSends: ReadonlyMap<Id, ReadonlySet<SourceId>>
-  /** What was heard last from each, smoothed. Empty unless the song plays. In the full mix, also while something is soloed. */
-  readonly recent: ReadonlyMap<Id, Recent>
 }
 
 export const withEntry = <K, V>(map: ReadonlyMap<K, V>, key: K, value: V): ReadonlyMap<K, V> => new Map([...map, [key, value]])
@@ -97,6 +123,20 @@ export function mixersOf(m: Known, id: Id, groups: readonly GroupId[]): Mixers |
 export function groupsAround(m: Known, id: Id): readonly GroupId[] | undefined {
   const source = m.sources.find((source) => isIn(source, id))
   return source && (source.id === id ? source.groups : source.groups.slice(source.groups.findIndex((group) => group === id) + 1))
+}
+export const sameGroups = (one: readonly GroupId[] | undefined, other: readonly GroupId[]) =>
+  one?.length === other.length && one.every((id, i) => id === other[i])
+/** The groups that its sound really goes through. */
+export const through = (source: Source | undefined) => (!source || source.drawable === 'goes to another track' ? [] : source.groups)
+/** Something that plays in a group, and the groups between the two, innermost first. */
+export type Inside<I extends Id = Id> = { readonly id: I; readonly between: readonly GroupId[] }
+export function insideOf(m: Known, id: GroupId): { readonly tracks: readonly Inside<SourceId>[]; readonly groups: readonly Inside<GroupId>[] } {
+  const sources = m.sources.filter((source) => through(source).includes(id))
+  const between = (groups: readonly GroupId[]) => groups.slice(0, groups.indexOf(id))
+  return {
+    tracks: sources.map(({ id, groups }) => ({ id, between: between(groups) })),
+    groups: [...new Set(sources.flatMap(({ groups }) => between(groups)))].map((group) => ({ id: group, between: between(groupsAround(m, group) ?? []) })),
+  }
 }
 /** Whether it is on now. */
 export const isOn = ({ own, groups }: Mixers) => own.on && groups.every(({ mixer }) => mixer.on)
