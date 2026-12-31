@@ -140,6 +140,24 @@ describe('from the inputs to messages', () => {
     expect(heard(byHand)).toEqual(quarters(0, 12).map(([from, to]) => [from, to, false, false]))
     expect(heard(automated)).toEqual(quarters(0, 12).map(([from = 0, to]) => [from, to, from < 4 || from >= 6, from < 4 || from >= 6]))
   })
+  test('a track in a group that is turned off in a loop of one bar is still sent in every later round, as silence', () => {
+    const { lead, group, live, setUp, play } = open((live) => {
+      const lead = live.addTrack({ name: 'Lead' })
+      return { lead, group: live.makeGroup('Group', [lead, live.addTrack({ name: 'Other' })]) }
+    })
+    setUp()
+    let rounds = 0
+    let before = 0
+    const messages = play(Array.from({ length: 6 }, () => ({ from: 0, to: 4 })), new Map([[lead, tone(1000)], [group, tone(1000)]]), { meanwhile: (beat) => {
+      if (beat < before && ++rounds === 1) live.turn(lead.switch, 0)
+      before = beat
+    } })
+    const laterRounds = (track: Track) => takesOf(messages, track).filter(({ pass }) => Number(pass) >= 3)
+    const everyQuarter = [3, 4, 5, 6].flatMap((pass) => quarters(0, 4).map(([from, to]) => [pass, from, to]))
+    for (const track of [lead, group]) expect(laterRounds(track).map(({ pass, from, to }) => [Number(pass), from, to])).toEqual(everyQuarter)
+    expect(laterRounds(lead).filter(({ mixers, sound }) => mixers.own.on || sound.flat().some((energy) => energy > 0))).toEqual([])
+    expect(takesOf(messages, lead).some(({ mixers }) => mixers.own.on)).toBe(true)
+  })
   test('a loop gives each round its own number, and a bar that was joined halfway is not a full one', () => {
     const { lead, setUp, play, status } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
     setUp()

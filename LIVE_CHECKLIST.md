@@ -20,7 +20,7 @@ About 5 minutes, in a new empty set at 48 kHz and 120 BPM. `npm run master-test`
 What we expect: before the effects the tones come in at 0 dB, after them (Post FX) at -12, after the volume (Post Mixer and Resampling) at -18, all in time, with and without the solo. `npm run master-test -- <report>` checks that. If Live does not offer the Master, the report says what it does offer. Then the way out to try is a copy of the tool on the Master itself.
 
 ### The listening on a real set
-About 25 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
+About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
 1. Make one audio track with nothing on it. Drag `Panner list.amxd` onto it three times. Wait until the first one shows the number of tracks.
 2. Press **Set up** on the first one, while stopped. It takes about half a second for each track. The line about hearing should end at "Hears all".
 3. Play the exported chorus once, from a bar before it. Stop. A report holds about 45 bars of a set with 110 tracks, so don't play the whole song first.
@@ -28,8 +28,9 @@ About 25 minutes, in a **copy** of the set that the chorus was exported from, at
 5. Look at Live's CPU meter (set to Average) while the busiest part plays: once with the three devices switched on, once with them off (their yellow dots). Write both numbers down.
 6. Turn one track off by hand and play four bars. Then turn it on, put a Track Delay of 100 ms on another one, and play four bars. Save a second report.
 7. Stop. Record a few seconds on a new track. Click a clip, delete it, and undo. Then click a clip and drag its track up one place. Save a third report. The recording and the deleted clip should show up as edits, the drag should not.
+8. Loop one bar and play. Turn a track in a group off by hand and let the loop go round four more times. Stop, and save a fourth report. Then turn the track on again.
 
-Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late.
+Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late. In the fourth report, the track that is off is still there for every quarter of the later rounds, as silence, with `on` false.
 
 The report also says two things about speed, for `HANDOFF.md`, "Reporting within the bar":
 - **"Work on what was heard":** time divided by sounds should be 2 ms or less. When it is too much, the tool goes over to halves of a bar or whole bars, and its status line says so.
