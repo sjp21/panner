@@ -5,7 +5,7 @@ import { choicesIn, idsIn, numberIn, textIn, withoutNumber, type Choice } from '
 const afterTheEffects = 'Post FX'
 const unused = 'No Input'
 const looksAgainAfter = 2000
-const [liveKeepsAChoiceWithin, triesForEach] = [20, 20]
+const [liveKeepsAChoiceWithin, triesForEach] = [20, 100]
 
 type Offered = { readonly choice: Choice; readonly source: Of | undefined }
 type Named = { readonly id: Of; readonly name: string }

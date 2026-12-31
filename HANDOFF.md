@@ -224,20 +224,38 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `src/live/max-buffers.ts` | The door to Max's `buffer~` objects | Passed in Live on 2026-12-30 |
 | `tools/device/listener.mjs` | The patch around the audio code: 32 inputs | Passed in Live on 2026-12-30, with sound on one input |
 | `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
-| `src/live/first-run.ts`, `tools/first-run.mjs`, `tools/first-run/`, `tests/first-run.test.ts` | Only for the first run in Live, below. It has passed. **Delete them when the script side is there,** with their lines in `knip.json` and `package.json`. Until then nothing else uses the Max parts | Passed in Live on 2026-12-30 |
+| `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Tested outside Live |
+| `src/live/hearing.ts` | From played bars to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Tested outside Live |
+| `src/live/lateness.ts` | How late the sound is, from `latency_in_samples` of every device | Tested outside Live. The rule is a **guess** |
+| `src/live/inputs.ts`, `src/live/max-inputs.ts` | What this copy's inputs hear, and filling them in. The second is the only file that writes | Tested outside Live |
+| `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Tested outside Live |
+| `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Tested outside Live |
+| `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
+| `src/live/master-test.ts`, `tools/master-test.mjs`, `tools/master-test/` | Only for one question in Live: `LIVE_CHECKLIST.md`, "Can the tool hear the Master after its effects?". **Delete them once it is answered,** with their lines in `knip.json` and `package.json` | Rehearsed outside Live |
 
-`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`).
+`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and gives `core` what comes out.
 
-**Not started:** everything on the script side (sliders by song position, how late the sound is, the messages, `pass`, off as zeros), Set up and Save.
+## How the copies work together
+- Each copy tells the others every second that it is there, its sample rate, and what each of its inputs hears. Tracks go by their place in the set, because an id means nothing in another copy. The messages go through `[s panner-copies]`.
+- After 1.5 seconds the copy with the lowest name is in charge. It reads the set, fetches the tables of all copies, and shows the list. When it has been silent for 3 seconds, another takes over.
+- Set up only changes inputs that are wrong. The copy in charge makes the plan; each copy writes its own inputs, one at a time, and stops when the song starts to play.
+- An input is matched to a track by name, in the order Live offers them, because Live offers nothing better. Tracks with the same name are taken in order.
 
-## The first run in Live
-**Passed on 2026-12-30:** `LIVE_CHECKLIST.md`, "The first run of the real listening". The top row was cut off at 20 kHz after it, so that has only run outside Max.
+## What it leaves out on purpose
+- A bar in which the tempo, the time signature or what is soloed changed. So while the tempo is automated, nothing counts as heard.
+- A bar in which a switch was used by hand, or a track moved to another group.
 
-`npm run first-run` builds a device and `known sounds.wav`: 24 short tones, one for each eighth of three bars, and two low ones that last a bar, each with its own pitch, place and level. The device sits on the track that plays them, so it needs no Set up. It hears the first four bars in parts and the rest as whole bars. `npm run first-run -- <report>` compares the saved report with what is known: every tone within 1 dB and at least 90% in its place, and not more than 10 ms late.
+## Known limits of step 2
+- Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
+- During a solo, the bar reaches `core` about half a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from up to half a second later.
+- The latency of a rack is that of the rack or of its slowest chain, whichever is longer. A device added inside a rack is not noticed until something on the track itself changes.
+- Most sounds come as one piece per bar, so the moving picture would change once a bar. `DESIGN.md`, decision 9, wants the current moment. **To be decided with the user.**
+- `core` can work out a group's effects sooner when a group and everything in it come in the same parts. Now only what is automated comes in parts.
 
 ## The tables
 - **`tNow`** (5): bar and part in use, for the short window, then for the long one, then the newest number. Below 0 it has stopped, after that number.
 - **`tLog`** (64 rows by number: the number, start and end in beats, whether playback jumped there, and the number of its bar).
+- **`tSong`** (2) is written by the script: beats in a bar, and by how many samples the sound is late.
 - **`tWanted`** (1 x 32 inputs) is written by the script: hear this input in parts. It counts from the next bar on, and `tKind` (32 tables x 32 inputs) keeps what counted for each.
 - **`tEnergy`** (32 tables of 3960, x 32 inputs): 60 rows of 33 positions where left and right agree, then the same again where they do not. The short window fills rows 22 to 59, the long one rows 0 to 21.
 - **`tStamp`** (table x 2 windows, x 32 inputs): the number that is really in a table. **No stamp means silence,** not an old table.
@@ -262,17 +280,16 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 
 ## Traps
 - **GenExpr:** the documentation does not say what a `History` reads after it was written, so read each one once, first, and write it once, last. A variable is only known inside the braces where it was first set. Words of C++ such as `short` cannot be names.
-- `plugsync~` tells the beat in a message. Until a jump is told, the sound goes to a bar past the old end, which is never a whole one. So a loop loses that much of its first bar. The first run shows how much it is.
+- `plugsync~` tells the beat in a message. Until a jump is told, the sound goes to a bar past the old end, which is never a whole one. So a loop could lose that much of its first bar. In the first run in Live, every bar after a jump was complete.
 - An edit, a solo, a switch or a new tempo by hand in the middle of a bar: that bar does not count anyway. Throw the stretch away or send it with its old edit number, as `INTERFACE.md` says.
 - The low rows use a window of 341 ms. A bar's tables are complete only about half a second after its end. At a bar line, up to 6% of a low tone's energy is booked to the next bar.
-- `listening` answers `'sample rate too high'` above 48 kHz. The script side has to tell the user.
+- `listening` answers `'sample rate too high'` above 48 kHz. The device says so.
 - The pretend `poly~` in `tests/pretend-audio.ts` has no filter, so there a high tone also shows up at a low pitch. Real Max filters it out.
 - Live loops without the position signal stopping. A jump has to be seen from the position itself.
-- `DESIGN.md`, `INTERFACE.md` and `LIVE_CHECKLIST.md` still say that an off track is silent at Post FX. Correct them in this step.
 - Two old single reads of the tables took 123 and 309 ms, cause unknown. The ring of tables is there for that.
 
 ## Next steps
-1. **Done:** the audio code runs in the tests.
-2. **Now:** the first run in Live, above.
-3. The script side, tested against the pretend Live of step 1.
-4. Set up with its exception, then Save, then the run on the chorus.
+1. **Done:** the audio code, its first run in Live, the script side, Set up and Save. All but the first are tested outside Live only.
+2. **Now, by the user:** the two runs in `LIVE_CHECKLIST.md`, "Next in Live".
+3. Compare the saved messages with the exported chorus. `listening-test/compare.py` in the project files reads the old report, so it needs a small change first.
+4. The Master's effects, if Live lets the tool hear them. `core` needs a design for it first.

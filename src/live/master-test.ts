@@ -13,7 +13,7 @@ const taps = [
   { type: 'Master', channel: 'Pre FX' }, { type: 'Master', channel: 'Post FX' }, { type: 'Master', channel: 'Post Mixer' }, { type: 'Resampling', channel: '' },
 ] as const
 const maySay = ['Ext. In', 'Master', 'Resampling', 'No Input', 'Pre FX', 'Post FX', 'Post Mixer']
-const [betweenTries, triesForEach] = [50, 20]
+const [betweenTries, triesForEach] = [50, 60]
 
 const lines: string[] = [`Max ${max.version}, ${max.os}`]
 let ears: Listening | undefined

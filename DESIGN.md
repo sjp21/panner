@@ -177,7 +177,7 @@ The mockup in `index.html` is behind the decisions above. It still shows gray st
    Tested by the user on 2026-12-25 in a copy of a real set (79 tracks, 3 returns), with an existing 16-input device:
    - One device heard 16 sources at once, returns included. CPU was 51-53% with or without it. **The cost of analyzing the sound is not tested yet**, nor is 32 tracks per device.
    - Switching an input clicks during playback and adds undo steps. **So inputs are set once and never switched.**
-   - A track that is off sends nothing. That silence must not be recorded as heard, unless its automation turned it off.
+   - A track that is off can still be heard at Post FX (2026-12-29, 12 tracks). So the tool goes by the on/off switch and counts such a track as silent. That silence must not be recorded as heard, unless its automation turned it off.
    - Inputs survive saving and reopening the set.
    - **Pan curve measured:** with `a = (pan + 50) / 100 * 90 degrees`, left gain is `1.414 * cos(a)` and right gain is `1.414 * sin(a)`. No change at center, +3 dB at the far side. Two separate analyses of the export agree within 0.001 dB. Group pan and group fader follow the same curve, one after the other, within 0.001 dB. The fader is measured too: `LIVE_CHECKLIST.md`. Split Stereo Pan is not tested.
 2. **Senders (fallback).** A small device on each track sends band levels to the main one. Proven pattern, more upkeep.

@@ -80,7 +80,7 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
       if (!list) return [copies.all().some(({ isInCharge }) => isInCharge) ? 'Another copy of Panner is in charge. This one hears more tracks for it.' : 'Starting.']
       return list.screen().map((line, i) => (i === listeningRow ? listeningText() : line))
     },
-    report: () => (list ? [listeningText(), ...list.report()] : ['Another copy of Panner is in charge.']),
+    report: () => (list ? [listeningText(), `In the order of the set: ${inputs.places().join(' ')}`, ...list.report()] : ['Another copy of Panner is in charge.']),
     playthrough: () => list?.playthrough() ?? [],
     firstLook: () => list?.firstLook() ?? 0,
     stop: () => {

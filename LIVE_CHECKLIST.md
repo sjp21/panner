@@ -4,6 +4,31 @@ Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. Te
 
 **Always work in a copy of your set** (File > Save Live Set As).
 
+## Next in Live
+Not run yet. Both devices only passed outside Live, against a pretend one.
+
+### Can the tool hear the Master after its effects?
+About 5 minutes, in a new empty set at 48 kHz and 120 BPM. `npm run master-test` builds the device and `known sounds.wav`.
+1. Drag `known sounds.wav` to bar 1 of the first audio track. Turn its Warp off. Put the loop around bars 1 to 4 and switch Loop on.
+2. Drag `Panner Master test.amxd` onto that same track.
+3. On the Master: add Utility with its Gain at -12 dB, and type -6 as the volume.
+4. Press **Set up** on the device. It should say "4 of 4 ways to hear the Master were accepted".
+5. Play from bar 1 until the device says "Heard 9 bars". Stop.
+6. Solo the track. Play from bar 1 until it says 5 bars more. Stop.
+7. Press **Save report** and send the file.
+
+What we expect: before the effects the tones come in at 0 dB, after them (Post FX) at -12, after the volume (Post Mixer and Resampling) at -18, all in time, with and without the solo. `npm run master-test -- <report>` checks that. If Live does not offer the Master, the report says what it does offer. Then the way out to try is a copy of the tool on the Master itself.
+
+### The listening on a real set
+About 15 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
+1. Make one audio track with nothing on it. Drag `Panner list.amxd` onto it three times. Wait until the first one shows the number of tracks.
+2. Press **Set up** on the first one, while stopped. It takes about half a second for each track. The line about hearing should end at "Hears all".
+3. Play the exported chorus once, from a bar before it. Stop.
+4. Press **Save report** on the first one and send it.
+5. Turn one track off by hand and play four bars. Then turn it on, put a Track Delay of 100 ms on another one, and play four bars. Save a second report.
+
+Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late.
+
 ## First, note
 - Mac or Windows, and which model
 - Live version (from About Live)
