@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import { place, row } from '../src/core/make'
 import { look, type Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
-import { click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, set, soloing, song, sources, type Part } from './messages'
+import { click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part } from './messages'
 import { atRest, differences, listed, lit, loop, looping, measuredMessage, send, type Dot, type Knobs } from './song'
 
 /** What is lit, by row, for a picture in which everything sits at C. */
@@ -138,7 +138,8 @@ describe('what is remembered of a solo', () => {
   })
   test('a stretch that comes in after the solo has changed is not part of the new one', () => {
     const late = send(heard, [soloing('guitar'), soloing('drum'), playback(true), ...solo(1, ['guitar']), playback(false)])
-    expect(loop(late, 1).oldest).toBe('nothing heard yet')
+    const fromMore = send(heard, [soloing('guitar', 'drum'), soloing('guitar'), playback(true), ...solo(1, ['guitar', 'drum']), playback(false)])
+    expect([loop(late, 1).oldest, loop(fromMore, 1).oldest]).toEqual(['nothing heard yet', 'nothing heard yet'])
   })
   test('an edit made while it is not soloed still counts', () => {
     const model = send(soloed, [soloing(), edited('guitar', 1, [1]), soloing('guitar')])
@@ -176,6 +177,41 @@ describe('the sliders, the list and the lines', () => {
     expect([behind('guitar'), behind('drum')]).toEqual([true, false])
     expect(loop(send(soloed, [mixer('drum', { pan: 20 }), soloing()]), 1).reverbBehind).toBe(true)
   })
+  test('a send of a track that is not soloed does not bring up the reverb line', () => {
+    const behind = (...change: readonly object[]) => loop(send(soloed, change), 1).reverbBehind
+    expect([behind(sendChanged('drum', 'reverb')), behind(sendChanged('drums', 'reverb'))]).toEqual([false, false])
+    expect([behind(sendChanged('guitar', 'reverb')), behind(sendChanged('reverb', 'delay'))]).toEqual([true, true])
+    expect(behind(sendChanged('drum', 'reverb'), soloing())).toBe(true)
+  })
+  test('the reverb line goes away once the solo was played again', () => {
+    const again = send(soloed, [playback(true), ...solo(1, ['guitar']), mixer('guitar', { pan: 20 }), ...solo(2, ['guitar'])])
+    expect(loop(again, 1).reverbBehind).toBe(true)
+    expect(loop(send(again, [...solo(1, ['guitar'], { pass: 3 }), playback(false)]), 1).reverbBehind).toBe(false)
+  })
+  describe('a soloed return says that it is behind, because what feeds it is not in the picture', () => {
+    const returnSoloed = (id: 'reverb' | 'delay') => send(heard, [soloing(id), playback(true), ...solo(1, [id], { reverb: 10, delay: 1 }), playback(false)])
+    const behind = (id: 'reverb' | 'delay', ...messages: readonly object[]) => loop(send(returnSoloed(id), messages), 1).reverbBehind
+    test.each([
+      ['a fader', mixer('guitar', { faderDb: -10 })], ['a group', mixer('drums', { faderDb: -10 })], ['a send', sendChanged('guitar', 'reverb')], ['a send that was not used before', sendChanged('click', 'reverb')],
+      ['an edit', edited('guitar', 1, [1])], ['an edit of a group', edited('drums', 1)],
+      ['a deleted track', sources([click_, drum, reverb, delay])], ['a track that leaves its group', sources([click_, guitar, { ...drum, groups: [] }, reverb, delay])],
+    ])('%s', (_, change) => {
+      expect([behind('reverb'), behind('reverb', change)]).toEqual([false, true])
+      // The second return hears it through the first.
+      expect([behind('delay'), behind('delay', change)]).toEqual([false, true])
+    })
+    test('but not for what does not feed it, or when the list says the same again', () => {
+      expect([mixer('click', { faderDb: -10 }), sendChanged('click', 'delay'), edited('click', 1), sources()].map((change) => behind('reverb', change))).toEqual([false, false, false, false])
+    })
+    test('and what feeds it stays out of the picture and the other line', () => {
+      const shown = loop(send(returnSoloed('reverb'), [clock(5000), mixer('guitar', { pan: 20 }), edited('guitar', 1)]), 1)
+      expect([shown.changed, shown.moving, byRow(shown)]).toEqual([[], [], { [reverbRow]: -20, [delayRow]: -30 }])
+    })
+    test('and a replay settles it', () => {
+      const moved = send(returnSoloed('reverb'), [mixer('guitar', { faderDb: -10 }), playback(true), ...solo(1, ['reverb'], { pass: 3, reverb: 3, delay: 1 }), playback(false)])
+      expect(loop(moved, 1).reverbBehind).toBe(false)
+    })
+  })
   test('the line about changes names only what is soloed', () => {
     const names = (...messages: readonly object[]) => loop(send(soloed, messages), 1).changed
     expect([names(), names(edited('drum', 1)), names(edited('guitar', 1))]).toEqual([[], [], ['guitar']])
@@ -199,7 +235,8 @@ describe('the sliders, the list and the lines', () => {
   })
   test('a new tempo and a deleted track', () => {
     expect(loop(send(soloed, [song({ tempo: 90 })]), 1).changed).toEqual(['guitar', 'reverb', 'delay'])
-    expect(look(send(soloed, [sources([click_, drum, reverb, delay], [drums])])).sounds).toEqual([])
+    const two = send(heard, [soloing('guitar', 'drum'), playback(true), ...solo(1, ['guitar', 'drum']), playback(false)])
+    expect(look(send(two, [sources([click_, drum, reverb, delay], [drums])])).sounds.map(({ id }) => id)).toEqual(['drum', 'reverb', 'delay'])
   })
   test('the outline has the reverb that this solo taught, during the solo and after', () => {
     for (const model of [soloed, send(soloed, [soloing()])]) {
@@ -209,7 +246,18 @@ describe('the sliders, the list and the lines', () => {
     }
   })
   test('what is not soloed cannot be selected in the picture', () => {
-    expect([look(send(soloed, [{ kind: 'selected', source: 'drum' }])).selected, look(send(soloed, [{ kind: 'selected', source: 'guitar' }])).selected]).toEqual(['none', 'guitar'])
+    const selected = (id: string, ...who: readonly string[]) => look(send(heard, [{ kind: 'selected', source: id }, soloing(...who)])).selected
+    expect([selected('drum', 'guitar'), selected('drums', 'guitar'), selected('drums', 'drum'), selected('guitar', 'guitar'), selected('drums')])
+      .toEqual(['none', 'none', 'drums', 'guitar', 'drums'])
+    expect(look(send(soloed, [{ kind: 'selected', source: 'drums' }])).selected).toBe('none')
+  })
+  test('what was soloed and then deleted is no longer named, before Live says what is soloed now', () => {
+    const without = sources([click_, drum, reverb, delay])
+    expect(look(send(soloed, [without])).soloed).toEqual([])
+    // With nothing left that is soloed, this is the full mix again.
+    expect(look(send(soloed, [without])).sounds.map(({ id }) => id)).toEqual(look(send(heard, [without])).sounds.map(({ id }) => id))
+    const two = look(send(heard, [soloing('guitar', 'drum'), without]))
+    expect([two.soloed, two.oldest, two.soloed.map((id) => two.label(id))]).toEqual([['drum'], 'nothing heard yet', ['drum']])
   })
 })
 

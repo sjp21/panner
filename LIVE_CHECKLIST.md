@@ -181,7 +181,7 @@ With the group at Post FX, the meter kept moving with the group's fader at -inf.
 **New trap:** when stopped, clicking somewhere else in the song changes the reported pan and volume of an automated track. That is not a drag. Only treat a change as a drag if the slider is not automated, or its automation is overridden.
 
 ## To run: what is heard in a solo
-Not run yet. About three minutes, in a copy of a real set, without the tool. The picture of a solo counts on the first two answers (`DESIGN.md`, decision 33).
+Not run yet. About five minutes, in a copy of a real set, without the tool. The picture of a solo counts on the first two answers (`DESIGN.md`, decision 33).
 
 Pick a group with at least two tracks that play at the same time, such as drums. Put Live's **Spectrum** as the last device on the **group**.
 
@@ -191,3 +191,4 @@ Pick a group with at least two tracks that play at the same time, such as drums.
 | 2 | Un-solo it. Solo a track outside the group and play | Does the group's Spectrum go quiet? | Yes |
 | 3 | Solo the group, and also one track in it (hold Cmd for the second) | Do you hear the whole group, or only that track? | The whole group |
 | 4 | Un-solo both. Solo the reverb return and play | Do you hear the reverb, and nothing dry? | Yes |
+| 5 | Turn up the reverb return's own send to the delay return (if it is gray, right-click it and choose Enable Send). Keep only the reverb return soloed, and play | Do you hear the delay of the reverb too? | Yes. Live's manual ("Soloing and Cueing") suggests no, because it says that all other tracks are muted |

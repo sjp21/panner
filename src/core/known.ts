@@ -91,6 +91,8 @@ export type Known = FromListening & {
   readonly brace?: BarSpan
   readonly playing: boolean
   readonly sources: readonly Source[]
+  /** What plays into a soloed return without being heard itself. It is not in the picture, but the return is out of date when it changes. */
+  readonly onlyFeeding: readonly Source[]
   readonly groups: readonly Group[]
   readonly mixers: ReadonlyMap<Id, Mixer>
   /** The number of the last edit to each. */
@@ -138,6 +140,10 @@ export function insideOf(m: Known, id: GroupId): { readonly tracks: readonly Ins
     groups: [...new Set(sources.flatMap(({ groups }) => between(groups)))].map((group) => ({ id: group, between: between(groupsAround(m, group) ?? []) })),
   }
 }
+/** Everything that the returns get their sound from. */
+export const feeders = (m: Known): readonly Source[] => [...m.sources, ...m.onlyFeeding]
+/** What is soloed now, as far as it is in the set. */
+export const soloedNow = (m: Known): readonly Id[] => m.soloed.filter((id) => [...m.sources, ...m.groups].some((one) => one.id === id))
 /** Whether it is on now. */
 export const isOn = ({ own, groups }: Mixers) => own.on && groups.every(({ mixer }) => mixer.on)
 /** Whether it belongs in the picture. What automation turns off now may have been on in the bars that are shown. */

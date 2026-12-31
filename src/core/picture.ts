@@ -1,7 +1,7 @@
 import { isPanned, panned } from './drag'
 import { effectsIn } from './effects'
 import {
-  barsOf, drawn, drawnGroups, isIn, isShown, secondsPerBar, sounding, type Bars, type DrawnGroup, type Id, type Known,
+  barsOf, drawn, drawnGroups, isIn, isShown, secondsPerBar, sounding, soloedNow, type Bars, type DrawnGroup, type Id, type Known,
 } from './known'
 import { loudness, weighed } from './loudness'
 import { isOffByHand, songDb } from './make'
@@ -199,7 +199,7 @@ export function pictureOf(m: Known, memory: Memory, ofMix = () => 0): Picture {
         .map(({ id, energy }) => ({ source: id, level: songDb(10 * (Math.log10(energy) - zero())) })),
     }),
     selected: [...m.sources, ...m.groups].some(({ id }) => id === m.selected) ? m.selected : 'none',
-    soloed: m.soloed,
+    soloed: soloedNow(m),
     moving: panned(m),
     track: (id) => trackDetails(m, memory, id, isNow),
     cannotShow: m.sources.flatMap(({ id, drawable }) => (drawable === 'yes' ? [] : [{ source: id, why: drawable }])),

@@ -1,4 +1,4 @@
-import { andBeyond, isIn, nothingHeard, type FromListening, type Id, type Known } from './known'
+import { andBeyond, isIn, nothingHeard, type FromListening, type Id, type Known, type Message } from './known'
 import type { SourceId } from './types'
 
 /** Two lists of what is soloed that mean the same, in any order. */
@@ -11,14 +11,29 @@ function heardInSolo(sources: Known['sources'], soloed: readonly Id[]): Known['s
   return sources.filter((source) => direct.includes(source) || returns.has(source.id))
 }
 
+const reachesSoloed = (returns: readonly SourceId[], sources: Known['sources'], soloed: readonly Id[]) => [...andBeyond(returns, sources)].some((id) => soloed.includes(id))
+
+/** Whether a send carries something that is heard in the solo, or leads to a soloed return. It may be so new that the list does not have it yet. */
+export const isSendInSolo = (sources: Known['sources'], soloed: readonly Id[], { from, to }: Message<'send changed'>): boolean =>
+  heardInSolo(sources, soloed).some((source) => isIn(source, from)) || reachesSoloed([to], sources, soloed)
+
+/** What is in the set, as far as it matters to the solo. */
+function inSolo({ sources, selected }: Known, soloed: readonly Id[]): Pick<Known, 'sources' | 'onlyFeeding' | 'selected'> {
+  const heard = heardInSolo(sources, soloed)
+  return {
+    sources: heard, onlyFeeding: sources.filter((source) => !heard.includes(source) && reachesSoloed(source.feeds, sources, soloed)),
+    selected: heard.some((source) => isIn(source, selected)) ? selected : 'none',
+  }
+}
+
 /** A mix of only what can be heard in the solo, in which nothing was heard yet. */
 export const startSolo = (mix: Known, soloed: readonly Id[]): Known => ({
-  ...mix, ...nothingHeard(), sources: heardInSolo(mix.sources, soloed),
+  ...mix, ...nothingHeard(), ...inSolo(mix, soloed),
 })
 
 /** The same solo, with everything that the full mix knows, except what was heard in it. */
 export const withMix = (solo: Known, mix: Known, soloed: readonly Id[]): Known => {
   const { ofSources, ofGroups, recent, lately, changes, settled, drag } = solo
   const heard: FromListening = { ofSources, ofGroups, recent, lately }
-  return { ...mix, ...heard, sources: heardInSolo(mix.sources, soloed), changes, settled, drag }
+  return { ...mix, ...heard, ...inSolo(mix, soloed), changes, settled, drag }
 }

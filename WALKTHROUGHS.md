@@ -63,7 +63,7 @@ You close and reopen it. Everything is empty again, as in walkthrough 1.
 (New on 2026-12-31. It takes the place of "the picture ignores solo".)
 
 You solo the vocal and play a few bars. The picture shows only what you hear: the vocal, after its own effects and those of its groups, and its reverb and delay on the returns, in gray. You stop, and the picture still shows only that, from the bars you played in the solo. You un-solo it, and the full mix comes straight back, without playing it again. A solo never changes what the tool remembers of the full mix.
-- **A group:** you see every track in it, each at its own place, and what the group's effects add. **Several tracks:** you see those. **A return:** you see that return, and any return it feeds.
+- **A group:** you see every track in it, each at its own place, and what the group's effects add. **Several tracks:** you see those. **A return:** you see that return, and any return it feeds. (That Live lets you hear the second one is a guess.) If you then change a track that feeds it, the reverb line says that the return is out of date.
 - **Before you play anything in the solo,** the picture is empty and says that nothing has been heard in this solo yet. It does not show an estimate from the full mix.
 - **Solo the same thing again** and what you played in it is back. Solo something else and it starts empty.
 - **Brightness is on the same scale as the full mix.** So a quiet track stays as dim as it is in the mix, and you can compare the two. If the solo is louder than anything in the mix, its loudest spot is zero dB until you un-solo.
@@ -96,6 +96,7 @@ While you move a track's pan in Live, its color drops out and only its outline m
 - After you move a group's fader, the reverb in the outline of a track in it stays as loud as it was (2026-12-28).
 - If a group has compression or saturation, its reaction to a pan move only shows after you replay.
 - If you turn off one track in a group with saturation, the extra frequencies it caused stay in "Drums (group)" until you replay. No line says so (2026-12-26, to be judged again on a real chorus).
+- If Solo in Place is switched off in Live, a solo silences the returns. The tool does not know that, and still draws them (2026-12-31).
 - The picture shows the mix before the Master's own effects.
 - Songs that change time signature partway are not supported at first. The bar numbers could be wrong.
 - Tracks that use Split Stereo Pan, or go anywhere but the Master or a group, are named, not drawn.

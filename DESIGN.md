@@ -74,7 +74,7 @@ Every track, return and group has one of three states in every bar: **not heard*
 
 **The "played" line** goes by the oldest bar in the picture. A group's bars count too.
 
-**The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard, from a track or its group, while the return was off. A solo never changes it for the full mix. While something is soloed, the lines are about what was heard in the solo. A move by automation does not count, because it is the same at every replay. Taking a slider, switch or send over from its automation does, and so does turning that automation back on (2026-12-28).
+**The reverb line** shows when a return in the picture was heard before one of these: a pan, fader, send or on/off change in what feeds it; something that feeds it being deleted, or moved into or out of a group; or something new being heard, from a track or its group, while the return was off. A solo never changes it for the full mix. While something is soloed, the lines are about what was heard in the solo. While a return is soloed, an edit to something that feeds it counts here too, because that track is not in the picture and the other line does not name it (2026-12-31). A move by automation does not count, because it is the same at every replay. Taking a slider, switch or send over from its automation does, and so does turning that automation back on (2026-12-28).
 
 **One track's reverb, learned by solo** is kept apart, and is either **not learned** or **learned** in each bar:
 

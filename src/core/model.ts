@@ -1,7 +1,7 @@
 import { effectsIn, groupEffect, noEffect } from './effects'
 import { dragged, dragOfListed, stillDragged } from './drag'
 import {
-  andBeyond, groupsAround, insideOf, isIn, isOn, mixersOf, nothingHeard, sameGroups, secondsPerBar, through, withEntry,
+  andBeyond, feeders, groupsAround, insideOf, isIn, isOn, mixersOf, nothingHeard, sameGroups, secondsPerBar, soloedNow, through, withEntry,
   type Bars, type GroupMeasured, type Heard, type Id, type Inside, type Kept, type Known, type Measured, type Message, type Take,
 } from './known'
 import { beat, edit, finishBar, finishGroupBar, isOffByHand, isSwitchedByHand } from './make'
@@ -10,7 +10,7 @@ import { hear } from './moment'
 import { emptyMemory, pictureOf, zeroOf, type Memory } from './picture'
 import type { Song } from './sections'
 import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
-import { isSameSolo, startSolo, withMix } from './soloed'
+import { isSameSolo, isSendInSolo, startSolo, withMix } from './soloed'
 import { joined } from './sound'
 import type { Bar, BarSpan, FromLive, Group, GroupId, Mixer, Moment, Pass, Picture, Piece, Section, Source, SourceId } from './types'
 
@@ -25,7 +25,7 @@ export type Model = { readonly [inside]: { readonly mix: Side; readonly solo: So
 export const start = (): Model => ({ [inside]: { solo: 'none', mix: {
   memory: emptyMemory(),
   known: {
-    section: { kind: 'whole song' }, playing: false, sources: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', soloed: [], drag: 'none',
+    section: { kind: 'whole song' }, playing: false, sources: [], onlyFeeding: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', soloed: [], drag: 'none',
     ...nothingHeard(), changes: new Map(), settled: new Map(),
     reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(),
   },
@@ -75,6 +75,9 @@ const keepOnly = <I, M, B>({ takes, bars }: Kept<I, M, B>, ids: readonly I[]): K
 const countChange = (m: Known, heardIn: readonly Id[]): Known =>
   ({ ...m, changes: new Map([...m.changes, ...heardIn.map((id) => [id, (m.changes.get(id) ?? 0) + 1] as const)]) })
 
+/** The returns that hear any of these, also through another return. */
+const returnsAfter = (m: Known, sources: readonly Source[]): ReadonlySet<SourceId> => andBeyond(sources.flatMap(({ feeds }) => feeds), feeders(m))
+
 /** What decides how much of a track gets to a return, and where. What automation moves does the same at every replay. */
 function reaching({ on, fader, pan, onAutomation, faderAutomation, panAutomation }: Mixer) {
   const sliders = [faderAutomation === 'active' || fader, panAutomation === 'active' || pan].join()
@@ -87,19 +90,19 @@ function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const next = { ...(before && isSwitchedByHand(before, mixer) ? switched(moved, of) : moved), drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
   const same = before === undefined || reaching(before) === reaching(mixer)
   if (same) return next
-  const returns = andBeyond(m.sources.filter((source) => isIn(source, of)).flatMap(({ feeds }) => feeds), m.sources)
+  const returns = returnsAfter(m, feeders(m).filter((source) => isIn(source, of)))
   // A group does not need to be told of a switch, because what is measured says whether it was on.
   return countChange(next, [...returns, ...(before.on === mixer.on ? groupsAround(m, of) ?? [] : [])])
 }
 
 function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
   const isRegrouped = (id: SourceId) => {
-    const [before, after] = [m.sources, list].map((sources) => sources.find((source) => source.id === id))
+    const [before, after] = [feeders(m), list].map((sources) => sources.find((source) => source.id === id))
     return !sameGroups(through(before), through(after))
   }
   // Returns that lost something, or hear it differently. A group's sends count as those of the tracks in it.
   const wasShown = (mixer: Mixer | undefined) => mixer && !isOffByHand(mixer)
-  const affected = m.sources.filter(({ id }) => wasShown(m.mixers.get(id))).flatMap(({ id, feeds }) => {
+  const affected = feeders(m).filter(({ id }) => wasShown(m.mixers.get(id))).flatMap(({ id, feeds }) => {
     const now = list.find((source) => source.id === id)?.feeds ?? []
     return isRegrouped(id) ? [...feeds, ...now] : feeds.filter((to) => !now.includes(to))
   })
@@ -117,7 +120,7 @@ function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
   const has = (listed: readonly (Source | Group)[], id: Id) => listed.some((one) => one.id === id)
   const wasListed = (id: Id) => has([...m.sources, ...m.groups], id)
   const next: Known = {
-    ...countChange(m, [...andBeyond(affected, [...m.sources, ...list]), ...new Set(interrupted)]), sources: list, groups,
+    ...countChange(m, [...andBeyond(affected, [...feeders(m), ...list]), ...new Set(interrupted)]), sources: list, groups,
     // Something that comes back after it was deleted starts again. Its edits are counted from 0, and its sliders have to be sent.
     // Sliders sent ahead of the list are kept. Without them the track would be left out of the picture, and nothing would say so.
     edits: new Map([...m.edits].filter(([id]) => wasListed(id))),
@@ -179,7 +182,7 @@ function changeSend(m: Known, { from, to, automation }: Message<'send changed'>)
   if (automation === 'active' && !held.has(to)) return m
   const others = [...held].filter((id) => id !== to)
   const heldSends = withEntry(m.heldSends, from, new Set(automation === 'overridden' ? [...others, to] : others))
-  return forgetSent(countChange({ ...m, heldSends }, [...andBeyond([to], m.sources)]), from, to)
+  return forgetSent(countChange({ ...m, heldSends }, [...andBeyond([to], feeders(m))]), from, to)
 }
 
 function measure(m: Known, message: Measured | GroupMeasured): Known {
@@ -220,9 +223,11 @@ function update(m: Known, message: FromLive): Known {
       return measure(m, message)
     case 'edited': {
       const isEdited = (id: Id) => id === message.source
+      // What feeds a soloed return is not in the picture, so no other line can say that it was edited.
+      const behind = returnsAfter(m, m.onlyFeeding.filter((source) => isIn(source, message.source)))
       return forgetEdited({
         // The bar that is playing has some of it from before the edit, also in its groups.
-        ...countChange(m, groupsAround(m, message.source) ?? []), edits: withEntry(m.edits, message.source, edit(Math.max(message.edit, m.edits.get(message.source) ?? 0))),
+        ...countChange(m, [...groupsAround(m, message.source) ?? [], ...behind]), edits: withEntry(m.edits, message.source, edit(Math.max(message.edit, m.edits.get(message.source) ?? 0))),
         ofSources: markEdited(m.ofSources, isEdited, message.bars), ofGroups: markEdited(m.ofGroups, isEdited, message.bars),
       }, message.source, message.bars)
     }
@@ -271,6 +276,8 @@ function follow(solo: Solo | 'none', mix: Known, message: FromLive): Solo | 'non
       case 'group measured':
         // For the solo itself this is normal playback of a smaller mix.
         return isSameSolo(of, message.soloed) ? update(known, { ...message, soloed: [] }) : known
+      case 'send changed':
+        return isSendInSolo(mix.sources, of, message) ? update(known, message) : known
       default:
         return update(known, message)
     }
@@ -284,4 +291,4 @@ export function receive({ [inside]: { mix, solo } }: Model, message: FromLive): 
 }
 
 export const look = ({ [inside]: { mix, solo } }: Model): Picture =>
-  (solo === 'none' || mix.known.soloed.length === 0 ? pictureOf(mix.known, mix.memory) : pictureOf(solo.known, solo.memory, () => zeroOf(mix.known, mix.memory)))
+  (solo === 'none' || soloedNow(mix.known).length === 0 ? pictureOf(mix.known, mix.memory) : pictureOf(solo.known, solo.memory, () => zeroOf(mix.known, mix.memory)))
