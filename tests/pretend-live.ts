@@ -235,13 +235,19 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
 
   const paths: Readonly<Record<string, Thing>> = { live_set: song, 'live_set view': view }
+  const thingAt = (device: Device, path: string): Thing | undefined => {
+    if (path === 'this_device') return device
+    const [, list, number] = /^(this_device audio_inputs|live_set tracks) (\d+)$/.exec(path) ?? []
+    if (list) return (list === 'live_set tracks' ? tracks : device.inputs)[Number(number)]
+    return Object.hasOwn(paths, path) ? paths[path] : things.get(path)
+  }
   const doorOf = (device: Device): LiveSet => {
     const ask = (doing: string, of: string, property: string): Thing | undefined => {
       inPiece += 1
       asked += 1
       now += questionTakes
       if (reporting) complain(`${doing} ${property} from inside a report`)
-      const thing = of === 'this_device' ? device : Object.hasOwn(paths, of) ? paths[of] : things.get(of)
+      const thing = thingAt(device, of)
       if (!thing && !deleted.has(of) && !(of === '0' && doing === 'read')) complain(`${doing} ${property} of "${of}", which never existed`)
       return thing
     }

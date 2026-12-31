@@ -1,8 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/core/types.ts", "src/live/index.ts", "src/live/first-run.ts", "src/view/index.ts", "tests/speed.ts", "browser/stand-in/main.ts"],
+  "entry": ["src/core/types.ts", "src/live/index.ts", "src/live/master-test.ts", "src/view/index.ts", "tests/speed.ts", "browser/stand-in/main.ts"],
   "includeEntryExports": true,
-  "ignoreIssues": { "src/core/types.ts": ["types"], "src/live/index.ts": ["exports"], "src/live/first-run.ts": ["exports"] },
+  "ignoreIssues": { "src/core/types.ts": ["types"], "src/live/index.ts": ["exports"], "src/live/master-test.ts": ["exports"] },
   "typescript": { "config": ["tsconfig.json", "src/*/tsconfig.json", "tests/tsconfig.json", "browser/tsconfig.json"] },
   "project": ["src/**/*.{ts,tsx,mts,cts}", "tests/**/*.ts", "browser/**/*.ts", "tools/**/*.mjs"]
 }

@@ -122,5 +122,4 @@ export function addListener(patch, sizes, inputs) {
     patch.wire(sound, input * 2 + 1, box, 1)
   }
   for (const side of [0, 1]) patch.wire(sound, side, out, side)
-  return { host, outletsOfPlugsync }
 }
