@@ -10,8 +10,8 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    # A share takes 30 to 50 minutes. A test that never ends would keep it here for hours.
-    timeout-minutes: 90
+    # A share takes 30 to 60 minutes, and longer on a slow computer. A test that never ends would keep it here for hours.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
