@@ -4,10 +4,10 @@ export const firstShortRow = 22
 const last = positions - 1
 const outerShare = 2 / 3
 
-export type Window = { readonly samples: number; readonly slower: number }
+export type Window = { readonly samples: number; readonly slower: number; readonly overlap: number }
 
-export function energyOfOneUnit({ samples, slower }: Window, sampleRate: number): number {
-  const overlappingHannSquares = 1.5
+export function energyOfOneUnit({ samples, slower, overlap }: Window, sampleRate: number): number {
+  const overlappingHannSquares = overlap * 0.375
   const bothHalvesOfTheSpectrum = 2
   return bothHalvesOfTheSpectrum / (overlappingHannSquares * samples) / (sampleRate / slower)
 }

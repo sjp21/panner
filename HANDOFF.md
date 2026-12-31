@@ -243,10 +243,11 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 - An input is matched to a track by name, because Live offers nothing better: first by the whole name, then without the number in front. Tracks with the same name are taken in order. Live does not offer tracks without sound, nor the tool's own (seen in the reports of the listening test: always the tracks and returns plus 4).
 
 ## What it leaves out on purpose
-Everything is sent in quarters of a bar. A quarter is left out when:
+Everything is sent in quarters of a bar, or in longer pieces when the computer can't keep up (see "Staying current"). A piece is left out when:
 - the tempo, the time signature or what is soloed changed in it. So while the tempo is automated, nothing counts as heard;
 - there was a gap of more than a quarter of a second between two looks at the sliders, because Live was busy;
-- for one track: a switch was used by hand, or the track moved to another group.
+- for one track: a switch was used by hand, or the track moved to another group;
+- the script is more than a whole piece behind.
 
 The rest of that bar is still sent, for the moving picture. `core` does not count the bar as heard, because it has a hole.
 
@@ -261,7 +262,8 @@ The rest of that bar is still sent, for the moving picture. `core` does not coun
 ## Reporting within the bar
 Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a group and everything in it cut at the same moments, more often than once a bar. On three real songs, whole bars left 10 to 41% of a group's spots off by 1.5 dB or more when a piece had just come in, and quarters none (`bugs/doubling-test/README.md` in the project files).
 
-- With the core of `22ab768`, the messages of `live` gave the effects of a group right within 0.3 dB at every quarter, also with a group in it that has effects of its own, and with a fader in it that jumps by 10 dB. Tried once in a copy; no test holds it, because that core is not in this branch.
+- With the core of `22ab768`, the messages of `live` gave the effects of a group right within 0.3 dB at every quarter, also with a group in it that has effects of its own, and with a fader in it that jumps by 10 dB. Tried once in a copy, with the analysis windows of all inputs in step. No test holds it, because that core is not in this branch.
+- **In the device the windows are not in step.** They start at different times on purpose, to spread the work, and probably shift again when an input wakes up; those of another copy start whenever it was loaded. With hard borders between pieces, a hit on the beat came out up to 9 dB apart in a group and its only track (found by a review on 2026-12-31). So pieces now fade into each other, and the start of a window hardly matters: 0.1 dB in the tests, which start the windows apart like the device. The price: a sound that ends exactly on the line puts about 2% of its energy in the next piece, and the low rows up to twice that.
 - While a slider stays within 1 dB, or 2 units of pan, every piece of a bar is sent with the same values, so `core` joins them and keeps no more than before.
 
 **What it costs,** for 100 tracks and 10 groups that all sound, in 4/4 at 120 BPM. A faster song costs more in proportion.
@@ -273,14 +275,22 @@ Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a gr
 | 8 | 440 | 9.5 MB/s | 180 ms |
 
 - The work in the window was measured in Node with the core of `22ab768` and made-up sounds: reading the text, checking it and `receive`. Drawing is not in it.
-- **In Max: not measured.** In the pretend Live, with every table taking the same time, the script keeps up at 3 ms for each table at 120 BPM and at 2 ms at 170. At 3 ms and 170, or 5 ms and 120, it falls further and further behind, until sounds are read too late. In Live, reading a table took 0.1 to 0.4 ms on average, and the first run gives at most about 2 ms with turning it into a message. The text of the message is not in that. The report now says what it takes: "Work on what was heard".
-- A piece is sent 0.2 seconds after it ended at the earliest, because the window for the low rows needs that. With 100 tracks at 2 ms each, the last one follows about 0.3 seconds later. The report says it: "Sent after its quarter of a bar ended".
-- The audio wipes a table 4 times a bar instead of once. **A guess:** hardly noticeable on the CPU meter.
+- **In Max: not measured.** In the pretend Live, with every table taking the same time, 110 sources in quarters keep up at 3 ms for each table at 120 BPM and at 2 ms at 170. Above that the pieces get longer, see "Staying current". In Live, reading a table took 0.1 to 0.4 ms on average, and the first run gives at most about 2 ms with turning it into a message. The text of the message is not in that. The report now says what it takes: "Work on what was heard".
+- A piece is sent 0.3 seconds after it ended at the earliest, because the window for the low rows and the fade need that. With 100 tracks at 2 ms each, the last one follows about 0.3 seconds later. The report says it: "Sent after its piece of the bar ended".
+- The audio wipes a table 4 times a bar instead of once, writes to two tables during a fade, and takes twice as many low windows. **A guess:** one or two points more on the CPU meter.
+
+### Staying current
+Built on 2026-12-31, tested outside Live only. A big, fast set must not end up with a picture that lags further and further.
+- When a piece comes in while more than one whole piece of work is still waiting, it is left out, for every sound alike.
+- Then the pieces get twice as long, from the next bar on: half a bar, then a whole one. That halves the work, because a table costs the same however long its piece is. Only inputs that automation moves still take a table for each eighth.
+- After a stop, it starts again with quarters.
+- The status line and the report say it: "some only in halves of a bar to keep up", "some only as a whole to keep up", and how many bars were left out.
+- In the pretend Live: a set 20% too heavy for quarters lost one bar, went on in halves and stayed within 3 beats. One 50% too heavy even for whole bars stayed within 12 beats, with some bars left out (`tests/live-listening.test.ts`, "a set that is too much for the computer").
 
 ## The tables
-- **`tNow`** (5): piece (a quarter of a bar) and part (an eighth) in use, for the short window, then for the long one, then the newest number. Below 0 it has stopped, after that number.
+- **`tNow`** (11): the newest number, then five for the short window and five for the long one: the piece and the part (an eighth of a bar) that fade in, how far they have (0 to 1), and the piece and the part that fade out. Below 0 it has stopped, after that number.
 - **`tLog`** (64 rows by number: the number, start and end in beats, whether playback jumped there, and the number of its piece).
-- **`tSong`** (2) is written by the script: beats in a bar, and by how many samples the sound is late.
+- **`tSong`** (4) is written by the script: beats in a bar, by how many samples the sound is late, parts in a piece (counts from the next bar or jump), and samples in a part.
 - **`tWanted`** (1 x 32 inputs) is written by the script: hear this input in parts. It counts from the next piece on, and `tKind` (32 tables x 32 inputs) keeps what counted for each.
 - **`tEnergy`** (32 tables of 3960, x 32 inputs): 60 rows of 33 positions where left and right agree, then the same again where they do not. The short window fills rows 22 to 59, the long one rows 0 to 21.
 - **`tStamp`** (table x 2 windows, x 32 inputs): the number that is really in a table. **No stamp means silence,** not an old table.
@@ -289,7 +299,8 @@ Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a gr
 
 ## Design
 - **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. The position is delayed by as much as the sound is late, by the 1024 samples the sound waits so that waking an input up does not cost its start, and by half an analysis window.
-- **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. Two parts make a piece, a quarter of the bar, and it goes by the number of its first part.
+- **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. Two parts make a piece, a quarter of the bar, and it goes by the number of its first part. When the computer can't keep up, 4 or 8 parts do.
+- **Pieces fade into each other** over 85 ms for the high rows and 171 ms for the low ones, or one part if that is shorter. What fades out of one goes into the other, so nothing is lost or counted twice.
 - **Most sources use one table for each piece.** Only those whose own or whose groups' sliders are moved by automation use one for each part. The script then joins the two parts of a piece again if the sliders are the same.
 - **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. Treat very low faders alike. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
 - **Sliders are matched by song position,** never by when a message arrives. Every announced value is kept with the position at that moment.
@@ -301,13 +312,14 @@ Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a gr
 - **The rule against writing to Live** gets one exception, agreed with the user in the plan: one file, only `routing_type` and `routing_channel`, only on `this_device`. It needs planted mistakes that show it lets nothing else through.
 
 ## Reuse from the listening test
-It is in the git history: `git log --all -- spikes/listening/build.py`. It ran in Live, and is not product code. Worth reading: the Set up routine and `watch()` in `listening-test.js` and `build.py` (an input rests after a second of silence), how `pfft~` and `poly~` are laid out (a window of 4096 at full speed, and one of 2048 at an eighth of it, both with 4 overlaps, started at different times), and the settings for the floor (-100 dB) and the averages.
+It is in the git history: `git log --all -- spikes/listening/build.py`. It ran in Live, and is not product code. Worth reading: the Set up routine and `watch()` in `listening-test.js` and `build.py` (an input rests after a second of silence), how `pfft~` and `poly~` are laid out (a window of 4096 at full speed, and one of 2048 at an eighth of it, both with 4 overlaps, now 8 for the slow one; started at different times), and the settings for the floor (-100 dB) and the averages.
 
 ## Traps
 - **GenExpr:** the documentation does not say what a `History` reads after it was written, so read each one once, first, and write it once, last. A variable is only known inside the braces where it was first set. Words of C++ such as `short` cannot be names.
+- **A guess:** `song.genexpr` reads its delay lines inside a loop. Max's documentation allows loops, and does not say anything about that.
 - `plugsync~` tells the beat in a message. Until a jump is told, the sound goes to a bar past the old end, which is never a whole one. So a loop could lose that much of its first bar. In the first run in Live, every bar after a jump was complete.
 - An edit, a solo, a switch or a new tempo by hand in the middle of a bar: that bar does not count anyway. Throw the stretch away or send it with its old edit number, as `INTERFACE.md` says.
-- The low rows use a window of 341 ms. A bar's tables are complete only about half a second after its end. At a bar line, up to 6% of a low tone's energy is booked to the next bar.
+- The low rows use a window of 341 ms. A piece's tables are complete 0.28 seconds after its end, plus as much as the sound is late. Of a low tone that ends on a bar line, up to 6% of a bar's energy is booked to the next bar.
 - `listening` answers `'sample rate too high'` above 48 kHz. The device says so.
 - The pretend `poly~` in `tests/pretend-audio.ts` has no filter, so there a high tone also shows up at a low pitch. Real Max filters it out.
 - Live loops without the position signal stopping. A jump has to be seen from the position itself.

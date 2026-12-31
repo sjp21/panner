@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { drawing, settings } from './patch.mjs'
 
 /** @typedef {typeof import('../../src/live/listening/index').tableSizes} TableSizes */
+/** @typedef {typeof import('../../src/live/listening/index').windows} Windows */
 /** @typedef {ReturnType<typeof drawing>} Drawing */
 /** @typedef {{ name: string, patch: object }} Abstraction */
 
@@ -15,6 +16,7 @@ const asPatcher = (patch) => ({ ...settings([60, 100, 900, 600]), openinpresenta
 
 /** @param {string} name */
 const audioCode = (name) => readFileSync(`src/live/listening/audio/${name}.genexpr`, 'utf8')
+export const waitsToWake = Number(/^waitsToWake = (\d+);$/m.exec(audioCode('song'))?.[1])
 /** @param {string} name */
 const tablesOf = (name) => [...audioCode(name).matchAll(/^Buffer (\w+);/gm)].map(([, table = '']) => table)
 
@@ -44,22 +46,24 @@ function windowPatch() {
   return asPatcher(patch)
 }
 
-function slowWindowPatch() {
+/** @param {Windows} windows */
+function slowWindowPatch({ long }) {
   const patch = drawing()
-  const window = patch.object(`pfft~ ${files.window} 2048 4 #3 0 args #1 #2 1`, 2, signals(1))
+  const window = patch.object(`pfft~ ${files.window} ${long.samples} ${long.overlap} #3 0 args #1 #2 1`, 2, signals(1))
   patch.wire(patch.object('in~ 1', 0, signals(1)), 0, window, 0)
   patch.wire(patch.object('in~ 2', 0, signals(1)), 0, window, 1)
   return asPatcher(patch)
 }
 
-function inputPatch() {
+/** @param {Windows} windows */
+function inputPatch({ short, long }) {
   const patch = drawing()
   const awake = patch.object('gen~', 2, signals(1), gen('awake', 2))
-  const window = patch.object(`pfft~ ${files.window} 4096 4 #3 0 args #1 #2 0`, 2, signals(1))
-  const slowWindow = patch.object(`poly~ ${files.slowWindow} 1 down 8 args #1 #2 #4`, 2, signals(1))
+  const window = patch.object(`pfft~ ${files.window} ${short.samples} ${short.overlap} #3 0 args #1 #2 0`, 2, signals(1))
+  const slowWindow = patch.object(`poly~ ${files.slowWindow} 1 down ${long.slower} args #1 #2 #4`, 2, signals(1))
   for (const side of [0, 1]) {
     const inlet = patch.box('inlet', 0, ['signal'], { index: side + 1, comment: '', patching_rect: [20 + 200 * side, 20, 30, 30] })
-    const wait = patch.object('delay~ 2048 1024', 2, signals(1))
+    const wait = patch.object(`delay~ ${waitsToWake} ${waitsToWake}`, 2, signals(1))
     patch.wire(inlet, 0, awake, side)
     patch.wire(inlet, 0, wait)
     patch.wire(wait, 0, window, side)
@@ -77,11 +81,11 @@ function inputPatch() {
   return asPatcher(patch)
 }
 
-/** @returns {Abstraction[]} */
-export const abstractions = () => [
-  { name: files.input, patch: inputPatch() },
+/** @param {Windows} windows @returns {Abstraction[]} */
+export const abstractions = (windows) => [
+  { name: files.input, patch: inputPatch(windows) },
   { name: files.window, patch: windowPatch() },
-  { name: files.slowWindow, patch: slowWindowPatch() },
+  { name: files.slowWindow, patch: slowWindowPatch(windows) },
 ]
 
 /** @param {Drawing} patch @param {string} scriptName @param {number} outlets */
@@ -116,7 +120,7 @@ export function addListener(patch, sizes, inputs) {
   const sound = patch.object(`plugin~ ${channels.join(' ')}`, channels.length, signals(channels.length))
   const out = patch.object('plugout~ 1 2', 2, signals(2))
   for (let input = 0; input < inputs; input++) {
-    const [startOfWindow, startOfSlowWindow] = [(input % 16) * 64, input * 16]
+    const [startOfWindow, startOfSlowWindow] = [(input % 16) * 64, input * 8]
     const box = patch.object(`${files.input} ${tablesOfThisDevice} ${input} ${startOfWindow} ${startOfSlowWindow}`.replace('.maxpat', ''), 2, [])
     patch.wire(sound, input * 2, box, 0)
     patch.wire(sound, input * 2 + 1, box, 1)

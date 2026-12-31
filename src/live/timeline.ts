@@ -1,4 +1,5 @@
 const keptFor = 60_000
+const oldestPositionTold = 60
 
 export type Timeline<T> = ReturnType<typeof timelineOf<T>>
 export function timelineOf<T>(textOf: (value: T) => string) {
@@ -25,7 +26,10 @@ export function positionOverTime() {
   return {
     note: (at: number, song: { readonly beat: number; readonly tempo: number; readonly isPlaying: boolean }) => {
       const last = past[past.length - 1]
-      if (last && last.until === last.at) last.until = at
+      if (last && last.until === last.at) {
+        const notCovered = last.at + (song.beat - last.beat) * last.millisecondsPerBeat - at
+        last.until = at + (notCovered > 0 && notCovered <= oldestPositionTold ? notCovered : 0)
+      }
       past = past.filter((one) => one.at > at - keptFor)
       looks = looks.filter((one) => one > at - keptFor).concat(at)
       if (song.isPlaying) past.push({ at, beat: song.beat, millisecondsPerBeat: 60_000 / song.tempo, until: at })

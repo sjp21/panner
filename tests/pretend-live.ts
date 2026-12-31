@@ -34,6 +34,7 @@ export type Manners = {
   readonly tellsWhereAMovedTrackGoes?: boolean
   readonly namesGroups?: 'plainly' | 'with a number'
   readonly questionTakes?: number
+  readonly positionIsOldByUpTo?: number
 }
 
 type Watch = { readonly told: (values: Values) => void; readonly property: string; thing: Thing | undefined; hadFirst: boolean; stopped: boolean; uselessSince: number | undefined }
@@ -68,7 +69,7 @@ function wordsFor(value: number): string {
 
 export type PretendLive = ReturnType<typeof pretendLive>
 
-export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tellsWhereAMovedTrackGoes = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0 }: Manners = {}) {
+export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tellsWhereAMovedTrackGoes = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0, positionIsOldByUpTo = 0 }: Manners = {}) {
   const problems: string[] = []
   const complain = (problem: string) => { if (!problems.includes(problem)) problems.push(problem) }
 
@@ -192,7 +193,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
       case 'song':
         return {
           tracks: idsOf(tracks), return_tracks: idsOf(returns), master_track: idOf(master), tempo: [tempo], signature_numerator: [numerator], signature_denominator: [denominator],
-          loop_start: [loopStart], loop_length: [loopLength], is_playing: flag(playing), current_song_time: [position], canonical_parent: idOf(undefined),
+          loop_start: [loopStart], loop_length: [loopLength], is_playing: flag(playing), current_song_time: [positionTold()], canonical_parent: idOf(undefined),
         }
       case 'view':
         return { selected_track: idOf(selected), detail_clip: idOf(detail) }
@@ -335,6 +336,11 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     if (playing) position += ((now - playedUntil) / 60_000) * tempo
     playedUntil = now
     if (recording) recording.end = position
+  }
+  let dice = 1
+  const positionTold = () => {
+    dice = (dice * 48_271) % 2_147_483_647
+    return playing ? Math.max(0, position - (dice / 2_147_483_647) * (positionIsOldByUpTo / 60_000) * tempo) : position
   }
   let starts = 0
   const tick = (start: number) => {

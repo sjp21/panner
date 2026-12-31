@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { PlayedPiece } from '../src/live/listening/index'
-import { pretendSong, waitsToWake, type How, type Played } from './pretend-audio'
+import type { PiecesPerBar, PlayedPiece } from '../src/live/listening/index'
+import { waitsToWake } from '../tools/device/listener.mjs'
+import { pretendSong, type How, type Played } from './pretend-audio'
 
 const rate = 8000
 
@@ -52,10 +53,10 @@ describe('which pieces were played', () => {
   })
   test('the first piece is handed out only once its sound is in, and not later', () => {
     const { ears, play } = pretendSong({ rate, soundIsLate: 700 })
-    const halfOfTheLongWindow = 8192
+    const [halfOfTheLongWindow, halfTheFade] = [8192, rate / 8]
     let firstAt = 0
     play([{ from: 0, to: 24 }], (_, sample) => { if (firstAt === 0 && ears.finishedSinceLastAsked().length > 0) firstAt = sample })
-    expect(firstAt).toBe(rate / 2 + 700 + waitsToWake + halfOfTheLongWindow)
+    expect(firstAt).toBe(rate / 2 + 700 + waitsToWake + halfOfTheLongWindow + halfTheFade)
   })
   test('a phase that now and then falls back by 64 samples is no jump', () => {
     const { ears, play } = pretendSong({ phaseWobbles: true })
@@ -64,6 +65,21 @@ describe('which pieces were played', () => {
     expect(spans(pieces)).toEqual(quarters(0, 8))
     expect(afterJumps(pieces)).toEqual([0])
     expect(pieces.map(({ parts }) => parts.length)).toEqual(pieces.map(() => 2))
+  })
+  test.each([[2, 2], [1, 4]] as const)('with %s pieces in a bar, each is %s beats long, and a jump starts one at once', (piecesPerBar, long) => {
+    const pieces = played([{ from: 4, to: 12 }, { from: 1, to: 8 }], { piecesPerBar })
+    expect(spans(pieces)).toEqual([...quarters(4, 12, long), [1, long], ...quarters(long, 8, long)])
+    expect(afterJumps(pieces)).toEqual([4, 1])
+    expect(pieces[0]?.parts).toHaveLength(long * 2)
+  })
+  test('longer or shorter pieces begin with the next bar, or with a jump', () => {
+    const { ears, play } = pretendSong({ rate })
+    const follow = (piecesPerBar: PiecesPerBar) => { ears.follow({ tempo: 120, beatsPerBar: 4, samplesTheSoundIsLate: 0, piecesPerBar }) }
+    play([{ from: 0, to: 9 }, { from: 13, to: 16 }], (_, __, beat) => {
+      if (beat === 1.5) follow(1)
+      if (beat === 8.5) follow(4)
+    })
+    expect(spans(ears.finishedSinceLastAsked())).toEqual([...quarters(0, 4), [4, 8], [8, 9], ...quarters(13, 16)])
   })
   test('a piece cannot be asked for once its table was used again', () => {
     const { ears, play } = pretendSong({ rate })

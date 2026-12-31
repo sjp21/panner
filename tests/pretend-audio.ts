@@ -1,9 +1,10 @@
-import { listening, type Listening, type PlayedPiece, type TableName, type Tables } from '../src/live/listening/index'
+import { listening, type Listening, type PiecesPerBar, type PlayedPiece, type TableName, type Tables, windows as kinds } from '../src/live/listening/index'
+import { waitsToWake } from '../tools/device/listener.mjs'
 import { pretendBuffer, pretendGen, type PretendBuffer } from '../tools/device/gen.mjs'
 
 const audio = 'src/live/listening/audio'
-export const waitsToWake = 1024
 const longWindow = 16_384
+const longestFade = 8192
 
 export function pretendTables() {
   const buffers: Buffers = {}
@@ -19,17 +20,19 @@ export function pretendTables() {
   }
   return { buffers, tables }
 }
-export function earsAt(tables: Tables, { rate = 48_000, perBar = 4, soundIsLate = 0 }: How = {}): Listening {
+export function earsAt(tables: Tables, { rate = 48_000, perBar = 4, soundIsLate = 0, piecesPerBar = 4, tempo = 120 }: How = {}): Listening {
   const ears = listening(tables, rate)
   if (typeof ears === 'string') throw new Error(ears)
-  ears.follow({ beatsPerBar: perBar, samplesTheSoundIsLate: soundIsLate })
+  ears.follow({ tempo, beatsPerBar: perBar, samplesTheSoundIsLate: soundIsLate, piecesPerBar })
   return ears
 }
-export type Played = { readonly from: number; readonly to: number; readonly tempo?: number }
+export type Played = { readonly from: number; readonly to: number; readonly tempo?: number; readonly thenStopsFor?: number }
 export type How = {
+  readonly tempo?: number
   readonly rate?: number
   readonly perBar?: number
   readonly soundIsLate?: number
+  readonly piecesPerBar?: PiecesPerBar
   readonly beatIsToldLate?: number
   readonly phaseWobbles?: boolean
 }
@@ -50,12 +53,13 @@ function songThrough(copies: readonly Buffers[], { rate = 48_000, soundIsLate = 
       const phaseAt = (isShakyBlock ? told[sample - 64] : beat) ?? 0
       each(runs.map((run) => run(phaseAt % 1)), sample, beat)
     }
-    for (const { from, to, tempo = 120 } of played) {
+    for (const { from, to, tempo = 120, thenStopsFor = 0 } of played) {
       const beatsPerSample = tempo / 60 / rate
       const length = Math.round((to - from) / beatsPerSample)
       for (let i = 0; i < length; i++) next(from + i * beatsPerSample)
+      for (let i = 0; i < thenStopsFor * rate; i++) next(undefined)
     }
-    for (let i = 0; i < soundIsLate + beatIsToldLate + waitsToWake + longWindow; i++) next(undefined)
+    for (let i = 0; i < soundIsLate + beatIsToldLate + waitsToWake + longWindow + longestFade; i++) next(undefined)
   }
 }
 
@@ -68,25 +72,50 @@ export function pretendSong(how: How = {}) {
   return { ears, play: playOne(songThrough([buffers], how)) }
 }
 
+function madeOnce<T>(make: (samples: number) => T): (samples: number) => T {
+  const made = new Map<number, T>()
+  return (samples) => {
+    const one = made.get(samples) ?? make(samples)
+    made.set(samples, one)
+    return one
+  }
+}
+const hannOf = madeOnce((samples) => Float64Array.from({ length: samples }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / samples)))
+const turnsOf = madeOnce((samples) => {
+  const angles = Array.from({ length: samples / 2 }, (_, k) => (-2 * Math.PI * k) / samples)
+  return { cos: Float64Array.from(angles, Math.cos), sin: Float64Array.from(angles, Math.sin) }
+})
+const shuffledOf = madeOnce((samples) => {
+  const bits = Math.log2(samples)
+  return Uint32Array.from({ length: samples }, (_, i) => parseInt([...i.toString(2).padStart(bits, '0')].reverse().join(''), 2))
+})
+
 function spectraOfBoth(left: Float64Array, right: Float64Array): readonly [lr: Float64Array, li: Float64Array, rr: Float64Array, ri: Float64Array] {
   const n = left.length
-  const [re, im] = [Float64Array.from(left), Float64Array.from(right)]
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1
-    for (; j & bit; bit >>= 1) j ^= bit
-    j ^= bit
-    if (i < j) [re[i], re[j], im[i], im[j]] = [re[j] ?? 0, re[i] ?? 0, im[j] ?? 0, im[i] ?? 0]
-  }
-  for (let size = 2; size <= n; size *= 2) {
-    for (let k = 0; k < size / 2; k++) {
-      const [c, s] = [Math.cos((-2 * Math.PI * k) / size), Math.sin((-2 * Math.PI * k) / size)]
-      for (let i = k; i < n; i += size) {
-        const j = i + size / 2
-        const [a, b] = [(re[j] ?? 0) * c - (im[j] ?? 0) * s, (re[j] ?? 0) * s + (im[j] ?? 0) * c]
-        re[j] = (re[i] ?? 0) - a
-        im[j] = (im[i] ?? 0) - b
-        re[i] = (re[i] ?? 0) + a
-        im[i] = (im[i] ?? 0) + b
+  const { cos, sin } = turnsOf(n)
+  const [re, im] = [new Float64Array(n), new Float64Array(n)]
+  shuffledOf(n).forEach((from, to) => {
+    re[to] = left[from] ?? 0
+    im[to] = right[from] ?? 0
+  })
+  for (let half = 1; half < n; half *= 2) {
+    const apart = n / 2 / half
+    for (let start = 0; start < n; start += 2 * half) {
+      for (let k = 0; k < half; k++) {
+        const i = start + k
+        const j = i + half
+        const c = cos[k * apart] ?? 0
+        const s = sin[k * apart] ?? 0
+        const x = re[j] ?? 0
+        const y = im[j] ?? 0
+        const here = re[i] ?? 0
+        const there = im[i] ?? 0
+        const a = x * c - y * s
+        const b = x * s + y * c
+        re[j] = here - a
+        im[j] = there - b
+        re[i] = here + a
+        im[i] = there + b
       }
     }
   }
@@ -94,7 +123,10 @@ function spectraOfBoth(left: Float64Array, right: Float64Array): readonly [lr: F
   const [lr, li, rr, ri] = [half(), half(), half(), half()]
   for (let k = 0; k < n / 2; k++) {
     const m = (n - k) % n
-    const [a, b, c, d] = [re[k] ?? 0, im[k] ?? 0, re[m] ?? 0, im[m] ?? 0]
+    const a = re[k] ?? 0
+    const b = im[k] ?? 0
+    const c = re[m] ?? 0
+    const d = im[m] ?? 0
     lr[k] = (a + c) / 2
     li[k] = (b - d) / 2
     rr[k] = (b + d) / 2
@@ -107,21 +139,29 @@ export type Sound = (beat: number) => readonly [left: number, right: number]
 export type Heard = { readonly buffers: Buffers; readonly input: number; readonly sound: Sound }
 export function playInto(all: readonly Heard[], played: readonly Played[], how: How, everyTenthOfASecond: (beat: number | undefined) => void) {
   const { rate = 48_000, soundIsLate = 0 } = how
-  const lines = all.map((): (readonly [number, number])[] => [])
-  const windows = all.flatMap(({ buffers, input }, i) => [{ samples: 4096, slower: 1 }, { samples: 2048, slower: 8 }].map(({ samples, slower }, which) => ({
-    line: lines[i] ?? [],
-    samples, slower, hop: (samples / 4) * slower,
+  const lines = all.map((): { readonly left: number[]; readonly right: number[] } => ({ left: [], right: [] }))
+  const windows = all.flatMap(({ buffers, input }, i) => [kinds.short, kinds.long].map(({ samples, slower, overlap }, which) => ({
+    line: lines[i],
+    samples, slower, hop: (samples / overlap) * slower, startsAt: which === 0 ? (input % 16) * 64 : input * 8 * slower,
     place: pretendGen(`${audio}/place.genexpr`, buffers, { pSource: input, pWindow: which }),
-    hann: Float64Array.from({ length: samples }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / samples)),
+    hann: hannOf(samples),
   })))
   songThrough([...new Set(all.map(({ buffers }) => buffers))], how)(played, (_, sample, beat) => {
-    all.forEach(({ sound }, i) => { (lines[i] ?? [])[sample + soundIsLate + waitsToWake] = beat === undefined ? [0, 0] : sound(beat) })
-    for (const { line, samples, slower, hop, place, hann } of windows) {
-      if ((sample + 1) % hop > 0) continue
+    all.forEach(({ sound }, i) => {
+      const line = lines[i]
+      if (!line || beat === undefined) return
+      const [left, right] = sound(beat)
+      line.left[sample + soundIsLate + waitsToWake] = left
+      line.right[sample + soundIsLate + waitsToWake] = right
+    })
+    for (const { line, samples, slower, hop, startsAt, place, hann } of windows) {
+      if ((sample + 1 - startsAt) % hop !== 0) continue
       const [left, right] = [new Float64Array(samples), new Float64Array(samples)]
       let isSilent = true
       for (let n = 0; n < samples; n++) {
-        const [l, r] = line[sample - (samples - 1 - n) * slower] ?? [0, 0]
+        const at = sample - (samples - 1 - n) * slower
+        const l = line?.left[at] ?? 0
+        const r = line?.right[at] ?? 0
         if (l !== 0 || r !== 0) isSilent = false
         left[n] = l * (hann[n] ?? 0)
         right[n] = r * (hann[n] ?? 0)

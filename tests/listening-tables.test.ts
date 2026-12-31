@@ -5,7 +5,7 @@ import { earsAt, pretendTables } from './pretend-audio'
 const input = 3
 const table = 1
 const unitOfShort = 2 / 1.5 / 4096 / 48_000
-const unitOfLong = 2 / 1.5 / 2048 / 6000
+const unitOfLong = 2 / 3 / 2048 / 6000
 
 type Setting = { readonly rate?: number; readonly stamps?: readonly number[] }
 function heardFrom(spots: readonly (readonly [at: number, energy: number])[], { rate = 48_000, stamps = [table, table] }: Setting = {}) {
@@ -51,7 +51,7 @@ describe('from a table to a message', () => {
   })
   test('at 44.1 kHz a sample lasts longer, so it counts for more', () => {
     const sound = heardFrom([[alike(10, 5), 1], [alike(30, 5), 1]], { rate: 44_100 })
-    expect((sound[alike(10, 5)] ?? 0) / (2 / 1.5 / 2048 / 5512.5)).toBeCloseTo(1, 6)
+    expect((sound[alike(10, 5)] ?? 0) / (2 / 3 / 2048 / 5512.5)).toBeCloseTo(1, 6)
     expect((sound[alike(30, 5)] ?? 0) / (2 / 1.5 / 4096 / 44_100)).toBeCloseTo(1, 6)
   })
   test.each([
@@ -67,7 +67,7 @@ describe('from a table to a message', () => {
       ...tables,
       read: (name, channel, from, count) => {
         const found = tables.read(name, channel, from, count)
-        if (name === 'tEnergy') tables.write('tNow', 0, 4, [table + 32])
+        if (name === 'tEnergy') tables.write('tNow', 0, 0, [table + 32])
         return found
       },
     })
@@ -81,7 +81,7 @@ describe('from a table to a message', () => {
       asked.push(name)
       return tables.read(name, ...where)
     } })
-    tables.write('tNow', 0, 4, [table + 32])
+    tables.write('tNow', 0, 0, [table + 32])
     asked.length = 0
     expect(ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })).toBe('asked too late')
     expect(asked).toEqual(['tNow'])

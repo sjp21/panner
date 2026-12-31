@@ -1,7 +1,7 @@
 import { firstShortRow, positions, rows, type Window } from './sound'
 
-export const short: Window = { samples: 4096, slower: 1 }
-export const long: Window = { samples: 2048, slower: 8 }
+export const short: Window = { samples: 4096, slower: 1, overlap: 4 }
+export const long: Window = { samples: 2048, slower: 8, overlap: 8 }
 export const steps = short.samples / 2 + long.samples / 2
 const secondsToCompareLeftAndRight = 0.25
 
@@ -22,9 +22,9 @@ export function stepsFor(sampleRate: number): StepTable {
   const shareHere: number[] = []
   const shareAbove: number[] = []
   const easeOfAverages: number[] = []
-  const add = ({ samples, slower }: Window, from: number, to: number) => {
+  const add = ({ samples, slower, overlap }: Window, from: number, to: number) => {
     const width = sampleRate / slower / samples
-    const secondsBetweenWindows = samples / 4 / (sampleRate / slower)
+    const secondsBetweenWindows = samples / overlap / (sampleRate / slower)
     for (let i = 0; i < samples / 2; i++) {
       const [low, high] = [(i - 0.5) * width, (i + 0.5) * width]
       const row = Math.max(from, rowOf(low))

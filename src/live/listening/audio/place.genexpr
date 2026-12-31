@@ -6,7 +6,9 @@ Buffer tRows;
 Buffer tBlend;
 Param pSource(0);
 Param pWindow(0);
-History lastInto(-1);
+History lastAfter(-1);
+History lastBefore(-1);
+History lastShare(0);
 
 isLong = pWindow > 0;
 allSteps = 3072;
@@ -15,24 +17,36 @@ oneRow = 33;
 alikeOrWide = 1980;
 wholeTable = 3960;
 
-into = lastInto;
+after = lastAfter;
+before = lastBefore;
+shareAfter = lastShare;
 if (in5 == 0) {
-	into = -1;
-	number = peek(tNow, pWindow * 2, 0);
-	if (number > 0) {
-		if (peek(tKind, number % 32, pSource) > 0) {
-			number = peek(tNow, pWindow * 2 + 1, 0);
-		}
-		slotOfNumber = number % 32;
-		into = slotOfNumber * wholeTable;
-		if (peek(tStamp, slotOfNumber * 2 + pWindow, pSource) != number) {
-			first = isLong ? 0 : 22 * oneRow;
-			count = isLong ? 22 * oneRow : 38 * oneRow;
-			for (i = 0; i < count; i += 1) {
-				poke(tEnergy, 0, into + first + i, pSource);
-				poke(tEnergy, 0, into + alikeOrWide + first + i, pSource);
+	now = 1 + pWindow * 5;
+	shareAfter = peek(tNow, now + 2, 0);
+	for (side = 0; side < 2; side += 1) {
+		into = -1;
+		number = peek(tNow, now + side * 3, 0);
+		share = side > 0 ? 1 - shareAfter : shareAfter;
+		if (number > 0 && share > 0) {
+			if (peek(tKind, number % 32, pSource) > 0) {
+				number = peek(tNow, now + side * 3 + 1, 0);
 			}
-			poke(tStamp, number, slotOfNumber * 2 + pWindow, pSource);
+			slotOfNumber = number % 32;
+			into = slotOfNumber * wholeTable;
+			if (peek(tStamp, slotOfNumber * 2 + pWindow, pSource) != number) {
+				first = isLong ? 0 : 22 * oneRow;
+				count = isLong ? 22 * oneRow : 38 * oneRow;
+				for (i = 0; i < count; i += 1) {
+					poke(tEnergy, 0, into + first + i, pSource);
+					poke(tEnergy, 0, into + alikeOrWide + first + i, pSource);
+				}
+				poke(tStamp, number, slotOfNumber * 2 + pWindow, pSource);
+			}
+		}
+		if (side > 0) {
+			before = into;
+		} else {
+			after = into;
 		}
 	}
 }
@@ -42,7 +56,7 @@ right = in3 * in3 + in4 * in4;
 both = left + right;
 fullTone = isLong ? 512 : 1024;
 quietest = 0.00001 * fullTone;
-if (into >= 0 && both > quietest * quietest) {
+if ((after >= 0 || before >= 0) && both > quietest * quietest) {
 	bin = in5 + pWindow * shortSteps;
 	row = peek(tRows, bin, 0);
 	if (row >= 0) {
@@ -58,16 +72,25 @@ if (into >= 0 && both > quietest * quietest) {
 		poke(tBlend, l, slot, 1);
 		poke(tBlend, r, slot, 2);
 		agree = max(0, alike / (sqrt(l * r) + 0.00000000000000000001));
-		spot = into + row * oneRow + peek(tRows, floor(right / both * (allSteps - 1) + 0.5), 3);
-		here = both * peek(tRows, bin, 1);
-		above = both * peek(tRows, bin, 2);
-		poke(tEnergy, peek(tEnergy, spot, pSource) + here * agree, spot, pSource);
-		poke(tEnergy, peek(tEnergy, spot + alikeOrWide, pSource) + here * (1 - agree), spot + alikeOrWide, pSource);
-		if (above > 0) {
-			poke(tEnergy, peek(tEnergy, spot + oneRow, pSource) + above * agree, spot + oneRow, pSource);
-			poke(tEnergy, peek(tEnergy, spot + oneRow + alikeOrWide, pSource) + above * (1 - agree), spot + oneRow + alikeOrWide, pSource);
+		place = row * oneRow + peek(tRows, floor(right / both * (allSteps - 1) + 0.5), 3);
+		for (side = 0; side < 2; side += 1) {
+			into = side > 0 ? before : after;
+			if (into >= 0) {
+				spot = into + place;
+				share = both * (side > 0 ? 1 - shareAfter : shareAfter);
+				here = share * peek(tRows, bin, 1);
+				above = share * peek(tRows, bin, 2);
+				poke(tEnergy, peek(tEnergy, spot, pSource) + here * agree, spot, pSource);
+				poke(tEnergy, peek(tEnergy, spot + alikeOrWide, pSource) + here * (1 - agree), spot + alikeOrWide, pSource);
+				if (above > 0) {
+					poke(tEnergy, peek(tEnergy, spot + oneRow, pSource) + above * agree, spot + oneRow, pSource);
+					poke(tEnergy, peek(tEnergy, spot + oneRow + alikeOrWide, pSource) + above * (1 - agree), spot + oneRow + alikeOrWide, pSource);
+				}
+			}
 		}
 	}
 }
 out1 = both;
-lastInto = into;
+lastAfter = after;
+lastBefore = before;
+lastShare = shareAfter;

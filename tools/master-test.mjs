@@ -9,8 +9,9 @@ import { knownWave } from './master-test/known.mjs'
 
 const [folder, name, scriptName, soundName] = ['reports/master-test', 'Panner Master test.amxd', 'panner-master-test.js', 'known sounds.wav']
 
-async function devicePatch() {
-  const { tableSizes, inputs } = /** @type {typeof import('../src/live/listening/index')} */ (await loadTypeScript('src/live/listening/index.ts'))
+const { tableSizes, inputs, windows } = /** @type {typeof import('../src/live/listening/index')} */ (await loadTypeScript('src/live/listening/index.ts'))
+
+function devicePatch() {
   const patch = drawing()
   const js = addScript(patch, scriptName, 1)
   patch.setUpButton(js, 8)
@@ -32,8 +33,8 @@ if (given) {
 
 const code = await masterTestScript()
 console.log(['A rehearsal outside Live:', ...await rehearse(code)].join('\n'))
-const parts = abstractions()
-const { patcher } = deviceAround(await devicePatch(), 420, scriptName, parts.map((part) => part.name))
+const parts = abstractions(windows)
+const { patcher } = deviceAround(devicePatch(), 420, scriptName, parts.map((part) => part.name))
 await mkdir(folder, { recursive: true })
 await writeFile(`${folder}/${soundName}`, knownWave())
 await writeFile(`${folder}/${name}`, packDevice(name, patcher, { name: scriptName, code }, parts))

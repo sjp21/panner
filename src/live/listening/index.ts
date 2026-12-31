@@ -2,17 +2,19 @@ import { energyOfOneUnit, positions, rows, soundIn } from './sound'
 import { long, short, steps, stepsFor } from './steps'
 
 export const inputs = 32
+export const windows = { short, long }
 const highestSampleRate = 48_000
 const longestDelay = 370_000
 const numbersKept = 32
 const numbersLogged = 64
 const tableSize = 2 * rows * positions
+const partsPerBar = 8
 
 export const tableSizes = {
-  tNow: { frames: 5, channels: 1 },
+  tNow: { frames: 11, channels: 1 },
   tLog: { frames: numbersLogged, channels: 5 },
   tWanted: { frames: inputs, channels: 1 },
-  tSong: { frames: 2, channels: 1 },
+  tSong: { frames: 4, channels: 1 },
   tKind: { frames: numbersKept, channels: inputs },
   tEnergy: { frames: numbersKept * tableSize, channels: inputs },
   tStamp: { frames: numbersKept * 2, channels: inputs },
@@ -29,11 +31,12 @@ export type Tables = {
 }
 
 type Part = { readonly number: number; readonly fromBeat: number; readonly toBeat: number }
+export type PiecesPerBar = 1 | 2 | 4
 export type PlayedPiece = { readonly fromBeat: number; readonly toBeat: number; readonly startsWithJump: boolean; readonly parts: readonly [Part, ...Part[]] }
 type Stretch = { readonly fromBeat: number; readonly toBeat: number; readonly sound: readonly number[] }
 
 export type Listening = {
-  readonly follow: (song: { readonly beatsPerBar: number; readonly samplesTheSoundIsLate: number }) => void
+  readonly follow: (song: { readonly tempo: number; readonly beatsPerBar: number; readonly samplesTheSoundIsLate: number; readonly piecesPerBar: PiecesPerBar }) => void
   readonly finishedSinceLastAsked: () => readonly PlayedPiece[]
   readonly hearInPartsFromNextPiece: (input: number, isWanted: boolean) => void
   readonly heard: (input: number, piece: PlayedPiece) => readonly Stretch[] | 'asked too late'
@@ -50,10 +53,10 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
   let lastHandedOut = 0
 
   const lastFinished = () => {
-    const [piece = 0, stoppedAfter = 0] = tables.read('tNow', 0, 2, 2)
+    const [piece = 0, stoppedAfter = 0] = tables.read('tNow', 0, 9, 2)
     return piece > 0 ? piece - 1 : -stoppedAfter
   }
-  const newest = () => tables.read('tNow', 0, 4, 1)[0] ?? 0
+  const newest = () => tables.read('tNow', 0, 0, 1)[0] ?? 0
   const logOf = (number: number) => {
     const [found = 0, fromBeat = 0, toBeat = 0, jump = 0, piece = 0] = [0, 1, 2, 3, 4].map((channel) => tables.read('tLog', channel, number % numbersLogged, 1)[0])
     return found === number ? { part: { number, fromBeat, toBeat }, isJump: jump > 0, piece } : undefined
@@ -67,7 +70,10 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
   }
 
   return {
-    follow: ({ beatsPerBar, samplesTheSoundIsLate }) => { tables.write('tSong', 0, 0, [beatsPerBar, Math.min(longestDelay, samplesTheSoundIsLate)]) },
+    follow: ({ tempo, beatsPerBar, samplesTheSoundIsLate, piecesPerBar }) => {
+      const samplesInAPart = ((beatsPerBar / partsPerBar) * 60 * sampleRate) / tempo
+      tables.write('tSong', 0, 0, [beatsPerBar, Math.min(longestDelay, samplesTheSoundIsLate), partsPerBar / piecesPerBar, Math.floor(samplesInAPart)])
+    },
     finishedSinceLastAsked: () => {
       const last = lastFinished()
       const pieces: PlayedPiece[] = []

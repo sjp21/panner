@@ -19,12 +19,13 @@ const tone = (hertz: number, level = -12): Sound => (beat) => {
 const twoSecondsOnBothSides = 10 * Math.log10(2)
 const levelOfAFullBar = (level: number) => level + twoSecondsOnBothSides
 
-type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number }
-function open<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0 }: Setting = {}) {
+type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number; readonly othersAnswerLate?: boolean }
+function open<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false }: Setting = {}) {
   const live = pretendLive(manners)
   const set = build(live)
   const doors = [live, ...Array.from({ length: count - 1 }, live.addCopy)]
   const audio = doors.map((_, i) => ({ name: `${i + 1}-listening`, ...pretendTables() }))
+  const lastAnswers = new Map<string, readonly number[]>()
   const tablesOf = (copy: string) => {
     const found = audio.find(({ name }) => name === copy)
     if (!found) throw new Error(`there is no copy ${copy}`)
@@ -32,7 +33,12 @@ function open<Set extends object>(build: (live: PretendLive) => Set, { copies: c
       ...found.tables,
       read: (...[table, ...where]: Parameters<typeof found.tables.read>) => {
         if (table === 'tEnergy') live.work(readingTakes)
-        return found.tables.read(table, ...where)
+        const answer = found.tables.read(table, ...where)
+        if (table !== 'tNow' || !othersAnswerLate || copy === '1-listening') return answer
+        const question = `${copy} ${where.join()}`
+        const answeredBefore = lastAnswers.get(question)
+        lastAnswers.set(question, answer)
+        return answeredBefore ?? answer
       },
     }
   }
@@ -79,18 +85,20 @@ function open<Set extends object>(build: (live: PretendLive) => Set, { copies: c
       live.wait(500)
       live.clickAt(played[0]?.from ?? 0)
       live.play()
-      let isFirst = true
+      let next = live.door.now()
       playInto(heard, played, { soundIsLate }, (beat) => {
-        if (!isFirst) live.wait(100)
-        isFirst = false
+        live.wait(Math.max(0, next - live.door.now()))
+        const beatsLate = ((live.door.now() - next) * live.song().tempo) / 60_000
+        next += 100
         if (beat === undefined) {
           if (live.song().playing) live.stop()
         } else {
-          if (Math.abs(live.song().position - beat) > 0.01) live.clickAt(beat)
+          if (!live.song().playing) live.play()
+          if (Math.abs(live.song().position - beatsLate - beat) > 0.01) live.clickAt(beat)
           meanwhile(beat)
         }
       })
-      live.wait(3000)
+      live.wait(3000 + 100 * readingTakes)
       const messages = messagesIn(inCharge().playthrough())
       send(start(), messages)
       expect(live.problems, 'what Live does not allow').toEqual([])
@@ -266,6 +274,40 @@ describe('from the inputs to messages', () => {
     expect(fullBarsOf(messages, lead).map(({ bar }) => bar)).toEqual([1])
     expect(status()).toMatch(/ 1 full bars heard\.$/)
   })
+  test('a bar that begins after the time signature changed is counted, and the ones with a hole are not', () => {
+    const { lead, live, setUp, play, status } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    setUp()
+    let isDone = false
+    play([{ from: 0, to: 18 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 4.7) return
+      isDone = true
+      live.setSignature(3, 4)
+    } })
+    expect(status()).toMatch(/ 5 full bars heard\.$/)
+  })
+  test.each([20, 50])('no bar is lost when Live tells a position that is up to %s ms old', (positionIsOldByUpTo) => {
+    const { lead, live, setUp, play, status } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }), { manners: { positionIsOldByUpTo } })
+    live.setTempo(113)
+    setUp()
+    const messages = play([{ from: 0, to: 64, tempo: 113 }], new Map([[lead, () => [0, 0]]]))
+    expect(fullBarsOf(messages, lead)).toHaveLength(16)
+    expect(status()).toMatch(/ 16 full bars heard\.$/)
+  })
+  test('a track that moves to another group in the middle of a bar is sent with its new group from then on', () => {
+    const { lead, two, live, setUp, play } = open((live) => {
+      const [lead, a, b] = [live.addTrack({ name: 'Lead' }), live.addTrack({ name: 'Aa' }), live.addTrack({ name: 'Bb' })]
+      live.makeGroup('One', [lead, a])
+      return { lead, two: live.makeGroup('Two', [b]) }
+    })
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 12 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 5.3) return
+      isDone = true
+      live.moveToGroup(lead, two)
+    } })
+    expect(takesOf(messages, lead).slice(-6).map(({ from, mixers }) => [from, mixers.groups.map(({ id }) => id).join()])).toEqual([6, 7, 8, 9, 10, 11].map((from) => [from, two.id]))
+  })
   test('when a solo comes in the middle of a bar, only the piece that has some of both is left out', () => {
     const { lead, live, setUp, play } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
     setUp()
@@ -339,9 +381,9 @@ describe('from the inputs to messages', () => {
     setUp()
     play([{ from: 0, to: 12 }], new Map([[lead, tone(1000)]]))
     expect(report()).toContain('Work on what was heard: 60 ms for 12 sounds, one input at most 5 ms')
-    const [, average, longest] = /^Sent after its quarter of a bar ended: (\d+) ms on average, (\d+) at most$/m.exec(report().join('\n'))?.map(Number) ?? []
-    const [halfTheLongWindowAndTheWait, betweenTwoLooks] = [(8192 + 1024) / 48, 100]
-    expect(average).toBeGreaterThan(halfTheLongWindowAndTheWait - betweenTwoLooks)
+    const [, average, longest] = /^Sent after its piece of the bar ended: (\d+) ms on average, (\d+) at most$/m.exec(report().join('\n'))?.map(Number) ?? []
+    const [theWaitAndHalfOfTheLongWindowAndItsFade, betweenTwoLooks] = [(1024 + 8192 + 4096) / 48, 100]
+    expect(average).toBeGreaterThan(theWaitAndHalfOfTheLongWindowAndItsFade - betweenTwoLooks)
     expect(longest).toBeLessThan(500)
     expect(average).toBeLessThanOrEqual(longest ?? 0)
   })
@@ -374,7 +416,81 @@ describe('from the inputs to messages', () => {
   })
 })
 
+describe('a set that is too much for the computer', () => {
+  const nothing: Sound = () => [0, 0]
+  function playedBy(count: number, played: readonly Played[], readingTakes = 40) {
+    const { tracks, group, tools, setUp, play, status } = open((live) => {
+      const tracks = Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` }))
+      return { tracks, group: live.makeGroup('Group', tracks) }
+    }, { readingTakes })
+    setUp()
+    const all = [...tracks, group]
+    let mostBehind = 0
+    const messages = play(played, new Map(all.map((track) => [track, nothing])), { meanwhile: (beat) => {
+      const lastSent = tools[0]?.playthrough().filter((line) => line.includes('"group measured"')).pop() ?? '"to":0'
+      mostBehind = Math.max(mostBehind, beat - Number(/"to":([\d.]+)/.exec(lastSent)?.[1]))
+    } })
+    const cuts = all.map((track) => takesOf(messages, track).map(({ from, to }) => `${from} to ${to}`))
+    return { cuts, lengths: takesOf(messages, group).map(({ from, to }) => to - from), mostBehind, bars: fullBarsOf(messages, group).map(({ bar }) => bar), status }
+  }
+  test('is heard in quarters of a bar as long as it is not too much', () => {
+    const { lengths, bars, status } = playedBy(6, [{ from: 0, to: 16 }])
+    expect(new Set(lengths)).toEqual(new Set([1]))
+    expect(bars).toEqual([1, 2, 3, 4])
+    expect(status()).toMatch(/ 4 full bars heard\.$/)
+  })
+  test('is heard in halves of a bar when quarters are too much, all tracks alike, and stays current', () => {
+    const { cuts, lengths, mostBehind, bars, status } = playedBy(10, [{ from: 0, to: 40 }])
+    expect(lengths.slice(-8)).toEqual([2, 2, 2, 2, 2, 2, 2, 2])
+    expect(new Set(cuts.map((cut) => cut.join())).size).toBe(1)
+    expect(mostBehind).toBeLessThanOrEqual(6)
+    expect(bars.length).toBeGreaterThanOrEqual(8)
+    expect(status()).toMatch(/ \d+ full bars heard, some only in halves of a bar to keep up, \d left out to keep up\.$/)
+  })
+  test('is heard in quarters of a bar again after the song was stopped', () => {
+    const { lengths, status } = playedBy(10, [{ from: 0, to: 16, thenStopsFor: 2 }, { from: 16, to: 18 }])
+    expect(status()).toMatch(/some only in halves of a bar/)
+    expect(lengths).toEqual([1, 1])
+  })
+  test('is heard in whole bars when halves are too much as well, and leaves out bars before it falls behind', () => {
+    const { cuts, lengths, mostBehind, bars, status } = playedBy(19, [{ from: 0, to: 64 }], 100)
+    expect(lengths.slice(-5)).toEqual([4, 4, 4, 4, 4])
+    expect(new Set(cuts.map((cut) => cut.join())).size).toBe(1)
+    expect(mostBehind).toBeLessThanOrEqual(16)
+    expect(bars.length).toBeGreaterThanOrEqual(7)
+    expect(status()).toMatch(/, some only as a whole to keep up, \d+ left out to keep up\.$/)
+  })
+})
+
 describe('a group and everything in it', () => {
+  const hit = (hertz: number, isOn: (beat: number) => boolean): Sound => (beat) => {
+    const since = beat % 1
+    const value = isOn(Math.floor(beat)) ? 0.5 * Math.exp(-12 * since) * Math.sin(Math.PI * hertz * since) : 0
+    return [value, value]
+  }
+  const newNoteEachBeat: Sound = (beat) => tone([55, 73.4, 82.4, 98][Math.floor(beat) % 4] ?? 55)(beat)
+  test.each([
+    { name: 'a new bass note on each beat', sound: newNoteEachBeat },
+    { name: 'a kick on 1 and 3', sound: hit(60, (beat) => beat % 2 === 0) },
+    { name: 'a clap on 2 and 4', sound: hit(1500, (beat) => beat % 2 === 1) },
+  ])('without effects, a group sounds in every piece like the only track with sound in it: $name', ({ sound }) => {
+    const { track, group, setUp, play } = open((live) => {
+      const others = Array.from({ length: 14 }, (_, i) => live.addTrack({ name: `Other ${i}x` }))
+      const track = live.addTrack({ name: 'Heard' })
+      return { track, group: live.makeGroup('Group', [...others, track]) }
+    })
+    setUp()
+    const messages = play([{ from: 0, to: 8 }], new Map([[track, sound], [group, sound]]))
+    const inRows = (one: Track) => takesOf(messages, one).map(({ sound }) => sound.map((row) => row.reduce((sum, energy) => sum + energy, 0)))
+    const [alone, inGroup] = [inRows(track), inRows(group)]
+    expect(alone).toHaveLength(8)
+    const apart = alone.flatMap((piece, i) => {
+      const heard = 0.01 * Math.max(...alone.flat())
+      return piece.flatMap((energy, row) => (energy > heard ? [Math.abs(10 * Math.log10((inGroup[i]?.[row] ?? 0) / energy))] : []))
+    })
+    expect(apart.length).toBeGreaterThan(8)
+    expect(Math.max(...apart)).toBeLessThan(0.3)
+  })
   const band = () => open((live) => {
     const [moving, plain, silent] = [live.addTrack({ name: 'Moving' }), live.addTrack({ name: 'Plain' }), live.addTrack({ name: 'Silent' })]
     const [off, deep] = [live.addTrack({ name: 'Off' }), live.addTrack({ name: 'Deep' })]
@@ -416,6 +532,17 @@ describe('a group and everything in it', () => {
 })
 
 describe('Set up and several copies', () => {
+  test('a copy whose pieces are seen one look later is still matched, in short quarters of a bar too', () => {
+    const { tracks, live, setUp, play } = open((live) => ({ tracks: Array.from({ length: 33 }, (_, i) => live.addTrack({ name: `Track ${i + 1}x` })) }), { copies: 2, othersAnswerLate: true })
+    live.setSignature(2, 4)
+    live.setTempo(160)
+    setUp()
+    const [first, last] = [tracks[0], tracks[32]]
+    if (!first || !last) throw new Error('there are 33 tracks')
+    const messages = play([{ from: 0, to: 12, tempo: 160 }], new Map([[first, tone(1000)], [last, tone(1000)]]))
+    expect(spans(takesOf(messages, first))).toHaveLength(24)
+    expect(spans(takesOf(messages, last))).toEqual(spans(takesOf(messages, first)))
+  })
   const many = (count: number) => (live: PretendLive) => ({ tracks: Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` })) })
   const heardIn = (live: PretendLive) => live.listensTo().filter((what) => what.endsWith(', Post FX'))
 
@@ -516,7 +643,7 @@ describe('Set up and several copies', () => {
     const messages = play([{ from: 0, to: 8 }], new Map([[first, tone(200)], [last, tone(4000)]]))
     expect([first, last].map((track) => fullBarsOf(messages, track).map(({ bar, sound }) => [bar, loudest(sound).row]))).toEqual([[[1, rowOf(200)], [2, rowOf(200)]], [[1, rowOf(4000)], [2, rowOf(4000)]]])
   })
-  test('a copy that joins during a short loop is matched to the round that it heard', () => {
+  test.each([4, 1])('a copy that joins during a loop of %s beats is matched to the round that it heard', (to) => {
     const { tracks: [first, last], live, tools, setUp, play } = open((live) => {
       const { tracks } = many(33)(live)
       return { tracks: [tracks[0], tracks[32]] }
@@ -527,11 +654,11 @@ describe('Set up and several copies', () => {
     live.setTempo(tempo)
     let [round, before] = [0, Infinity]
     const loudEveryOtherRound: Sound = (beat) => tone(1000, round % 2 === 0 ? -10 : -40)(beat)
-    const messages = play(Array.from({ length: 9 }, () => ({ from: 0, to: 4, tempo })), new Map([[first, loudEveryOtherRound], [last, loudEveryOtherRound]]), { meanwhile: (beat) => {
+    const messages = play(Array.from({ length: 36 / to }, () => ({ from: 0, to, tempo })), new Map([[first, loudEveryOtherRound], [last, loudEveryOtherRound]]), { meanwhile: (beat) => {
       if (beat < before) round++
       before = beat
-      if (round === 2) tools[1]?.setSampleRate(96_000)
-      if (round === 4) tools[1]?.setSampleRate(48_000)
+      if (round === 8 / to) tools[1]?.setSampleRate(96_000)
+      if (round === 16 / to) tools[1]?.setSampleRate(48_000)
     } })
     const isLoud = (track: Track) => new Map(takesOf(messages, track).map(({ pass, from, sound }) => [`${pass} ${from}`, loudest(sound).level > -31]))
     const [ofFirst, ofLast] = [isLoud(first), isLoud(last)]

@@ -57,15 +57,16 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
     const sources = list?.sources()
     if (!list || !sources) return ''
     const heard = sources.filter((id) => all.some(({ hears }) => hears.indexOf(id) >= 0)).length
-    const { bars, tooLate, liveWasBusy } = list.heard()
+    const { bars, tooLate, liveWasBusy, tooMuch, longestPieceInQuarters } = list.heard()
+    const pieces = ['', '', ', some only in halves of a bar to keep up', '', ', some only as a whole to keep up'][longestPieceInQuarters] ?? ''
     if (heard < sources.length) return answer ?? `Hears ${heard} of ${sources.length} tracks, groups and returns. Stop playback and press Set up.`
-    return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}${liveWasBusy > 0 ? `, ${liveWasBusy} left out because Live was busy` : ''}.`
+    return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${pieces}${tooMuch > 0 ? `, ${tooMuch} left out to keep up` : ''}${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}${liveWasBusy > 0 ? `, ${liveWasBusy} left out because Live was busy` : ''}.`
   }
 
   function costOfHearing({ soundsNotSilent, workOnThem, longestWork, sent, waitedToBeSent, longestWait }: ReturnType<Following['heard']>): readonly string[] {
     return [
       `Work on what was heard: ${workOnThem} ms for ${soundsNotSilent} sounds, one input at most ${longestWork} ms`,
-      `Sent after its quarter of a bar ended: ${Math.round(waitedToBeSent / Math.max(1, sent))} ms on average, ${longestWait} at most`,
+      `Sent after its piece of the bar ended: ${Math.round(waitedToBeSent / Math.max(1, sent))} ms on average, ${longestWait} at most`,
     ]
   }
 

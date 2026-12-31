@@ -23,7 +23,7 @@ What we expect: before the effects the tones come in at 0 dB, after them (Post F
 About 25 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
 1. Make one audio track with nothing on it. Drag `Panner list.amxd` onto it three times. Wait until the first one shows the number of tracks.
 2. Press **Set up** on the first one, while stopped. It takes about half a second for each track. The line about hearing should end at "Hears all".
-3. Play the exported chorus once, from a bar before it. Stop.
+3. Play the exported chorus once, from a bar before it. Stop. A report holds about 45 bars of a set with 110 tracks, so don't play the whole song first.
 4. Press **Save report** on the first one and send it.
 5. Look at Live's CPU meter (set to Average) while the busiest part plays: once with the three devices switched on, once with them off (their yellow dots). Write both numbers down.
 6. Turn one track off by hand and play four bars. Then turn it on, put a Track Delay of 100 ms on another one, and play four bars. Save a second report.
@@ -32,8 +32,8 @@ About 25 minutes, in a **copy** of the set that the chorus was exported from, at
 Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late.
 
 The report also says two things about speed, for `HANDOFF.md`, "Reporting within the bar":
-- **"Work on what was heard":** time divided by sounds should be 2 ms or less.
-- **"Sent after its quarter of a bar ended":** should stay under 700 ms on average, and not grow while the song plays on.
+- **"Work on what was heard":** time divided by sounds should be 2 ms or less. Above that the tool goes over to halves of a bar or whole bars, and its status line says so.
+- **"Sent after its piece of the bar ended":** should stay under 800 ms on average, and not grow while the song plays on.
 
 ## First, note
 - Mac or Windows, and which model

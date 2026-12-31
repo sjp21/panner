@@ -8,7 +8,8 @@ autowatch = 0
 inlets = 1
 outlets = 1
 
-const [piecesPerBar, barsInParts] = [4, 4]
+const piecesPerBar = 4
+const barsInParts = 4
 const taps = [
   { type: 'Master', channel: 'Pre FX' }, { type: 'Master', channel: 'Post FX' }, { type: 'Master', channel: 'Post Mixer' }, { type: 'Resampling', channel: '' },
 ] as const
@@ -85,7 +86,7 @@ function startOnceReady(): void {
       return
     }
     ears = listener
-    listener.follow({ beatsPerBar: 4, samplesTheSoundIsLate: 0 })
+    listener.follow({ tempo: 120, beatsPerBar: 4, samplesTheSoundIsLate: 0, piecesPerBar })
     for (let input = 0; input < inputs; input++) listener.hearInPartsFromNextPiece(input, true)
     lines.push(`RATE ${sampleRate}`)
     show('Ready. Press Set up.')
