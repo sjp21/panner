@@ -54,7 +54,7 @@ test('a tool that breaks down is a difference', () => {
 })
 
 test.each([
-  'tools/prove.mjs', 'tools/prove/reach.mjs', 'tools/prove/when.mjs', 'tools/check.mjs', 'tools/no-skipped-tests.mjs', 'tools/lint-rules/live-only-reads.mjs', 'tools/something-new.mjs',
+  'tools/prove.mjs', 'tools/prove/reach.mjs', 'tools/prove/when.mjs', 'tools/prove/planted.mjs', 'tools/check.mjs', 'tools/no-skipped-tests.mjs', 'tools/lint-rules/live-only-reads.mjs', 'tools/something-new.mjs',
   'package.json', 'package-lock.json', 'eslint.config.mjs', '.dependency-cruiser.mjs', 'knip.json', 'vitest.config.mjs', 'tsconfig.base.json', 'tsconfig.json', 'src/core/tsconfig.json',
   'tests/tsconfig.json', 'src/view/tsconfig.build.json', 'src/core/eslint.config.mjs', 'tests/vitest.config.ts', 'src/package.json', 'tests/setup.ts', '.github/workflows/check.yml', 'something-new.json',
 ])('a change to %s needs every break compared', (file) => {
@@ -62,8 +62,8 @@ test.each([
   expect(comparisonFor(['README.md', 'tools/prove/breaks.mjs', file])).toBe('all')
 })
 
-test('a change to the list of breaks needs only the new ones compared', () => {
-  expect(comparisonFor(['tools/prove/breaks.mjs', 'src/core/mixer.ts'])).toBe('new')
+test.each(['tools/prove/breaks.mjs', 'tools/prove/planted/refused/view/1-new.txt', 'tools/prove/planted/allowed/core/2-new.txt'])('a change to %s, a list of mistakes, needs only the new ones compared', (file) => {
+  expect(comparisonFor([file, 'src/core/mixer.ts'])).toBe('new')
 })
 
 test.each(['src/core/mixer.ts', 'src/view/index.ts', 'tests/known-answers.test.ts', 'README.md', 'studies/a.mjs', 'live-tests/pan.wav', 'tools/breaks/load.mjs', 'tools/mutate.mjs', 'tools/prove/page.mjs'])('a change to %s needs no comparison', (file) => {

@@ -73,7 +73,7 @@ export const noAddingLevels = ESLintUtils.RuleCreator.withoutDocs({
         const isGrowing = operatorToken.kind === SyntaxKind.PlusEqualsToken || [left, right].some(isTotal)
         const isOnScale = direct && direct.unit !== 'gain' && [left, right].some(isWrittenOut)
         // Such as 0.8 times the old one and 0.2 times the new one.
-        const isWeighed = [left, right].every((side) => ts.isBinaryExpression(side) && isScaling(side))
+        const isWeighed = [left, right].every((side) => ts.isBinaryExpression(side) && isScaling(side) && [side.left, side.right].some(isWrittenOut))
         const found = levels.length === 2 || isGrowing || isWeighed ? levels[0] : isOnScale ? undefined : direct
         if (found) context.report({ node, messageId: found.unit === 'gain' ? 'added' : 'shown', data: { unit: found.unit } })
       },

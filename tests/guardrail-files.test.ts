@@ -25,6 +25,7 @@ describe('a change that needs a notice', () => {
     change('modified', 'WALKTHROUGHS.md'),
     change('modified', 'src/core/types.ts'),
     change('added', 'src/core/make.ts'),
+    change('modified', 'src/core/spot.ts'),
     change('modified', 'tests/known-answers.test.ts'),
     change('removed', 'tests/known-answers.test.ts'),
     change('modified', 'live-tests/pan-result.flac'),
