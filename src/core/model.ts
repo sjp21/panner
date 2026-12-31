@@ -1,12 +1,12 @@
 import { effectsIn, groupEffect, noEffect } from './effects'
 import { dragged, dragOfListed, stillDragged } from './drag'
 import {
-  andBeyond, groupsAround, isIn, isOn, mixersOf, secondsPerBar, withEntry,
-  type Bars, type GroupMeasured, type Heard, type Id, type Kept, type Known, type Measured, type Message, type Take,
+  andBeyond, groupsAround, insideOf, isIn, isOn, mixersOf, sameGroups, secondsPerBar, through, withEntry,
+  type Bars, type GroupMeasured, type Heard, type Id, type Inside, type Kept, type Known, type Measured, type Message, type Take,
 } from './known'
 import { beat, edit, finishBar, finishGroupBar, isOffByHand, isSwitchedByHand } from './make'
 import { applyMixers, lander, livePan } from './mixer'
-import { hear } from './moment'
+import { allSettled, hear } from './moment'
 import { emptyMemory, pictureOf, type Memory } from './picture'
 import type { Song } from './sections'
 import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
@@ -23,16 +23,11 @@ export const start = (): Model => ({ [inside]: {
   known: {
     section: { kind: 'whole song' }, playing: false, sources: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', drag: 'none',
     ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, changes: new Map(), settled: new Map(),
-    reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(), recent: new Map(),
+    reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(), recent: new Map(), lately: new Map(), switched: new Set(),
   },
 } })
 
 export const choose = ({ [inside]: { known, memory } }: Model, section: Section): Model => ({ [inside]: { known: { ...known, section }, memory } })
-
-/** The groups that its sound really goes through. */
-const through = (source: Source | undefined) => (!source || source.drawable === 'goes to another track' ? [] : source.groups)
-const sameGroups = (one: readonly GroupId[] | undefined, other: readonly GroupId[]) =>
-  one?.length === other.length && one.every((id, i) => id === other[i])
 
 /** Adds a stretch to what was heard. Stretches with the same sliders become one, so that most bars are kept as one piece. */
 function extend<M extends (Measured | GroupMeasured) & Pick<Measured, 'through'>>(parts: readonly M[], next: M): readonly M[] {
@@ -82,7 +77,8 @@ function reaching({ on, fader, pan, onAutomation, faderAutomation, panAutomation
 function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const before = m.mixers.get(of)
   const moved = { ...m, mixers: withEntry(m.mixers, of, mixer) }
-  const next = { ...(before && isSwitchedByHand(before, mixer) ? switched(moved, of) : moved), drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
+  const isSwitched = before !== undefined && isSwitchedByHand(before, mixer)
+  const next = { ...(isSwitched ? switched(moved, of) : moved), switched: isSwitched ? new Set([...m.switched, of]) : m.switched, drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
   const same = before === undefined || reaching(before) === reaching(mixer)
   if (same) return next
   const returns = andBeyond(m.sources.filter((source) => isIn(source, of)).flatMap(({ feeds }) => feeds), m.sources)
@@ -122,7 +118,7 @@ function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
     mixers: new Map([...m.mixers].filter(([id]) => has([...list, ...groups], id) || !wasListed(id))),
     heldSends: new Map([...m.heldSends].filter(([from]) => has([...list, ...groups], from)).map(([from, held]) => [from, new Set([...held].filter((to) => has(list, to)))])),
     ofSources: keepOnly(ofSources, list.map(({ id }) => id)), ofGroups: keepOnly(ofGroups, groups.map(({ id }) => id)),
-    recent: new Map([...m.recent].filter(([id]) => has([...list, ...groups], id))),
+    recent: new Map([...allSettled(m)].filter(([id]) => has([...list, ...groups], id))),
     selected: m.selected !== 'none' && wasListed(m.selected) && !has([...list, ...groups], m.selected) ? 'none' : m.selected,
   }
   return forgetRewired(m, { ...next, drag: dragOfListed(next) }, isRegrouped)
@@ -148,18 +144,16 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
   if (heard === 'incomplete' || heardIn(m.ofGroups.bars, id, number, pass)) return m
 
   /** Something in the group, unless it was off all through the bar. If nothing was measured of it, what it is now has to do. */
-  const played = <I extends Id, B>(one: I, groups: readonly GroupId[], { takes, bars }: Kept<I, Measured | GroupMeasured, B>) => {
-    const between = groups.slice(0, groups.indexOf(id))
+  const played = <I extends Id, B>({ id: one, between }: Inside<I>, { takes, bars }: Kept<I, Measured | GroupMeasured, B>) => {
     const parts = (takes.get(one)?.parts ?? []).filter((part) => part.bar === number && part.pass === pass)
     const now = mixersOf(m, one, between)
     const wasOn = parts.length > 0 ? parts.some(({ mixers }) => isOn(mixers)) : !now || isOn(now)
     const bar = heardIn(bars, one, number, pass)
     return bar || wasOn ? [{ between, bar }] : []
   }
-  const inIt = m.sources.filter((source) => through(source).includes(id))
-  const tracks = inIt.flatMap((source) => played(source.id, source.groups, m.ofSources))
-  const innerGroups = [...new Set(inIt.flatMap(({ groups }) => groups.slice(0, groups.indexOf(id))))]
-    .flatMap((group) => played(group, groupsAround(m, group) ?? [], m.ofGroups)).map(({ between, bar }) => ({ between, bar: bar?.own }))
+  const inIt = insideOf(m, id)
+  const tracks = inIt.tracks.flatMap((track) => played(track, m.ofSources))
+  const innerGroups = inIt.groups.flatMap((group) => played(group, m.ofGroups)).map(({ between, bar }) => ({ between, bar: bar?.own }))
   if ([...tracks, ...innerGroups].some(({ bar }) => !bar)) return m
 
   const land = lander(livePan)
@@ -190,7 +184,7 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   if (!isCurrent || !song || now === undefined || message.edit < (m.edits.get(id) ?? 0)) return m
   const changes = m.settled.get(id) ?? 0
   const settled = message.soloed.length > 0 ? m.settled : withEntry(m.settled, id, m.changes.get(id) ?? 0)
-  const next = { ...m, settled, recent: hear(m, message, song.tempo) }
+  const next = { ...hear(m, message, song), settled }
   // From the inside out, because a group needs to know what the groups in it did.
   const depth = (group: GroupId) => groupsAround(m, group)?.length ?? 0
   const finishGroups = (heard: Known) => m.groups.map((group) => group.id).sort((a, b) => depth(b) - depth(a))
@@ -236,7 +230,7 @@ function update(m: Known, message: FromLive): Known {
       if (!message.playing || m.playing) return { ...m, playing: message.playing, recent: message.playing ? m.recent : new Map() }
       // A bar cannot go on after a stop. And whatever changed while the song stood still, the returns now hear from the start.
       return {
-        ...m, playing: true, settled: m.changes, reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
+        ...m, playing: true, settled: m.changes, switched: new Set(), reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
       }
     case 'clock':
       return { ...m, now: message.now, drag: stillDragged(m.drag, message.now) }
