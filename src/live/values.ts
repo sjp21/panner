@@ -9,8 +9,8 @@ export function idsIn(values: Values): string[] {
 }
 
 const otherLastDigits = 1e-6
-export const isSame = (a: Values, b: Values): boolean =>
-  a.length === b.length && a.every((value, i) => value === b[i] || Math.abs(Number(value) - Number(b[i])) < otherLastDigits)
+const isSameValue = (a: unknown, b: unknown) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < otherLastDigits)
+export const isSame = (a: Values, b: Values): boolean => a.length === b.length && a.every((value, i) => isSameValue(value, b[i]))
 
 export function outputIn(values: Values): string {
   try {

@@ -187,6 +187,21 @@ test('a value that Live only gives in its first report', () => {
   expect(sent.filter(({ kind }) => kind === 'edited')).toEqual([{ kind: 'edited', source: vocal.id, edit: 1, bars: [3, 4] }])
 })
 
+test('a position in the song that Live does not give is not made up', () => {
+  const live = pretendLive()
+  live.addTrack()
+  let isAsked = false
+  const get: typeof live.door.get = (of, property) => {
+    if (property !== 'current_song_time') return live.door.get(of, property)
+    isAsked = true
+    return []
+  }
+  const positions: number[] = []
+  follow({ ...live.door, get }, (message) => { if (message.kind === 'playback') positions.push(message.at) })
+  live.wait(2000)
+  expect({ isAsked, positions }).toEqual({ isAsked: true, positions: [0] })
+})
+
 describe('time', () => {
   test('a clock at least once a second, also when nothing happens', () => {
     const { live, sent } = open({}, () => ({}))

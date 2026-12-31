@@ -27,6 +27,11 @@ describe.each(manners)('first reports $first', (how) => {
       expect(listIn(after(() => live.rename(set.band, 'The band')))).toEqual({ ...list(set), groups: listOf([], [{ ...set.band, name: 'The band' }, set.drums]).groups })
       expect(listIn(after(() => live.rename(set.vocal, 'Vox')))).toMatchObject({ list: [{}, {}, {}, { label: 'Vox' }, {}, {}] })
     })
+    test('a new name that is the same number written differently', () => {
+      const { live, after, ...set } = open(how, small)
+      after(() => live.rename(set.vocal, '1'))
+      expect(listIn(after(() => live.rename(set.vocal, '01')))).toMatchObject({ list: [{}, {}, {}, { label: '01' }, {}, {}] })
+    })
     test('a new color', () => {
       const { live, after, ...set } = open(how, small)
       const got = after(() => live.recolor(set.reverb, 0x00ff7f))
@@ -168,6 +173,11 @@ describe.each(manners)('first reports $first', (how) => {
       expect(listIn(after(() => live.sendOutputTo(set.kick, 'Master')))).toEqual(list(set, { kick: elsewhere }))
       expect(listIn(after(() => live.sendOutputTo(set.kick, 'Group')))).toEqual(list(set))
       expect(listIn(after(() => live.sendOutputTo(set.drums, 'Master')))).toEqual(list(set, { kick: elsewhere, snare: elsewhere }))
+    })
+    test('into a group, and then by hand straight to the Master again', () => {
+      const { live, after, ...set } = open(how, small)
+      after(() => live.moveToGroup(set.vocal, set.band))
+      expect(listIn(after(() => live.sendOutputTo(set.vocal, 'Master')))).toEqual(list(set, { vocal: { groups: [set.band], ...elsewhere } }))
     })
     test('both at once is named for its pan', () => {
       const { live, after, ...set } = open(how, small)

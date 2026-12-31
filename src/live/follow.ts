@@ -43,7 +43,10 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
       edits.watchClicked()
     })
   }
-  const readTime = () => { song.at = Math.max(0, numberIn(get('live_set', 'current_song_time'))) }
+  const readTime = () => {
+    const at = numberIn(get('live_set', 'current_song_time'))
+    if (!isNaN(at)) song.at = Math.max(0, at)
+  }
   function playingChanged(): void {
     readTime()
     if (!song.isPlaying) edits.stoppedPlaying()

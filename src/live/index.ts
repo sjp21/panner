@@ -20,15 +20,18 @@ let isGone = false
 
 const now = () => new Date().getTime()
 
-function keepGoing(work: () => void): void {
-  if (isGone) return
-  const from = now()
+function noteProblems(work: () => void): void {
   try {
     work()
   } catch (problem) {
     const line = typeof problem === 'object' && problem !== null && 'lineNumber' in problem ? `, line ${String(problem.lineNumber)}` : ''
     if (problems.length < 20) problems = problems.concat(String(problem) + line)
   }
+}
+function keepGoing(work: () => void): void {
+  if (isGone) return
+  const from = now()
+  noteProblems(work)
   const took = now() - from
   count.pieces++
   count.busy += took
@@ -89,7 +92,7 @@ const live: LiveSet = {
       count.reports++
       const values: unknown[] = []
       for (let i = 1; i < report.length; i++) values.push(report[i])
-      told(values)
+      noteProblems(() => { told(values) })
     }, pathTo(of))
     api.property = property
     return () => {
@@ -107,6 +110,7 @@ const live: LiveSet = {
 }
 
 function show(): void {
+  after(showEvery, show)
   const lines = [...list?.screen() ?? []]
   if (problems.length > 0) lines[emptyRow] = `Something failed. Press Save report and send it. ${String(problems[0])}`
   for (let i = 0; i < rows; i++) {
@@ -114,14 +118,13 @@ function show(): void {
     if (shown[i] !== line) outlet(0, i, line === '' ? ' ' : line)
     shown[i] = line
   }
-  after(showEvery, show)
 }
 
 export function bang(): void {
   if (list) return
   startedAt = now()
   keepGoing(() => { list = listFor(live) })
-  show()
+  keepGoing(show)
 }
 
 export function savereport(...path: readonly string[]): void {
@@ -145,4 +148,5 @@ export function savereport(...path: readonly string[]): void {
 export function notifydeleted(): void {
   list?.stop()
   isGone = true
+  onlyTask?.cancel()
 }

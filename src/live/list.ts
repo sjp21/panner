@@ -84,6 +84,7 @@ export function listFor(live: LiveSet) {
       }
     }
     sources = list
+    if (!who[selected]) selected = 'none'
   }
   const withoutNameOf = (id = '') => (who[id] ?? unknown).withoutName
 

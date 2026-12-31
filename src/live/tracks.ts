@@ -123,7 +123,8 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     const { id, kind, mixer, hold } = track
     const add = (job: () => void) => { later(() => { if (isHere(track)) job() }) }
     const readWhenAnnounced = (of: Of, property: string, read: (track: Track) => void) => {
-      hold.keep(of, property, { changed: () => { soon(track, property, read) } })
+      const readAgain = () => { soon(track, property, read) }
+      hold.keep(of, property, { changed: readAgain, repeated: readAgain })
       read(track)
     }
     add(() => {

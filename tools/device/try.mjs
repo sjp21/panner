@@ -32,6 +32,8 @@ export async function tryOut(code) {
   live.wait(1000)
 
   let isTalkingNonsense = false
+  let isReportingNonsense = false
+  const nonsense = { valueOf() { throw new Error('a strange report') } }
   class LiveAPI {
     stop = () => {}
     /** @param {(report: unknown[]) => void} told @param {string} path */
@@ -51,10 +53,11 @@ export async function tryOut(code) {
     /** @param {string} property */
     set property(property) {
       this.stop()
-      if (property !== '') this.stop = door.watch(this.of, property, (values) => { this.told([property, ...values]) })
+      if (property !== '') this.stop = door.watch(this.of, property, (values) => { this.told([property, ...isReportingNonsense ? [nonsense] : values]) })
     }
   }
   let tasks = 0
+  let timesATaskWoke = 0
   class Task {
     planned = 0
     /** @param {() => void} work */
@@ -66,7 +69,11 @@ export async function tryOut(code) {
     /** @param {number} milliseconds */
     schedule(milliseconds) {
       const plan = ++this.planned
-      door.after(milliseconds, () => { if (plan === this.planned) this.work() })
+      door.after(milliseconds, () => {
+        if (plan !== this.planned) return
+        timesATaskWoke++
+        this.work()
+      })
     }
   }
   /** @type {string[]} */
@@ -130,10 +137,32 @@ export async function tryOut(code) {
   live.wait(1500)
   assert.match(screen[9] ?? '', /Lead vox: pan 25R$/, 'one failure stops nothing else')
 
+  isReportingNonsense = true
+  live.turn(vocal.pan, 0.2)
+  isReportingNonsense = false
+  run('savereport("Macintosh HD:/report.txt")')
+  assert.match(saved.join('\n'), /PROBLEM Error: a strange report/, 'Max stops the script without a word')
+
   assert.equal(tasks, 1, 'Max never clears a Task away')
   assert.deepEqual(live.problems, [])
   assert.ok(live.busiest() <= 20, `one piece of work asked Live ${live.busiest()} things`)
   run('notifydeleted()')
+  const timesBefore = timesATaskWoke
   live.wait(2000)
+  assert.equal(timesATaskWoke, timesBefore, 'nothing runs in a device that is gone')
   assert.deepEqual(live.watching(), [])
+
+  let hasFailed = false
+  const failsAtFirst = { ...max, outlet: (/** @type {Parameters<typeof max.outlet>} */ ...given) => {
+    if (hasFailed) max.outlet(...given)
+    hasFailed = true
+    if (screen.length === 0) throw new Error('no screen yet')
+  } }
+  screen.length = 0
+  runInNewContext(removeWhatIsNewerThanMax8, failsAtFirst)
+  runInNewContext(code, failsAtFirst)
+  runInNewContext('bang()', failsAtFirst)
+  live.wait(1000)
+  assert.match(screen[3] ?? '', /Something failed.*no screen yet/)
+  runInNewContext('notifydeleted()', failsAtFirst)
 }

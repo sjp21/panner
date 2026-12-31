@@ -97,8 +97,8 @@ The code has no comments, so this is where the reasons are. A test or `npm run d
 
 | What | So |
 |---|---|
-| A repeat can differ in the last digits | Numbers that are this close count as the same |
-| Live never says that a track changed groups, and may not say that its output changed with it | Each announced list of tracks makes the group and output be read again. A group's new name makes the outputs of its tracks be read again. **Still wrong, if Live does say nothing:** a track that is moved into a group and then sent to `Master` by hand stays drawn, because `Master` was the last output that Live announced |
+| A repeat can differ in the last digits | Numbers that are this close count as the same. Text has to be equal, so that a track can be renamed from `1` to `01` |
+| Live never says that a track changed groups, and may not say that its output changed with it | Each announced list of tracks makes the group and output be read again. A group's new name makes the outputs of its tracks be read again. An announced output is read even when it is the last one that Live announced, because the track may have been in a group in between |
 | Something that is gone answers `[]`, or no words at all when asked for a level | Nothing is made of it |
 | `core` forgets the sliders and sends of what leaves the list, also a MIDI track without its instrument | They are sent again when it is back |
 | Something that was deleted and undone can have the same number, but nothing that was watched on it works any more | What was missing from the list at any moment is taken as new |
@@ -114,7 +114,7 @@ The code has no comments, so this is where the reasons are. A test or `npm run d
 | Clicking a clip can come before its last change was read | The clip that was clicked before is read first |
 | Max [never clears a `Task` away](https://docs.cycling74.com/legacy/max8/vignettes/jstaskobject) | There is one, for everything |
 | Thousands of `LiveAPI` objects slow Max down | One is pointed at one thing after the other for reading |
-| A mistake in the script makes Max stop it without a word | Each piece of work catches its mistakes, and the device shows the first |
+| A mistake in the script makes Max stop it without a word | Each piece of work and each report from Live catches its mistakes, and the device shows the first |
 | Names that Max makes, such as `autowatch`, may not exist yet when the script gives them a value | The script is not strict |
 | The layout of an `.amxd` file is not documented | No test. It was copied from Cycling '74's own devices, which `tools/device/pack.mjs` rebuilds byte for byte. Devices made this way have run in Live 11.3.43 |
 
@@ -167,6 +167,7 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 - Which device the tool sits in and what `LiveAPI` says about something that is gone (`id` 0).
 
 ## Known limits of step 1
+- When a track announces its clips, all clips on it are read again, two questions each, because Live does not say which one was trimmed. On a track with 733 clips, as in one set in `GAPS.md`, that is about 1,500 questions for each change. It is done in short pieces, and at most a third of the time.
 - A device added inside a rack is not noticed, only one added to the track itself. `WALKTHROUGHS.md`, 4, promises every device. To be decided with the user.
 - The first look at 84 tracks, 5,000 clips and 3 returns asks Live about 15,000 things: 3 seconds at 0.1 ms each, 11 at 0.5, 43 at 2. What it really takes is in the device's report.
 - With the tool on a group, the group is listed like any other.
@@ -175,7 +176,7 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 ## Where step 1 stands (2026-12-30)
 Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. 
 
-**The code was taken apart into the parts above after the first three runs.** The fourth ran the new code. The old and the new code did the same in more than 20,000 random runs with the pretend Live. A second fresh agent then found two small differences, both fixed with a test.
+**The code was taken apart into the parts above after the first three runs.** The fourth ran the new code. The old and the new code did the same in more than 20,000 random runs with the pretend Live. A second fresh agent then found two small differences, both fixed with a test. After the fourth run, a review led to a few more small fixes, each with a test. Those have not run in Live.
 
 Run in the real Live 11.3.43 four times on 2026-12-30, on 64 tracks, 14 groups and 3 returns:
 - **Passed:** names, pan, fader and sends, by the user's eyes. In the second run also: every quick click on on/off and solo, and all 52 tracks and groups that go to their group. The one track that cannot be shown goes to an external output, as in the set file.
@@ -183,7 +184,7 @@ Run in the real Live 11.3.43 four times on 2026-12-30, on 64 tracks, 14 groups a
 - **Passed with the new code, in the fourth run:** the same counts of tracks, groups, returns and things watched as before, pan, fader, a solo that went on and off within 0.2 s, and Live ending the solo of another track by itself.
 - The first look took 15.6 s, then 10.9 s, and 18.5 s in the fourth run. The slowest piece of work was 578 ms, 23 ms, and 578 ms again. **Why is not known.** Probably not the new code: the first run had it with the old code, and both ask the pretend Live the same number of things. In the fourth run the slow pieces came 0.8 s apart and grew, from 443 to 578 ms. The third report is the second run, saved later.
 - **Also passed, in the third run:** trimming a clip, adding an effect, and dragging a track out of its group and back.
-- **Not as the table above says:** the track that left its group was also sent as `edited`, for two bars, and again when it came back. Probably Live gives the clips of a moved track new numbers. That is a guess. It changes nothing in the picture, because `core` marks a track that changes groups anyway. It would if dragging a track up or down did the same: **probably it does not.** The report of the fourth run has no `edited`, and its counts of reads fit a track that was dragged, with its list of clips read again. That is a guess from counts, because the report has no line for a new order. Do not ignore a new clip in the place of an old one without knowing more, because pasting over a clip looks the same.
+- **Not as the table above says:** the track that left its group was also sent as `edited`, for two bars, and again when it came back. Probably Live gives the clips of a moved track new numbers. That is a guess. It changes nothing in the picture, because `core` marks a track that changes groups anyway. It would if dragging a track up or down did the same: **it does not.** The user dragged a track up one place in the fourth run, and the report has no `edited`. That is one track, once. Do not ignore a new clip in the place of an old one without knowing more, because pasting over a clip looks the same.
 
 ## Checks
 - `npm run check` passes. `npm run device` builds the device, and runs the built script against the pretend Live.
