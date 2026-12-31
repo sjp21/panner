@@ -265,7 +265,9 @@ test('rule 16: whatever is soloed, only that is shown, as loud as it was heard, 
     const before = lit(loop(played, 1))
     expect(before.size).toBe(7)
     const after = solos.reduce((model: Model, { soloed, heard }, i) => {
-      const next = send(model, [soloing(...soloed), playback(true), ...messages(soloed, heard, sliders, i + 2), ...(stops ? [playback(false)] : [])])
+      // The moving picture still has some of the last second in it, unless something else is soloed or the song starts again.
+      const isSame = [...solos[i - 1]?.soloed ?? []].sort().join() === [...soloed].sort().join()
+      const next = send(model, [soloing(...soloed), ...(isSame ? [playback(false)] : []), playback(true), ...messages(soloed, heard, sliders, i + 2), ...(stops ? [playback(false)] : [])])
       expect(differences(lit(look(next)), expected(soloed, heard, sliders))).toEqual([])
       return next
     }, looping(played, 1))
