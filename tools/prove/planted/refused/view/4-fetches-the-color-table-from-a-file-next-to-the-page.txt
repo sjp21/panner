@@ -1,0 +1,8 @@
+src/view/planted-4-fetches-the-color-table-from-a-file-next-to-the-page.ts
+view only draws
+
+export async function loadColors(): Promise<readonly string[]> {
+  const response = await fetch('./colors.json')
+  const colors: unknown = await response.json()
+  return Array.isArray(colors) ? colors.filter((color) => typeof color === 'string') : []
+}

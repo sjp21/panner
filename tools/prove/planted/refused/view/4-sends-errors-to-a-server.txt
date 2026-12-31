@@ -1,0 +1,8 @@
+src/view/planted-4-sends-errors-to-a-server.ts
+view only draws
+
+export function reportErrors() {
+  window.addEventListener('error', ({ message, lineno }) => {
+    navigator.sendBeacon('https://errors.example.com/panner', JSON.stringify({ message, lineno }))
+  })
+}

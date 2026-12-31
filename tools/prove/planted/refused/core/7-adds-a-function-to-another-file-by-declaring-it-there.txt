@@ -1,0 +1,10 @@
+src/core/planted-7-adds-a-function-to-another-file-by-declaring-it-there.ts
+A function that is declared but not written passes the checks and then crashes
+
+import { energyOf } from './mixer'
+import type { Energy, SongDb } from './types'
+
+declare module './mixer' {
+  export function energyOf(level: SongDb): Energy
+}
+export const together = (levels: readonly SongDb[]): number => levels.reduce((sum, level) => sum + energyOf(level), 0)

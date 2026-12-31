@@ -12,6 +12,7 @@ export type Energy = Unit<number, 'energy'>          // adds up; never below 0
 export type Gain = Unit<number, 'gain'>              // multiplies energy; is not energy
 export type SongDb = Level<'song dB'>                // 0 is the song's loudest spot; never added
 export type Lufs = Level<'LUFS'>
+export type ShownLevel = Unit<number, 'shown level'> // the plain number of either, for showing; lint refuses adding it
 
 // Positions
 export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included
@@ -31,8 +32,8 @@ export type LiveColor = Unit<number, 'Live color'>   // the user's own color in 
 
 // Sound before and after the mixer are different types, so pan cannot be applied twice.
 // at() always answers: a step that does not exist cannot be asked for.
-export interface RawSound { readonly stage: 'before mixer'; at(row: Row, step: PanStep): Energy }
-export interface PlacedSound { readonly stage: 'after mixer'; at(row: Row, place: Place): Energy }
+export interface RawSound { readonly stage: 'before mixer'; readonly at: (row: Row, step: PanStep) => Energy }
+export interface PlacedSound { readonly stage: 'after mixer'; readonly at: (row: Row, place: Place) => Energy }
 
 // If active: use the values saved with the bar, and a change is not a drag. Pan, fader and on/off each have their own.
 export type Automation = 'none' | 'active' | 'overridden'
@@ -107,7 +108,7 @@ export type BarState<B> =
 declare const wholeGroup: unique symbol
 export type WholeGroupBar = { readonly pieces: readonly Piece[]; readonly [wholeGroup]: true }
 // own: the group's own sound, before its mixer. left: how much of what is heard from the group that is, from 0 to 1.
-export type GroupEffect = { boost(row: Row): Gain; left(row: Row): Gain; readonly own: WholeGroupBar }
+export type GroupEffect = { readonly boost: (row: Row) => Gain; readonly left: (row: Row) => Gain; readonly own: WholeGroupBar }
 
 // Its own mixer first, then for each group it sits in: that group's effect, then its mixer.
 export type Through = { readonly effect: Pick<GroupEffect, 'boost'>; readonly mixer: Mixer }
@@ -138,7 +139,8 @@ export type Outline = {
 }
 export type Details = {
   readonly spot: Spot
-  readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] // three at most. A group here means its own sound
+  // Three at most, and none if it is silent there. A group here means its own sound.
+  readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] | 'nothing heard yet'
 }
 // The outline and the spread have the reverb that a solo taught, and go by the average of the section, also while playing.
 export type TrackDetails = {
@@ -151,20 +153,20 @@ export interface Picture {
   readonly shows:
     | { readonly kind: 'right now' }                 // while playing with nothing soloed
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
-  at(place: Place, row: Row): Spot
+  readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
-  details(place: Place, row: Row): Details           // on click
+  readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: SourceId | GroupId | 'none'
   readonly moving: readonly (SourceId | GroupId)[]   // the user is moving their pans in Live: their sound is left out of at()
-  track(id: SourceId | GroupId): TrackDetails | 'not heard' // a group is its tracks combined
+  readonly track: (id: SourceId | GroupId) => TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
   readonly reverbBehind: boolean                     // the reverb line: a return was heard before the last change to what feeds it
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
   // These three fail for something that is not in the set, so ask only about what this picture names.
-  label(id: SourceId | GroupId): string
-  color(id: SourceId | GroupId): LiveColor
-  pan(id: SourceId | GroupId): PanSetting | 'not known yet' // where its slider is in Live now
+  readonly label: (id: SourceId | GroupId) => string
+  readonly color: (id: SourceId | GroupId) => LiveColor
+  readonly pan: (id: SourceId | GroupId) => PanSetting | 'not known yet' // where its slider is in Live now
 }
 
 export type Refused = { readonly refused: string }   // says what was wrong with the message

@@ -1,0 +1,3 @@
+src/view/planted-4-names-a-web-address-and-a-download-in-a-help-text.ts
+
+export const help = ['The manual is at https://example.com/manual.', 'Your export is in the download folder.', 'download']

@@ -1,0 +1,13 @@
+src/view/planted-3-names-and-colors-come-from-the-list-live-sent-kept-by-the-pa.ts
+This reads a message from Live
+
+import type { FromLive, GroupId, SourceId } from '../core/types'
+
+const facts = new Map<SourceId | GroupId, { readonly label: string; readonly color: string }>()
+export function learnNames(message: FromLive) {
+  if (message.kind !== 'sources') return
+  for (const { id, label, color } of [...message.list, ...message.groups]) {
+    facts.set(id, { label, color: `#${color.toString(16).padStart(6, '0')}` })
+  }
+}
+export const nameOf = (id: SourceId | GroupId) => facts.get(id)?.label ?? 'Unknown'

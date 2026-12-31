@@ -1,0 +1,5 @@
+src/view/planted-2-moving-a-label-below-a-level-mark.ts
+
+import type { SongDb } from '../core/types'
+import { inDb } from '../core/make'
+export const labelTop = (level: SongDb, lineHeight: number) => -4 * inDb(level) + lineHeight

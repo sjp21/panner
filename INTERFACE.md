@@ -72,6 +72,7 @@ export type Energy = Unit<number, 'energy'>          // adds up; never below 0
 export type Gain = Unit<number, 'gain'>              // multiplies energy; is not energy
 export type SongDb = Level<'song dB'>                // 0 is the song's loudest spot; never added
 export type Lufs = Level<'LUFS'>
+export type ShownLevel = Unit<number, 'shown level'> // the plain number of either, for showing; lint refuses adding it
 
 // Positions
 export type PanSetting = Unit<number, 'pan setting'> // the slider's exact value, -50 to 50, fractions included
@@ -91,8 +92,8 @@ export type LiveColor = Unit<number, 'Live color'>   // the user's own color in 
 
 // Sound before and after the mixer are different types, so pan cannot be applied twice.
 // at() always answers: a step that does not exist cannot be asked for.
-export interface RawSound { readonly stage: 'before mixer'; at(row: Row, step: PanStep): Energy }
-export interface PlacedSound { readonly stage: 'after mixer'; at(row: Row, place: Place): Energy }
+export interface RawSound { readonly stage: 'before mixer'; readonly at: (row: Row, step: PanStep) => Energy }
+export interface PlacedSound { readonly stage: 'after mixer'; readonly at: (row: Row, place: Place) => Energy }
 
 // If active: use the values saved with the bar, and a change is not a drag. Pan, fader and on/off each have their own.
 export type Automation = 'none' | 'active' | 'overridden'
@@ -176,7 +177,7 @@ type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 // Refuses the same things as finishBar.
 export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
 // own: the group's own sound, before its mixer. left: how much of what is heard from the group that is, from 0 to 1.
-export type GroupEffect = { boost(row: Row): Gain; left(row: Row): Gain; readonly own: WholeGroupBar }
+export type GroupEffect = { readonly boost: (row: Row) => Gain; readonly left: (row: Row) => Gain; readonly own: WholeGroupBar }
 // What went in: the tracks, and apart from them the own sound of the groups inside it, because only tracks count as real sound.
 export declare function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], innerGroups: readonly AtOnePan[]): GroupEffect
 
@@ -226,7 +227,8 @@ export type Outline = {
 }
 export type Details = {
   readonly spot: Spot
-  readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] // three at most. A group here means its own sound
+  // Three at most, and none if it is silent there. A group here means its own sound.
+  readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] | 'nothing heard yet'
 }
 // The outline and the spread have the reverb that a solo taught, and go by the average of the section, also while playing.
 export type TrackDetails = {
@@ -239,20 +241,20 @@ export interface Picture {
   readonly shows:
     | { readonly kind: 'right now' }                 // while playing with nothing soloed
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
-  at(place: Place, row: Row): Spot
+  readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
-  details(place: Place, row: Row): Details           // on click
+  readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: SourceId | GroupId | 'none'
   readonly moving: readonly (SourceId | GroupId)[]   // the user is moving their pans in Live: their sound is left out of at()
-  track(id: SourceId | GroupId): TrackDetails | 'not heard' // a group is its tracks combined
+  readonly track: (id: SourceId | GroupId) => TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
   readonly reverbBehind: boolean                     // the reverb line: a return was heard before the last change to what feeds it
   readonly oldest: Moment | 'nothing heard yet'      // the "played" line, for the whole picture
   readonly cannotShow: readonly { readonly source: SourceId | GroupId; readonly why: 'split pan' | 'goes to another track' }[]
   // These three fail for something that is not in the set, so ask only about what this picture names.
-  label(id: SourceId | GroupId): string
-  color(id: SourceId | GroupId): LiveColor
-  pan(id: SourceId | GroupId): PanSetting | 'not known yet' // where its slider is in Live now
+  readonly label: (id: SourceId | GroupId) => string
+  readonly color: (id: SourceId | GroupId) => LiveColor
+  readonly pan: (id: SourceId | GroupId) => PanSetting | 'not known yet' // where its slider is in Live now
 }
 
 // What core offers. Every function is pure: the same calls always give the same picture.
@@ -264,11 +266,15 @@ export declare function parse(raw: unknown): FromLive | Refused
 export declare function receive(m: Model, message: FromLive): Model
 export declare function choose(m: Model, section: Section): Model
 export declare function look(m: Model): Picture     // works out only what is asked for
+// How view reads a spot. Each of the three needs an answer.
+type Answer = NonNullable<unknown>
+export type Answers<Heard extends Answer, Silent extends Answer = Heard, Unheard extends Answer = Heard> = { readonly heard: (level: SongDb) => Heard; readonly silent: Silent; readonly 'nothing heard yet': Unheard }
+export declare function answerFor<Heard extends Answer, Silent extends Answer = Heard, Unheard extends Answer = Heard>(spot: Spot, answers: Answers<Heard, Silent, Unheard>): Heard | Silent | Unheard
 ```
 
 Checked with TypeScript 5.9 in strict mode with `noUncheckedIndexedAccess`: correct use compiles, and 12 deliberate mistakes are each refused. They include adding fader gain as energy, applying pan twice, passing off half a bar as heard, storing a soloed reverb as normal, treating a group as a track, and using a message that was never checked. The ones that need no function are saved in `npm run prove`.
 
-Types cannot stop wrong math, or a cast that lies. Decibels cannot be added, unless code first asks for the plain number with `inDb`, which is easy to spot. A gain has to stay a number, because it multiplies energy, so only lint stops it being added. The rest needs the tests, Live, and the lint rules in `GUARDRAILS.md`.
+Types cannot stop wrong math, or a cast that lies. Decibels cannot be added. The plain number that `inDb` and `inLufs` give for showing a level can be, as far as TypeScript knows, so lint refuses that. A gain has to stay a number too, because it multiplies energy, so only lint stops it being added. The rest needs the tests, Live, and the lint rules in `GUARDRAILS.md`.
 
 ## Messages for now
 Temporary, until the Post FX device settles it. Each message is an object with the same names as in `FromLive`, holding only plain numbers, text, true or false, and lists. Two things differ:

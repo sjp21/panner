@@ -44,10 +44,16 @@ export const mistakes = [
   wrongSpots('silence has a level', `spot.state === 'silent' ? { state: 'heard', level: songDb(-50) } : spot`),
   wrongSpots('everything is as loud as the loudest', `spot.state === 'heard' ? { ...spot, level: songDb(0) } : spot`),
   wrong('before anything is heard, it looks and reads like silence', `(was.oldest === 'nothing heard yet' ? { oldest: 0, at: () => ({ state: 'silent' }) } : {})`),
+  wrongSpots('bars that nobody has played look like silence', `was.choices.chosen.section.kind === 'loop' && spot.state === 'nothing heard yet' ? { state: 'silent' } : spot`),
+  wrong('a click reads bars that nobody has played as silence', `{ details: (place, row) => { const all = was.details(place, row); return was.choices.chosen.section.kind === 'loop' && all.spot.state === 'nothing heard yet' ? { ...all, spot: { state: 'silent' }, loudest: [] } : all } }`),
+  { name: 'a click reads the picture from before the last message', core: `const [before, now] = [{}, {}]
+    look = (model) => { const was = right.look(model); before.picture = now.picture ?? was; now.picture = was; const { picture } = before; return { ...was, details: (place, row) => picture.details(place, row) } }` },
+  { name: 'the page saves which section was chosen', before: `window.addEventListener('change', () => { localStorage.setItem('section', 'loop') })` },
   wrong('the line about the reverb is missing', '{ reverbBehind: false }'),
   wrong('Loop and Whole song have each other\'s names', `{ choices: { ...was.choices, wholeSong: { ...was.choices.wholeSong, label: was.choices.loop.label }, loop: { ...was.choices.loop, label: was.choices.wholeSong.label } } }`),
-  wrong('a click lists the quietest first', `{ details: (place, row) => { const all = was.details(place, row); return { ...all, loudest: [...all.loudest].reverse() } } }`),
+  wrong('a click lists the quietest first', `{ details: (place, row) => { const all = was.details(place, row); return { ...all, loudest: all.loudest === 'nothing heard yet' ? all.loudest : [...all.loudest].reverse() } } }`),
   wrong('the selected track has no loudness', `{ track: (id) => { const all = was.track(id); return all === 'not heard' ? all : { ...all, loudness: 'silent' } } }`),
+  wrong('a selected track that was not heard reads as silent', `{ track: (id) => { const all = was.track(id); return all === 'not heard' ? { loudness: 'silent', spread: 'silent', outline: { at: () => 'outside' } } : all } }`),
   { name: 'Loop and Whole song do nothing', core: 'choose = (model) => model' },
   { name: 'light and dark are swapped', after: `document.documentElement.style.cssText = 'filter:invert(1);background:#fff'` },
   { name: 'something small looks different every time', after: `{

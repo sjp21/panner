@@ -1,0 +1,6 @@
+src/view/planted-3-second-model-of-another-section-for-hover.ts
+This looks at something else than the model that the page keeps. Change
+
+import type { Picture } from '../core/types'
+import { choose, look, type Model } from '../core/model'
+export const hoverPicture = (model: Model): Picture => look(choose(model, { kind: 'whole song' }))

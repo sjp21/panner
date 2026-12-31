@@ -1,0 +1,16 @@
+src/core/planted-7-a-method-in-an-interface-takes-any-number-the-code-behind-it.ts
+Shorthand method signature is forbidden
+
+import { inDb } from './make'
+import type { Energy, SongDb } from './types'
+
+interface Meter { add(amount: number): void; readonly total: number }
+class EnergyMeter {
+  total = 0
+  add(amount: Energy) { this.total += amount }
+}
+export function measureAll(levels: readonly SongDb[]): number {
+  const meter: Meter = new EnergyMeter()
+  for (const level of levels) meter.add(inDb(level))
+  return meter.total
+}

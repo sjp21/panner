@@ -1,0 +1,19 @@
+src/view/planted-2-find-where-a-sound-is-loudest-keeping-the-best-place-and-lev.ts
+
+import { inDb, places, rows } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Place, Row, Sound } from '../core/types'
+
+type Best = { readonly place: Place; readonly row: Row; readonly db: number }
+
+export function loudestSpot(sound: Sound): Best | 'silent everywhere' {
+  let best: Best | 'silent everywhere' = 'silent everywhere'
+  for (const row of rows) {
+    for (const place of places) {
+      const db = answerFor(sound.at(place, row), { heard: (level) => inDb(level), silent: -Infinity, 'nothing heard yet': -Infinity })
+      if (db === -Infinity) continue
+      if (best === 'silent everywhere' || db > best.db) best = { place, row, db }
+    }
+  }
+  return best
+}

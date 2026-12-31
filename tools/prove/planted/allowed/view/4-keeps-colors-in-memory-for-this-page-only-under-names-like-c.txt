@@ -1,0 +1,8 @@
+src/view/planted-4-keeps-colors-in-memory-for-this-page-only-under-names-like-c.ts
+
+const cache = new Map<number, string>()
+const store = (key: number, color: string) => {
+  cache.set(key, color)
+  return color
+}
+export const colorOf = (light: number) => cache.get(light) ?? store(light, `oklch(${light} 0.1 244)`)

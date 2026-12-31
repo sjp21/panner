@@ -1,0 +1,19 @@
+src/view/planted-2-level-at-a-spot-added-up-over-four-units-on-either-side-with.ts
+Do not add decibels or LUFS
+
+import { inDb, places } from '../core/make'
+import type { Picture, Row } from '../core/types'
+
+const reach = 4
+export function softened(picture: Picture, row: Row): readonly number[] {
+  const levels = places.map((place) => {
+    const spot = picture.at(place, row)
+    return spot.state === 'heard' ? inDb(spot.level) : -60
+  })
+  return levels.map((_, i) => {
+    const near = levels.slice(Math.max(0, i - reach), i + reach + 1)
+    let blurred = 0
+    for (const level of near) blurred += level / near.length
+    return blurred
+  })
+}

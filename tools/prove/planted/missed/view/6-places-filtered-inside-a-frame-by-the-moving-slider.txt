@@ -1,0 +1,22 @@
+src/view/planted-6-places-filtered-inside-a-frame-by-the-moving-slider.ts
+This works out a position from the pan slider.
+
+import { places } from '../core/make'
+import type { Picture, Place, SourceId } from '../core/types'
+
+type Store = { slider: number | undefined; lit: readonly Place[] }
+
+export function followSlider(latest: () => Picture, id: SourceId, paint: (lit: readonly Place[]) => void): () => void {
+  const store: Store = { slider: undefined, lit: [] }
+  let ticket = 0
+  const frame = () => {
+    const pan = latest().pan(id)
+    store.slider = pan === 'not known yet' ? undefined : pan
+    const { slider } = store
+    store.lit = slider === undefined ? [] : places.filter((one) => Math.abs(one - 50 - slider) <= 4)
+    paint(store.lit)
+    ticket = requestAnimationFrame(frame)
+  }
+  ticket = requestAnimationFrame(frame)
+  return () => cancelAnimationFrame(ticket)
+}

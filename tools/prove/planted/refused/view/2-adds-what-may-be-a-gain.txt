@@ -1,0 +1,6 @@
+src/view/planted-2-adds-what-may-be-a-gain.ts
+Do not add gain values
+
+import type { Energy, Gain } from '../core/types'
+
+export const both = (x: Energy | Gain, y: Energy | Gain) => x + y

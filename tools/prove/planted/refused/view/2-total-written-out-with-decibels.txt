@@ -1,0 +1,10 @@
+src/view/planted-2-total-written-out-with-decibels.ts
+Do not add decibels or LUFS:
+
+import type { Energy } from '../core/types'
+
+export const average = (energies: readonly Energy[]) => {
+  let total = 0
+  for (const energy of energies) total = total + 10 * Math.log10(energy)
+  return total / energies.length
+}

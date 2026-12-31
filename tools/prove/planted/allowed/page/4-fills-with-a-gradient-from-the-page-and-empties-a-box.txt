@@ -1,0 +1,7 @@
+src/view/planted-4-fills-with-a-gradient-from-the-page-and-empties-a-box.ts
+
+export function clear(box: HTMLElement, bar: SVGRectElement): void {
+  box.innerHTML = ''
+  bar.setAttribute('fill', 'url(#fade)')
+  Object.assign(bar.dataset, { action: 'drag' })
+}

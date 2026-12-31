@@ -12,11 +12,12 @@ const ordinary = [
   // These mistakes start the browser tests afresh each time. There is no shortcut to compare with.
   /^tools\/prove\/page\.mjs$/,
 ]
-const list = 'tools/prove/breaks.mjs'
+/** The lists of mistakes. */
+const list = /^tools\/prove\/(?:breaks\.mjs|planted\/.+\.txt)$/
 
 /** @param {readonly string[]} files the changed files @returns {'all' | 'new' | 'none'} */
 export function comparisonFor(files) {
   const others = files.filter((file) => !ordinary.some((pattern) => pattern.test(file)))
-  if (others.some((file) => file !== list)) return 'all'
+  if (others.some((file) => !list.test(file))) return 'all'
   return others.length > 0 ? 'new' : 'none'
 }

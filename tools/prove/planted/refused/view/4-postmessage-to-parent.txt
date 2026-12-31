@@ -1,0 +1,4 @@
+src/view/planted-4-postmessage-to-parent.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export const tell = (text: string) => { window.parent.postMessage(text, '*') }

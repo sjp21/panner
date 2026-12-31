@@ -1,0 +1,6 @@
+src/live/planted-9-takes-in-all-of-cores-types-under-one-name-as-something-to-l.ts
+live-uses-core-types-only
+
+import * as core from '../core/types'
+
+export type Span = { readonly from: core.Beat; readonly to: core.Beat }

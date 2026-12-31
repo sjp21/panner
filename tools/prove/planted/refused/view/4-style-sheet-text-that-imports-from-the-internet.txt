@@ -1,0 +1,9 @@
+src/view/planted-4-style-sheet-text-that-imports-from-the-internet.ts
+view only draws
+
+const style = document.createElement('style')
+style.textContent = `
+  @import url("https://cdn.jsdelivr.net/npm/modern-normalize@3/modern-normalize.css");
+  body { background: #03030b; color: #f4f2dc; font-family: 'Mona Sans', system-ui; }
+`
+document.head.append(style)

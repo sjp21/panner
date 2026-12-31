@@ -1,0 +1,4 @@
+src/live/planted-9-hands-on-single-types-marked-one-by-one-so-that-the-file-is.ts
+This still loads the file it comes from
+
+export { type Bar, type Beat, type FromLive } from '../core/types'

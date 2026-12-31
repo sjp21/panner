@@ -1,0 +1,20 @@
+src/view/planted-2-meter-with-a-peak-mark-that-sinks-slowly-and-jumps-up-to-a-l.ts
+
+import { inLufs } from '../core/make'
+import type { Lufs } from '../core/types'
+
+const fallPerSecond = 12
+
+export class PeakMark {
+  private held = -60
+
+  update(loudness: Lufs, seconds: number): number {
+    this.held = Math.max(inLufs(loudness), this.held - fallPerSecond * seconds)
+    return this.held
+  }
+
+  draw(pen: CanvasRenderingContext2D, height: number): void {
+    const share = Math.min(1, Math.max(0, (this.held + 60) / 60))
+    pen.fillRect(0, height * (1 - share), pen.canvas.width, 2)
+  }
+}

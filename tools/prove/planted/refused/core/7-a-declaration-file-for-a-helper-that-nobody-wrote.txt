@@ -1,0 +1,7 @@
+src/core/planted-7-a-declaration-file-for-a-helper-that-nobody-wrote.d.ts
+A file of declarations promises things that nobody has to write
+
+import type { Energy, Picture, Place, Row } from './types'
+
+export function totalAt(picture: Picture, place: Place, row: Row): Energy
+export const quietest: Energy

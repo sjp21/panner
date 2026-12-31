@@ -1,0 +1,15 @@
+src/view/planted-2-one-clamp-for-levels-and-for-positions.ts
+
+import { inDb } from '../core/make'
+import type { SongDb } from '../core/types'
+
+const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
+
+type Card = { readonly level: SongDb; readonly pointerX: number; readonly pointerY: number }
+
+export function placeCard(card: Card, width: number, height: number): { readonly x: number; readonly y: number; readonly text: string } {
+  const db = clamp(inDb(card.level), -60, 0)
+  const x = clamp(card.pointerX + 12, 0, width - 180)
+  const y = clamp(card.pointerY + 12, 0, height - 90)
+  return { x: x + 8, y: y + 8, text: `${db.toFixed(1)} dB` }
+}

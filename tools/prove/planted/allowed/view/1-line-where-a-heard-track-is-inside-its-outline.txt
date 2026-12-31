@@ -1,0 +1,7 @@
+src/view/planted-1-line-where-a-heard-track-is-inside-its-outline.ts
+
+import type { Place, Row, TrackDetails } from '../core/types'
+export const lineAt = (track: TrackDetails | 'not heard', p: Place, r: Row) => {
+  if (track !== 'not heard' && track.outline.at(p, r) === 'inside') return 'orange'
+  return 'none'
+}

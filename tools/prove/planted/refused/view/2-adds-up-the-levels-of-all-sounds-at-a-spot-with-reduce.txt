@@ -1,0 +1,11 @@
+src/view/planted-2-adds-up-the-levels-of-all-sounds-at-a-spot-with-reduce.ts
+Do not add decibels or LUFS:
+
+import { inDb } from '../core/make'
+import type { Picture, Place, Row } from '../core/types'
+
+export const totalAt = (picture: Picture, place: Place, row: Row): number =>
+  picture.sounds.reduce((sum, sound) => {
+    const spot = sound.at(place, row)
+    return spot.state === 'heard' ? sum + inDb(spot.level) : sum
+  }, 0)

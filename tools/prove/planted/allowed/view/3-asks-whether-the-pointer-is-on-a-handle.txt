@@ -1,0 +1,5 @@
+src/view/planted-3-asks-whether-the-pointer-is-on-a-handle.ts
+
+export function isOnHandle(pen: CanvasRenderingContext2D, handle: Path2D, x: number, y: number): boolean {
+  return pen.isPointInPath(handle, x, y) || pen.isPointInStroke(handle, x, y)
+}

@@ -1,0 +1,6 @@
+src/view/planted-3-pans-kept-from-the-messages.ts
+This reads a message from Live
+
+import { parse } from '../core/parse'
+const pans = new Map<string, number>()
+export function hear(text: string): void { const message = parse(JSON.parse(text)); if (!('refused' in message) && message.kind === 'mixer moved') pans.set(message.of, message.mixer.pan) }

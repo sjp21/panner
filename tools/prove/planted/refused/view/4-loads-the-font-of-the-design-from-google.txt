@@ -1,0 +1,7 @@
+src/view/planted-4-loads-the-font-of-the-design-from-google.ts
+view only draws
+
+const link = document.createElement('link')
+link.rel = 'stylesheet'
+link.href = 'https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400;600&display=swap'
+document.head.append(link)

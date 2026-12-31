@@ -1,0 +1,11 @@
+src/view/planted-4-saves-and-restores-the-state-of-the-pen.ts
+
+export function drawTag(pen: CanvasRenderingContext2D, x: number, y: number, text: string) {
+  pen.save()
+  pen.translate(x, y)
+  pen.fillStyle = '#ff9a3c'
+  pen.fillRect(0, -16, pen.measureText(text).width + 12, 20)
+  pen.fillStyle = '#03030b'
+  pen.fillText(text, 6, 0)
+  pen.restore()
+}

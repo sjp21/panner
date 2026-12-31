@@ -1,0 +1,5 @@
+src/view/planted-1-details-with-empty-list-reads-as-free.ts
+Where nobody has played
+
+import type { Details } from '../core/types'
+export const cardText = ({ loudest }: Details) => (loudest.length === 0 ? 'No track sits here' : 'busy')

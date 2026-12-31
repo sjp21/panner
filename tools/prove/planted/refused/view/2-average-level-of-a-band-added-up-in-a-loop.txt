@@ -1,0 +1,16 @@
+src/view/planted-2-average-level-of-a-band-added-up-in-a-loop.ts
+Do not add decibels or LUFS:
+
+import { inDb } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Picture, Place, Row } from '../core/types'
+
+export function bandLevel(picture: Picture, place: Place, inBand: readonly Row[]): number | undefined {
+  let total = 0
+  let count = 0
+  for (const row of inBand) {
+    total += answerFor(picture.at(place, row), { heard: (level) => inDb(level), silent: -60, 'nothing heard yet': 0 })
+    count++
+  }
+  return count === 0 ? undefined : total / count
+}

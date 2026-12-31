@@ -1,0 +1,4 @@
+src/view/planted-4-the-address-of-the-page.ts
+view only draws
+
+export const go = (kind: string) => { window.location.hash = kind }

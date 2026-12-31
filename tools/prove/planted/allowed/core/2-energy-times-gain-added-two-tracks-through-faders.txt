@@ -1,0 +1,4 @@
+src/core/planted-2-energy-times-gain-added-two-tracks-through-faders.ts
+
+import type { Energy, Gain } from './types'
+export const together = (a: Energy, faderA: Gain, b: Energy, faderB: Gain): number => a * faderA + b * faderB
