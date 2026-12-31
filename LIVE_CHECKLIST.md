@@ -20,7 +20,7 @@ About 5 minutes, in a new empty set at 48 kHz and 120 BPM. `npm run master-test`
 What we expect: before the effects the tones come in at 0 dB, after them (Post FX) at -12, after the volume (Post Mixer and Resampling) at -18, all in time, with and without the solo. `npm run master-test -- <report>` checks that. If Live does not offer the Master, the report says what it does offer. Then the way out to try is a copy of the tool on the Master itself.
 
 ### The listening on a real set
-About 15 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
+About 25 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
 1. Make one audio track with nothing on it. Drag `Panner list.amxd` onto it three times. Wait until the first one shows the number of tracks.
 2. Press **Set up** on the first one, while stopped. It takes about half a second for each track. The line about hearing should end at "Hears all".
 3. Play the exported chorus once, from a bar before it. Stop.
