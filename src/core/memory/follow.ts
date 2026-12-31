@@ -4,7 +4,7 @@ import { blend, groupEffect, type Stretch } from '../mixer'
 import { finishBar, finishGroupBar, isOffByHand, isSwitchedByHand, withOwnSound, type BarSpan, type Piece } from './bars'
 import { dragged, dragOfListed, stillDragged } from './drag'
 import {
-  andBeyond, feeders, groupsAround, insideOf, isIn, isOn, mixersOf, nothingHeard, sameGroups, secondsPerBar, through, withEntry,
+  andBeyond, feeders, groupsAround, insideOf, isIn, isOn, isShown, mixersOf, nothingHeard, sameGroups, secondsPerBar, through, withEntry,
   type Bars, type GroupMeasured, type Heard, type Id, type Inside, type Kept, type Known, type Measured, type Message, type Take,
 } from './known'
 import { allSettled, hear } from './now'
@@ -30,7 +30,7 @@ function extend<M extends (Measured | GroupMeasured) & Pick<Measured, 'through'>
 function withPart<M extends Measured | GroupMeasured>(before: Take<M> | undefined, part: M, changes: number): Take<M> {
   const first = before?.parts[0]
   const goesOn = first?.bar === part.bar && first.pass === part.pass
-  return before && goesOn ? { ...before, parts: extend(before.parts, part) } : { parts: [part], changes }
+  return before && goesOn ? { ...before, parts: extend(before.parts, part) } : { parts: [part], changes, ...(before && { last: before.parts }) }
 }
 
 /** Keeps a bar that was heard, instead of what was heard of it before. */
@@ -124,6 +124,20 @@ function heardIn<I, B>(bars: ReadonlyMap<I, Bars<B>>, id: I, number: Bar, pass: 
 }
 
 /**
+ * Whether something in a group was off all through a bar. What was off by hand before the song started may never tell, so
+ * there its switch has to do. Anything else tells, even if it is off now: it may have been on for a part of the bar.
+ */
+function wasOff(m: Known, id: Id, between: readonly GroupId[], take: Take<Measured | GroupMeasured> | undefined, { number, pass, span }: { readonly number: Bar; readonly pass: Pass; readonly span: BarSpan }): boolean {
+  if (!take) {
+    const now = mixersOf(m, id, between)
+    return now !== undefined && !isShown(now) && !m.switched.has(id)
+  }
+  // The next bar may have begun before the group told about the end of this one.
+  const parts = [take.parts, take.last ?? []].find(([first]) => first?.bar === number && first.pass === pass)
+  return parts?.[0]?.from === span.from && parts[parts.length - 1]?.to === span.to && !parts.some(({ mixers }) => isOn(mixers))
+}
+
+/**
  * Works out what a group's effects did in the bar it just played. That needs everything in it that is on, heard in the same
  * pass, and no change to any of it on the way. Until then the bar waits, because a track may send its last stretch after the group.
  */
@@ -132,16 +146,14 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
   const first = take?.parts[0]
   if (!first || take.changes !== (m.changes.get(id) ?? 0)) return m
   const { bar: number, pass } = first
-  const heard = finishGroupBar(take.parts, spanOf(number, song.beatsPerBar))
+  const span = spanOf(number, song.beatsPerBar)
+  const heard = finishGroupBar(take.parts, span)
   if (heard === 'incomplete' || heardIn(m.ofGroups.bars, id, number, pass)) return m
 
-  /** Something in the group, unless it was off all through the bar. If nothing was measured of it, what it is now has to do. */
+  /** Something in the group, unless it was off all through the bar. Until it has told about all of the bar, nobody knows. */
   const played = <I extends Id, B>({ id: one, between }: Inside<I>, { takes, bars }: Kept<I, Measured | GroupMeasured, B>) => {
-    const parts = (takes.get(one)?.parts ?? []).filter((part) => part.bar === number && part.pass === pass)
-    const now = mixersOf(m, one, between)
-    const wasOn = parts.length > 0 ? parts.some(({ mixers }) => isOn(mixers)) : !now || isOn(now)
     const bar = heardIn(bars, one, number, pass)
-    return bar || wasOn ? [{ between, bar }] : []
+    return !bar && wasOff(m, one, between, takes.get(one), { number, pass, span }) ? [] : [{ between, bar }]
   }
   const inIt = insideOf(m, id)
   const tracks = inIt.tracks.flatMap((track) => played(track, m.ofSources))
@@ -193,7 +205,8 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const take = withPart(takes.get(source), { ...message, ...(track && { through: onTheWay(m, track, source) }) }, changes)
   const bar = finishBar(take.parts, span)
   const withTake = learnReverb({ ...next, reverbs, ofSources: { bars, takes: withEntry(takes, source, take) } }, take.parts, span)
-  if (bar === 'incomplete') return withTake
+  // Something that was off by hand all through the bar has no bar to keep, but its groups may have waited for it.
+  if (bar === 'incomplete') return finishGroups(withTake)
   return finishGroups({ ...withTake, ofSources: { ...withTake.ofSources, bars: keep(bars, source, number, { bar, at: now, changes: take.changes, pass, seconds: secondsPerBar(song) }) } })
 }
 
