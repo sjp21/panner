@@ -195,7 +195,7 @@ describe('the sliders, the list and the lines', () => {
     const again = send(out, [mixer('drum', { faderDb: -20 }), inside('drum', ['drums']), playback(true), play('drum', 1, 10, { pass: 3, soloed: ['drums'], then: inDrums }), playback(false)])
     expect(seen(again)[drumRow]).toBe(-40)
     // Another track comes into the group. It was not heard there yet.
-    expect(loop(send(model, [inside('guitar', ['drums'])]), 1).changed).toEqual(['guitar', 'drums'])
+    expect(loop(send(model, [inside('guitar', ['drums'])]), 1).changed).toEqual(['guitar'])
   })
   test('a new tempo and a deleted track', () => {
     expect(loop(send(soloed, [song({ tempo: 90 })]), 1).changed).toEqual(['guitar', 'reverb', 'delay'])

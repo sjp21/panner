@@ -7,27 +7,34 @@ import {
 import { beat, edit, finishBar, finishGroupBar, isOffByHand, isSwitchedByHand } from './make'
 import { applyMixers, lander, livePan } from './mixer'
 import { hear } from './moment'
-import { emptyMemory, pictureOf, type Memory } from './picture'
+import { emptyMemory, pictureOf, zeroOf, type Memory } from './picture'
 import type { Song } from './sections'
 import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
+import { heardInSolo, isSameSolo, startSolo, withMix } from './soloed'
 import { joined } from './sound'
 import type { Bar, BarSpan, FromLive, Group, GroupId, Mixer, Moment, Pass, Picture, Piece, Section, Source, SourceId } from './types'
 
 // Not exported, so nothing outside this file can look inside a Model. It has to ask look().
 const inside: unique symbol = Symbol('inside')
+type Side = { readonly known: Known; readonly memory: Memory }
+/** The last solo. It is kept apart, so that nothing heard in it gets into the full mix. */
+type Solo = Side & { readonly of: readonly Id[] }
 /** What is known so far. */
-export type Model = { readonly [inside]: { readonly known: Known; readonly memory: Memory } }
+export type Model = { readonly [inside]: { readonly mix: Side; readonly solo: Solo | 'none' } }
 
-export const start = (): Model => ({ [inside]: {
+export const start = (): Model => ({ [inside]: { solo: 'none', mix: {
   memory: emptyMemory(),
   known: {
-    section: { kind: 'whole song' }, playing: false, sources: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', drag: 'none',
+    section: { kind: 'whole song' }, playing: false, sources: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', soloed: [], drag: 'none',
     ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, changes: new Map(), settled: new Map(),
     reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(), recent: new Map(),
   },
-} })
+} } })
 
-export const choose = ({ [inside]: { known, memory } }: Model, section: Section): Model => ({ [inside]: { known: { ...known, section }, memory } })
+export function choose({ [inside]: { mix, solo } }: Model, section: Section): Model {
+  const chosen = <S extends Side>(side: S): S => ({ ...side, known: { ...side.known, section } })
+  return { [inside]: { mix: chosen(mix), solo: solo === 'none' ? solo : chosen(solo) } }
+}
 
 /** The groups that its sound really goes through. */
 const through = (source: Source | undefined) => (!source || source.drawable === 'goes to another track' ? [] : source.groups)
@@ -251,12 +258,39 @@ function update(m: Known, message: FromLive): Known {
     case 'loop brace':
       return { ...m, brace: message }
     case 'solo':
-      return m
+      // The moving picture starts again, because something else is heard from now on.
+      return isSameSolo(m.soloed, message.soloed) ? m : { ...m, soloed: message.soloed, recent: new Map() }
     case 'selected':
       return { ...m, selected: message.source }
   }
 }
 
-export const receive = ({ [inside]: { known, memory } }: Model, message: FromLive): Model => ({ [inside]: { known: update(known, message), memory } })
+/** The solo hears what is measured during it, and everything else that the full mix is told. `mix` is what is known after the message. */
+function follow(solo: Solo | 'none', mix: Known, message: FromLive): Solo | 'none' {
+  if (message.kind === 'solo' && message.soloed.length > 0 && (solo === 'none' || !isSameSolo(solo.of, message.soloed))) {
+    return { of: message.soloed, known: startSolo(mix, message.soloed), memory: emptyMemory() }
+  }
+  if (solo === 'none') return solo
+  const { of, known } = solo
+  const heard = (): Known => {
+    switch (message.kind) {
+      case 'measured':
+      case 'group measured':
+        // For the solo itself this is normal playback of a smaller mix.
+        return isSameSolo(of, message.soloed) ? update(known, { ...message, soloed: [] }) : known
+      case 'sources':
+        return update(known, { ...message, list: heardInSolo(message.list, of) })
+      default:
+        return update(known, message)
+    }
+  }
+  return { ...solo, known: withMix(heard(), mix, of) }
+}
 
-export const look = ({ [inside]: { known, memory } }: Model): Picture => pictureOf(known, memory)
+export function receive({ [inside]: { mix, solo } }: Model, message: FromLive): Model {
+  const known = update(mix.known, message)
+  return { [inside]: { mix: { ...mix, known }, solo: follow(solo, known, message) } }
+}
+
+export const look = ({ [inside]: { mix, solo } }: Model): Picture =>
+  (solo === 'none' || mix.known.soloed.length === 0 ? pictureOf(mix.known, mix.memory) : pictureOf(solo.known, solo.memory, () => zeroOf(mix.known, mix.memory)))

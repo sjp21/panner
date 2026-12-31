@@ -149,7 +149,17 @@ function once<T>(work: () => T): () => T {
   return () => (done ??= { answer: work() }).answer
 }
 
-export function pictureOf(m: Known, memory: Memory): Picture {
+/**
+ * The energy of zero dB. While the user moves a slider, it holds still. If nothing was heard in full before the move, what was
+ * heard since counts, with the sliders as they were. 0 if nothing was heard in full at all.
+ */
+export function zeroOf(m: Known, memory: Memory): number {
+  const still = m.drag === 'none' ? m : m.drag.before
+  return zeroDb(still, memory) || zeroDb({ ...m, mixers: still.mixers }, memory)
+}
+
+/** `ofMix` gives zero dB of the full mix, for a picture of a solo. A solo is shown on the same scale, unless it is louder. */
+export function pictureOf(m: Known, memory: Memory, ofMix = () => 0): Picture {
   const all = choices(m.section, m.song, m.brace)
   const { from, to } = all.chosen
   const { barsHeard, ...lines } = linesOf(m)
@@ -163,10 +173,8 @@ export function pictureOf(m: Known, memory: Memory): Picture {
     const sounds = shown.map(({ sound }) => sound())
     return memory.totals.get('all', sounds, () => added(sounds))
   })
-  // While the user moves a slider, zero dB holds still. If nothing was heard in full before the move, what was heard since counts, with the
-  // sliders as they were. Before anything was heard in full at all, the loudest spot has to do.
-  const still = m.drag === 'none' ? m : m.drag.before
-  const zero = once(() => Math.log10(zeroDb(still, memory) || zeroDb({ ...m, mixers: still.mixers }, memory) || total().loudest()))
+  // Before anything was heard in full at all, the loudest spot has to do.
+  const zero = once(() => Math.log10(Math.max(zeroOf(m, memory), ofMix()) || total().loudest()))
   const spotIn = (sound: Total): Sound['at'] => (place, row) => {
     const energy = sound.at(row, place)
     return energy === 0 ? { state: 'silent' } : { state: 'heard', level: songDb(10 * (Math.log10(energy) - zero())) }
@@ -190,6 +198,7 @@ export function pictureOf(m: Known, memory: Memory): Picture {
         .map(({ id, energy }) => ({ source: id, level: songDb(10 * (Math.log10(energy) - zero())) })),
     }),
     selected: [...m.sources, ...m.groups].some(({ id }) => id === m.selected) ? m.selected : 'none',
+    soloed: m.soloed,
     moving: panned(m),
     track: (id) => trackDetails(m, memory, id, isNow),
     cannotShow: m.sources.flatMap(({ id, drawable }) => (drawable === 'yes' ? [] : [{ source: id, why: drawable }])),

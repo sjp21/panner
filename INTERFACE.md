@@ -241,12 +241,13 @@ export type TrackDetails = {
 export interface Picture {
   readonly choices: Choices
   readonly shows:
-    | { readonly kind: 'right now' }                 // while playing with nothing soloed
+    | { readonly kind: 'right now' }                 // while playing
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
   readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: SourceId | GroupId | 'none'
+  readonly soloed: readonly (SourceId | GroupId)[]   // not empty: all of this picture is of what was heard while exactly these were soloed
   readonly moving: readonly (SourceId | GroupId)[]   // the user is moving their pans in Live: their sound is left out of at()
   readonly track: (id: SourceId | GroupId) => TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line

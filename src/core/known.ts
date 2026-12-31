@@ -72,11 +72,13 @@ export type Known = {
   /** The same count, at the moment that the next measurement of that return or group began. */
   readonly settled: ReadonlyMap<Id, number>
   readonly selected: Id | 'none'
+  /** What is soloed now. */
+  readonly soloed: readonly Id[]
   readonly drag: Drag | 'none'
   readonly reverbs: Reverbs
   /** For each track, return or group: the returns whose send the user holds by hand, against its automation. */
   readonly heldSends: ReadonlyMap<Id, ReadonlySet<SourceId>>
-  /** What was heard last from each, smoothed. Empty unless the song plays with nothing soloed. */
+  /** What was heard last from each, smoothed. Empty unless the song plays. In the full mix, also while something is soloed. */
   readonly recent: ReadonlyMap<Id, Recent>
 }
 
