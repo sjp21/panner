@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { inDb, place, places, row, rows, songDb } from '../src/core/make'
-import { landOf, type Drawn, type Ground, type Land, type Size } from '../src/view'
+import { landOf, type Drawn, type Ground, type Land, type Size } from '../src/view/land'
 
 type Kind = 'track' | 'wide' | 'reverb'
 type MadeUp = { readonly kind: Kind; readonly level: number; readonly from: number; readonly to: number; readonly lowest?: number; readonly highest?: number }
