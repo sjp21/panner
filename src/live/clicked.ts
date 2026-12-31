@@ -1,12 +1,12 @@
 import type { Asking, Hold } from './asking'
 import { changedIn, movedEdges, type Clip, type Stretch } from './clips'
-import type { Of } from './port'
+import type { Of, Values } from './port'
 import type { Track, Tracks } from './tracks'
 import { idsIn, numberIn } from './values'
 
 const noChangeAroundAFadeFor = 500
 
-type Clicked = { readonly id: Of; readonly track: Of; readonly hold: Hold; clip: Clip; changedAt: number; mayBeFading: boolean; hasUnreadChange: boolean }
+type Clicked = { readonly id: Of; readonly track: Of; readonly hold: Hold; clip: Clip; changedAt: number; wasLeft: boolean; mayBeFading: boolean; hasUnreadChange: boolean }
 
 export function clickedFor({ get, later, once, after, now, hold }: Asking, tracks: Tracks, song: { readonly tempo: number }, edited: (track: Of, stretches: readonly Stretch[]) => void) {
   let detail: Of | undefined
@@ -19,7 +19,7 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
   function click(): void {
     once('click', () => {
       const id = detail
-      if (clicked && clicked.id === id) return
+      if (clicked && clicked.id === id && !clicked.wasLeft) return
       if (clicked?.hasUnreadChange) {
         click()
         return
@@ -32,7 +32,7 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
       read(id, isAudio, (clip) => {
         const was = clips[id]
         if (!clip || detail !== id || clicked || !was) return
-        clicked = { id, track, hold: hold(), clip, changedAt: -Infinity, mayBeFading: false, hasUnreadChange: false }
+        clicked = { id, track, hold: hold(), clip, changedAt: -Infinity, wasLeft: false, mayBeFading: false, hasUnreadChange: false }
         watchAll(clicked)
         clips[id] = clip
         const movedBeforeItWasWatched = movedEdges(was, clip)
@@ -98,13 +98,19 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
     })
   }
 
+  function readWhich(now: Values): void {
+    detail = idsIn(now)[0]
+    if (clicked && clicked.id !== detail) clicked.wasLeft = true
+  }
+
   return {
-    watchWhich: () => { hold().keep('live_set view', 'detail_clip', { read: (now) => { detail = idsIn(now)[0] }, changed: click }) },
+    watchWhich: () => { hold().keep('live_set view', 'detail_clip', { read: readWhich, changed: click }) },
     is: (clip: Of) => clicked?.id === clip,
     readAgain,
     found: (clip: Of) => { if (clip === detail) click() },
     lost: (clip: Of) => { if (clicked?.id === clip) unclick() },
     leftTrack: ({ id }: Track) => { if (clicked?.track === id) unclick() },
     changedGroup: ({ id }: Track) => { if (clicked?.track === id) clicked.changedAt = now() },
+    changedOrder: () => { if (clicked) clicked.changedAt = now() },
   }
 }

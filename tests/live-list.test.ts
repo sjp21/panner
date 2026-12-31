@@ -69,3 +69,15 @@ test('a selected track that was deleted and brought back is not selected any mor
   expect(list.screen()[0]).toMatch(/^1 tracks/)
   expect(selected()).toEqual(['Selected: nothing yet'])
 })
+
+test('the loop is named in the bars of the new time signature', () => {
+  const live = pretendLive()
+  live.setLoop(12, 24)
+  const list = listFor(live.door)
+  live.wait(2000)
+  expect(list.screen()[2]).toBe('Loop from bar 4 to bar 7')
+  live.setSignature(6, 8)
+  live.wait(2000)
+  expect(list.screen()[2]).toBe('Loop from bar 5 to bar 9')
+  expect(list.report()).toContain('Loop from bar 5 to bar 9')
+})

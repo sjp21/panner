@@ -56,9 +56,8 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
       track.clips[clip] = undefined
       readPlace(track, clip, (at) => {
         track.clips[clip] = at
-        if (isNew) return
-        add(track.id, [at])
         if (song.isPlaying) trackOfGrowingClip[clip] = track.id
+        if (!isNew) add(track.id, [at])
       })
     }
   }
@@ -101,7 +100,7 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
   }
 
   return {
-    doneReading, watchClicked: clicked.watchWhich, left: clicked.leftTrack, changedGroup: clicked.changedGroup,
+    doneReading, watchClicked: clicked.watchWhich, left: clicked.leftTrack, changedGroup: clicked.changedGroup, changedOrder: clicked.changedOrder,
     met: (track: Track) => {
       const announced = () => {
         announcedOn[track.id] = true

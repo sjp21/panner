@@ -26,6 +26,7 @@ type Listener = {
   readonly met: (track: Track) => void
   readonly left: (track: Track) => void
   readonly changedGroup: (track: Track) => void
+  readonly changedOrder: () => void
   readonly changedDevices: (track: Track) => void
 }
 export type Tracks = ReturnType<typeof tracksFor>
@@ -57,7 +58,11 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
             const there = idsIn(now)
             for (const id of ids()) if (there.indexOf(id) < 0) wentMissing[id] = true
           },
-          changed: look, repeated: look,
+          changed: () => {
+            listener().changedOrder()
+            look()
+          },
+          repeated: look,
         })
       })
     }

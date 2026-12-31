@@ -21,7 +21,7 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
   let jobs: (() => void)[] = []
   let next = 0
   let asked = 0
-  let isPlanned = false
+  let isPlannedOrRunning = false
   let took = 0
   let isStopped = false
   const waiting: Record<string, boolean> = {}
@@ -29,12 +29,11 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
 
   const after = (milliseconds: number, work: () => void) => { live.after(milliseconds, () => { if (!isStopped) work() }) }
   function plan(): void {
-    if (isPlanned) return
-    isPlanned = true
+    if (isPlannedOrRunning) return
+    isPlannedOrRunning = true
     after(Math.max(1, took * restForEachMillisecond), piece)
   }
   function piece(): void {
-    isPlanned = false
     asked = 0
     const from = live.now()
     let hasFailed = true
@@ -46,6 +45,7 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
       hasFailed = false
     } finally {
       took = live.now() - from
+      isPlannedOrRunning = false
       if (next < jobs.length || hasFailed) plan()
     }
     if (next < jobs.length) return

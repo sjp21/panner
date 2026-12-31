@@ -7,7 +7,7 @@ import type { PretendLive, Slider, Track } from './pretend-live'
 const number = fc.nat({ max: 1000 })
 const does = [
   'pan', 'fader', 'switch', 'send', 'switch send', 'automate', 'back', 'click around', 'play', 'stop', 'rename', 'color', 'solo', 'split pan', 'output', 'add track', 'add midi', 'add return', 'remove', 'undo', 'remove by mistake',
-  'group', 'into group', 'out of group', 'ungroup', 'add device', 'remove device', 'add clip', 'move clip', 'trim', 'remove clip', 'click clip', 'gain', 'fade', 'tempo', 'signature', 'loop', 'select', 'repeat',
+  'group', 'into group', 'out of group', 'ungroup', 'add device', 'remove device', 'add clip', 'move clip', 'trim', 'remove clip', 'click clip', 'gain', 'fade', 'tempo', 'signature', 'loop', 'select', 'repeat', 'record',
 ] as const
 const step = fc.record({ do: fc.constantFrom(...does), a: number, b: number, c: number, pause: fc.constantFrom(0, 0, 5, 30, 120, 400, 1500) })
 type Step = typeof step extends fc.Arbitrary<infer S> ? S : never
@@ -75,6 +75,7 @@ function act(live: PretendLive, { do: what, a, b, c }: Step) {
     case 'loop': return live.setLoop(b % 100, (b % 100) + 1 + (c % 32))
     case 'select': return one && live.select(c % 5 === 0 ? live.master : one)
     case 'repeat': return live.repeatEverything()
+    case 'record': return track && !track.midi && !live.song().playing && live.record(track)
   }
 }
 
@@ -101,7 +102,7 @@ function mixerNow({ door }: PretendLive, { pan, fader, switch: on }: Track) {
 }
 
 const how = fc.record({
-  first: fc.constantFrom('at once', 'later'), undone: fc.constantFrom('same number', 'new number'), trimsTellTheTrack: fc.boolean(), namesGroups: fc.constantFrom('plainly', 'with a number'), tool: fc.constantFrom('on its track', 'in racks'),
+  first: fc.constantFrom('at once', 'later'), undone: fc.constantFrom('same number', 'new number'), trimsTellTheTrack: fc.boolean(), namesGroups: fc.constantFrom('plainly', 'with a number'), tool: fc.constantFrom('on its track', 'in racks'), questionTakes: fc.constantFrom(0, 1, 2),
 })
 test('whatever the user does, the last thing sent about everything is how it is in Live', async () => {
   await fc.assert(fc.property(how, fc.array(step, { minLength: 1, maxLength: 25 }), (how, steps) => {
@@ -120,7 +121,7 @@ test('whatever the user does, the last thing sent about everything is how it is 
       live.wait(one.pause)
     }
     live.stop()
-    live.wait(3000)
+    live.wait(3000 * (1 + how.questionTakes))
 
     expect(listIn(sent)).toEqual(listNow(live))
     const listed = [...live.tracks(), ...live.returns()].filter((track) => track !== live.toolTrack && (track.kind === 'group' || makesSound(track)))

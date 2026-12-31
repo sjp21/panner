@@ -42,7 +42,8 @@ export function listFor(live: LiveSet) {
   let who: Record<string, Who | undefined> = {}
   let counts = 'Nothing yet'
   let beatsPerBar = 4
-  let [song, loop, playing, selected] = ['', '', 'Stopped', 'none']
+  let [song, playing, selected] = ['', 'Stopped', 'none']
+  let loop = { from: 0, to: 0 }
   let soloed: readonly string[] = []
   const mixers: Record<string, SentMixer | undefined> = {}
   const lines: Line[] = []
@@ -60,6 +61,7 @@ export function listFor(live: LiveSet) {
     if (lines.length > linesKept) lines.shift()
   }
   const barAt = (beat: number) => String(Math.round((beat / beatsPerBar) * 100) / 100 + 1)
+  const loopText = () => `Loop from bar ${barAt(loop.from)} to bar ${barAt(loop.to)}`
 
   function sourcesAre(list: readonly SentSource[], groups: readonly { readonly id: string; readonly label: string }[]): void {
     const before = who
@@ -130,8 +132,8 @@ export function listFor(live: LiveSet) {
         if (isReady) add(undefined, song, 'song')
         return
       case 'loop brace':
-        loop = `Loop from bar ${barAt(message.from)} to bar ${barAt(message.to)}`
-        if (isReady) add(undefined, loop, 'loop')
+        loop = message
+        if (isReady) add(undefined, loopText(), 'loop')
         return
       case 'sources':
         sourcesAre(message.list, message.groups)
@@ -170,8 +172,8 @@ export function listFor(live: LiveSet) {
       lookAtSolo()
       if (!isReady) return ['Looking at your set. This can take several seconds.']
       const last = lines.slice(-linesOnScreen).reverse().map((line) => text(line, 'name'))
-      return [`${counts}. ${playing}. Moves by automation: ${automated}`, song, loop, '', ...selectedLines(), '', 'What changed, newest first:', ...last]
+      return [`${counts}. ${playing}. Moves by automation: ${automated}`, song, loopText(), '', ...selectedLines(), '', 'What changed, newest first:', ...last]
     },
-    report: () => [counts, song, loop, `Moves by automation: ${automated}`, notShown(), '', ...lines.map((line) => text(line, 'withoutName'))],
+    report: () => [counts, song, loopText(), `Moves by automation: ${automated}`, notShown(), '', ...lines.map((line) => text(line, 'withoutName'))],
   }
 }

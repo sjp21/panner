@@ -134,6 +134,13 @@ describe.each(manners)('first reports $first', (how) => {
       expect(edits(world.after(() => world.live.trim(world.inBars9To12, { start: 40 })))).toEqual({ [world.vocal.id]: [9, 10] })
       expect(edits(world.after(() => world.live.changeClip(world.inBars9To12, { gain: 0.1 })))).toEqual({ [world.vocal.id]: [11, 12] })
     })
+    test('dragging its track to another place is not an edit', () => {
+      const world = openSmall(how)
+      clicked(world, world.inBars3And4)
+      const drag = world.after(() => { world.live.moveToGroup(world.vocal, undefined) })
+      expect(world.live.tracks().at(-1)).toBe(world.vocal)
+      expect(kinds(drag)).toEqual(['sources'])
+    })
     test('a fade, which Live only hints at', () => {
       const world = openSmall(how)
       clicked(world, world.inBars3And4)

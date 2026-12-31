@@ -194,3 +194,43 @@ test('whatever the user does to clips, every bar that sounds different in the en
     leave()
   }))
 })
+
+test('a recording that starts while its new track is still being read is known to its last beat', () => {
+  const live = pretendLive({ questionTakes: 1 })
+  for (let i = 0; i < 84; i += 1) live.addTrack()
+  const ends: number[] = []
+  follow(live.door, (message) => { if (message.kind === 'song') ends.push(message.end) })
+  live.wait(20_000)
+  const track = live.addTrack()
+  live.wait(100)
+  live.record(track)
+  const [seconds, beatsInASecond] = [5, 2]
+  live.wait(seconds * 1000)
+  live.stop()
+  live.wait(3000)
+  expect(ends.at(-1)).toBeCloseTo(seconds * beatsInASecond, 1)
+})
+
+test('the clicked clip is deleted and undone while something else is being read: it is still followed', () => {
+  const live = pretendLive({ questionTakes: 1, undone: 'same number' })
+  const track = live.addTrack()
+  const clip = live.addClip(track, 0, 16)
+  for (let i = 0; i < 84; i += 1) live.addTrack()
+  live.click(clip)
+  const edits: unknown[] = []
+  follow(live.door, (message) => { if (message.kind === 'edited' && message.source === track.id) edits.push(message.bars) })
+  live.wait(20_000)
+  live.addReturn()
+  live.wait(120)
+  live.removeClip(clip)
+  live.wait(300)
+  live.undo()
+  live.wait(300)
+  live.click(clip)
+  live.wait(8000)
+  edits.length = 0
+  live.changeClip(clip, { gain: 0.85 })
+  live.wait(1000)
+  expect(edits).toEqual([[1, 2, 3, 4]])
+  expect(live.problems).toEqual([])
+})

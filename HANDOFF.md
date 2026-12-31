@@ -101,13 +101,13 @@ The code has no comments, so this is where the reasons are. A test or `npm run d
 | Live never says that a track changed groups, and may not say that its output changed with it | Each announced list of tracks makes the group and output be read again. A group's new name makes the outputs of its tracks be read again. An announced output is read even when it is the last one that Live announced, because the track may have been in a group in between |
 | Something that is gone answers `[]`, or no words at all when asked for a level | Nothing is made of it |
 | `core` forgets the sliders and sends of what leaves the list, also a MIDI track without its instrument | They are sent again when it is back |
-| Something that was deleted and undone can have the same number, but nothing that was watched on it works any more | What was missing from the list at any moment is taken as new |
+| Something that was deleted and undone can have the same number, but nothing that was watched on it works any more | What was missing from the list at any moment is taken as new. A clicked clip is watched anew when another one, or none, was clicked in between |
 | When a return comes or goes, watching the sends cannot be counted on | All sends are watched anew. Shown for one that was deleted and undone at once; for the others it is only careful |
-| Moving a track in or out of a group repeats almost everything about it, also the edges of the clicked clip | That is not a fade |
+| Moving a track in or out of a group repeats almost everything about it, also the edges of the clicked clip | That is not a fade. The same goes for any new order of the tracks, in case Live repeats them then too |
 | Only Live knows how loud a fader is below 0.4 (`LIVE_CHECKLIST.md`, "The fader is measured") | It is asked in words, and never from inside the report |
 | How `output_routing_type` and names look when announced is not written down anywhere | They are read again |
 | Announcements of clips come many times a second during a drag | Between two readings of all clips, Live gets twice the time that the last one took, and at least 150 ms. A test fails only if both are gone |
-| A recording ends without a word about its length | Its clip is read again 100 ms after playing stops. The 100 is a guess, and no test holds it |
+| A recording ends without a word about its length | Every clip that was new to the tool while the song played is read again 100 ms after playing stops. The 100 is a guess, and no test holds it. If the tool was opened while the song played, that is every clip once |
 | Without Warp, some places inside a clip are in seconds, and the documents do not say which | Both are tried |
 | Without a loop, the loop's edges are the clip's own markers, and a trim may or may not move them along | Both count as a trim |
 | A clip in the Session view is on no track's list | It is not part of the song |

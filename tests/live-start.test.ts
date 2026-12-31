@@ -165,6 +165,24 @@ test('during the first look Live gets a third of the time, however slow it is', 
   expect(shareOfTimeItStoodStill).toBeLessThan(0.7)
 })
 
+test('after each piece of work Live gets at least half as long as that piece took', () => {
+  const live = pretendLive({ questionTakes: 1 })
+  for (let i = 0; i < 84; i += 1) live.addTrack()
+  const pieces: { readonly from: number; readonly to: number }[] = []
+  const after: typeof live.door.after = (milliseconds, work) => {
+    live.door.after(milliseconds, () => {
+      const from = live.now()
+      work()
+      if (live.now() > from) pieces.push({ from, to: live.now() })
+    })
+  }
+  follow({ ...live.door, after }, () => undefined)
+  live.wait(15_000)
+  expect(pieces.length).toBeGreaterThan(100)
+  const rests = pieces.map(({ from, to }, i) => ({ took: to - from, rest: (pieces[i + 1]?.from ?? Infinity) - to }))
+  expect(rests.filter(({ took, rest }) => rest < took / 2)).toEqual([])
+})
+
 test('a value that Live only gives in its first report', () => {
   const live = pretendLive()
   live.setTempo(92.5)
