@@ -5,7 +5,7 @@ import type { SourceId } from './types'
 export const isSameSolo = (one: readonly Id[], other: readonly Id[]): boolean => one.every((id) => other.includes(id)) && other.every((id) => one.includes(id))
 
 /** What can be heard while these are soloed: them, everything in a soloed group, and the returns that hear any of it. */
-export function heardInSolo(sources: Known['sources'], soloed: readonly Id[]): Known['sources'] {
+function heardInSolo(sources: Known['sources'], soloed: readonly Id[]): Known['sources'] {
   const direct = sources.filter((source) => soloed.some((id) => isIn(source, id)))
   const returns: ReadonlySet<SourceId> = andBeyond(direct.flatMap(({ feeds }) => feeds), sources)
   return sources.filter((source) => direct.includes(source) || returns.has(source.id))
