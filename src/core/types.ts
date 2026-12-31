@@ -75,6 +75,7 @@ export type FromLive =
   | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId; readonly automation: Automation }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
   | { readonly kind: 'selected'; readonly source: SourceId | GroupId | 'none' } // never the Master or the tool's own track
+  | { readonly kind: 'solo'; readonly soloed: readonly (SourceId | GroupId)[] } // what is soloed now, also while stopped; empty when nothing is
   | { readonly kind: 'clock'; readonly now: Moment }                         // the only way time gets in
   | { readonly kind: 'song'; readonly end: Beat;                             // end of the last clip
       readonly beatsPerBar: number; readonly tempo: number }                 // tempo in beats per minute

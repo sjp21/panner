@@ -250,6 +250,8 @@ function update(m: Known, message: FromLive): Known {
     }
     case 'loop brace':
       return { ...m, brace: message }
+    case 'solo':
+      return m
     case 'selected':
       return { ...m, selected: message.source }
   }

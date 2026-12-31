@@ -26,6 +26,8 @@ export const click = (...bars: readonly number[]) => bars.map((bar) => play('cli
 export const mixer = (of: string, knobs: Knobs = {}) => ({ kind: 'mixer moved', of, mixer: mixerMessage(knobs) })
 export const sendChanged = (from: string, to: string, automation: 'none' | 'active' | 'overridden' = 'none') => ({ kind: 'send changed', from, to, automation })
 export const edited = (source: string, edit: number, bars: readonly number[] | 'all' = 'all') => ({ kind: 'edited', source, edit, bars })
+/** Live says what is soloed now. Nothing, if this is empty. */
+export const soloing = (...soloed: readonly string[]) => ({ kind: 'solo', soloed })
 export const clock = (now: number) => ({ kind: 'clock', now })
 export const song = (more: object = {}) => ({ kind: 'song', end: 16, beatsPerBar: 4, tempo: 120, ...more })
 export const playback = (playing: boolean) => ({ kind: 'playback', playing, at: 0 })

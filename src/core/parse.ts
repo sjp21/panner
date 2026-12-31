@@ -12,7 +12,7 @@ type Fields = <T>(key: string, read: Read<T>) => T
 
 const kinds = [
   'measured', 'group measured', 'edited', 'mixer moved', 'sources', 'send changed', 'playback', 'selected', 'clock',
-  'song', 'loop brace',
+  'song', 'loop brace', 'solo',
 ] as const
 
 const refuse = (reason: string): never => {
@@ -158,6 +158,8 @@ const message = object((get): FromLive => {
       return { kind, playing: get('playing', yesOrNo), at: get('at', time) }
     case 'selected':
       return { kind, source: get('source', (value, name) => (value === 'none' ? value : anyId(value, name))) }
+    case 'solo':
+      return { kind, soloed: get('soloed', list(anyId)) }
     case 'clock':
       return { kind, now: get('now', number(moment)) }
     case 'song':
