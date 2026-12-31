@@ -116,3 +116,13 @@ export const loudest = (sound: readonly (readonly number[])[]) => {
   const at = all.indexOf(Math.max(...all))
   return { row: Math.floor(at / 33), position: at % 33, level: 10 * Math.log10(all.reduce((sum, energy) => sum + energy, 0)) }
 }
+
+export function takesOf(messages: readonly unknown[], { id }: Track) {
+  return messages.flatMap((message) => {
+    if (typeof message !== 'object' || message === null || !('sound' in message && 'pass' in message && 'bar' in message && 'from' in message && 'to' in message && 'edit' in message)) return []
+    if (('source' in message ? message.source : 'group' in message && message.group) !== id) return []
+    const all = Array.isArray(message.sound) ? message.sound.map(Number) : []
+    const [pass, bar, from, to, edit] = [Number(message.pass), Number(message.bar), Number(message.from), Number(message.to), Number(message.edit)]
+    return [{ pass, bar, from, to, edit, sound: Array.from({ length: 60 }, (_, row) => all.slice(row * 33, (row + 1) * 33)) }]
+  })
+}

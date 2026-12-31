@@ -233,7 +233,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
 | `src/live/master-test.ts`, `tools/master-test.mjs`, `tools/master-test/` | Only for one question in Live: `LIVE_CHECKLIST.md`, "Can the tool hear the Master after its effects?". **Delete them once it is answered,** with their lines in `knip.json` and `package.json` | Rehearsed outside Live |
 
-`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and gives `core` what comes out. `tests/live-keeping-up.test.ts` is about too much work, looks that come late and copies that join; it leaves `core` out, because `npm run mutate` repeats every test that loads `core` many times.
+`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and gives `core` what comes out. `tests/live-keeping-up.test.ts` is about too much work, looks that come late and copies that join; it leaves `core` out, because `npm run mutate` repeats every test that loads `core` many times. Tests that don't need `core` are in `tests/live-pieces.test.ts` and `tests/live-keeping-up.test.ts`, because GitHub repeats every test that loads `core` for each planted mistake.
 
 ## How the copies work together
 - Each copy tells the others every second that it is there, its sample rate, and what each of its inputs hears. Tracks go by their place in the set, because an id means nothing in another copy. The messages go through `[s panner-copies]`.
@@ -256,7 +256,7 @@ The rest of that bar is still sent, for the moving picture. `core` does not coun
 - Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
 - During a solo, a piece reaches `core` a few tenths of a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from that much later.
 - The latency of a rack is that of the rack or of its slowest chain, whichever is longer. A device added inside a rack is not noticed until something on the track itself changes.
-- **A group and everything in it end each quarter of a bar on the same beat, in the same pass,** silent and off ones too. `tests/live-listening.test.ts` checks it ("a group and everything in it"). An automated one may be cut once more in between, on an eighth.
+- **A group and everything in it end each quarter of a bar on the same beat, in the same pass,** silent and off ones too. `tests/live-pieces.test.ts` checks it ("a group and everything in it"). An automated one may be cut once more in between, on an eighth.
 - A track misses a quarter when it is switched by hand, moved to another group, new, or read too late. Its group's effects then stay as they were for that quarter and the next one. A track without an input (Set up not pressed, or no room) never reports, and then its group's effects are never worked out.
 
 ## Reporting within the bar

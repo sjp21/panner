@@ -1,17 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { fullBars, loudest, many, openSet, quarters, spans, tone } from './listening-set'
+import { fullBars, loudest, many, openSet, quarters, spans, takesOf, tone } from './listening-set'
 import { silence, type Played, type Sound } from './pretend-audio'
 import type { Track } from './pretend-live'
-
-function takesOf(messages: readonly unknown[], { id }: Track) {
-  return messages.flatMap((message) => {
-    if (typeof message !== 'object' || message === null || !('sound' in message && 'pass' in message && 'bar' in message && 'from' in message && 'to' in message && 'edit' in message)) return []
-    if (('source' in message ? message.source : 'group' in message && message.group) !== id) return []
-    const all = Array.isArray(message.sound) ? message.sound.map(Number) : []
-    const [pass, bar, from, to, edit] = [Number(message.pass), Number(message.bar), Number(message.from), Number(message.to), Number(message.edit)]
-    return [{ pass, bar, from, to, edit, sound: Array.from({ length: 60 }, (_, row) => all.slice(row * 33, (row + 1) * 33)) }]
-  })
-}
 
 describe('a set that is too much for the computer', () => {
   function playedBy(count: number, played: readonly Played[], readingTakes = 40, isAutomated = false) {
