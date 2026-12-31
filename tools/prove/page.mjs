@@ -66,6 +66,8 @@ export const mistakes = [
   deaf('pointing does nothing', ['mousemove', 'mouseover', 'mouseenter', 'pointermove', 'pointerover', 'pointerenter']),
   deaf('clicking the picture does nothing', ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']),
   lost('a pan or a fader that moves later never arrives', `message.kind === 'mixer moved' && (seen.has(message.of) || !seen.add(message.of))`),
+  lost('what is soloed never arrives', `message.kind === 'solo'`),
+  wrong('a solo that was not played yet says the same as an empty set', '{ soloed: [] }'),
   lost('a track that is turned off stays', `message.kind === 'mixer moved' && message.mixer.on === false`),
 ]
 

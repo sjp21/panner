@@ -20,7 +20,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 **How wide is this track?** `DESIGN.md` decisions 7 and 10 promise an outline that includes reverb. With reverb on a return, the outline would show only the dry track.
 - To see a track with its reverb, solo it and play the section once. Whatever the returns play is then that track's reverb. The tool keeps it for the outline. Until then the outline shows the track alone and says "reverb on Return A not included".
 - No new controls: it uses Live's own solo. Live's Solo in Place option must be on, or the returns go silent too.
-- During a solo, the tool records **only** that reverb. A return measured then must never replace the normal one, or the picture would lose everyone else's reverb.
+- What is measured during a solo goes into this reverb and into the memory of the solo ("A track is soloed?" below), and nowhere else. A return measured then must never replace the normal one, or the full mix would lose everyone else's reverb.
 - If a return has a compressor or saturation, a solo will not sound exactly like the full mix.
 
 **Moving one track changes the return a little.** The return catches up at the next replay. Until then a fixed line says "Reverb is from before your last change. Replay to update." (decided 2026-12-26; `Picture.reverbBehind`). In a simulation with 12 tracks feeding one reverb (`studies/return_after_move.py`), moving one track from C to 35R changed a typical spot of that reverb by less than 1 dB, and 95% of spots by about 4 dB or less. With only 4 tracks feeding it, that rose to about 9 dB. Real reverbs will differ.
@@ -48,7 +48,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | Pan, volume or on/off is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement. A bar is then kept in pieces | Announcements of pan and volume shown in Live; on/off and sends not tested yet |
 | A track is off? | By hand: it leaves the picture. Its input can still hear it, so `live` goes by the on/off switch and sends zeros. That silence must never count as "heard". By its automation: it is silent in those bars, and that does count, like a part that rests (2026-12-28) | Seen in Live on 2026-12-29: 12 tracks that were off were heard. The zeros are tested outside Live only |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 tracks, groups and returns need 3 copies: each hears 31, because its first input is its own track | Shown in Live with 32 inputs |
-| A track is soloed? | The picture ignores solo, so you still see what the part must fit into. Solo is only used to learn that track's reverb, and nothing else is recorded meanwhile | Decided |
+| A track is soloed? | The picture shows only what is soloed, with its groups' effects and its reverb on returns, as it was heard in the solo. The full mix is kept apart and comes back at once. (2026-12-31; the picture used to ignore solo.) What can be heard: the soloed tracks, everything in a soloed group, and every return that hears any of it | Decided. That a group plays only its soloed tracks is a **guess**: `LIVE_CHECKLIST.md`, "To run: what is heard in a solo" |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
 | How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; a wide sound came within about 0.2 pan units (`studies/repan_by_math.py`) | One simulated sound only |
 | The tempo or time signature changes? | Everything counts as edited in every bar until it is replayed (2026-12-26). `'song'` carries both | Not tested in Live |
@@ -135,6 +135,7 @@ export type FromLive =
   | { readonly kind: 'send changed'; readonly from: SourceId | GroupId; readonly to: SourceId; readonly automation: Automation }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: Beat }
   | { readonly kind: 'selected'; readonly source: SourceId | GroupId | 'none' } // never the Master or the tool's own track
+  | { readonly kind: 'solo'; readonly soloed: readonly (SourceId | GroupId)[] } // what is soloed now, also while stopped; empty when nothing is
   | { readonly kind: 'clock'; readonly now: Moment }                         // the only way time gets in
   | { readonly kind: 'song'; readonly end: Beat;                             // end of the last clip
       readonly beatsPerBar: number; readonly tempo: number }                 // tempo in beats per minute
@@ -177,8 +178,7 @@ type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 // Refuses the same things as finishBar.
 export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
 // own: the group's own sound, before its mixer. left: how much of what is heard from the group that is, from 0 to 1.
-// silent: nothing went in there and nothing came out, so this bar says nothing about the effects.
-export type GroupEffect = { readonly boost: (row: Row) => Gain; readonly left: (row: Row) => Gain; readonly silent: (row: Row) => boolean; readonly own: WholeGroupBar }
+export type GroupEffect = { readonly boost: (row: Row) => Gain; readonly left: (row: Row) => Gain; readonly own: WholeGroupBar }
 // What went in: the tracks, and apart from them the own sound of the groups inside it, because only tracks count as real sound.
 export declare function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], innerGroups: readonly AtOnePan[]): GroupEffect
 
@@ -240,12 +240,13 @@ export type TrackDetails = {
 export interface Picture {
   readonly choices: Choices
   readonly shows:
-    | { readonly kind: 'right now' }                 // while playing with nothing soloed
+    | { readonly kind: 'right now' }                 // while playing
     | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
   readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: SourceId | GroupId | 'none'
+  readonly soloed: readonly (SourceId | GroupId)[]   // not empty: all of this picture is of what was heard while exactly these were soloed
   readonly moving: readonly (SourceId | GroupId)[]   // the user is moving their pans in Live: their sound is left out of at()
   readonly track: (id: SourceId | GroupId) => TrackDetails | 'not heard' // a group is its tracks combined
   readonly changed: readonly (SourceId | GroupId)[]  // the highlighted line; empty means no line
@@ -289,7 +290,7 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known. The same goes for anything added later.
 - **`mixers` names every group** that the source sits in, also one that is off. `core` ignores a measurement whose groups are not the ones in `sources` now.
 - **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, whenever an automated slider has moved far enough, and whenever a slider or switch is taken over from its automation or that automation is turned back on. Within a bar, each stretch starts at exactly the beat where the last one ended.
-- **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count.
+- **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count. While the song plays, `core` works out what the group's effects do each time that everything in it has been heard as far as the group: the same `pass`, and the same `to`. What was turned off by hand while the song plays is waited for until the next bar, and what was off before that not at all. So the moving picture follows a compressor as closely as the longest stretch of anything in the group allows.
 - **Everything about a bar comes before anything about the next one.** Within a bar the order of the stretches does not matter, but each is sent as soon as it ends.
 - **What is off is measured too,** with `on` as false. If it was turned off by hand, `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars. If its automation turned it off (`onAutomation` is `active`), the stretch counts, as silence. So its sound must then be all zeros.
 - **Each stretch has the sliders of that moment,** also the sliders of the groups. `core` uses them to work out what went into a group.
@@ -299,6 +300,8 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **`pass` goes up** at every start and jump. `core` drops a half-heard bar at a start, but only `pass` tells it about a jump. `playback` is sent when playing starts and stops, before the first measurement.
 - **`clock`** is sent often: at least once a second, and right before a `mixer moved`, because a slider is let go one second after it moved. A bar gets the time of the last one.
 - **`send changed`** is also sent when a send goes on or off, and when its `automation` changes. A move by its automation has `active`. At the start, and for anything that is added later or comes back, send one for each send that is `overridden`. Without it, `core` cannot tell that a send was held by hand when its automation is turned back on.
+- **`solo`** is sent at the start if something is soloed, and each time that what is soloed changes, also while the song is stopped: without it, the full mix could not come back. Send it before anything measured with the new solo. `soloed` in a measurement says what was soloed then, and `solo` says what is soloed now.
+- **During a solo, go on measuring everything,** also what the solo silences. The tool hears a track before Live silences it, so `core` goes by `soloed` and leaves out what cannot be heard.
 - **During a solo,** a new stretch of the returns also starts when the fader of the soloed track has moved far enough, is taken over from its automation, or is given back to it. Send the stretch that ended before the `mixer moved`, because `core` takes the fader from the last one.
 - **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, 0.01 to 1000 beats in a bar, and a tempo from 0.01 to 100,000. Anything past them is refused.
 
@@ -330,6 +333,7 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 18, 19, 25, 26 Window, knobs, clicked clip, only reading | Behavior of `live`; nothing passes back to it |
 | 20 Dragging | `Mixer.panAutomation`, `Picture.moving`, `'clock'` |
 | 27 What is selected | `'selected'`, `Picture.selected` |
+| 33 Only what is soloed | `'solo'`, `Picture.soloed` |
 | 21, 22 Counting once, group effects | `cannotShow`, `GroupEffect`, `Through` |
 | 23, 24 Two windows, wide sounds | Inside listening; `RawSound` is the same either way |
 | 28 Three parts | The folders, not a type |
@@ -346,7 +350,7 @@ A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new l
 ## Small print
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`, and starts when the first sound arrives. Send `playback` when playing starts, or it never does. Levels above 0 are possible; `view` gives them the top color.
 - **A group that was not heard yet** is taken to change nothing. Its tracks are drawn as they went in, and the "changed" line names the group.
-- **During a solo** the picture stays as it was, even while playing (`WALKTHROUGHS.md`, 5). So `'right now'` is only for normal playback.
+- **During a solo** the whole `Picture` is about the solo (`WALKTHROUGHS.md`, 12), and `soloed` says of what, so that `view` can say "nothing heard in this solo yet". What cannot be heard is not in it, also not as `selected`. `soloed` names only what is in the set. If everything that was soloed has been deleted, the `Picture` is the full mix again, also before `live` says that nothing is soloed. Inside `core` a solo is a second mix with fewer sources: the same math runs on it. The only thing added for solo is a list of what feeds a soloed return without being heard, so that the reverb line is right.
 - **The end of a bar:** when playback comes within a tenth of a second of a bar's end, `live` writes the bar's exact end in `to`, because only `live` knows the tempo. `finishBar` gets the bar's own start and end as `span`, and checks that the parts cover it.
 - **"Played 20 min ago":** `view` compares `Picture.oldest` with the browser's clock. `core` never does.
 - **Faders:** from 0.4 up, the level in dB is `40 * (number - 0.85)`. Below that the curve bends. `live` can ask Live for the level as text with `str_for_value`.

@@ -42,7 +42,7 @@ function draw() {
   sections.replaceChildren(option(shown.choices.wholeSong), option(shown.choices.loop))
   const nothing = shown.oldest === 'nothing heard yet'
   lines.textContent = [
-    nothing ? 'Nothing heard yet.' : '',
+    !nothing ? '' : shown.soloed.length > 0 ? 'Nothing heard in this solo yet.' : 'Nothing heard yet.',
     shown.reverbBehind ? 'Reverb is from before your last change. Replay to update.' : '',
   ].join(' ')
   if (!pen) return

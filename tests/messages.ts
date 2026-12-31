@@ -26,6 +26,8 @@ export const click = (...bars: readonly number[]) => bars.map((bar) => play('cli
 export const mixer = (of: string, knobs: Knobs = {}) => ({ kind: 'mixer moved', of, mixer: mixerMessage(knobs) })
 export const sendChanged = (from: string, to: string, automation: 'none' | 'active' | 'overridden' = 'none') => ({ kind: 'send changed', from, to, automation })
 export const edited = (source: string, edit: number, bars: readonly number[] | 'all' = 'all') => ({ kind: 'edited', source, edit, bars })
+/** Live says what is soloed now. Nothing, if this is empty. */
+export const soloing = (...soloed: readonly string[]) => ({ kind: 'solo', soloed })
 export const clock = (now: number) => ({ kind: 'clock', now })
 export const song = (more: object = {}) => ({ kind: 'song', end: 16, beatsPerBar: 4, tempo: 120, ...more })
 export const playback = (playing: boolean) => ({ kind: 'playback', playing, at: 0 })
@@ -56,5 +58,6 @@ export const everything = (...bars: readonly number[]) => bars.flatMap((bar) => 
 /** How loud a source is in the picture, or that it is not there. All of them are at C. */
 export const level = (shown: Pick<Picture, 'at'>, id: Name) => {
   const at = lit(shown).get(`row ${rowOf[id]}, place 50`)
-  return at === undefined ? 'silent' : Math.round(at * 100) / 100
+  // The 0 turns -0 into 0, which toBe tells apart.
+  return at === undefined ? 'silent' : Math.round(at * 100) / 100 + 0
 }

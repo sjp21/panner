@@ -22,7 +22,10 @@ export const amountsIn = (sound: RawSound): ArrayLike<number> =>
 /** Some of one sound and some of another. */
 export function mixed(one: RawSound, ofOne: number, other: RawSound, ofOther: number): RawSound {
   const [from, more] = [amountsIn(one), amountsIn(other)]
-  return new Kept(Float32Array.from(from, (amount, i) => amount * ofOne + (more[i] ?? 0) * ofOther))
+  const total = new Float32Array(from.length)
+  // A plain loop, as in addList: every stretch of every track goes through it.
+  for (let spot = 0; spot < total.length; spot++) total[spot] = (from[spot] ?? 0) * ofOne + (more[spot] ?? 0) * ofOther
+  return new Kept(total)
 }
 
 /** Two stretches of the same sound, one after the other. */
@@ -30,8 +33,14 @@ export const joined = (one: RawSound, next: RawSound): RawSound => mixed(one, 1,
 
 /** The same sound, with each row turned up or down. */
 export const turned = (sound: RawSound, level: (row: Row) => number): RawSound => {
-  const levels = rows.map(level)
-  return new Kept(Float32Array.from(amountsIn(sound), (amount, i) => amount * (levels[Math.floor(i / steps.length)] ?? 0)))
+  const from = amountsIn(sound)
+  const total = new Float32Array(from.length)
+  let spot = 0
+  for (const row of rows) {
+    const inRow = level(row)
+    for (let step = 0; step < steps.length; step++, spot++) total[spot] = (from[spot] ?? 0) * inRow
+  }
+  return new Kept(total)
 }
 
 /** Adds each number in one list to the same one in another. */

@@ -5,7 +5,7 @@ import { inLufs, places, rows } from '../src/core/make'
 import type { Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
 import {
-  click_, delay, drum, drums, edited, everything, everythingWith, guitar, inDrums, level, mixer, named, play, playback, playSound, reverb, rowOf, sendChanged, set, song, sources, type Part,
+  click_, delay, drum, drums, edited, everything, everythingWith, guitar, inDrums, level, mixer, named, play, playback, playSound, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part,
 } from './messages'
 import { differences, listed, lit, loop, send, type Dot, type Knobs } from './song'
 
@@ -34,8 +34,9 @@ const bothLearned = { inside: [inDelay, inReverb, own], missing: [] }
 test('walkthrough 5: seeing one track with its reverb', () => {
   const before = loop(heard, 1)
   expect(outline(before)).toEqual(bothMissing)
-  const during = send(heard, [playback(true), ...solo(1)])
-  for (const shown of [loop(during, 1), loop(soloed(...solo(1)), 1)]) {
+  const during = send(heard, [soloing('guitar'), playback(true), ...solo(1)])
+  expect(outline(loop(during, 1))).toEqual(bothLearned)
+  for (const shown of [loop(send(during, [soloing()]), 1), loop(soloed(...solo(1)), 1)]) {
     expect(outline(shown)).toEqual(bothLearned)
     // The normal picture still has everyone's reverb.
     expect(level(shown, 'reverb')).toBe(-20)

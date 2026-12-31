@@ -142,14 +142,25 @@ On 2026-12-26. All of it is easy to change.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
 - **LUFS never has the reverb on returns.** While the song plays, that cannot be told apart from everyone else's, and the number would jump at every start and stop. "The last three seconds" go by the sliders at the time.
 - **Two pans moved together,** as when several tracks are selected in Live, both lose their color. So `Picture.moving` is a list.
-- **While playing, a group's effects** are taken from the last time that bar was heard, or else from the bar heard last. At a frequency where nothing went into the group and nothing came out in that bar, it is the last bar with sound there. If there is none, nothing is changed there. What they do to this very moment is only known at the end of the bar.
-- **Still counted twice for one bar:** a part that comes in at a frequency where the group's own effects had only added something, such as saturation or hiss, however quiet. It is about 3 dB too loud until that bar is full. Fixing it means working out the group's own sound from what its tracks play at that moment.
+- **While playing, a group's effects** are worked out piece by piece (2026-12-31; they were those of the last full bar, and on three real songs that was wrong by 1.5 dB or more at 3, 12 and 5% of the spots). A piece lasts until everything in the group has been heard equally far. What came out in it is then compared with what went in. Until then, what the effects did last holds.
+- **A track that never sends anything while it is on** keeps its groups from being compared, so they are drawn without their effects.
+- **A track that is turned off by hand** may still sound in the piece it was turned off in, and its report of that piece may come late or never. So that piece is not compared, and what the effects did last holds. What was off before the song started to play holds up nothing.
+  - The listening part of `live`, not merged yet, goes on sending silence for what is off. Then nothing is held up for longer than that piece. This is tested outside Live only. If nothing came, the group would keep its old effects until the next bar, again after every jump. In a loop of one bar it would never be compared again until the song stops.
+  - While a group is off since play was pressed, the groups in it are mostly not compared. So for about three seconds after it is turned on, the sounds in those inner groups can be drawn with what the inner groups' effects did before, or without them if they were never heard with that group on.
+  - If something was off when play was pressed, and the message that it is on comes after the reports of the piece it was turned on in, its groups are compared without it. Then they can be wrong for a few seconds. The listening part of `live` is built to say it first, but which order Live gives is not tested.
+- **A track that is deleted, or leaves its group, while the song plays** is still in what the group plays in that piece. It shows as the group's own sound, or makes the others in it too loud, and fades within a few seconds.
 - **The first time through,** the loudest spot right now is 0 dB until one bar is full. If a slider already moves then, that bar counts with the slider as it was before the move.
 - **A track has no outline, spread or LUFS** until one bar of the section is full, also while the song plays. A group's LUFS while playing has every track in it.
 - **LUFS goes by how long a bar lasted when it was heard,** so it does not change with the tempo until a replay. In the picture, half as fast means twice the energy in a bar. So while some bars are replayed at a new tempo and others are not, they do not compare exactly: 0.4 dB apart at 10% faster. The line about changed tracks shows until the rest is replayed.
 - **A switch turned on or off during a solo** keeps what was learned before, but that bar teaches nothing. Nor does a return that plays while a return before it is off.
 - **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
 - **A sound that stopped** fades by 4 dB a second and never quite reaches silence. `view` has to hide what is too soft to matter.
+
+**Decided while building solo** (2026-12-31, for the user to judge; all of it is easy to change):
+- **Before anything is played in a solo,** the picture is empty and says so. Showing the track as it was in the full mix would be quicker to look at, but it would be an estimate: the reverb would be missing, and the group's effects would be those of the full mix.
+- **Zero dB is that of the full mix,** so a quiet track does not light up when it is soloed.
+- **Only the last solo is remembered.** It is there again when the same thing is soloed again.
+- **Selecting a track that is not soloed** shows no outline until the solo ends.
 
 **To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`moment.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 
@@ -159,12 +170,12 @@ On 2026-12-26. All of it is easy to change.
 |---|---|---|
 | Another slider starts to move | about 1 second | 0.02 |
 | The same slider moves on | 0.03 | 0.02 |
-| The moving picture, for each frame | | 0.02 to 0.03, plus 0.05 to take in a stretch of every track |
-| The same with all 100 sounds asked about one by one | | 0.03 |
+| The moving picture, for each frame, with 60 groups | | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group |
+| The same with all 100 sounds asked about one by one | | 0.04 |
 | Letting go of a slider, or turning a track off | about 1 second | 0.4 to 0.6, once |
 | The average after a stop | about 0.8 | 0.3, once |
 
-So the moving picture can be redrawn about 10 to 20 times a second in the biggest set. Nothing was measured in Max's own browser, which is older.
+So the moving picture can be redrawn about 8 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 
 ## What a real chorus showed
 Six bars from one of the user's songs on 2026-12-26, exported as single tracks, and only their average. Only numbers are kept here.
@@ -247,7 +258,7 @@ Ask the user; do not guess.
 - **A track with Split Stereo Pan in a group** has to be heard like any other, but it goes into the comparison with its ordinary pan slider, so how much of it went into the group is a guess.
 - **Tracks routed into a group from outside it** count as the group's own sound.
 - Edits to several clips at once may not be noticed.
-- **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one.
+- **The reverb line can show too often.** Moving a group's slider counts for every return that a track in the group feeds, even if only the group's own send does. It never knows how much a change matters, only that there was one. While a return is soloed, an edit in one bar of a track that feeds it counts for every bar of that return, until they are replayed in the solo.
 - **Editing a track that cannot be drawn** (Split Stereo Pan, or sent to another track) shows no line, although its reverb on a return is then out of date.
 - **Automated tempo.** Each new tempo counts as an edit to everything, so a song whose tempo moves would always ask for a replay. None of the user's sets has one.
 - **Plugins that delay the sound.** Measured in Live on 2026-12-30: the sound of every track arrives late by the slowest plugin chain in the set (49.1 ms, with plugins of 48.9 ms on one track). Without a shift, that much of each bar is booked to the next one. Live gives each device's delay as `latency_in_samples`. Finding the slowest chain from that is not tried yet. Details: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
