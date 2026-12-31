@@ -95,7 +95,7 @@ export function pretendGen(file, buffers, params) {
   }
   const inputs = Array.from({ length: 8 }, (_, i) => `in${i + 1}`).join(', ')
   /** @type {unknown} */
-  const make = runInNewContext(`'use strict'; (buffers, params, { Math, Number }) => { ${operators} ${setUp.join('\n')}\nreturn (${inputs}) => { turn++;\n${body.join('\n')}\nreturn out1; }; }`, {})
+  const make = runInNewContext(`'use strict'; (buffers, params, { Math, Number }) => { ${operators} ${setUp.join('\n')}\nreturn (${inputs}) => { turn++;\n${body.join('\n')}\nreturn out1; }; }`, {}, { filename: file })
   /** @type {unknown} */
   const made = typeof make === 'function' ? Reflect.apply(make, undefined, [buffers, params, { Math, Number }]) : undefined
   if (typeof made !== 'function') throw new Error(`${file} did not run`)

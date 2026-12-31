@@ -32,7 +32,7 @@ About 25 minutes, in a **copy** of the set that the chorus was exported from, at
 Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late.
 
 The report also says two things about speed, for `HANDOFF.md`, "Reporting within the bar":
-- **"Work on what was heard":** time divided by sounds should be 2 ms or less. Above that the tool goes over to halves of a bar or whole bars, and its status line says so.
+- **"Work on what was heard":** time divided by sounds should be 2 ms or less. When it is too much, the tool goes over to halves of a bar or whole bars, and its status line says so.
 - **"Sent after its piece of the bar ended":** should stay under 800 ms on average, and not grow while the song plays on.
 
 ## First, note

@@ -1,0 +1,118 @@
+import { expect } from 'vitest'
+import { toolFor } from '../src/live/without-max'
+import { messagesIn } from '../tools/playthrough.mjs'
+import { playInto, pretendTables, type Played, type Sound } from './pretend-audio'
+import { pretendLive, type Manners, type PretendLive, type Track } from './pretend-live'
+
+const inputsPerCopy = 32
+export const tone = (hertz: number, level = -12): Sound => (beat) => {
+  const value = 10 ** (level / 20) * Math.sin(Math.PI * hertz * beat)
+  return [value, value]
+}
+export const many = (count: number) => (live: PretendLive) => ({ tracks: Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` })) })
+
+export type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number; readonly othersAnswerLate?: boolean }
+export function openSet<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false }: Setting = {}) {
+  const live = pretendLive(manners)
+  const set = build(live)
+  const doors = [live, ...Array.from({ length: count - 1 }, live.addCopy)]
+  const audio = doors.map((_, i) => ({ name: `${i + 1}-listening`, ...pretendTables() }))
+  const lastAnswers = new Map<string, readonly number[]>()
+  const tablesOf = (copy: string) => {
+    const found = audio.find(({ name }) => name === copy)
+    if (!found) throw new Error(`there is no copy ${copy}`)
+    return {
+      ...found.tables,
+      read: (...[table, ...where]: Parameters<typeof found.tables.read>) => {
+        if (table === 'tEnergy') live.work(readingTakes)
+        const answer = found.tables.read(table, ...where)
+        if (table !== 'tNow' || !othersAnswerLate || copy === '1-listening') return answer
+        const question = `${copy} ${where.join()}`
+        const answeredBefore = lastAnswers.get(question)
+        lastAnswers.set(question, answer)
+        return answeredBefore ?? answer
+      },
+    }
+  }
+  const tools: ReturnType<typeof toolFor>[] = []
+  const gone = new Set<number>()
+  const everyone = () => tools.filter((_, i) => !gone.has(i))
+  doors.forEach(({ door, choose }, i) => {
+    const tool = toolFor(door, {
+      name: `${i + 1}-listening`, choose, tablesOf,
+      say: {
+        here: (...words) => { for (const tool of everyone()) tool.here(...words) },
+        fill: (...words) => { for (const tool of everyone()) tool.fill(...words) },
+      },
+    })
+    tool.setSampleRate(rate)
+    tools.push(tool)
+  })
+  const inCharge = () => {
+    const [tool] = everyone()
+    if (!tool) throw new Error('every copy is gone')
+    return tool
+  }
+  live.wait(8000)
+
+  return {
+    ...set, live, tools,
+    status: () => inCharge().screen()[3],
+    report: () => inCharge().report(),
+    setUp: () => {
+      inCharge().setUp()
+      live.wait(12_000)
+    },
+    remove: (copy: number) => {
+      tools[copy]?.stop()
+      gone.add(copy)
+    },
+    play: (played: readonly Played[], sounds: ReadonlyMap<Track, Sound>, { soundIsLate = 0, meanwhile = () => undefined }: { readonly soundIsLate?: number; readonly meanwhile?: (beat: number) => void } = {}) => {
+      const listens = live.listensTo()
+      const heard = [...sounds].flatMap(([{ name }, sound]) => listens.flatMap((what, i) => {
+        const buffers = audio[Math.floor(i / inputsPerCopy)]?.buffers
+        return what === `${name}, Post FX` && buffers ? [{ buffers, input: i % inputsPerCopy, sound }] : []
+      }))
+      expect(heard.length, 'inputs with sound').toBe(sounds.size)
+      live.wait(500)
+      live.clickAt(played[0]?.from ?? 0)
+      live.play()
+      let next = live.door.now()
+      playInto(heard, played, { soundIsLate }, (beat) => {
+        live.wait(Math.max(0, next - live.door.now()))
+        const beatsLate = ((live.door.now() - next) * live.song().tempo) / 60_000
+        next += 100
+        if (beat === undefined) {
+          if (live.song().playing) live.stop()
+        } else {
+          if (!live.song().playing) live.play()
+          if (Math.abs(live.song().position - beatsLate - beat) > 0.01) live.clickAt(beat)
+          meanwhile(beat)
+        }
+      })
+      live.wait(3000 + 100 * readingTakes)
+      expect(live.problems, 'what Live does not allow').toEqual([])
+      expect(live.busiest(), 'the most that was read and watched in one piece of work').toBeLessThanOrEqual(25)
+      return messagesIn(inCharge().playthrough())
+    },
+  }
+}
+
+export type Take = { readonly pass: number; readonly bar: number; readonly from: number; readonly to: number; readonly edit: number; readonly sound: readonly (readonly number[])[] }
+export function fullBars<One extends Take>(all: readonly One[]) {
+  const bars = new Map<string, One[]>()
+  for (const take of all) bars.set(`${take.pass} ${take.bar}`, [...bars.get(`${take.pass} ${take.bar}`) ?? [], take])
+  return [...bars.values()].flatMap((takes) => {
+    const [first] = takes
+    if (!first || first.from !== (first.bar - 1) * 4 || takes[takes.length - 1]?.to !== first.bar * 4) return []
+    if (takes.some(({ from, edit }, i) => edit !== first.edit || (i > 0 && from !== takes[i - 1]?.to))) return []
+    return [{ ...first, takes, sound: first.sound.map((row, i) => row.map((_, step) => takes.reduce((sum, { sound }) => sum + (sound[i]?.[step] ?? 0), 0))) }]
+  })
+}
+export const quarters = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => [from + i, from + i + 1])
+export const spans = (takes: readonly { readonly from: number; readonly to: number }[]) => takes.map(({ from, to }) => [from, to])
+export const loudest = (sound: readonly (readonly number[])[]) => {
+  const all = sound.flat()
+  const at = all.indexOf(Math.max(...all))
+  return { row: Math.floor(at / 33), position: at % 33, level: 10 * Math.log10(all.reduce((sum, energy) => sum + energy, 0)) }
+}

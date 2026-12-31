@@ -233,7 +233,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
 | `src/live/master-test.ts`, `tools/master-test.mjs`, `tools/master-test/` | Only for one question in Live: `LIVE_CHECKLIST.md`, "Can the tool hear the Master after its effects?". **Delete them once it is answered,** with their lines in `knip.json` and `package.json` | Rehearsed outside Live |
 
-`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and gives `core` what comes out.
+`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and gives `core` what comes out. `tests/live-keeping-up.test.ts` is about too much work, looks that come late and copies that join; it leaves `core` out, because `npm run mutate` repeats every test that loads `core` many times.
 
 ## How the copies work together
 - Each copy tells the others every second that it is there, its sample rate, and what each of its inputs hears. Tracks go by their place in the set, because an id means nothing in another copy. The messages go through `[s panner-copies]`.
@@ -247,7 +247,7 @@ Everything is sent in quarters of a bar, or in longer pieces when the computer c
 - the tempo, the time signature or what is soloed changed in it. So while the tempo is automated, nothing counts as heard;
 - there was a gap of more than a quarter of a second between two looks at the sliders, because Live was busy;
 - for one track: a switch was used by hand, or the track moved to another group;
-- the script is more than a whole piece behind.
+- the script is too far behind.
 
 The rest of that bar is still sent, for the moving picture. `core` does not count the bar as heard, because it has a hole.
 
@@ -263,7 +263,7 @@ The rest of that bar is still sent, for the moving picture. `core` does not coun
 Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a group and everything in it cut at the same moments, more often than once a bar. On three real songs, whole bars left 10 to 41% of a group's spots off by 1.5 dB or more when a piece had just come in, and quarters none (`bugs/doubling-test/README.md` in the project files).
 
 - With the core of `22ab768`, the messages of `live` gave the effects of a group right within 0.3 dB at every quarter, also with a group in it that has effects of its own, and with a fader in it that jumps by 10 dB. Tried once in a copy, with the analysis windows of all inputs in step. No test holds it, because that core is not in this branch.
-- **In the device the windows are not in step.** They start at different times on purpose, to spread the work, and probably shift again when an input wakes up; those of another copy start whenever it was loaded. With hard borders between pieces, a hit on the beat came out up to 9 dB apart in a group and its only track (found by a review on 2026-12-31). So pieces now fade into each other, and the start of a window hardly matters: 0.1 dB in the tests, which start the windows apart like the device. The price: a sound that ends exactly on the line puts about 2% of its energy in the next piece, and the low rows up to twice that.
+- **In the device the windows are not in step.** They start at different times on purpose, to spread the work, and probably shift again when an input wakes up; those of another copy start whenever it was loaded. With hard borders between pieces, a hit on the beat came out up to 9 dB apart in a group and its only track (found by a review on 2026-12-31). So pieces now fade into each other, and the start of a window hardly matters: 0.1 dB in the tests, which start the windows apart like the device. The price: a sound that ends exactly on the line puts about 2% of its energy in the next piece, and the low rows up to twice that. A hit exactly on the line is shared by both pieces, now equally for every input, and the first hit after a start loses about half, as before.
 - While a slider stays within 1 dB, or 2 units of pan, every piece of a bar is sent with the same values, so `core` joins them and keeps no more than before.
 
 **What it costs,** for 100 tracks and 10 groups that all sound, in 4/4 at 120 BPM. A faster song costs more in proportion.
@@ -281,11 +281,14 @@ Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a gr
 
 ### Staying current
 Built on 2026-12-31, tested outside Live only. A big, fast set must not end up with a picture that lags further and further.
-- When a piece comes in while more than one whole piece of work is still waiting, it is left out, for every sound alike.
-- Then the pieces get twice as long, from the next bar on: half a bar, then a whole one. That halves the work, because a table costs the same however long its piece is. Only inputs that automation moves still take a table for each eighth.
-- After a stop, it starts again with quarters.
-- The status line and the report say it: "some only in halves of a bar to keep up", "some only as a whole to keep up", and how many bars were left out.
-- In the pretend Live: a set 20% too heavy for quarters lost one bar, went on in halves and stayed within 3 beats. One 50% too heavy even for whole bars stayed within 12 beats, with some bars left out (`tests/live-listening.test.ts`, "a set that is too much for the computer").
+- When a piece comes in while work has been waiting for a second (or for a bar, if that is shorter), it is left out, for every sound alike.
+- Then the pieces get twice as long, from the next bar on: half a bar, then a whole one. That halves the work, because a table costs the same however long its piece is.
+- In longer pieces, an input whose fader or pan is automated takes one table for each piece too, with the slider where it was in the middle. In parts, it would cost as much as before, and with everything in an automated group the picture then lagged 12 beats instead of 4. Only what automation switches on and off is still cut in eighths.
+- After a stop, it starts again with quarters. Not before: whether a set would keep up again can't be seen while it plays in longer pieces.
+- A time in which Live itself stood still does not count.
+- The status line and the report say it: "some only in halves of a bar to keep up", "some only as a whole to keep up", and how many pieces were left out.
+- In the pretend Live: a set 20% too heavy for quarters went on in halves and stayed within 6 beats at 120 BPM. One 50% too heavy even for whole bars stayed within 16 beats, with some bars left out (`tests/live-keeping-up.test.ts`).
+- **Known limit:** the script tells one copy after another that pieces get longer. If a bar line falls just in between, two copies cut that one bar differently, and the second one's sounds are left out for it.
 
 ## The tables
 - **`tNow`** (11): the newest number, then five for the short window and five for the long one: the piece and the part (an eighth of a bar) that fade in, how far they have (0 to 1), and the piece and the part that fade out. Below 0 it has stopped, after that number.

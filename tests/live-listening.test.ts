@@ -3,106 +3,23 @@ import { rows, steps } from '../src/core/make'
 import { start } from '../src/core/model'
 import { parse } from '../src/core/parse'
 import type { FromLive } from '../src/core/types'
-import { toolFor } from '../src/live/without-max'
-import { messagesIn } from '../tools/playthrough.mjs'
-import { playInto, pretendTables, type Played, type Sound } from './pretend-audio'
-import { pretendLive, type Manners, type PretendLive, type Track } from './pretend-live'
+import { fullBars, loudest, many, openSet, quarters, spans, tone, type Setting } from './listening-set'
+import { silence, type Sound } from './pretend-audio'
+import type { Manners, PretendLive, Track } from './pretend-live'
 import { send } from './song'
 
-const inputsPerCopy = 32
 const middle = 16
 const rowOf = (hertz: number) => Math.floor(6 * Math.log2(hertz / 20))
-const tone = (hertz: number, level = -12): Sound => (beat) => {
-  const value = 10 ** (level / 20) * Math.sin(Math.PI * hertz * beat)
-  return [value, value]
-}
 const twoSecondsOnBothSides = 10 * Math.log10(2)
 const levelOfAFullBar = (level: number) => level + twoSecondsOnBothSides
 
-type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number; readonly othersAnswerLate?: boolean }
-function open<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false }: Setting = {}) {
-  const live = pretendLive(manners)
-  const set = build(live)
-  const doors = [live, ...Array.from({ length: count - 1 }, live.addCopy)]
-  const audio = doors.map((_, i) => ({ name: `${i + 1}-listening`, ...pretendTables() }))
-  const lastAnswers = new Map<string, readonly number[]>()
-  const tablesOf = (copy: string) => {
-    const found = audio.find(({ name }) => name === copy)
-    if (!found) throw new Error(`there is no copy ${copy}`)
-    return {
-      ...found.tables,
-      read: (...[table, ...where]: Parameters<typeof found.tables.read>) => {
-        if (table === 'tEnergy') live.work(readingTakes)
-        const answer = found.tables.read(table, ...where)
-        if (table !== 'tNow' || !othersAnswerLate || copy === '1-listening') return answer
-        const question = `${copy} ${where.join()}`
-        const answeredBefore = lastAnswers.get(question)
-        lastAnswers.set(question, answer)
-        return answeredBefore ?? answer
-      },
-    }
-  }
-  const tools: ReturnType<typeof toolFor>[] = []
-  const gone = new Set<number>()
-  const everyone = () => tools.filter((_, i) => !gone.has(i))
-  doors.forEach(({ door, choose }, i) => {
-    const tool = toolFor(door, {
-      name: `${i + 1}-listening`, choose, tablesOf,
-      say: {
-        here: (...words) => { for (const tool of everyone()) tool.here(...words) },
-        fill: (...words) => { for (const tool of everyone()) tool.fill(...words) },
-      },
-    })
-    tool.setSampleRate(rate)
-    tools.push(tool)
-  })
-  const inCharge = () => {
-    const [tool] = everyone()
-    if (!tool) throw new Error('every copy is gone')
-    return tool
-  }
-  live.wait(8000)
-
+function open<Set extends object>(build: (live: PretendLive) => Set, setting?: Setting) {
+  const set = openSet(build, setting)
   return {
-    ...set, live, tools,
-    status: () => inCharge().screen()[3],
-    report: () => inCharge().report(),
-    setUp: () => {
-      inCharge().setUp()
-      live.wait(12_000)
-    },
-    remove: (copy: number) => {
-      tools[copy]?.stop()
-      gone.add(copy)
-    },
-    play: (played: readonly Played[], sounds: ReadonlyMap<Track, Sound>, { soundIsLate = 0, meanwhile = () => undefined }: { readonly soundIsLate?: number; readonly meanwhile?: (beat: number) => void } = {}) => {
-      const listens = live.listensTo()
-      const heard = [...sounds].flatMap(([{ name }, sound]) => listens.flatMap((what, i) => {
-        const buffers = audio[Math.floor(i / inputsPerCopy)]?.buffers
-        return what === `${name}, Post FX` && buffers ? [{ buffers, input: i % inputsPerCopy, sound }] : []
-      }))
-      expect(heard.length, 'inputs with sound').toBe(sounds.size)
-      live.wait(500)
-      live.clickAt(played[0]?.from ?? 0)
-      live.play()
-      let next = live.door.now()
-      playInto(heard, played, { soundIsLate }, (beat) => {
-        live.wait(Math.max(0, next - live.door.now()))
-        const beatsLate = ((live.door.now() - next) * live.song().tempo) / 60_000
-        next += 100
-        if (beat === undefined) {
-          if (live.song().playing) live.stop()
-        } else {
-          if (!live.song().playing) live.play()
-          if (Math.abs(live.song().position - beatsLate - beat) > 0.01) live.clickAt(beat)
-          meanwhile(beat)
-        }
-      })
-      live.wait(3000 + 100 * readingTakes)
-      const messages = messagesIn(inCharge().playthrough())
+    ...set,
+    play: (...given: Parameters<typeof set.play>) => {
+      const messages = set.play(...given)
       send(start(), messages)
-      expect(live.problems, 'what Live does not allow').toEqual([])
-      expect(live.busiest(), 'the most that was read and watched in one piece of work').toBeLessThanOrEqual(25)
       return messages.map((raw) => {
         const message = parse(raw)
         if ('refused' in message) throw new Error(message.refused)
@@ -120,24 +37,8 @@ function takesOf(messages: readonly FromLive[], { id }: Track) {
     return [{ ...rest, sound: rows.map((row) => steps.map((step): number => sound.at(row, step))) }]
   })
 }
-function fullBarsOf(messages: readonly FromLive[], track: Track) {
-  const bars = new Map<string, ReturnType<typeof takesOf>>()
-  for (const take of takesOf(messages, track)) bars.set(`${take.pass} ${take.bar}`, [...bars.get(`${take.pass} ${take.bar}`) ?? [], take])
-  return [...bars.values()].flatMap((takes) => {
-    const [first] = takes
-    if (!first || first.from !== (first.bar - 1) * 4 || takes[takes.length - 1]?.to !== first.bar * 4) return []
-    if (takes.some(({ from, edit }, i) => edit !== first.edit || (i > 0 && from !== takes[i - 1]?.to))) return []
-    return [{ ...first, takes, sound: rows.map((_, row) => steps.map((_, step) => takes.reduce((sum, { sound }) => sum + (sound[row]?.[step] ?? 0), 0))) }]
-  })
-}
-const quarters = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => [from + i, from + i + 1])
-const spans = (takes: ReturnType<typeof takesOf>) => takes.map(({ from, to }) => [from, to])
+const fullBarsOf = (messages: readonly FromLive[], track: Track) => fullBars(takesOf(messages, track))
 const faderOf = ({ mixers: { own } }: ReturnType<typeof takesOf>[number]) => Math.round(10 * Math.log10(own.fader))
-const loudest = (sound: readonly (readonly number[])[]) => {
-  const all = sound.flat()
-  const at = all.indexOf(Math.max(...all))
-  return { row: Math.floor(at / 33), position: at % 33, level: 10 * Math.log10(all.reduce((sum, energy) => sum + energy, 0)) }
-}
 
 describe('from the inputs to messages', () => {
   test('a plain track, a group and a return are heard in quarters of a bar, each in its place', () => {
@@ -191,6 +92,15 @@ describe('from the inputs to messages', () => {
     const bars = fullBarsOf(play([{ from: 0, to: 8 }], new Map([[lead, tone(1000)]])), lead)
     expect(bars.map(({ takes }) => [takes.length, new Set(takes.map(({ mixers }) => JSON.stringify(mixers))).size])).toEqual([[4, 1], [4, 1]])
     expect(bars.map(({ mixers: { own } }) => Math.round(2 * 10 * Math.log10(own.fader)) / 2)).toEqual([-0, -0.5])
+  })
+  test('longer pieces, when the computer cannot keep up, are full bars to core as well', () => {
+    const { tracks, setUp, play } = open(many(11), { readingTakes: 40 })
+    const [first, ...others] = tracks
+    if (!first) throw new Error('there are 11 tracks')
+    setUp()
+    const bars = fullBarsOf(play([{ from: 0, to: 24 }], new Map([[first, tone(1000)], ...others.map((track) => [track, silence] as const)])), first)
+    expect(bars.map(({ takes }) => takes.length)).toEqual(expect.arrayContaining([4, 2]))
+    for (const { sound } of bars) expect(loudest(sound).level).toBeCloseTo(levelOfAFullBar(-12), 0)
   })
   test('each piece is told within half a second after it ended', () => {
     const { lead, tools, setUp, play } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
@@ -284,14 +194,6 @@ describe('from the inputs to messages', () => {
       live.setSignature(3, 4)
     } })
     expect(status()).toMatch(/ 5 full bars heard\.$/)
-  })
-  test.each([20, 50])('no bar is lost when Live tells a position that is up to %s ms old', (positionIsOldByUpTo) => {
-    const { lead, live, setUp, play, status } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }), { manners: { positionIsOldByUpTo } })
-    live.setTempo(113)
-    setUp()
-    const messages = play([{ from: 0, to: 64, tempo: 113 }], new Map([[lead, () => [0, 0]]]))
-    expect(fullBarsOf(messages, lead)).toHaveLength(16)
-    expect(status()).toMatch(/ 16 full bars heard\.$/)
   })
   test('a track that moves to another group in the middle of a bar is sent with its new group from then on', () => {
     const { lead, two, live, setUp, play } = open((live) => {
@@ -416,52 +318,6 @@ describe('from the inputs to messages', () => {
   })
 })
 
-describe('a set that is too much for the computer', () => {
-  const nothing: Sound = () => [0, 0]
-  function playedBy(count: number, played: readonly Played[], readingTakes = 40) {
-    const { tracks, group, tools, setUp, play, status } = open((live) => {
-      const tracks = Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` }))
-      return { tracks, group: live.makeGroup('Group', tracks) }
-    }, { readingTakes })
-    setUp()
-    const all = [...tracks, group]
-    let mostBehind = 0
-    const messages = play(played, new Map(all.map((track) => [track, nothing])), { meanwhile: (beat) => {
-      const lastSent = tools[0]?.playthrough().filter((line) => line.includes('"group measured"')).pop() ?? '"to":0'
-      mostBehind = Math.max(mostBehind, beat - Number(/"to":([\d.]+)/.exec(lastSent)?.[1]))
-    } })
-    const cuts = all.map((track) => takesOf(messages, track).map(({ from, to }) => `${from} to ${to}`))
-    return { cuts, lengths: takesOf(messages, group).map(({ from, to }) => to - from), mostBehind, bars: fullBarsOf(messages, group).map(({ bar }) => bar), status }
-  }
-  test('is heard in quarters of a bar as long as it is not too much', () => {
-    const { lengths, bars, status } = playedBy(6, [{ from: 0, to: 16 }])
-    expect(new Set(lengths)).toEqual(new Set([1]))
-    expect(bars).toEqual([1, 2, 3, 4])
-    expect(status()).toMatch(/ 4 full bars heard\.$/)
-  })
-  test('is heard in halves of a bar when quarters are too much, all tracks alike, and stays current', () => {
-    const { cuts, lengths, mostBehind, bars, status } = playedBy(10, [{ from: 0, to: 40 }])
-    expect(lengths.slice(-8)).toEqual([2, 2, 2, 2, 2, 2, 2, 2])
-    expect(new Set(cuts.map((cut) => cut.join())).size).toBe(1)
-    expect(mostBehind).toBeLessThanOrEqual(6)
-    expect(bars.length).toBeGreaterThanOrEqual(8)
-    expect(status()).toMatch(/ \d+ full bars heard, some only in halves of a bar to keep up, \d left out to keep up\.$/)
-  })
-  test('is heard in quarters of a bar again after the song was stopped', () => {
-    const { lengths, status } = playedBy(10, [{ from: 0, to: 16, thenStopsFor: 2 }, { from: 16, to: 18 }])
-    expect(status()).toMatch(/some only in halves of a bar/)
-    expect(lengths).toEqual([1, 1])
-  })
-  test('is heard in whole bars when halves are too much as well, and leaves out bars before it falls behind', () => {
-    const { cuts, lengths, mostBehind, bars, status } = playedBy(19, [{ from: 0, to: 64 }], 100)
-    expect(lengths.slice(-5)).toEqual([4, 4, 4, 4, 4])
-    expect(new Set(cuts.map((cut) => cut.join())).size).toBe(1)
-    expect(mostBehind).toBeLessThanOrEqual(16)
-    expect(bars.length).toBeGreaterThanOrEqual(7)
-    expect(status()).toMatch(/, some only as a whole to keep up, \d+ left out to keep up\.$/)
-  })
-})
-
 describe('a group and everything in it', () => {
   const hit = (hertz: number, isOn: (beat: number) => boolean): Sound => (beat) => {
     const since = beat % 1
@@ -532,18 +388,6 @@ describe('a group and everything in it', () => {
 })
 
 describe('Set up and several copies', () => {
-  test('a copy whose pieces are seen one look later is still matched, in short quarters of a bar too', () => {
-    const { tracks, live, setUp, play } = open((live) => ({ tracks: Array.from({ length: 33 }, (_, i) => live.addTrack({ name: `Track ${i + 1}x` })) }), { copies: 2, othersAnswerLate: true })
-    live.setSignature(2, 4)
-    live.setTempo(160)
-    setUp()
-    const [first, last] = [tracks[0], tracks[32]]
-    if (!first || !last) throw new Error('there are 33 tracks')
-    const messages = play([{ from: 0, to: 12, tempo: 160 }], new Map([[first, tone(1000)], [last, tone(1000)]]))
-    expect(spans(takesOf(messages, first))).toHaveLength(24)
-    expect(spans(takesOf(messages, last))).toEqual(spans(takesOf(messages, first)))
-  })
-  const many = (count: number) => (live: PretendLive) => ({ tracks: Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` })) })
   const heardIn = (live: PretendLive) => live.listensTo().filter((what) => what.endsWith(', Post FX'))
 
   test.each<Manners>([{}, { namesGroups: 'with a number', tool: 'in racks' }])('one press fills the inputs after the effects, and a second press changes nothing', (manners) => {
@@ -642,28 +486,6 @@ describe('Set up and several copies', () => {
     setUp()
     const messages = play([{ from: 0, to: 8 }], new Map([[first, tone(200)], [last, tone(4000)]]))
     expect([first, last].map((track) => fullBarsOf(messages, track).map(({ bar, sound }) => [bar, loudest(sound).row]))).toEqual([[[1, rowOf(200)], [2, rowOf(200)]], [[1, rowOf(4000)], [2, rowOf(4000)]]])
-  })
-  test.each([4, 1])('a copy that joins during a loop of %s beats is matched to the round that it heard', (to) => {
-    const { tracks: [first, last], live, tools, setUp, play } = open((live) => {
-      const { tracks } = many(33)(live)
-      return { tracks: [tracks[0], tracks[32]] }
-    }, { copies: 2 })
-    if (!first || !last) throw new Error('two tracks are needed')
-    setUp()
-    const tempo = 240
-    live.setTempo(tempo)
-    let [round, before] = [0, Infinity]
-    const loudEveryOtherRound: Sound = (beat) => tone(1000, round % 2 === 0 ? -10 : -40)(beat)
-    const messages = play(Array.from({ length: 36 / to }, () => ({ from: 0, to, tempo })), new Map([[first, loudEveryOtherRound], [last, loudEveryOtherRound]]), { meanwhile: (beat) => {
-      if (beat < before) round++
-      before = beat
-      if (round === 8 / to) tools[1]?.setSampleRate(96_000)
-      if (round === 16 / to) tools[1]?.setSampleRate(48_000)
-    } })
-    const isLoud = (track: Track) => new Map(takesOf(messages, track).map(({ pass, from, sound }) => [`${pass} ${from}`, loudest(sound).level > -31]))
-    const [ofFirst, ofLast] = [isLoud(first), isLoud(last)]
-    expect(ofLast.size).toBeGreaterThan(3 * 4)
-    expect([...ofLast].filter(([piece, loud]) => ofFirst.get(piece) !== loud)).toEqual([])
   })
   test('a set above 48 kHz is refused, and the user is told', () => {
     expect(open(many(2), { rate: 96_000 }).status()).toBe("Panner cannot hear a set at 96000 Hz. Set it to 44100 or 48000 in Live's Audio settings.")

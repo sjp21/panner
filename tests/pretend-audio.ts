@@ -1,10 +1,11 @@
-import { listening, type Listening, type PiecesPerBar, type PlayedPiece, type TableName, type Tables, windows as kinds } from '../src/live/listening/index'
+import { listening, type Listening, type QuartersPerPiece, type PlayedPiece, type TableName, type Tables, windows as kinds } from '../src/live/listening/index'
 import { waitsToWake } from '../tools/device/listener.mjs'
 import { pretendBuffer, pretendGen, type PretendBuffer } from '../tools/device/gen.mjs'
 
 const audio = 'src/live/listening/audio'
 const longWindow = 16_384
 const longestFade = 8192
+const blockOfSamples = 64
 
 export function pretendTables() {
   const buffers: Buffers = {}
@@ -20,10 +21,10 @@ export function pretendTables() {
   }
   return { buffers, tables }
 }
-export function earsAt(tables: Tables, { rate = 48_000, perBar = 4, soundIsLate = 0, piecesPerBar = 4, tempo = 120 }: How = {}): Listening {
+export function earsAt(tables: Tables, { rate = 48_000, perBar = 4, soundIsLate = 0, quartersPerPiece = 1, tempo = 120 }: How = {}): Listening {
   const ears = listening(tables, rate)
   if (typeof ears === 'string') throw new Error(ears)
-  ears.follow({ tempo, beatsPerBar: perBar, samplesTheSoundIsLate: soundIsLate, piecesPerBar })
+  ears.follow({ tempo, beatsPerBar: perBar, samplesTheSoundIsLate: soundIsLate, quartersPerPiece })
   return ears
 }
 export type Played = { readonly from: number; readonly to: number; readonly tempo?: number; readonly thenStopsFor?: number }
@@ -32,7 +33,7 @@ export type How = {
   readonly rate?: number
   readonly perBar?: number
   readonly soundIsLate?: number
-  readonly piecesPerBar?: PiecesPerBar
+  readonly quartersPerPiece?: QuartersPerPiece
   readonly beatIsToldLate?: number
   readonly phaseWobbles?: boolean
 }
@@ -136,39 +137,44 @@ function spectraOfBoth(left: Float64Array, right: Float64Array): readonly [lr: F
 }
 
 export type Sound = (beat: number) => readonly [left: number, right: number]
+export const silence: Sound = () => [0, 0]
 export type Heard = { readonly buffers: Buffers; readonly input: number; readonly sound: Sound }
 export function playInto(all: readonly Heard[], played: readonly Played[], how: How, everyTenthOfASecond: (beat: number | undefined) => void) {
   const { rate = 48_000, soundIsLate = 0 } = how
-  const lines = all.map((): { readonly left: number[]; readonly right: number[] } => ({ left: [], right: [] }))
+  const lines = all.map((): { readonly left: number[]; readonly right: number[]; lastLoud: number } => ({ left: [], right: [], lastLoud: -Infinity }))
+  const heard = all.flatMap(({ sound }, i) => { const line = lines[i]; return line && sound !== silence ? [{ sound, line }] : [] })
   const windows = all.flatMap(({ buffers, input }, i) => [kinds.short, kinds.long].map(({ samples, slower, overlap }, which) => ({
     line: lines[i],
-    samples, slower, hop: (samples / overlap) * slower, startsAt: which === 0 ? (input % 16) * 64 : input * 8 * slower,
+    samples, slower, hop: (samples / overlap) * slower, startsAt: which === 0 ? (input % 16) * blockOfSamples : input * 8 * slower,
     place: pretendGen(`${audio}/place.genexpr`, buffers, { pSource: input, pWindow: which }),
     hann: hannOf(samples),
   })))
   songThrough([...new Set(all.map(({ buffers }) => buffers))], how)(played, (_, sample, beat) => {
-    all.forEach(({ sound }, i) => {
-      const line = lines[i]
-      if (!line || beat === undefined) return
-      const [left, right] = sound(beat)
-      line.left[sample + soundIsLate + waitsToWake] = left
-      line.right[sample + soundIsLate + waitsToWake] = right
-    })
-    for (const { line, samples, slower, hop, startsAt, place, hann } of windows) {
-      if ((sample + 1 - startsAt) % hop !== 0) continue
-      const [left, right] = [new Float64Array(samples), new Float64Array(samples)]
-      let isSilent = true
-      for (let n = 0; n < samples; n++) {
-        const at = sample - (samples - 1 - n) * slower
-        const l = line?.left[at] ?? 0
-        const r = line?.right[at] ?? 0
-        if (l !== 0 || r !== 0) isSilent = false
-        left[n] = l * (hann[n] ?? 0)
-        right[n] = r * (hann[n] ?? 0)
+    if (beat !== undefined) {
+      const arrives = sample + soundIsLate + waitsToWake
+      for (const { sound, line } of heard) {
+        const [left, right] = sound(beat)
+        line.left[arrives] = left
+        line.right[arrives] = right
+        if (left !== 0 || right !== 0) line.lastLoud = arrives
       }
-      const [lr, li, rr, ri] = isSilent ? [left, left, right, right] : spectraOfBoth(left, right)
-      const stepsThatDoAnything = isSilent ? 1 : samples / 2
-      for (let step = 0; step < stepsThatDoAnything; step++) place(lr[step] ?? 0, li[step] ?? 0, rr[step] ?? 0, ri[step] ?? 0, step)
+    }
+    if ((sample + 1) % blockOfSamples === 0) {
+      for (const { line, samples, slower, hop, startsAt, place, hann } of windows) {
+        if ((sample + 1 - startsAt) % hop !== 0) continue
+        if (!line || line.lastLoud < sample - samples * slower) {
+          place(0, 0, 0, 0, 0)
+          continue
+        }
+        const [left, right] = [new Float64Array(samples), new Float64Array(samples)]
+        for (let n = 0; n < samples; n++) {
+          const at = sample - (samples - 1 - n) * slower
+          left[n] = (line.left[at] ?? 0) * (hann[n] ?? 0)
+          right[n] = (line.right[at] ?? 0) * (hann[n] ?? 0)
+        }
+        const [lr, li, rr, ri] = spectraOfBoth(left, right)
+        for (let step = 0; step < samples / 2; step++) place(lr[step] ?? 0, li[step] ?? 0, rr[step] ?? 0, ri[step] ?? 0, step)
+      }
     }
     if (sample % Math.round(rate / 10) === 0) everyTenthOfASecond(beat)
   })

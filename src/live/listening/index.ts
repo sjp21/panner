@@ -9,6 +9,7 @@ const numbersKept = 32
 const numbersLogged = 64
 const tableSize = 2 * rows * positions
 const partsPerBar = 8
+const partsPerQuarter = 2
 
 export const tableSizes = {
   tNow: { frames: 11, channels: 1 },
@@ -31,12 +32,12 @@ export type Tables = {
 }
 
 type Part = { readonly number: number; readonly fromBeat: number; readonly toBeat: number }
-export type PiecesPerBar = 1 | 2 | 4
+export type QuartersPerPiece = 1 | 2 | 4
 export type PlayedPiece = { readonly fromBeat: number; readonly toBeat: number; readonly startsWithJump: boolean; readonly parts: readonly [Part, ...Part[]] }
 type Stretch = { readonly fromBeat: number; readonly toBeat: number; readonly sound: readonly number[] }
 
 export type Listening = {
-  readonly follow: (song: { readonly tempo: number; readonly beatsPerBar: number; readonly samplesTheSoundIsLate: number; readonly piecesPerBar: PiecesPerBar }) => void
+  readonly follow: (song: { readonly tempo: number; readonly beatsPerBar: number; readonly samplesTheSoundIsLate: number; readonly quartersPerPiece: QuartersPerPiece }) => void
   readonly finishedSinceLastAsked: () => readonly PlayedPiece[]
   readonly hearInPartsFromNextPiece: (input: number, isWanted: boolean) => void
   readonly heard: (input: number, piece: PlayedPiece) => readonly Stretch[] | 'asked too late'
@@ -70,9 +71,9 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
   }
 
   return {
-    follow: ({ tempo, beatsPerBar, samplesTheSoundIsLate, piecesPerBar }) => {
+    follow: ({ tempo, beatsPerBar, samplesTheSoundIsLate, quartersPerPiece }) => {
       const samplesInAPart = ((beatsPerBar / partsPerBar) * 60 * sampleRate) / tempo
-      tables.write('tSong', 0, 0, [beatsPerBar, Math.min(longestDelay, samplesTheSoundIsLate), partsPerBar / piecesPerBar, Math.floor(samplesInAPart)])
+      tables.write('tSong', 0, 0, [beatsPerBar, Math.min(longestDelay, samplesTheSoundIsLate), partsPerQuarter * quartersPerPiece, Math.floor(samplesInAPart)])
     },
     finishedSinceLastAsked: () => {
       const last = lastFinished()
