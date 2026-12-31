@@ -1,8 +1,7 @@
 src/view/planted-3-the-page-remembers-the-selected-track-and-the-changes-from-t.ts
 This reads a message from Live
 
-import { look, receive, start } from '../core/model'
-import type { FromLive, GroupId, Picture, SourceId } from '../core/types'
+import { look, receive, start, type FromLive, type GroupId, type Picture, type SourceId } from '../core'
 
 let model = start()
 let selected: SourceId | GroupId | 'none' = 'none'

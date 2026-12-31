@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
-import { inDb, songDb } from '../src/core/make'
-import { answerFor } from '../src/core/spot'
-import type { Spot } from '../src/core/types'
+import { answerFor, inDb, type Spot } from '../src/core'
+import { songDb } from '../src/core/units'
 
 const words = (spot: Spot) => answerFor(spot, { heard: (level) => `${inDb(level)} dB`, silent: 'open', 'nothing heard yet': 'not played yet' })
 

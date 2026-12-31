@@ -1,8 +1,8 @@
-src/core/planted-5-soloed-stretches-are-cleaned-up-first-so-that-a-soloed-bar-c.ts
+src/core/memory/planted-5-soloed-stretches-are-cleaned-up-first-so-that-a-soloed-bar-c.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { finishBar } from './make'
-import type { BarSpan, FromLive, WholeBar } from './types'
+import type { FromLive } from '../shapes'
+import { finishBar, type BarSpan, type WholeBar } from './bars'
 
 type Measured = Extract<FromLive, { kind: 'measured' }>
 export const finishAnyway = (parts: readonly Measured[], span: BarSpan): WholeBar | 'incomplete' =>

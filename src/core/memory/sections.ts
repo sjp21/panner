@@ -1,5 +1,18 @@
-import { bar } from './make'
-import type { Bar, BarSpan, Beat, Choice, Choices, Section } from './types'
+import { bar } from '../units'
+import type { Bar, Beat } from '../units'
+import type { BarSpan } from './bars'
+
+// Which bars to show. Always whole bars, and at least one.
+export type Section =
+  | { readonly kind: 'whole song' }
+  | { readonly kind: 'loop' }
+export type Choice = { readonly section: Section; readonly label: string; readonly from: Bar; readonly to: Bar }
+export type Choices = {
+  readonly chosen: Choice
+  readonly wholeSong: Choice; readonly loop: Choice
+}
+
+
 
 export type Song = { readonly end: Beat; readonly beatsPerBar: number; readonly tempo: number }
 

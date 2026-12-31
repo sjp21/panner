@@ -1,8 +1,7 @@
 src/view/planted-2-loudness-of-two-tracks-together-as-the-average-of-their-lufs.ts
 Do not add decibels or LUFS:
 
-import { inLufs } from '../core/make'
-import type { GroupId, Picture, SourceId } from '../core/types'
+import { inLufs, type GroupId, type Picture, type SourceId } from '../core'
 
 export function sharedLoudness(picture: Picture, one: SourceId | GroupId, other: SourceId | GroupId): string {
   const [a, b] = [picture.track(one), picture.track(other)]

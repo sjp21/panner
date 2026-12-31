@@ -1,6 +1,5 @@
 src/view/planted-6-slider-rounded-into-a-place.ts
 This works out a position from the pan slider.
 
-import type { PanSetting } from '../core/types'
-import { place } from '../core/make'
+import { place, type PanSetting } from '../core'
 export const where = (pan: PanSetting) => place(Math.round(pan))

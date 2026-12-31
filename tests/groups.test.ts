@@ -2,7 +2,7 @@
 // The answers are worked out by hand from those. The click is at 1000, so an energy of 1000 is 0 dB and 10 is -20.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { look, start, type Model } from '../src/core/model'
+import { look, start, type Model } from '../src/core'
 import { click, click_, clock, edited, mixer, playback, song } from './messages'
 import { saturated } from './saturated-audio'
 import { differences, listed, lit, loop, measuredMessage, send, type Dot, type Knobs } from './song'

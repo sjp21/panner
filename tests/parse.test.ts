@@ -1,7 +1,7 @@
 // Every message from Live is checked once, on arrival. Anything malformed is refused, and says why.
 import { describe, expect, test } from 'vitest'
-import { rows, steps } from '../src/core/make'
-import { parse } from '../src/core/parse'
+import { parse, rows } from '../src/core'
+import { steps } from '../src/core/units'
 import { measuredMessage, mixerMessage } from './song'
 
 const measured = measuredMessage('7', 3, { dots: [{ row: 2, step: 5, energy: 1.5 }] })

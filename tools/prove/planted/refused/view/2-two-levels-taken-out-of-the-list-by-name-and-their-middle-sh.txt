@@ -1,8 +1,7 @@
 src/view/planted-2-two-levels-taken-out-of-the-list-by-name-and-their-middle-sh.ts
 Do not add decibels or LUFS:
 
-import { inDb } from '../core/make'
-import type { Details } from '../core/types'
+import { inDb, type Details } from '../core'
 
 export function between(loudest: Exclude<Details['loudest'], string>): string {
   const [first, second] = loudest.map(({ level }) => inDb(level))

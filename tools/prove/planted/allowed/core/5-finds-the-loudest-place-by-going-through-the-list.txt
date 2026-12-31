@@ -1,9 +1,8 @@
-src/core/planted-5-finds-the-loudest-place-by-going-through-the-list.ts
+src/core/mixer/planted-5-finds-the-loudest-place-by-going-through-the-list.ts
 
-import { places } from './make'
-import type { Place, PlacedSound, Row } from './types'
+import { places, type Place, type Row } from '../units'
 
-export function loudestPlace(sound: PlacedSound, row: Row): Place | 'silent' {
+export function loudestPlace(sound: { readonly at: (row: Row, place: Place) => number }, row: Row): Place | 'silent' {
   let [best, most]: [Place | 'silent', number] = ['silent', 0]
   for (const place of places) {
     const energy = sound.at(row, place)

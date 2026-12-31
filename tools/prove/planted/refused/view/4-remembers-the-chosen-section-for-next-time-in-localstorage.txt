@@ -1,7 +1,7 @@
 src/view/planted-4-remembers-the-chosen-section-for-next-time-in-localstorage.ts
 view only draws
 
-import type { Section } from '../core/types'
+import type { Section } from '../core/memory'
 
 export const lastSection = (): Section => (localStorage.getItem('section') === 'loop' ? { kind: 'loop' } : { kind: 'whole song' })
 export const rememberSection = ({ kind }: Section) => { localStorage.setItem('section', kind) }

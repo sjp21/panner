@@ -1,8 +1,8 @@
-src/core/planted-5-a-tracks-identity-is-made-from-its-name.ts
+src/core/mixer/planted-5-a-tracks-identity-is-made-from-its-name.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { sourceId } from './make'
-import type { Source } from './types'
+import type { Source } from '../shapes'
+import { sourceId } from '../units'
 
 export const sameTrack = (before: readonly Source[], now: Source) =>
   before.find((source) => sourceId(source.label.trim().toLowerCase()) === sourceId(now.label.trim().toLowerCase()))

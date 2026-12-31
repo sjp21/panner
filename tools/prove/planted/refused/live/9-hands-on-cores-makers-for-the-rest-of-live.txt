@@ -1,4 +1,4 @@
 src/live/planted-9-hands-on-cores-makers-for-the-rest-of-live.ts
-live-uses-core-types-only
+live-stands-alone
 
-export { groupId, sourceId } from '../core/make'
+export { groupId, sourceId } from '../core/units'

@@ -1,8 +1,6 @@
 src/view/planted-2-count-the-tracks-within-ten-decibels-of-the-loudest-one.ts
 
-import { inDb } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture, Place, Row } from '../core/types'
+import { inDb, answerFor, type Picture, type Place, type Row } from '../core'
 
 export function countOnLine(picture: Picture, p: Place, r: Row): number {
   const levels = picture.sounds.flatMap((sound) => answerFor(sound.at(p, r), {

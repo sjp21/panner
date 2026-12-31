@@ -8,7 +8,7 @@ const levels = new Set(['gain', 'shown level', 'song dB', 'LUFS'])
 export const brandsOf = (type) => (type.isUnion() ? type.types : [type]).flatMap((part) => part.getProperties().filter(({ name }) => /^__@(?:unit|whole|wholeGroup|solo)@/.test(name)))
 
 /**
- * The units that a type from src/core/types.ts can have, such as "energy" or "place".
+ * The units that a type from src/core/units can have, such as "energy" or "place".
  * @param {TypeChecker} checker @param {Type} type @returns {string[]}
  */
 function unitsOf(checker, type) {

@@ -1,7 +1,8 @@
 src/view/planted-7-says-that-the-window-has-a-helper-that-nobody-puts-there.ts
 This says that something exists without making it
 
-import type { Energy, SongDb } from '../core/types'
+import type { Energy } from '../core/units'
+import type { SongDb } from '../core'
 
 declare global {
   interface Window {

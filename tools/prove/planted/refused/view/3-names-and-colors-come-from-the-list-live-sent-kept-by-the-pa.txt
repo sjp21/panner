@@ -1,7 +1,7 @@
 src/view/planted-3-names-and-colors-come-from-the-list-live-sent-kept-by-the-pa.ts
 This reads a message from Live
 
-import type { FromLive, GroupId, SourceId } from '../core/types'
+import type { FromLive, GroupId, SourceId } from '../core'
 
 const facts = new Map<SourceId | GroupId, { readonly label: string; readonly color: string }>()
 export function learnNames(message: FromLive) {

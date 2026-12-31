@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { places, rows } from '../src/core/make'
+import { places, rows } from '../src/core'
 import { differences, hear, lit, loop, picture } from './song'
 
 // Word for word from GUARDRAILS.md, section 3. The ones marked todo wait for the code they test.

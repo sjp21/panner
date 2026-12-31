@@ -1,4 +1,4 @@
-src/core/loudness.test.ts
+src/core/mixer/loudness.test.ts
 core-stands-alone
 
 import { expect, test } from 'vitest'

@@ -1,6 +1,6 @@
 src/view/planted-6-one-small-text-helper-used-for-the-slider-and-for-the-pointe.ts
 
-import type { PanSetting, Place } from '../core/types'
+import type { PanSetting, Place } from '../core'
 
 const sideName = (fromCenter: number): string => {
   const size = Math.round(Math.abs(fromCenter))

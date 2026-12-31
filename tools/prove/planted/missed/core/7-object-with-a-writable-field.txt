@@ -1,8 +1,7 @@
-src/core/planted-7-object-with-a-writable-field.ts
+src/core/mixer/planted-7-object-with-a-writable-field.ts
 This takes the list as plain numbers
 
-import type { SongDb, Energy } from './types'
-import { inDb } from './make'
+import { inDb, type SongDb, type Energy } from '../units'
 type Box = { amount: Energy }
 const put = (box: { amount: number }, level: SongDb) => { box.amount = inDb(level) }
 export function filled(box: Box, level: SongDb): Energy { put(box, level)

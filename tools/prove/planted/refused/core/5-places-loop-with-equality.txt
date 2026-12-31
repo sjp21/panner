@@ -1,7 +1,6 @@
-src/core/planted-5-places-loop-with-equality.ts
+src/core/mixer/planted-5-places-loop-with-equality.ts
 This works out a position from the pan slider
 
-import type { Place, PanSetting } from './types'
-import { places } from './make'
+import { places, type Place, type PanSetting } from '../units'
 export function placeOf(pan: PanSetting): Place | undefined { for (const place of places) if (place >= pan + 50) return place
   return undefined }

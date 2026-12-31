@@ -1,9 +1,7 @@
 // The two rules from INVARIANTS.md about the picture as a whole that came with step 4 of core, each tried on many random mixes: 13 and 22.
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { inDb, place, places, row, rows } from '../src/core/make'
-import { look, type Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { inDb, look, place, places, row, rows, type Model, type Picture } from '../src/core'
 import { click, click_, clock, inDrums, mixer, play, playback, playDrums, playSound, rowOf, set, sources } from './messages'
 import { atRest, differences, listed, lit, loop, send, type Dot } from './song'
 

@@ -1,7 +1,7 @@
 src/view/planted-1-lookup-table-gives-two-states-the-same-word.ts
 Read a spot with answerFor
 
-import type { Spot } from '../core/types'
+import type { Spot } from '../core'
 
 const words: Record<Spot['state'], string> = {
   heard: '',

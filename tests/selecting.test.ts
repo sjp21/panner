@@ -1,8 +1,6 @@
 // Selecting something, and clicking a spot: WALKTHROUGHS.md 7, DESIGN.md decisions 7, 10, 11, 27 and 30. Reverb learned by solo is in solo.test.ts.
 import { describe, expect, test } from 'vitest'
-import { inDb, inLufs, place, places, row, rows } from '../src/core/make'
-import { look, type Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { inDb, inLufs, look, place, places, row, rows, type Model, type Picture } from '../src/core'
 import { click, click_, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, named, play, playDrums, playSound, reverb, set, song, sources } from './messages'
 import { seconds, steady } from './steady-sounds'
 import { listed, lit, loop, send, type Dot } from './song'

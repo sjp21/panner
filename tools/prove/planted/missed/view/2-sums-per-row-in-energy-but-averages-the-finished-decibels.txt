@@ -1,9 +1,7 @@
 src/view/planted-2-sums-per-row-in-energy-but-averages-the-finished-decibels.ts
 Do not add decibels or LUFS
 
-import { answerFor } from '../core/spot'
-import { inDb, places, rows } from '../core/make'
-import type { Picture, Row } from '../core/types'
+import { answerFor, inDb, places, rows, type Picture, type Row } from '../core'
 
 const energyIn = (picture: Picture, row: Row) => {
   let energy = 0

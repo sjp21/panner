@@ -1,7 +1,6 @@
 src/view/planted-2-adds-sounds-as-energy-and-only-then-goes-back-to-decibels.ts
 
-import { inDb } from '../core/make'
-import type { Picture, Place, Row } from '../core/types'
+import { inDb, type Picture, type Place, type Row } from '../core'
 
 export function togetherAt(picture: Picture, place: Place, row: Row): number {
   const energy = picture.sounds.reduce((sum, sound) => {

@@ -3,7 +3,10 @@
 
 /** @typedef {{ status: string, path: string, oldPath: string, version: string }} ChangedFile */
 
-const guardedCode = ['src/core/types.ts', 'src/core/make.ts', 'src/core/spot.ts']
+// The front door of core, and what keeps units, whole bars and answers apart.
+const guardedCode = [
+  'src/core/index.ts', 'src/core/units/index.ts', 'src/core/shapes/index.ts', 'src/core/memory/bars.ts', 'src/core/picture/types.ts', 'src/core/picture/spot.ts',
+]
 
 const ordinary = [
   // Except settings, which can switch rules off for the files around them, and node_modules, where ESLint never looks.

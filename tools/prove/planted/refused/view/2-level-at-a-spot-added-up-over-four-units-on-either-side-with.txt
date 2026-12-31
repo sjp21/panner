@@ -1,8 +1,7 @@
 src/view/planted-2-level-at-a-spot-added-up-over-four-units-on-either-side-with.ts
 Do not add decibels or LUFS
 
-import { inDb, places } from '../core/make'
-import type { Picture, Row } from '../core/types'
+import { inDb, places, type Picture, type Row } from '../core'
 
 const reach = 4
 export function softened(picture: Picture, row: Row): readonly number[] {

@@ -1,5 +1,5 @@
-src/core/planted-5-a-new-file-uses-bar.ts
+src/core/mixer/planted-5-a-new-file-uses-bar.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { bar } from './make'
+import { bar } from '../units'
 export const made = bar(1)

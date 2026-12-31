@@ -1,8 +1,7 @@
 src/view/planted-2-bars-of-several-tracks-piled-on-one-another.ts
 Do not add decibels or LUFS
 
-import { inDb } from '../core/make'
-import type { SongDb } from '../core/types'
+import { inDb, type SongDb } from '../core'
 
 type Loud = { readonly name: string; readonly color: string; readonly level: SongDb }
 

@@ -1,5 +1,4 @@
-import { lufs, rows } from './make'
-import type { Lufs } from './types'
+import { lufs, rows, type Lufs } from '../units'
 
 /** How much a filter of the second order turns a frequency up or down, as energy. `b` and `a` are as BS.1770 prints them. */
 function filter(b: readonly [number, number, number], a: readonly [number, number, number], turn: number): number {

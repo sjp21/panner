@@ -1,5 +1,5 @@
-src/core/planted-5-all-the-makers-at-once.ts
+src/core/mixer/planted-5-all-the-makers-at-once.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import * as make from './make'
+import * as make from '../units'
 export const made = make.place(50)

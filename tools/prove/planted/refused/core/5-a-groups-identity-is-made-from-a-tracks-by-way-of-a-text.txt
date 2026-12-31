@@ -1,8 +1,7 @@
-src/core/planted-5-a-groups-identity-is-made-from-a-tracks-by-way-of-a-text.ts
+src/core/memory/planted-5-a-groups-identity-is-made-from-a-tracks-by-way-of-a-text.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { groupId } from './make'
+import { groupId, type GroupId } from '../units'
 import type { Id } from './known'
-import type { GroupId } from './types'
 
 export const asGroup = (id: Id): GroupId => groupId(String(id))

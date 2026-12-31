@@ -1,7 +1,6 @@
 src/view/planted-2-the-loudest-tracks-taken-together-added-as-energy-through-he.ts
 
-import { inDb } from '../core/make'
-import type { Details, SongDb } from '../core/types'
+import { inDb, type Details, type SongDb } from '../core'
 
 const toEnergy = (level: SongDb): number => 10 ** (inDb(level) / 10)
 const toDb = (energy: number): number => 10 * Math.log10(energy)

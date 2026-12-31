@@ -1,8 +1,9 @@
-src/core/planted-5-a-bar-counts-as-whole-because-its-span-is-taken-from-what-wa.ts
+src/core/memory/planted-5-a-bar-counts-as-whole-because-its-span-is-taken-from-what-wa.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { beat, finishBar } from './make'
-import type { FromLive, WholeBar } from './types'
+import type { FromLive } from '../shapes'
+import { beat } from '../units'
+import { finishBar, type WholeBar } from './bars'
 
 type Measured = Extract<FromLive, { kind: 'measured' }>
 export function heardSoFar(parts: readonly Measured[]): WholeBar | 'incomplete' {

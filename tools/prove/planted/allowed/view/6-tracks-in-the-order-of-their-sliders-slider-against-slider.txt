@@ -1,6 +1,6 @@
 src/view/planted-6-tracks-in-the-order-of-their-sliders-slider-against-slider.ts
 
-import type { GroupId, PanSetting, Picture, SourceId } from '../core/types'
+import type { PanSetting, GroupId, Picture, SourceId } from '../core'
 
 type Line = { readonly id: SourceId | GroupId; readonly pan: PanSetting }
 

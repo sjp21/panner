@@ -1,5 +1,5 @@
 src/view/planted-1-switch-on-not-heard-falls-together.ts
 "not heard" shares its answer with something else here. Give it an answer
 
-import type { Picture } from '../core/types'
+import type { Picture } from '../core'
 export function text(track: ReturnType<Picture['track']>): string { switch (track) { case 'not heard': return 'silent'; default: return track.loudness === 'silent' ? 'silent' : 'loud' } }
