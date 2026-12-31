@@ -1,3 +1,4 @@
 export { follow } from './follow'
 export { listFor } from './list'
-export type { LiveSet } from './port'
+export { toolFor } from './tool'
+export type { ChooseForAnInput, LiveSet } from './port'

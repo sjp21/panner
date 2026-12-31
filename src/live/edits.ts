@@ -109,6 +109,7 @@ export function editsFor(asking: Asking, tracks: Tracks, song: { readonly tempo:
       track.hold.keep(track.id, 'arrangement_clips', { changed: announced, repeated: announced })
       readClips(track, true)
     },
+    numberOf: (id: Of) => lastNumber[id] ?? 0,
     changedDevices: ({ id }: Track) => { editedWhole[id] = true },
     stoppedPlaying: () => { after(liveFinishesARecordingIn, readGrownClips) },
     end: () => tracks.ofSong().reduce((end, { clips }) => Object.keys(clips).reduce((end, clip) => Math.max(end, clips[clip]?.to ?? 0), end), 0),

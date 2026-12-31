@@ -65,6 +65,7 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
     held.push(stops)
     let isReleased = false
     function watch(of: Of, property: string, told: (now: Values, isFirst: boolean) => void): void {
+      if (isReleased) return
       asked++
       let isFirst = true
       stops.push(live.watch(of, property, (now) => {

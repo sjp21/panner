@@ -80,6 +80,7 @@ function startOnceReady(): void {
       return
     }
     ears = listener
+    listener.follow({ beatsPerBar: 4, samplesTheSoundIsLate: 0 })
     for (let input = 0; input < inputs; input++) listener.hearInPartsFromNextBar(input, true)
     lines.push(`RATE ${sampleRate}`)
     show('Ready. Press play.')

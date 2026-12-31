@@ -20,6 +20,7 @@ const castAdvice = 'Casts hide mistakes. Let TypeScript work the type out'
 const waitingWithCode = 'This test is marked "todo" but has code in it, which never runs'
 const core = 'src/core/types.ts'
 const live = 'src/live/index.ts'
+const writer = 'src/live/max-inputs.ts'
 const view = 'src/view/index.ts'
 const picture = 'browser/picture.spec.ts'
 
@@ -167,7 +168,7 @@ export const breaks = [
     add: { [file]: `export type Spare = string\n` }, says: ['Unused exported types (1)', 'Spare', fix.unused] })),
   { name: '7c a function for Max that the patch never calls', failing: ['device'],
     add: { [live]: `export function spare(): void { return }\n` },
-    says: ['hands out bang, notifydeleted, savereport, spare, and the patch calls bang, notifydeleted, savereport.', fix.device] },
+    says: ['hands out bang, copyfill, copyhere, notifydeleted, samplerate, savereport, setup, spare, and the patch calls bang, copyfill, copyhere, notifydeleted, samplerate, savereport, setup.', fix.device] },
   { name: 'a file nobody imports', failing: ['unused code'],
     add: { 'src/view/probe.ts': `export const spare = 2\n` },
     says: ['Unused files (1)', 'src/view/probe.ts', fix.unused] },
@@ -200,6 +201,16 @@ export const breaks = [
 
   // Writing to Live
   lintOnly('11a .set', live, `void (() => { new LiveAPI().set('tempo', 90) })\n`, 'Remove ".set" and read with ".get"'),
+  ...[
+    ['another file', live, "(place: number) => { new LiveAPI(null, `this_device audio_inputs ${place}`).set('routing_type', 0) }"],
+    ['another setting', writer, "(place: number) => { new LiveAPI(null, `this_device audio_inputs ${place}`).set('value', 0) }"],
+    ['a setting only the caller knows', writer, "(place: number, setting: string) => { new LiveAPI(null, `this_device audio_inputs ${place}`).set(setting, 0) }"],
+    ['the input of a track', writer, "(place: number) => { new LiveAPI(null, `live_set tracks ${place}`).set('routing_type', 0) }"],
+    ['a place that is text', writer, "(place: string) => { new LiveAPI(null, `this_device audio_inputs ${place}`).set('routing_type', 0) }"],
+    ['more after the place', writer, "(place: number) => { new LiveAPI(null, `this_device audio_inputs ${place} canonical_parent`).set('routing_type', 0) }"],
+    ['a path kept elsewhere', writer, "(path: string) => { new LiveAPI(null, path).set('routing_type', 0) }"],
+    ['the input under another name', writer, "(place: number) => { const input = new LiveAPI(null, `this_device audio_inputs ${place}`); input.set('routing_type', 0) }"],
+  ].map(([what = '', file = '', code]) => lintOnly(`11q Set up writes too much: ${what}`, file, `void (${code})\n`, 'Only Set up may write')),
   lintOnly('11b .call(\'create_scene\')', live, `void (() => { new LiveAPI().call('create_scene', 0) })\n`, `Only .call('str_for_value', ...) is allowed`),
   lintOnly('11b .call(\'str_other\')', live, `void (() => { new LiveAPI().call('str_other', 0) })\n`, `Only .call('str_for_value', ...) is allowed`),
   lintOnly('11c live.remote~', live, `void 'live.remote~'\n`, 'Remove "live.remote~"'),

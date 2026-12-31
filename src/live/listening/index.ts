@@ -3,6 +3,7 @@ import { long, short, steps, stepsFor } from './steps'
 
 export const inputs = 32
 const highestSampleRate = 48_000
+const longestDelay = 370_000
 const numbersKept = 32
 const numbersLogged = 64
 const tableSize = 2 * rows * positions
@@ -11,6 +12,7 @@ export const tableSizes = {
   tNow: { frames: 5, channels: 1 },
   tLog: { frames: numbersLogged, channels: 5 },
   tWanted: { frames: inputs, channels: 1 },
+  tSong: { frames: 2, channels: 1 },
   tKind: { frames: numbersKept, channels: inputs },
   tEnergy: { frames: numbersKept * tableSize, channels: inputs },
   tStamp: { frames: numbersKept * 2, channels: inputs },
@@ -18,7 +20,7 @@ export const tableSizes = {
   tBlend: { frames: inputs * steps, channels: 3 },
 } as const
 export type TableName = keyof typeof tableSizes
-const tableNames: readonly TableName[] = ['tNow', 'tLog', 'tWanted', 'tKind', 'tEnergy', 'tStamp', 'tRows', 'tBlend']
+const tableNames: readonly TableName[] = ['tNow', 'tLog', 'tWanted', 'tSong', 'tKind', 'tEnergy', 'tStamp', 'tRows', 'tBlend']
 
 export type Tables = {
   readonly makeEmpty: (table: TableName, frames: number, channels: number) => void
@@ -31,6 +33,7 @@ export type PlayedBar = { readonly fromBeat: number; readonly toBeat: number; re
 type Stretch = { readonly fromBeat: number; readonly toBeat: number; readonly sound: readonly number[] }
 
 export type Listening = {
+  readonly follow: (song: { readonly beatsPerBar: number; readonly samplesTheSoundIsLate: number }) => void
   readonly finishedSinceLastAsked: () => readonly PlayedBar[]
   readonly hearInPartsFromNextBar: (input: number, isWanted: boolean) => void
   readonly heard: (input: number, bar: PlayedBar) => readonly Stretch[] | 'asked too late'
@@ -64,6 +67,7 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
   }
 
   return {
+    follow: ({ beatsPerBar, samplesTheSoundIsLate }) => { tables.write('tSong', 0, 0, [beatsPerBar, Math.min(longestDelay, samplesTheSoundIsLate)]) },
     finishedSinceLastAsked: () => {
       const last = lastFinished()
       const bars: PlayedBar[] = []

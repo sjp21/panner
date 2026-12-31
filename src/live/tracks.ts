@@ -1,6 +1,6 @@
 import type { Asking, Hold } from './asking'
 import type { Stretch } from './clips'
-import type { Automation } from './messages'
+import type { Automation, SentMixer } from './messages'
 import type { Of } from './port'
 import { idsIn, isNamed, levelOf, numberIn, outputIn, textIn } from './values'
 
@@ -216,10 +216,16 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     return around ? [around, ...groupsAround(around)] : []
   }
 
+  const mixerOf = ({ on, pan, fader, level }: Track): SentMixer => ({
+    on: on.value === 1, faderDb: level.db, pan: pan.value * 50,
+    onAutomation: on.automation, faderAutomation: fader.automation, panAutomation: pan.automation,
+  })
+
   return {
-    watchLists, look, ofSong, groupsAround, isHere,
+    mixerOf, watchLists, look, ofSong, groupsAround, isHere,
     returns: () => returns,
     withId: (id: Of) => tracks[id],
+    places: () => order.concat(returns).map((id) => ({ id, name: tracks[id]?.name ?? '' })),
     listed: () => known(order.concat(returns)).filter(({ id, kind, hasOutput }) => (id !== trackOfTool || kind === 'group') && hasOutput),
     goesOn: ({ output, group }: Track) => (group === undefined ? output === 'Master' : isNamed(output, tracks[group]?.name ?? '')),
   }

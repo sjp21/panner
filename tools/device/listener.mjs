@@ -5,7 +5,7 @@ import { drawing, settings } from './patch.mjs'
 /** @typedef {ReturnType<typeof drawing>} Drawing */
 /** @typedef {{ name: string, patch: object }} Abstraction */
 
-export const tablesOfThisDevice = '---listening'
+const tablesOfThisDevice = '---listening'
 const files = { input: 'panner-input.maxpat', window: 'panner-window.maxpat', slowWindow: 'panner-slow-window.maxpat' }
 
 /** @param {number} count */
@@ -84,6 +84,19 @@ export const abstractions = () => [
   { name: files.slowWindow, patch: slowWindowPatch() },
 ]
 
+/** @param {Drawing} patch @param {string} scriptName @param {number} outlets */
+export function addScript(patch, scriptName, outlets) {
+  const js = patch.object(`js ${scriptName} ${tablesOfThisDevice}`, 1, Array.from({ length: outlets }, () => ''), { saved_object_attributes: { filename: scriptName, parameter_enable: 0 } })
+  const ready = patch.object('live.thisdevice', 1, ['bang', 'int', 'int'])
+  const engine = patch.object('dspstate~', 1, ['int', 'float', 'int', 'int'])
+  const rate = patch.object('prepend samplerate', 1, [''])
+  patch.wire(ready, 0, js)
+  patch.wire(ready, 0, engine)
+  patch.wire(engine, 1, rate)
+  patch.wire(rate, 0, js)
+  return js
+}
+
 /** @param {Drawing} patch @param {TableSizes} sizes @param {number} inputs */
 export function addListener(patch, sizes, inputs) {
   for (const [table, { channels }] of Object.entries(sizes)) patch.object(`buffer~ ${tablesOfThisDevice}-${table} 100 ${channels}`, 1, ['float', 'bang'])
@@ -108,5 +121,6 @@ export function addListener(patch, sizes, inputs) {
     patch.wire(sound, input * 2, box, 0)
     patch.wire(sound, input * 2 + 1, box, 1)
   }
-  return { host, outletsOfPlugsync, sound, out }
+  for (const side of [0, 1]) patch.wire(sound, side, out, side)
+  return { host, outletsOfPlugsync }
 }

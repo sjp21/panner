@@ -10,7 +10,7 @@ const windows = [
 
 function analysis() {
   const { buffers, tables } = pretendTables()
-  earsAt(tables, 48_000)
+  earsAt(tables)
   const isNow = (number: number) => { tables.write('tNow', 0, 0, [number, number, number, number, number]) }
   isNow(1)
   const total = (input: number, from: number) => tables.read('tEnergy', input, 3960 + from, 33).reduce((sum, energy) => sum + energy, 0)

@@ -1,5 +1,5 @@
 import { runInNewContext } from 'node:vm'
-import { pretendBuffer } from '../device/gen.mjs'
+import { pretendBuffersOfMax } from '../device/buffers.mjs'
 import { script } from '../device/script.mjs'
 import { removeWhatIsNewerThanMax8 } from '../device/try.mjs'
 import { beatsOfSong, knownSound } from './known.mjs'
@@ -10,23 +10,7 @@ export const firstRunScript = () => script('src/live/first-run', ['bang', 'hostb
 
 /** @param {PlayInto} playInto @param {string} code @param {number} loops @param {number} [soundIsLate] in samples @returns {string} the report */
 export function rehearse(playInto, code, loops, soundIsLate = 0) {
-  /** @type {import('../../tests/pretend-audio').Buffers} */
-  const buffers = {}
-  class Buffer {
-    /** @param {string} name */
-    constructor(name) { this.table = /** @type {keyof typeof buffers} */ (name.replace('9listening-', '')) }
-    framecount() { return buffers[this.table]?.frames }
-    channelcount() { return buffers[this.table]?.channels }
-    /** @param {string} message @param {number} frames @param {number} channels */
-    send(message, frames, channels) { if (message === 'sizeinsamps') buffers[this.table] = pretendBuffer(frames, channels) }
-    /** @param {number} channel @param {number} frame @param {number} count */
-    peek(channel, frame, count) {
-      const found = Array.from({ length: count }, (_, i) => buffers[this.table]?.peek(frame + i, channel - 1))
-      return count === 1 ? found[0] : found
-    }
-    /** @param {number} channel @param {number} frame @param {readonly number[]} values */
-    poke(channel, frame, values) { values.forEach((value, i) => buffers[this.table]?.poke(value, frame + i, channel - 1)) }
-  }
+  const { buffers, Buffer } = pretendBuffersOfMax()
   let look = () => {}
   /** @type {string[]} */
   const saved = []
@@ -47,7 +31,8 @@ export function rehearse(playInto, code, loops, soundIsLate = 0) {
   runInNewContext(removeWhatIsNewerThanMax8, max)
   runInNewContext(code, max)
   runInNewContext('bang(); samplerate(48000)', max)
-  playInto(buffers, 0, Array.from({ length: loops }, () => ({ from: 0, to: beatsOfSong })), knownSound, { soundIsLate, deviceThinksSoundIsLate: 0 }, () => { look() })
+  const ofThisDevice = Object.fromEntries(Object.entries(buffers).map(([name, buffer]) => [name.replace('9listening-', ''), buffer]))
+  playInto([{ buffers: ofThisDevice, input: 0, sound: knownSound }], Array.from({ length: loops }, () => ({ from: 0, to: beatsOfSong })), { soundIsLate }, () => { look() })
   look()
   runInNewContext('savereport("Macintosh HD:/report.txt")', max)
   return saved.join('\n')

@@ -45,11 +45,8 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
     }
   }
   function tellMixer(track: Track): void {
-    const { id, on, pan, fader, level } = track
-    const mixer = {
-      on: on.value === 1, faderDb: level.db, pan: pan.value * 50,
-      onAutomation: on.automation, faderAutomation: fader.automation, panAutomation: pan.automation,
-    }
+    const { id } = track
+    const mixer = tracks.mixerOf(track)
     const text = JSON.stringify(mixer)
     if (mixers.about(track, id) === text) return
     mixers.are(track, id, text)
@@ -100,6 +97,7 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
       tellState({ kind: 'playback', playing: song.isPlaying, at: song.at })
     },
     moves: () => { for (const track of tracks.listed()) if (hasItsSliders(track)) tellMixer(track) },
+    listed: () => tracks.listed().filter((track) => listed[track.id] && hasItsSliders(track)),
     soloed: () => tracks.listed().filter(({ id, solo }) => listed[id] && solo === 1).map(({ id }) => id),
   }
 }

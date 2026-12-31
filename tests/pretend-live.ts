@@ -1,4 +1,4 @@
-import type { LiveSet } from '../src/live/without-max'
+import type { ChooseForAnInput, LiveSet } from '../src/live/without-max'
 
 export type Values = ReturnType<LiveSet['get']>
 
@@ -13,8 +13,9 @@ export type Clip = {
   start: number; end: number; startMarker: number; endMarker: number; loopStart: number; loopEnd: number
   looping: boolean; muted: boolean; warping: boolean; gain: number; pitch: number
 }
-export type Device = { readonly kind: 'device'; id: string; inside: Track | Chain; readonly instrument: boolean }
-type Chain = { readonly kind: 'chain'; id: string; readonly rack: Device }
+export type Device = { readonly kind: 'device'; id: string; inside: Track | Chain; readonly instrument: boolean; latency: number; chains: Chain[]; inputs: Input[] }
+export type Chain = { readonly kind: 'chain'; id: string; readonly rack: Device; devices: Device[] }
+type Input = { readonly kind: 'input'; id: string; type: Track | 'Ext. In' | 'Resampling' | 'No Input'; channel: string }
 type Mixer = { readonly kind: 'mixer'; id: string; readonly track: Track }
 export type Track = {
   readonly kind: 'track' | 'group' | 'return' | 'master'
@@ -22,7 +23,7 @@ export type Track = {
   group: Track | undefined; clips: Clip[]; devices: Device[]
   readonly mixer: Mixer; readonly pan: Slider; readonly fader: Slider; readonly switch: Slider; sends: Slider[]
 }
-type Thing = Track | Mixer | Slider | Clip | Device | Chain | { readonly kind: 'song' | 'view'; id: string }
+type Thing = Track | Mixer | Slider | Clip | Device | Chain | Input | { readonly kind: 'song' | 'view'; id: string }
 
 export type Manners = {
   readonly first?: 'at once' | 'later'
@@ -45,6 +46,11 @@ const betweenAutomationReports = 27
 const meansSomethingWhenRepeated = ['loop_start', 'loop_end', 'notes']
 const neverAnnounced = ['current_song_time', 'master_track', 'mixer_device', 'has_audio_output', 'is_foldable', 'group_track', 'panning', 'volume', 'track_activator', 'canonical_parent', 'start_time', 'is_audio_clip']
 const madeUp = [0, -80] as const
+const inputsOfTheTool = 32
+const placesToListen = ['Pre FX', 'Post FX', 'Post Mixer']
+const keepsAChoiceAfter = 15
+const choice = (display_name: string, identifier: number) => ({ display_name, identifier })
+const asText = (property: string, found: unknown): Values => [JSON.stringify({ [property]: found })]
 const measuredFader = [[0.4, -18], [0.3024, -24], [0.157, -40], madeUp] as const
 
 const withOtherLastDigits = (value: unknown) => (typeof value === 'number' && !Number.isInteger(value) ? value + 1e-9 : value)
@@ -143,13 +149,24 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   const master = makeTrack('master', 'Master')
   const toolTrack = makeTrack('track', 'The tool')
   tracks.push(toolTrack)
-  const makeDevice = (inside: Track | Chain, instrument = false) => add<Device>({ kind: 'device', id: newId(), inside, instrument })
+  const makeDevice = (inside: Track | Chain, instrument = false) => add<Device>({ kind: 'device', id: newId(), inside, instrument, latency: 0, chains: [], inputs: [] })
+  const makeChain = (rack: Device): Chain => {
+    const chain = add<Chain>({ kind: 'chain', id: newId(), rack, devices: [] })
+    rack.chains = [...rack.chains, chain]
+    return chain
+  }
+  const makeCopy = (inside: Track | Chain): Device => {
+    const copy = makeDevice(inside)
+    copy.inputs = Array.from({ length: inputsOfTheTool }, () => add<Input>({ kind: 'input', id: newId(), type: 'No Input', channel: '' }))
+    inside.devices.push(copy)
+    return copy
+  }
   const thisDevice = ((): Device => {
+    if (tool === 'on its track') return makeCopy(toolTrack)
     const top = makeDevice(toolTrack)
     toolTrack.devices.push(top)
-    if (tool === 'on its track') return top
-    const inner = makeDevice(add<Chain>({ kind: 'chain', id: newId(), rack: top }))
-    return makeDevice(add<Chain>({ kind: 'chain', id: newId(), rack: inner }))
+    const inner = makeDevice(makeChain(top))
+    return makeCopy(makeChain(inner))
   })()
   let selected: Track = toolTrack
 
@@ -157,6 +174,12 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   const outputOf = (track: Track) => {
     if (!hasSound(track)) return 'No Output'
     return track.output === 'Group' ? `${namesGroups === 'with a number' ? '7-' : ''}${track.group?.name ?? ''}` : track.output
+  }
+
+  const typesOffered = (): Input['type'][] => ['Ext. In', ...tracks.filter(hasSound), ...returns, master, 'Resampling', 'No Input']
+  const choiceOf = (type: Input['type']) => {
+    if (typeof type === 'string') return choice(type, ['Ext. In', 'Resampling', 'No Input'].indexOf(type))
+    return choice(`${namesGroups === 'with a number' && tracks.includes(type) ? `${tracks.indexOf(type) + 1}-` : ''}${type.name}`, Number(type.id))
   }
 
   function read(thing: Thing, property: string): Values | undefined {
@@ -196,56 +219,85 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
           ...(thing.audio ? { warping: flag(thing.warping), gain: [thing.gain], pitch_coarse: [thing.pitch] } : { notes: ['bang'] }),
         }
       case 'device':
-        return { canonical_parent: idOf(thing.inside) }
+        return {
+          canonical_parent: idOf(thing.inside), latency_in_samples: [thing.latency], can_have_chains: flag(thing.chains.length > 0), chains: idsOf(thing.chains),
+          ...(thing.inputs.length > 0 && { audio_inputs: idsOf(thing.inputs) }),
+        }
       case 'chain':
-        return { canonical_parent: idOf(thing.rack) }
+        return { canonical_parent: idOf(thing.rack), devices: idsOf(thing.devices) }
+      case 'input':
+        return {
+          available_routing_types: asText('available_routing_types', typesOffered().map(choiceOf)), routing_type: asText('routing_type', choiceOf(thing.type)),
+          available_routing_channels: asText('available_routing_channels', typeof thing.type === 'string' ? [] : placesToListen.map(choice)),
+          routing_channel: asText('routing_channel', choice(thing.channel, placesToListen.indexOf(thing.channel))),
+        }
     }
   }
 
-  const paths: Readonly<Record<string, Thing>> = { live_set: song, 'live_set view': view, this_device: thisDevice }
-  const ask = (doing: string, of: string, property: string): Thing | undefined => {
-    inPiece += 1
-    asked += 1
-    now += questionTakes
-    if (reporting) complain(`${doing} ${property} from inside a report`)
-    const thing = Object.hasOwn(paths, of) ? paths[of] : things.get(of)
-    if (!thing && !deleted.has(of) && !(of === '0' && doing === 'read')) complain(`${doing} ${property} of "${of}", which never existed`)
-    return thing
+  const paths: Readonly<Record<string, Thing>> = { live_set: song, 'live_set view': view }
+  const doorOf = (device: Device): LiveSet => {
+    const ask = (doing: string, of: string, property: string): Thing | undefined => {
+      inPiece += 1
+      asked += 1
+      now += questionTakes
+      if (reporting) complain(`${doing} ${property} from inside a report`)
+      const thing = of === 'this_device' ? device : Object.hasOwn(paths, of) ? paths[of] : things.get(of)
+      if (!thing && !deleted.has(of) && !(of === '0' && doing === 'read')) complain(`${doing} ${property} of "${of}", which never existed`)
+      return thing
+    }
+    return {
+      get: (of, property) => {
+        const thing = ask('read', of, property)
+        if (!thing) return []
+        const values = read(thing, property)
+        if (!values) complain(`read ${property} of a ${thing.kind}, which has none`)
+        if (property === 'notes') complain('read notes, which can only be watched')
+        return [...values ?? []]
+      },
+      watch: (of, property, told) => {
+        const thing = ask('watched', of, property)
+        if (thing && !read(thing, property)) complain(`watched ${property} of a ${thing.kind}, which has none`)
+        if (thing && neverAnnounced.includes(property)) {
+          complain(`watched ${property}, which Live never announces`)
+          return () => undefined
+        }
+        const watch: Watch = { told, property, thing, hadFirst: false, stopped: false, uselessSince: thing ? undefined : now }
+        const together = watches.get(thing) ?? new Set()
+        watches.set(thing, together.add(watch))
+        if (first === 'at once') giveFirst(watch)
+        else later(lateFirstReport, () => giveFirst(watch))
+        return () => {
+          watch.stopped = true
+          together.delete(watch)
+        }
+      },
+      words: (of, value) => {
+        const thing = ask('asked for words', of, 'value')
+        if (!thing) return ''
+        if (thing.kind !== 'slider') complain(`asked for words of a ${thing.kind}, which has no value`)
+        return thing.kind === 'slider' && thing.what === 'fader' ? wordsFor(value) : String(value)
+      },
+      now: () => now,
+      after: (milliseconds, work) => later(Math.max(1, milliseconds), work, true),
+    }
   }
-  const door: LiveSet = {
-    get: (of, property) => {
-      const thing = ask('read', of, property)
-      if (!thing) return []
-      const values = read(thing, property)
-      if (!values) complain(`read ${property} of a ${thing.kind}, which has none`)
-      if (property === 'notes') complain('read notes, which can only be watched')
-      return [...values ?? []]
-    },
-    watch: (of, property, told) => {
-      const thing = ask('watched', of, property)
-      if (thing && !read(thing, property)) complain(`watched ${property} of a ${thing.kind}, which has none`)
-      if (thing && neverAnnounced.includes(property)) {
-        complain(`watched ${property}, which Live never announces`)
-        return () => undefined
-      }
-      const watch: Watch = { told, property, thing, hadFirst: false, stopped: false, uselessSince: thing ? undefined : now }
-      const together = watches.get(thing) ?? new Set()
-      watches.set(thing, together.add(watch))
-      if (first === 'at once') giveFirst(watch)
-      else later(lateFirstReport, () => giveFirst(watch))
-      return () => {
-        watch.stopped = true
-        together.delete(watch)
-      }
-    },
-    words: (of, value) => {
-      const thing = ask('asked for words', of, 'value')
-      if (!thing) return ''
-      if (thing.kind !== 'slider') complain(`asked for words of a ${thing.kind}, which has no value`)
-      return thing.kind === 'slider' && thing.what === 'fader' ? wordsFor(value) : String(value)
-    },
-    now: () => now,
-    after: (milliseconds, work) => later(Math.max(1, milliseconds), work, true),
+  const door = doorOf(thisDevice)
+  let choices = 0
+  const chooserOf = ({ inputs }: Device): ChooseForAnInput => (place, property, { display_name, identifier }) => {
+    const input = inputs[place]
+    choices += 1
+    if (!input) return complain(`chose for input ${place}, which does not exist`)
+    if (playing) complain('changed an input while the song plays')
+    if (property === 'routing_channel') {
+      if (!placesToListen.includes(display_name)) return complain(`chose ${display_name}, which was not offered`)
+      return later(keepsAChoiceAfter, () => { input.channel = display_name })
+    }
+    const type = typesOffered().find((one) => choiceOf(one).identifier === identifier)
+    if (!type) return complain(`chose ${display_name}, which was not offered`)
+    later(keepsAChoiceAfter, () => {
+      input.type = type
+      input.channel = typeof type === 'string' ? '' : 'Post Mixer'
+    })
   }
 
   const lookForLeaks = () => {
@@ -362,7 +414,24 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
 
   return {
-    door, problems, tracks: (): readonly Track[] => tracks, returns: (): readonly Track[] => returns, toolTrack, master, wait,
+    door, choose: chooserOf(thisDevice), choices: () => choices,
+    addCopy: (): { readonly door: LiveSet; readonly choose: ChooseForAnInput } => {
+      const copy = makeCopy(thisDevice.inside)
+      return { door: doorOf(copy), choose: chooserOf(copy) }
+    },
+    listensTo: () => [...things.values()].filter((thing) => thing.kind === 'input').map(({ type, channel }) => (typeof type === 'string' ? type : `${type.name}, ${channel}`)),
+    addChain: makeChain,
+    addDeviceTo: (chain: Chain, latency: number): Device => {
+      const device = makeDevice(chain)
+      device.latency = latency
+      chain.devices = [...chain.devices, device]
+      return device
+    },
+    setLatency: (device: Device, samples: number) => {
+      device.latency = samples
+      tell(device, 'latency_in_samples')
+    },
+    problems, tracks: (): readonly Track[] => tracks, returns: (): readonly Track[] => returns, toolTrack, master, wait,
     now: () => now,
     song: () => ({ tempo, numerator, denominator, loopStart, loopLength, playing, position }),
     clicked: () => detail,

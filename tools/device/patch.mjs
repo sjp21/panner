@@ -68,19 +68,8 @@ function windowOnTopOfLive() {
   return { ...settings([100, 120, 880, 600]), boxes: patch.boxes, lines: patch.lines }
 }
 
-/** @param {ReturnType<typeof drawing>} patch */
-function passSoundThrough(patch) {
-  const [sound, out] = [patch.object('plugin~', 2, ['signal', 'signal']), patch.object('plugout~', 2, ['signal', 'signal'])]
-  patch.wire(sound, 0, out, 0)
-  patch.wire(sound, 1, out, 1)
-}
-
-/** @param {string} script */
-export function patchFor(script) {
-  const patch = drawing()
-  const js = patch.object(`js ${script}`, 1, [''], { saved_object_attributes: { filename: script, parameter_enable: 0 } })
-  patch.wire(patch.object('live.thisdevice', 1, ['bang', 'int', 'int']), 0, js)
-
+/** @param {ReturnType<typeof drawing>} patch @param {string} js */
+export function addList(patch, js) {
   const list = patch.object('p list', 1, [], { patcher: windowOnTopOfLive() })
   patch.wire(js, 0, list)
   const open = patch.box('message', 2, [''], { text: 'open' })
@@ -89,7 +78,10 @@ export function patchFor(script) {
   patch.wire(open, 0, control)
   patch.wire(control, 0, list)
 
-  patch.saveButton(js, 120)
+  const setUp = patch.box('message', 2, [''], { text: 'setup' })
+  patch.wire(patch.button('Set up', 120), 0, setUp)
+  patch.wire(setUp, 0, js)
+  patch.saveButton(js, 230)
 
   const lines = patch.object(`route ${rowsOnTheDevice.join(' ')}`, 1, [...rowsOnTheDevice, 'rest'].map(() => ''))
   patch.wire(js, 0, lines)
@@ -99,9 +91,8 @@ export function patchFor(script) {
     patch.wire(set, 0, patch.text(i === 0 ? 'Loading. If this does not change, the script did not start.' : ' ', [8, 38 + i * 21, 460, 20]))
   })
 
-  passSoundThrough(patch)
-
-  return deviceAround(patch, 480, script, [])
+  patch.wire(js, 1, patch.object('s panner-copies', 1, []))
+  patch.wire(patch.object('r panner-copies', 0, ['']), 0, js)
 }
 
 /** @param {ReturnType<typeof drawing>} patch @param {number} width @param {string} script @param {readonly string[]} patchers */

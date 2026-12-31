@@ -1,5 +1,7 @@
 import { follow } from './follow'
+import type { Copy } from './hearing'
 import type { Sent, SentMixer, SentSource } from './messages'
+import { playthroughRecorder } from './playthrough'
 import type { LiveSet } from './port'
 
 type Who = { readonly name: string; readonly withoutName: string }
@@ -32,9 +34,13 @@ function barsText(bars: readonly number[] | 'all'): string {
 }
 
 export type List = ReturnType<typeof listFor>
-export function listFor(live: LiveSet) {
+export function listFor(live: LiveSet, copies?: () => readonly Copy[]) {
   const startedAt = live.now()
-  const following = follow(live, receive)
+  const playthrough = playthroughRecorder((id) => withoutNameOf(id))
+  const following = follow(live, (message) => {
+    receive(message)
+    playthrough.note(message)
+  }, copies)
   let now = startedAt
   let isReady = false
   let firstLook = 0
@@ -148,6 +154,9 @@ export function listFor(live: LiveSet) {
       case 'edited':
         add(message.source, `edited, ${barsText(message.bars)}`, 'edited')
         return
+      case 'measured':
+      case 'group measured':
+        return
       case 'selected':
         selected = message.source
         return
@@ -168,6 +177,10 @@ export function listFor(live: LiveSet) {
   return {
     stop: following.stop,
     firstLook: () => firstLook,
+    isPlaying: () => playing === 'Playing',
+    sources: () => (isReady ? following.sources() : undefined),
+    heard: following.heard,
+    playthrough: playthrough.lines,
     screen: () => {
       lookAtSolo()
       if (!isReady) return ['Looking at your set. This can take several seconds.']

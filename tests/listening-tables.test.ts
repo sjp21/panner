@@ -10,7 +10,7 @@ const unitOfLong = 2 / 1.5 / 2048 / 6000
 type Setting = { readonly rate?: number; readonly stamps?: readonly number[] }
 function heardFrom(spots: readonly (readonly [at: number, energy: number])[], { rate = 48_000, stamps = [table, table] }: Setting = {}) {
   const { tables } = pretendTables()
-  const ears = earsAt(tables, rate)
+  const ears = earsAt(tables, { rate })
   tables.write('tStamp', input, table * 2, stamps)
   for (const [at, energy] of spots) tables.write('tEnergy', input, table * 3960 + at, [energy])
   const heard = ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })
@@ -70,7 +70,7 @@ describe('from a table to a message', () => {
         if (name === 'tEnergy') tables.write('tNow', 0, 4, [table + 32])
         return found
       },
-    }, 48_000)
+    })
     tables.write('tStamp', input, table * 2, [table, table])
     expect(ears.heard(input, { fromBeat: 0, toBeat: 4, startsWithJump: true, parts: [{ number: table, fromBeat: 0, toBeat: 4 }] })).toBe('asked too late')
   })
@@ -89,7 +89,7 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
   const hertzOfShortStep = 11.718_75
   const hertzOfLongStep = 2.929_687_5
   const { tables } = pretendTables()
-  earsAt(tables, 48_000)
+  earsAt(tables)
   const channel = (at: number) => tables.read('tRows', at, 0, 3072)
   const [firstRow, shareHere, shareAbove, position] = [channel(0), channel(1), channel(2), channel(3)]
   const at = (step: number) => [firstRow[step], shareHere[step], shareAbove[step]]
@@ -135,7 +135,7 @@ describe('which rows a step of the analysis belongs to, at 48 kHz', () => {
 })
 test('at 44.1 kHz the rows stay where they are', () => {
   const { tables } = pretendTables()
-  earsAt(tables, 44_100)
+  earsAt(tables, { rate: 44_100 })
   const rowOfStep = (step: number) => tables.read('tRows', 0, step, 1)[0]
   expect(rowOfStep(85)).toBe(33)
   expect(rowOfStep(94)).toBe(33)
@@ -145,7 +145,7 @@ test('at 44.1 kHz the rows stay where they are', () => {
 })
 test.each([44_100, 48_000])('at %i Hz every step counts for exactly what it has between 20 Hz and 20 kHz', (rate) => {
   const { tables } = pretendTables()
-  earsAt(tables, rate)
+  earsAt(tables, { rate })
   const [here, above] = [1, 2].map((channel) => tables.read('tRows', channel, 0, 3072))
   const within = (width: number, step: number, from: number, to: number) =>
     Math.max(0, Math.min((step + 0.5) * width, to) - Math.max((step - 0.5) * width, from)) / width
