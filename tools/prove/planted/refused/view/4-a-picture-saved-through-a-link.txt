@@ -1,0 +1,4 @@
+src/view/planted-4-a-picture-saved-through-a-link.ts
+view only draws
+
+export const save = (href: string) => { Object.assign(document.createElement('a'), { href, download: 'mix.png' }).click() }

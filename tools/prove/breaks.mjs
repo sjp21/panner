@@ -2,8 +2,9 @@
 
 /**
  * `add` appends to a file, making it if needed. `says` is what the output must contain: the message of the
- * rule that should catch the break, and its advice. `failing` is the exact list of checks that must fail.
- * @typedef {{ name: string, add: Record<string, string>, says: string[], failing: string[] }} Break
+ * rule that should catch the break, and its advice. `failing` is the exact list of checks that must fail. `each` is what the
+ * output must say about each file, when a break has many.
+ * @typedef {{ name: string, add: Record<string, string>, says: string[], failing: string[], each?: [file: string, says: string][] }} Break
  */
 
 const fix = {
@@ -132,7 +133,7 @@ export const breaks = [
     ['const add = (x: number, y: number) => x + y; return add(a, b)', `Argument of type '${unit}' is not assignable to parameter of type 'number'`],
     ['const all: number[] = [a, b]; return all.reduce((sum, n) => sum + n, 0)', `Type '${unit}' is not assignable to type 'number'`],
     ['return a * 1 + b * 1', 'The left-hand side of an arithmetic operation must be of type'],
-  ].map(([code = '', message = '']) => ({ name: `6d ${unit} turned into plain numbers and added: ${code}`, failing: ['types'],
+  ].map(([code = '', message = '']) => ({ name: `6d ${unit} turned into plain numbers and added: ${code}`, failing: code.includes('add(a, b)') ? ['types'] : ['types', 'lint'],
     add: { [view]: `void ((a: import('../core/types').${unit}, b: import('../core/types').${unit}) => { ${code} })\n` }, says: [message, fix.types] }))),
 
   // The mix-ups the types in INTERFACE.md exist to stop
@@ -354,9 +355,15 @@ void (<T, At extends number>(rows: readonly T[], at: At) => rows[at])
 void ((waiting: { message: ProbeMessage }) => waiting.message.kind)
 void ((box?: Maxobj) => { box?.message('level', 1); patcher.getnamed('level').message('level', 1) })
 `,
-  [view]: `import { inDb as probeInDb, probeEnergy } from '../core/make'
+  'src/core/sound.ts': `import { probeEnergy } from './make'\nvoid ((a: Energy) => a + a + probeEnergy(1))\n`,
+  [view]: `import { inDb as probeInDb } from '../core/make'
+import { answerFor as probeAnswer } from '../core/spot'
+import type { Picture as ProbePicture, Spot as ProbeSpot, SongDb as ProbeLevel } from '../core/types'
 void (['Whole song', 'Loop'] as const)
-void ((a: import('../core/types').Energy) => a + a + probeEnergy(1))
+void ((spot: ProbeSpot) => probeAnswer(spot, { heard: (level) => probeInDb(level).toFixed(1), silent: 'Open', 'nothing heard yet': 'Not played yet' }))
+void ((picture: ProbePicture) => picture.oldest === 'nothing heard yet')
+void ((a: ProbeLevel, b: ProbeLevel) => [1 + probeInDb(a) / 60, probeInDb(a) + 60, 20 + probeInDb(a) * 3, probeInDb(a) - probeInDb(b)])
+void ((max: { bindInlet: (name: string, listen: (text: string) => void) => void }) => { max.bindInlet('message', (text) => { document.title = text }) })
 void ((a: import('../core/types').SongDb, b: import('../core/types').SongDb) => a > b || probeInDb(a) < -60)
 void ((a: import('../core/types').SongDb) => \`\${probeInDb(a)} dB\`)
 void (() => document.title + String(Date.now()))

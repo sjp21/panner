@@ -1,0 +1,9 @@
+src/view/planted-1-switch-that-returns-after-each-drawing.ts
+
+export function line(pen: CanvasRenderingContext2D, kind: 'nothing heard yet' | 'silent' | 'heard') {
+  switch (kind) {
+    case 'nothing heard yet': pen.fillText('Not heard', 0, 0); return
+    case 'silent': pen.fillText('Open', 0, 0); return
+    case 'heard': pen.fillText('Yes', 0, 0)
+  }
+}

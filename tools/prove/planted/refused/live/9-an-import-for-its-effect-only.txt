@@ -1,0 +1,6 @@
+src/live/planted-9-an-import-for-its-effect-only.ts
+live-uses-core-types-only
+
+import '../core/model'
+
+export const version = 1

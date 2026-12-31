@@ -1,0 +1,12 @@
+src/core/planted-7-an-overload-that-gives-back-whatever-type-the-caller-asks-fo.ts
+A function that is declared but not written passes the checks and then crashes
+
+import type { Energy, Place } from './types'
+
+function field<T>(of: object, name: string): T
+function field(of: object, name: string): unknown {
+  const value: unknown = Reflect.get(of, name)
+  return value
+}
+export const energyIn = (message: object): Energy => field(message, 'levelDb')
+export const placeIn = (message: object): Place => field(message, 'pan')

@@ -1,0 +1,4 @@
+src/view/planted-4-directory-picker.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export const pick = async (w: { showDirectoryPicker: () => Promise<unknown> }) => w.showDirectoryPicker()

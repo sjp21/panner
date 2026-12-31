@@ -1,0 +1,16 @@
+src/view/planted-1-the-outline-is-drawn-only-for-a-selected-track-that-has-one.ts
+
+import { places, rows } from '../core/make'
+import type { Picture } from '../core/types'
+
+export function drawOutline(pen: CanvasRenderingContext2D, picture: Picture, cell: number): void {
+  if (picture.selected === 'none') return
+  const track = picture.track(picture.selected)
+  pen.fillStyle = 'orange'
+  for (const r of rows) {
+    for (const p of places) {
+      const isInside = track !== 'not heard' && track.outline.at(p, r) === 'inside'
+      if (isInside) pen.fillRect(p * cell, (rows.length - 1 - r) * cell, cell, cell)
+    }
+  }
+}

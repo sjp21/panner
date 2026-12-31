@@ -1,0 +1,7 @@
+src/view/planted-2-puts-a-level-on-a-scale-from-the-middle-of-a-box.ts
+
+import { inDb } from '../core/make'
+import type { SongDb } from '../core/types'
+
+export const heightOf = (level: SongDb, box: number, scale: number) => box * 0.5 + inDb(level) * scale
+export const columnOf = (hz: number, width: number, scale: number) => width * 0.1 + Math.log10(hz) * scale

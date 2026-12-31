@@ -4,5 +4,5 @@
   "includeEntryExports": true,
   "ignoreIssues": { "src/core/types.ts": ["types"], "src/live/index.ts": ["exports"] },
   "typescript": { "config": ["tsconfig.json", "src/*/tsconfig.json", "tests/tsconfig.json", "browser/tsconfig.json"] },
-  "project": ["src/**/*.{ts,tsx,mts,cts}", "tests/**/*.ts", "browser/**/*.ts", "tools/**/*.mjs"]
+  "project": ["src/**/*.{ts,tsx,mts,cts}", "tests/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "browser/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}", "tools/**/*.mjs"]
 }

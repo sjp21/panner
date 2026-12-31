@@ -1,0 +1,14 @@
+src/view/planted-1-both-are-flat-ground-with-their-own-colors.ts
+
+import { inDb } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Spot } from '../core/types'
+
+export function drawPin(pen: CanvasRenderingContext2D, spot: Spot, x: number, ground: number, tallest: number): void {
+  const height = answerFor(spot, { heard: (level) => Math.max(0, (inDb(level) + 62) / 62) * tallest, silent: 0, 'nothing heard yet': 0 })
+  pen.strokeStyle = answerFor<string>(spot, { heard: () => '#7fc4dd', silent: '#0b0b1a', 'nothing heard yet': '#3a3546' })
+  pen.beginPath()
+  pen.moveTo(x, ground + 1)
+  pen.lineTo(x, ground - height)
+  pen.stroke()
+}

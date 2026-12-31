@@ -1,0 +1,8 @@
+src/core/planted-5-a-tracks-identity-is-made-from-its-number-in-the-list.ts
+Only one place makes this, so that one kind of number or name cannot pass for another
+
+import { sourceId } from './make'
+import type { Source, SourceId } from './types'
+
+export const byNumber = (list: readonly Source[]): ReadonlyMap<SourceId, Source> =>
+  new Map(list.map((source, i) => [sourceId(`${i + 1}`), source]))

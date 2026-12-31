@@ -1,0 +1,8 @@
+src/view/planted-4-private-file-system.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export async function save(text: string) { const home = await navigator.storage.getDirectory()
+  const file = await home.getFileHandle('panner.json', { create: true })
+  const out = await file.createWritable()
+  await out.write(text)
+  await out.close() }

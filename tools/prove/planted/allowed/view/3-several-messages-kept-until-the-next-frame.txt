@@ -1,0 +1,5 @@
+src/view/planted-3-several-messages-kept-until-the-next-frame.ts
+
+import type { FromLive } from '../core/types'
+import { receive, type Model } from '../core/model'
+export const all = (model: Model, waiting: readonly FromLive[]) => waiting.reduce(receive, model)

@@ -93,6 +93,16 @@ class Tool {
   }
 }
 
+/** A song that nobody has saved is not to be found on the computer afterwards. */
+async function savesNothing(page: Page) {
+  const saved = await page.evaluate(async () => [
+    ...Object.keys(localStorage), ...Object.keys(sessionStorage), document.cookie, window.name, location.search, location.hash,
+    ...(await indexedDB.databases()).map(({ name = 'a database' }) => name),
+  ].filter((name) => name !== ''))
+  // Not an expect: with one here, a test that checks nothing would count as one that does.
+  if (saved.length > 0) throw new Error(`The page may only draw, but it saved something: ${saved.join(', ')}`)
+}
+
 export { expect }
 export const test = base.extend<{ tool: Tool }>({
   // Also for a test that does not ask for it, because this is what keeps a page from failing unseen.
@@ -122,5 +132,6 @@ export const test = base.extend<{ tool: Tool }>({
     await tool.picture(info.outputPath('page.png'))
     await elsewhere.close()
     if (wrong.length > 0) throw new Error(`The page reported errors:\n${[...new Set(wrong)].join('\n')}`)
+    await savesNothing(page)
   }, { auto: true }],
 })

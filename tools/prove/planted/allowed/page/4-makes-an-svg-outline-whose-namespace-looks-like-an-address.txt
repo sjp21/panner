@@ -1,0 +1,11 @@
+src/view/planted-4-makes-an-svg-outline-whose-namespace-looks-like-an-address.ts
+
+const namespace = 'http://www.w3.org/2000/svg'
+export function outlineShape(points: readonly { readonly x: number; readonly y: number }[]): SVGSVGElement {
+  const drawing = document.createElementNS(namespace, 'svg')
+  const path = document.createElementNS(namespace, 'path')
+  path.setAttribute('d', `M${points.map(({ x, y }) => `${x} ${y}`).join('L')}Z`)
+  path.setAttribute('stroke', '#ff9a3c')
+  drawing.append(path)
+  return drawing
+}

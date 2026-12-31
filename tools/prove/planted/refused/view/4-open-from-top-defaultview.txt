@@ -1,0 +1,4 @@
+src/view/planted-4-open-from-top-defaultview.ts
+view only draws. It never saves anything, uses the internet or sends
+
+export const popOut = () => document.defaultView?.open('about:blank')

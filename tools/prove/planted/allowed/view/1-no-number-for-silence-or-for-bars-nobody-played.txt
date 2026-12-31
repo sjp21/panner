@@ -1,0 +1,8 @@
+src/view/planted-1-no-number-for-silence-or-for-bars-nobody-played.ts
+
+import { inDb } from '../core/make'
+import { answerFor } from '../core/spot'
+import type { Spot } from '../core/types'
+
+export const readout = (spot: Spot): string => answerFor(spot, { heard: (level) => `${inDb(level).toFixed(1)} dB`, silent: '', 'nothing heard yet': '' })
+export const hasNumber = (spot: Spot): boolean => answerFor(spot, { heard: () => true, silent: false, 'nothing heard yet': false })

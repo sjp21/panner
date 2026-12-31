@@ -1,0 +1,18 @@
+src/view/planted-2-decibels-and-energy-live-in-one-object.ts
+
+import { inDb } from '../core/make'
+import type { Details, SongDb, SourceId, GroupId } from '../core/types'
+
+type Reading = { readonly id: SourceId | GroupId; readonly db: number; readonly energy: number }
+
+const read = ({ source, level }: { readonly source: SourceId | GroupId; readonly level: SongDb }): Reading => {
+  const db = inDb(level)
+  return { id: source, db, energy: 10 ** (db / 10) }
+}
+
+export function shares({ loudest }: Details): readonly string[] {
+  if (loudest === 'nothing heard yet') return ['Not played yet']
+  const readings = loudest.map(read)
+  const total = readings.reduce((so, { energy }) => so + energy, 0)
+  return readings.map(({ id, db, energy }) => `${id}: ${db.toFixed(1)} dB, ${Math.round((100 * energy) / total)}%`)
+}

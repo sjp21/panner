@@ -1,0 +1,13 @@
+src/core/planted-5-finds-the-loudest-place-by-going-through-the-list.ts
+
+import { places } from './make'
+import type { Place, PlacedSound, Row } from './types'
+
+export function loudestPlace(sound: PlacedSound, row: Row): Place | 'silent' {
+  let [best, most]: [Place | 'silent', number] = ['silent', 0]
+  for (const place of places) {
+    const energy = sound.at(row, place)
+    if (energy > most) [best, most] = [place, energy]
+  }
+  return best
+}

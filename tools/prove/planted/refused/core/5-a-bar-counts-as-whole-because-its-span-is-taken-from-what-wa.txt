@@ -1,0 +1,11 @@
+src/core/planted-5-a-bar-counts-as-whole-because-its-span-is-taken-from-what-wa.ts
+Only one place makes this, so that one kind of number or name cannot pass for another
+
+import { beat, finishBar } from './make'
+import type { FromLive, WholeBar } from './types'
+
+type Measured = Extract<FromLive, { kind: 'measured' }>
+export function heardSoFar(parts: readonly Measured[]): WholeBar | 'incomplete' {
+  const [first, last] = [parts[0], parts[parts.length - 1]]
+  return finishBar(parts, { from: first?.from ?? beat(0), to: last?.to ?? beat(0) })
+}

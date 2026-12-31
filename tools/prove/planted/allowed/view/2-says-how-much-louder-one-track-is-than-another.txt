@@ -1,0 +1,11 @@
+src/view/planted-2-says-how-much-louder-one-track-is-than-another.ts
+
+import { inDb } from '../core/make'
+import type { Details } from '../core/types'
+
+export function lead(loudest: Exclude<Details['loudest'], string>): string {
+  const [first, second] = [...loudest].sort((a, b) => inDb(b.level) - inDb(a.level))
+  if (!first || !second) return ''
+  const difference = inDb(first.level) - inDb(second.level)
+  return `${difference.toFixed(1)} dB louder than the next one`
+}

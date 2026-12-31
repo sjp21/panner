@@ -1,0 +1,5 @@
+src/view/planted-1-read-before-the-door-by-json.ts
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" })
+
+import type { Spot } from '../core/types'
+export const word = (spot: Spot) => (JSON.stringify(spot).includes('level') ? 'heard' : 'Open')

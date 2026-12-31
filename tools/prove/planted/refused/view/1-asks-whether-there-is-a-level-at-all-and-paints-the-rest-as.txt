@@ -1,0 +1,11 @@
+src/view/planted-1-asks-whether-there-is-a-level-at-all-and-paints-the-rest-as.ts
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+
+import { inDb } from '../core/make'
+import type { Spot } from '../core/types'
+
+const openGround = 'oklch(0.13 0.03 275)'
+export function shadeOf(spot: Spot): string {
+  const level = 'level' in spot ? inDb(spot.level) : -62
+  return level <= -45 ? openGround : `oklch(${(0.97 + level * 0.016).toFixed(3)} 0.1 244)`
+}

@@ -1,0 +1,6 @@
+src/live/planted-9-typeof-import-value-then-require-built.ts
+live-uses-core-types-only
+
+declare const nothing: unique symbol
+export type Rows = typeof import('../core/make')['rows'] & { [nothing]?: 1 }
+export const load = (name: string) => require('../core/' + name)
