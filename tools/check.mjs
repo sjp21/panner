@@ -49,6 +49,7 @@ const parts = [
   { name: 'tests', work: tests, fix: 'Fix the code, not the expected answer. The answers come from WALKTHROUGHS.md.' },
   // After the other tests, because those have time limits and browsers keep a computer busy. It gets the two browsers first, if they are not here yet.
   { name: 'browser', work: tests.then(() => run('node tools/browser/old-browsers.mjs && playwright test --config playwright.config.mjs')), fix: 'Fix the page, not the test. The answers come from WALKTHROUGHS.md. The pictures are in reports/browser.' },
+  { name: 'device', work: run('node tools/device.mjs'), fix: 'Fix src/live or tools/device, not what tools/device/try.mjs expects. It runs the packed script the way Max would.' },
   { name: 'same rules', work: sameRules(), fix: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.' },
 ]
 

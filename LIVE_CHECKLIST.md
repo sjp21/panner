@@ -179,3 +179,38 @@ With the group at Post FX, the meter kept moving with the group's fader at -inf.
 | Automated pan and volume are announced as they move | **Yes,** 35 to 40 times a second. Taking hold of an automated pan by hand is reported too, as "overridden" |
 
 **New trap:** when stopped, clicking somewhere else in the song changes the reported pan and volume of an automated track. That is not a drag. Only treat a change as a drag if the slider is not automated, or its automation is overridden.
+
+## Spike: listening to every track at once
+Run by the user on 2026-12-28 to 30 in Live 11.3.43 on a Mac, 48 kHz, in copies of a real set with 81 or 82 tracks and returns. Device: `spikes/listening/`, since deleted; it is in the git history (`git log --all -- spikes/listening/build.py`). It filled in only its own inputs. What was expected was written down before each run.
+
+| Question | Result |
+|---|---|
+| Can one press fill in every input at Post FX, on every copy of the device? | **Yes,** 82 of 82 on three tracks, and 81 of 81 with three copies in one rack on one track. The rack took 79 seconds, about half a second for each input that changes |
+| Is one rack enough? | **Yes.** The user finds three devices on three tracks a workaround |
+| Clicks or dropouts? | None heard |
+| Does it cost at most 10 points on Live's CPU meter? | **No: 12.5** (48.5 to 61.1), and 16.9 in the first version. The user accepted it for now: check that it is right first, optimize later |
+| What does comparing left and right over a quarter of a second add? | 0.4 points, about as much as two rounds differ |
+| Is what it hears right? | **Yes,** see below |
+| Does Live announce automated on/off and sends? | **Yes.** 4 of 4 changes of on/off, and 112 of a send. How quickly was not measured |
+| Does sound arrive late? | **Yes,** by the slowest plugin chain in the set, on every track: 49.1 ms on three clicks on a track without plugins, and the same on one with 48.9 ms of them. [Ableton describes it](https://help.ableton.com/hc/en-us/articles/209072409) |
+| Is a track that is off silent? | **No.** 12 of them were heard. Test G above said otherwise |
+
+### Is it right?
+The limits were set before the run, and are our proposal. The set was the one a chorus had been exported from, bars 39 to 44.
+
+| Compared with | To pass | Result |
+|---|---|---|
+| 13 known tones, 60 Hz to 14 kHz, each with its own pan and level | At least 90% in its own row and position, level within 0.5 dB | **Passed.** 97 to 100%, at most 0.05 dB off |
+| One tone with a side flipped | At least 95% counts as wide | **Passed.** 100% |
+| Everywhere else | At most 1% of the energy | **Passed.** 48 dB below |
+| The exported chorus: every track, group and return within 40 dB of the loudest | 90% within 1 dB, 90% with the middle within one position, typical row within 0.5 dB | **Passed,** twice. 38 of 39, 38 of 39, and 0.00 dB |
+
+- The one miss read 2.9 dB louder in Live. Its export is clipped 7% of the time on the left, so the export is probably wrong. Not proven.
+- Two of the 39 are panned all the way, so their place could not be checked, only their level.
+- This is one song. It says nothing about the drawing.
+
+### Good to know
+- Reading the tables took 3 to 11 ms on average, but one read took 123 ms and one 309. The cause is unknown.
+- Set up went through the inputs in track order, so a track added in the middle changed every input after it.
+- Skipping steps of the analysis under -100 dB full scale moved no level by more than 0.05 dB, on nine made-up sounds.
+- Resting inputs may cost about 5 points together. Not measured properly.

@@ -67,9 +67,18 @@ function namesOf(statement) {
   throw new Error(`${statement.getSourceFile().fileName}: this kind of export is not known here yet: ${statement.getText()}`)
 }
 
+/** What a file hands on from others, as in `export { a, b as c } from './d'`, leaving out types. @param {SourceFile} source */
+function handedOnBy(source) {
+  return source.statements.filter(ts.isExportDeclaration).flatMap((statement) => {
+    const { exportClause: clause, moduleSpecifier: from, isTypeOnly } = statement
+    if (!from || !ts.isStringLiteral(from) || !clause || !ts.isNamedExports(clause)) throw new Error(`${source.fileName}: this kind of import or export is not known here yet: ${statement.getText()}`)
+    return isTypeOnly ? [] : clause.elements.filter(({ isTypeOnly }) => !isTypeOnly).map(({ name, propertyName }) => ({ from: from.text, name: name.text, there: (propertyName ?? name).text }))
+  })
+}
+
 /** What a file takes from others, leaving out types. @param {SourceFile} source */
 function importsOf(source) {
-  const strange = source.statements.find((statement) => ts.isExportDeclaration(statement) || ts.isExportAssignment(statement) || ts.isImportEqualsDeclaration(statement))
+  const strange = source.statements.find((statement) => ts.isExportAssignment(statement) || ts.isImportEqualsDeclaration(statement))
   if (strange) throw new Error(`${source.fileName}: this kind of import or export is not known here yet: ${strange.getText()}`)
   return source.statements.filter(ts.isImportDeclaration).flatMap(({ importClause: clause, moduleSpecifier }) => {
     if (!ts.isStringLiteral(moduleSpecifier) || !clause) throw new Error(`${source.fileName}: this kind of import is not known here yet`)
@@ -84,9 +93,10 @@ function importsOf(source) {
 
 /** Turns a file into a function. @param {SourceFile} source */
 export function prepare(source) {
-  const imports = importsOf(source)
-  const statements = source.statements.filter((statement) => !ts.isImportDeclaration(statement))
-  const names = statements.filter(exportWord).flatMap(namesOf).join(', ')
+  const handedOn = handedOnBy(source)
+  const imports = [...importsOf(source), ...handedOn.map(({ from, name, there }) => ({ from, names: `{ ${there}: ${name} }` }))]
+  const statements = source.statements.filter((statement) => !ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement))
+  const names = [...statements.filter(exportWord).flatMap(namesOf), ...handedOn.map(({ name }) => name)].join(', ')
   /** The text of a statement without the word export. @param {Statement} statement @param {Change} [change] */
   const textOf = (statement, change) => {
     const start = exportWord(statement)?.end ?? statement.getStart(source)
