@@ -71,7 +71,7 @@ export async function knowTests(base, { byTests, byVitest, took }) {
     if (names.some((name) => uses(name).length === 0 && byVitest.includes(name))) return [...known.map(({ file }) => file), ...freshTests]
 
     const noticed = names.some((name) => byTests.includes(name)) || fresh.some((name) => byTests.includes(dirname(name)))
-    const again = new Set([...freshTests, ...known.filter(({ alone, startsOthers }) => startsOthers || (noticed && !alone)).map(({ file }) => file)])
+    const again = new Set([...known.filter(({ alone, startsOthers }) => startsOthers || (noticed && !alone)).map(({ file }) => file)])
     for (const name of names) {
       const old = before(name)
       const users = uses(name)

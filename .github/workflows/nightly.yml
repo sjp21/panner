@@ -5,6 +5,8 @@ on:
   schedule:
     - cron: '17 8 * * *'
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-2a94zr]
 permissions:
   contents: read
 jobs:
@@ -23,7 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run prove -- --compare --part ${{ matrix.part }}/8
+      - run: npm run prove -- --compare --part ${{ matrix.part }}/8 trick
 
   # Nobody watches a run at night, so a bad one opens an issue that tags the owner. A share that ran out of time counts as
   # cancelled, not as failed, so this looks for anything but success.
