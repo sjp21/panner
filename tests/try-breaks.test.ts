@@ -102,10 +102,12 @@ test('every kind of break gets the right answer, whichever test goes first', asy
 test.each([
   ['a test that needs another to go first', 'before = 1 })\ntest("needs it", () => { expect(before).toBe(1) })', 'expected +0 to be 1'],
   ['a promise to check something, which is not kept here', 'expect.assertions(2) })', 'expect.assertions is not known'],
+  ['something to do after each test of one group', '})\ndescribe("group", () => { afterEach(() => undefined) })', 'afterEach inside a group is not known'],
+  ['something to wait for after each test', '})\nafterEach(async () => { await add(1, 1) })', 'waited for after each test is not known'],
   ['a group that has to be waited for', '})\ndescribe("group", async () => { await add(1, 1) })', 'has to be waited for'],
 ])('%s stops the check instead of passing', async (_, rest, message) => {
   const examples = files({ 'tests/one.test.ts': `
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
 import { add } from '../core/sums'
 let before = 0
 test('first', () => { expect(add(1, 1)).toBe(2); ${rest}
@@ -113,7 +115,45 @@ test('first', () => { expect(add(1, 1)).toBe(2); ${rest}
   await expect(startWorkers(2, core, examples).tryAll([breakAt('one', 'a + b', 'a - b')], new Map())).rejects.toThrow(message)
 })
 
-test.each([`export { add } from './sums'`, `export * from './sums'`, `export default 1`, `export enum Side { left }`])('%s is not skipped in silence', (text) => {
+test.each([`export { add }`, `export * from './sums'`, `export * as sums from './sums'`, `export default 1`, `export enum Side { left }`])('%s is not skipped in silence', (text) => {
   const file = ts.createSourceFile('/example/one.ts', text, ts.ScriptTarget.ES2022, true)
   expect(() => load(file.fileName, () => prepare(file).whole(), new Map())).toThrow('not known here yet')
+})
+
+test('a file that only hands on what is in others: a break behind it is noticed through it', async () => {
+  const behindADoor = files({ 'core/door.ts': `
+export { add, first as firstOf } from './sums'
+export type { Total } from './total'
+` })
+  const examples = files({ 'tests/door.test.ts': `
+import { expect, test } from 'vitest'
+import { add, firstOf } from '../core/door'
+test('adds', () => { expect(add(2, 1)).toBe(3) })
+test('the first of a list', () => { expect(firstOf([4])).toBe(4) })
+` })
+  const breaks = [breakAt('adds', 'a + b', 'a - b'), breakAt('first', 'list[0] ?? 0', 'list[1] ?? 0'), breakAt('unseen', 'steps++\n', 'steps--\n')]
+  const outcomes = await startWorkers(2, new Map([...core, ...behindADoor]), examples).tryAll(breaks, new Map())
+  expect(Object.fromEntries([...outcomes].map(([id, { verdict }]) => [id, verdict]))).toEqual({ adds: 'caught', first: 'caught', unseen: 'missed' })
+})
+
+test('what is checked after each test counts for that test, also when a file for several tests asks for it', async () => {
+  const examples = files({
+    'tests/adding.ts': `
+import { afterEach, expect } from 'vitest'
+import { add } from '../core/sums'
+let sum = 0
+afterEach(() => { expect(sum).toBe(3) })
+export const addUp = () => { sum = add(2, 1) }
+`,
+    'tests/after.test.ts': `
+import { expect, test } from 'vitest'
+import { first } from '../core/sums'
+import { addUp } from './adding'
+test('adds', () => { addUp() })
+test('the first of a list, and adds', async () => { addUp(); expect(await Promise.resolve(first([4]))).toBe(4) })
+`,
+  })
+  const breaks = [breakAt('adds', 'a + b', 'a - b'), breakAt('first', 'list[0] ?? 0', 'list[1] ?? 0'), breakAt('unseen', 'steps++\n', 'steps--\n')]
+  const outcomes = await startWorkers(2, core, examples).tryAll(breaks, new Map())
+  expect(Object.fromEntries([...outcomes].map(([id, { verdict }]) => [id, verdict]))).toEqual({ adds: 'caught', first: 'caught', unseen: 'missed' })
 })

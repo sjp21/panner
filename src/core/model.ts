@@ -87,7 +87,8 @@ function reaching({ on, fader, pan, onAutomation, faderAutomation, panAutomation
 function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const before = m.mixers.get(of)
   const moved = { ...m, mixers: withEntry(m.mixers, of, mixer) }
-  const next = { ...(before && isSwitchedByHand(before, mixer) ? switched(moved, of) : moved), drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
+  const isSwitched = before !== undefined && isSwitchedByHand(before, mixer)
+  const next = { ...(isSwitched ? switched(moved, of) : moved), switched: isSwitched ? new Set([...m.switched, of]) : m.switched, drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
   const same = before === undefined || reaching(before) === reaching(mixer)
   if (same) return next
   const returns = returnsAfter(m, feeders(m).filter((source) => isIn(source, of)))
@@ -193,7 +194,7 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   if (!isCurrent || !song || now === undefined || message.edit < (m.edits.get(id) ?? 0)) return m
   const changes = m.settled.get(id) ?? 0
   const settled = message.soloed.length > 0 ? m.settled : withEntry(m.settled, id, m.changes.get(id) ?? 0)
-  const next = { ...hear(m, message, song.tempo), settled }
+  const next = { ...hear(m, message, song), settled }
   // From the inside out, because a group needs to know what the groups in it did.
   const depth = (group: GroupId) => groupsAround(m, group)?.length ?? 0
   const finishGroups = (heard: Known) => m.groups.map((group) => group.id).sort((a, b) => depth(b) - depth(a))
@@ -241,7 +242,7 @@ function update(m: Known, message: FromLive): Known {
       if (!message.playing || m.playing) return { ...m, playing: message.playing, recent: message.playing ? m.recent : new Map() }
       // A bar cannot go on after a stop. And whatever changed while the song stood still, the returns now hear from the start.
       return {
-        ...m, playing: true, settled: m.changes, reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
+        ...m, playing: true, settled: m.changes, switched: new Set(), reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
       }
     case 'clock':
       return { ...m, now: message.now, drag: stillDragged(m.drag, message.now) }
@@ -257,7 +258,7 @@ function update(m: Known, message: FromLive): Known {
       return { ...m, brace: message }
     case 'solo':
       // The moving picture starts again, because something else is heard from now on.
-      return isSameSolo(m.soloed, message.soloed) ? m : { ...m, soloed: message.soloed, recent: new Map() }
+      return isSameSolo(m.soloed, message.soloed) ? m : { ...m, soloed: message.soloed, recent: new Map(), switched: new Set() }
     case 'selected':
       return { ...m, selected: message.source }
   }

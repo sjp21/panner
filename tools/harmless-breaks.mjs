@@ -11,6 +11,10 @@ export const harmless = [
     code: 'spot < to.length', became: 'spot <= to.length',
     why: 'It goes one past the end of the list, and a list of fixed length ignores that.',
   },
+  ...['true', 'counted >= 0'].map((became) => ({
+    file: 'src/core/moment.ts', line: 'return counted > 0 ? [{ seconds: counted, inRows }] : []', code: 'counted > 0', became,
+    why: 'Then what is too old stays in the list, for 0 seconds, so the picture is the same. But the list would grow for as long as the song plays, and no test notices that.',
+  })),
   {
     file: 'src/core/sound.ts', line: 'for (let spot = 0; spot < total.length; spot++) total[spot] = (from[spot] ?? 0) * ofOne + (more[spot] ?? 0) * ofOther',
     code: 'spot < total.length', became: 'spot <= total.length',

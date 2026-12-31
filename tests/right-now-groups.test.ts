@@ -2,7 +2,7 @@
 // The answer never comes from core. A group is heard after its effects, so what was sent for it is how loud everything in it has to be.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { inLufs } from '../src/core/make'
+import { groupId, inLufs } from '../src/core/make'
 import { look, type Model } from '../src/core/model'
 import { click_, clock, mixer, named, play, playback, set, song, sources } from './messages'
 import { seconds as lasts, steady } from './steady-sounds'
@@ -55,6 +55,14 @@ describe('a group is as loud as it was heard', () => {
     const before = { kick: 50, hat: 0.5, out: { [low]: 50, [high]: 5.5 } }
     const model = played([before, before, { kick: 50, hat: 50, out: { [low]: 50, [high]: 55 } }])
     expect(inRow(model, high)).toBeCloseTo(dbOf(smoothed([5.5, 5.5, 55])), 2)
+  })
+  test('and a part exactly 40 dB under the loudest is still a part, and not a trace', () => {
+    // A row can be made four times as loud by the effects when a part is there. Without one, the rest would be the group's own.
+    const second = { kick: 30_000, hat: 3, out: { [low]: 30_000, [high]: 12 } }
+    const model = played([second, second])
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick', 'hat'])
+    // The kick is the loudest, so it is 0 dB here.
+    expect(inRow(model, high)).toBeCloseTo(10 * Math.log10(12 / 30_000), 2)
   })
   test('when a compressor turns it down partway through a bar', () => {
     const [open, down] = [{ kick: 50, hat: 0, out: { [low]: 50 } }, { kick: 50, hat: 0, out: { [low]: 5 } }]
@@ -111,8 +119,52 @@ describe('a group is as loud as it was heard', () => {
   test('without waiting for a track that is off, but not without one that is on', () => {
     const at = { bar: 1, from: 0, to: 2 }
     const heard = [play('click', 1, 500, { to: 2 }), track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: 5, [high]: 50 })]
-    expect(inRow(send(kit, [mixer('hat', { on: false }), ...heard]), low)).toBeCloseTo(-20, 2)
+    expect(inRow(send(kit, [playback(false), mixer('hat', { on: false }), playback(true), ...heard]), low)).toBeCloseTo(-20, 2)
     expect(inRow(send(kit, heard), low)).toBeCloseTo(-10, 2)
+  })
+  test.each([[0, 1, 2], [1, 0, 2], [1, 2, 0]])('and a track that was off all along makes no difference, whenever its silence is reported', (...order) => {
+    const off = { on: false }
+    const pieces = halves(2).flatMap((at, i) => {
+      const sent = [track('hat', at, {}, drums, off), track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: [5, 25][i] ?? 0 })]
+      return order.flatMap((n) => sent.slice(n, n + 1))
+    })
+    expect(inRow(send(kit, [playback(false), mixer('hat', off), playback(true), ...clicks(2), ...pieces]), low)).toBeCloseTo(dbOf(smoothed([5, 25])), 2)
+  })
+  test('and nothing waits for longer than a bar for a track that sends nothing once it is off', () => {
+    const [first, ...later] = halves(4)
+    if (!first) throw new Error('nothing to test')
+    const model = send(kit, [
+      ...clicks(4), track('kick', first, { [low]: 50 }, drums), track('hat', first, { [high]: 50 }, drums), group('drums', first, { [low]: 5, [high]: 5 }), mixer('hat', { on: false }),
+      ...later.flatMap((at, i) => [track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: [5, 25, 25][i] ?? 0 })]),
+    ])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([5, 5, 5, 25])), 2)
+  })
+  test('and a track that is turned off just after a jump does not turn into sound of the group', () => {
+    const both = { kick: 50, hat: 50, out: { [low]: 50, [high]: 50 } }
+    const at = { bar: 4, from: 0, to: 2 }
+    const reports = [play('click', 4, 500, { to: 2 }), track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: 50, [high]: 50 })]
+    const model = send(played([both, both]), [mixer('hat', { on: false }), ...reports.map((message) => ({ ...message, pass: 2 }))])
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick'])
+  })
+  test('and what was just turned off is waited for until the next bar, and not for one piece only', () => {
+    // Quarters of a bar. The hat sounds in all three, and is turned off before any of its reports is in.
+    const quarters = [0, 1, 2].map((from) => ({ bar: 1, from, to: from + 1 }))
+    const model = send(kit, [mixer('hat', { on: false }), ...quarters.flatMap((at) => [play('click', 1, 250, at), track('kick', at, { [low]: 25 }, drums), group('drums', at, { [low]: 25, [high]: 25 })])])
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick'])
+  })
+  test('also when the group is turned off before the reports of its last sound are in', () => {
+    const sound = (out: number) => ({ kick: 50, hat: 0, out: { [low]: out } })
+    const [, second] = halves(2)
+    if (!second) throw new Error('nothing to test')
+    const model = send(played([sound(5)]), [mixer('drums', { on: false }), play('click', 1, 500, { from: 2 }), track('kick', second, { [low]: 50 }, drums), track('hat', second, {}, drums), group('drums', second, { [low]: 25 }), mixer('drums')])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([5, 25])), 2)
+  })
+  test('and after a jump the group is compared again from the next bar, also when a track that was turned off sends nothing', () => {
+    const [first, ...others] = halves(4)
+    if (!first) throw new Error('nothing to test')
+    const after = [...clicks(4), ...[first, ...others].flatMap((at, i) => [track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: i < 3 ? 5 : 25 })])]
+    const model = send(played([{ kick: 50, hat: 50, out: { [low]: 5, [high]: 5 } }]), [mixer('hat', { on: false }), ...after.map((message) => ({ ...message, pass: 2 }))])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([5, 5, 5, 5, 25])), 2)
   })
   test('and what a group goes on playing after a part in it stops is its own', () => {
     // The group lets everything through, and plays 5 of its own where the hat is, with and without the hat.
@@ -199,6 +251,32 @@ describe('a group is as loud as it was heard', () => {
       sources([click_, listed('kick'), listed('hat', { groups: ['drums'] })], [{ id: 'drums', label: 'drums', color: 0 }]), track('hat', second, { [low]: 1 }, drums), group('drums', second, { [low]: 5 }),
     ])
     expect(levelOf(model, 'kick', low)).toBeCloseTo(dbOf(smoothed([5, 5])), 2)
+  })
+  test('and a list that comes in between makes no sound of the group', () => {
+    const [first, second] = halves(2)
+    if (!first || !second) throw new Error('nothing to test')
+    // The kick is heard, then something is renamed, and then the group is heard.
+    const model = send(kit, [
+      ...clicks(2), track('hat', first, {}, drums), track('kick', first, { [low]: 50 }, drums), group('drums', first, { [low]: 50 }), track('hat', second, {}, drums), track('kick', second, { [low]: 50 }, drums),
+      sources([click_, listed('kick', { groups: ['drums'] }), listed('hat', { groups: ['drums'], label: 'cymbal' })]), group('drums', second, { [low]: 50 }),
+    ])
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick'])
+    expect(inRow(model, low)).toBeCloseTo(-10, 2)
+  })
+  test('and after a stop its effects do what they did last, until it is heard again', () => {
+    const steadily = { kick: 50, hat: 0, out: { [low]: 5 } }
+    const [first] = halves(1)
+    if (!first) throw new Error('nothing to test')
+    const again = { pass: 2 }
+    const model = send(played([steadily, steadily]), [playback(false), playback(true), { ...play('click', 1, 500, { to: 2 }), ...again }, { ...track('kick', first, { [low]: 50 }, drums), ...again }])
+    expect(inRow(model, low)).toBeCloseTo(-20, 2)
+  })
+  test('and after a rest its effects do what they did before it', () => {
+    const [sounding, resting] = [{ kick: 50, hat: 0, out: { [low]: 5 } }, { kick: 0, hat: 0, out: {} }]
+    const next = halves(3)[2]
+    if (!next) throw new Error('nothing to test')
+    const model = send(played([sounding, resting]), [play('click', 2, 500, { to: next.to }), track('kick', next, { [low]: 50 }, drums)])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([5, 0, 5])), 2)
   })
   test('also in LUFS, of the last three seconds', () => {
     const tone = steady[0]
@@ -323,4 +401,121 @@ test('rule 19 while the song plays: each sound gets what its groups did to it, i
       }
     }
   }))
+})
+
+test('LUFS while the song plays is of the last three seconds, however far apart a group in a group is heard', async () => {
+  const tone = steady[0]
+  if (!tone) throw new Error('nothing to test')
+  // A beat is one second. The groups are heard once for all beats of a part, and of the last part maybe not yet. Then they do what they did last.
+  const part = fc.record({ louder: fc.array(fc.constantFrom(0, 0, 0.1, 1, 5), { minLength: 1, maxLength: 5 }), inner: fc.constantFrom(0.1, 0.5, 1), outer: fc.constantFrom(0.1, 0.5, 1) })
+  const start = send(set, [
+    song({ tempo: 60, end: 40 }), sources([click_, listed('kick', { groups: ['inner', 'outer'] })], ['inner', 'outer'].map((id) => ({ id, label: id, color: 0 }))),
+    ...['kick', 'inner', 'outer'].map((id) => mixer(id)), playback(true),
+  ])
+  const groups = [{ group: 'inner' }, { group: 'outer' }]
+  await fc.assert(fc.property(fc.array(part, { minLength: 1, maxLength: 4 }), fc.boolean(), fc.boolean(), (parts, isLate, groupsFirst) => {
+    const heard: number[] = []
+    const model = parts.reduce((model, { louder, inner, outer }, i) => {
+      const last = isLate && i === parts.length - 1
+      // Silence says nothing about the effects.
+      const before = parts.slice(0, i).filter(({ louder }) => louder.some((one) => one > 0)).pop()
+      const effect = last ? (before ? before.inner * before.outer : 1) : inner * outer
+      const from = heard.length
+      const loud = (louder: number) => Object.fromEntries(tone.rows.map((energy, row) => [row, (energy * louder) / lasts]))
+      // Reports stay within a bar, so a part that goes over a bar line is heard in two pieces from the groups too.
+      const pieces = louder.map((one, n) => ({ one, at: { bar: 1 + Math.floor((from + n) / 4), from: (from + n) % 4, to: ((from + n) % 4) + 1 } }))
+      heard.push(...louder.map((one) => one * effect))
+      const bars = [...new Set(pieces.map(({ at }) => at.bar))].map((bar) => pieces.filter(({ at }) => at.bar === bar))
+      return bars.reduce((model, inBar) => {
+        const [first, latest] = [inBar[0], inBar[inBar.length - 1]]
+        if (!first || !latest) throw new Error('nothing to test')
+        const all = { ...first.at, to: latest.at.to }
+        const sum = inBar.reduce((sum, { one }) => sum + one, 0)
+        const tracks = inBar.map(({ one, at }) => track('kick', at, loud(one), groups))
+        const both = last ? [] : [group('inner', all, loud(sum * inner), [{ group: 'outer' }]), group('outer', all, loud(sum * inner * outer))]
+        return send(model, groupsFirst ? [...both, ...tracks] : [...tracks, ...both])
+      }, model)
+    }, start)
+    const recent = heard.slice(-3)
+    const energy = recent.reduce((sum, one) => sum + one, 0) / recent.length
+    for (const id of ['kick', 'inner', 'outer']) {
+      const found = look(model).track(id === 'kick' ? named(id) : groupId(id))
+      if (found === 'not heard') continue
+      // A group is heard in one long piece, so what rounding makes its own is a trace of sound in the silent seconds too.
+      if (energy === 0) expect(found.loudness === 'silent' ? -Infinity : inLufs(found.loudness)).toBeLessThan(id === 'kick' ? -1000 : -150)
+      else if (found.loudness === 'silent') throw new Error('it should be heard')
+      else expect(inLufs(found.loudness)).toBeCloseTo(tone.lufs + 10 * Math.log10(energy), 1)
+    }
+  }))
+})
+
+describe('what is turned off or on by hand', () => {
+  const homes = { kick: ['drums'], hat: ['cymbals', 'drums'], ride: ['cymbals', 'drums'] } as const
+  const start = send(set, [
+    sources([click_, ...(['kick', 'hat', 'ride'] as const).map((id) => listed(id, { groups: homes[id] }))], ['cymbals', 'drums'].map((id) => ({ id, label: id, color: 0 }))),
+    ...['kick', 'hat', 'ride', 'cymbals', 'drums'].map((id) => mixer(id)), playback(true),
+  ])
+  const off = { on: false }
+  type Played = { readonly row: number; readonly gain: number; readonly isOff?: 'hat' | 'cymbals' | 'drums' | undefined }
+  /** What is off sends silence. What is in a group that is off goes on. */
+  const reports = (at: Stretch, { row, gain, isOff }: Played) => {
+    const knobs = (id: string) => (id === isOff ? off : {})
+    const [cymbals, drums] = [{ group: 'cymbals', ...knobs('cymbals') }, { group: 'drums', ...knobs('drums') }]
+    const hat = isOff === 'hat' ? 0 : 50
+    const [hatOut, rideOut] = isOff === 'cymbals' ? [0, 0] : [hat, 20]
+    const all = (kick: number, hat: number, ride: number, gain: number) => (row === high ? { [low]: kick * gain, [high]: (hat + ride) * gain } : { [low]: (kick + hat) * gain, [high]: ride * gain })
+    return [
+      track('kick', at, { [low]: 50 }, [drums]), track('hat', at, { [row]: hat }, [cymbals, drums], knobs('hat')), track('ride', at, { [high]: 20 }, [cymbals, drums]),
+      group('cymbals', at, all(0, hatOut, rideOut, 1), [drums], knobs('cymbals')), group('drums', at, all(50, hatOut, rideOut, isOff === 'drums' ? 0 : gain), [], knobs('drums')),
+    ]
+  }
+  const nameOf = (message: object) => ('group' in message ? message.group : 'source' in message ? message.source : undefined)
+  const inOrder = <T>(sent: readonly T[], order: readonly number[]) => order.flatMap((n) => sent.slice(n, n + 1))
+  const [rows, gains, orders] = [fc.constantFrom(low, high), fc.constantFrom(0.1, 1, 4), fc.shuffledSubarray([0, 1, 2, 3, 4], { minLength: 5 })]
+
+  // The hat and the ride go if it is the group they are in. Live may leave out the piece that it was switched in, and goes on with silence after it.
+  test('is gone at once while the song plays, in whatever order the switch and the reports come', async () => {
+    await fc.assert(fc.property(fc.constantFrom('hat', 'cymbals'), rows, gains, orders, fc.integer({ min: 0, max: 20 }), fc.boolean(), fc.boolean(), fc.integer({ min: 0, max: 2 }), (switched, row, gain, order, when, isLeftOut, goesOn, more) => {
+      const gone: readonly unknown[] = switched === 'hat' ? ['hat'] : ['hat', 'ride', 'cymbals']
+      const all = halves(4 + more)
+      const heard = all.flatMap((at, i) => inOrder(reports(at, { row, gain, isOff: i > 2 ? switched : undefined }), order)
+        .filter((message) => !gone.includes(nameOf(message)) || (i === 2 ? !isLeftOut : i < 2 || goesOn)))
+      // It is switched in the third second. Live says so before, between or after the reports of that second, and maybe before earlier ones.
+      const model = send(start, [...clicks(all.length), ...heard.slice(0, when), mixer(switched, off), ...heard.slice(when)])
+      expect(look(model).sounds.map(({ id }) => id).filter((id) => gone.includes(id) || id === 'drums' || id === 'cymbals')).toEqual([])
+      expect(levelOf(model, 'kick', low)).toBeCloseTo(dbOf(50 * gain * 2), 1)
+      expect(lit(look(model)).get(`row ${low}, place 50`)).toBeCloseTo(dbOf(50 * gain * 2), 1)
+      if (switched === 'hat') expect(levelOf(model, 'ride', high)).toBeCloseTo(dbOf(20 * gain * 2), 1)
+    }))
+  })
+  test('comes back as it was, also when a group in the middle has not heard all of the one in it', () => {
+    const chain = ['inner', 'middle', 'outer']
+    const start = send(set, [sources([click_, listed('kick', { groups: chain })], chain.map((id) => ({ id, label: id, color: 0 }))), ...['kick', ...chain].map((id) => mixer(id)), playback(true)])
+    // The inner group adds 10 of its own. The others change nothing.
+    const sent = (at: Stretch, outer: Knobs = {}) => {
+      const around = [{ group: 'inner' }, { group: 'middle' }, { group: 'outer', ...outer }]
+      const out = { [low]: 50, [high]: 10 }
+      return [track('kick', at, { [low]: 50 }, around), group('middle', at, out, around.slice(2)), group('outer', at, outer.on === false ? {} : out, [], outer), group('inner', at, out, around.slice(1))]
+    }
+    const again = [...clicks(1), ...halves(1).flatMap((at) => sent(at, off))].map((message) => ({ ...message, pass: 2 }))
+    const model = send(start, [...clicks(2), ...halves(2).flatMap((at) => sent(at)), playback(false), mixer('outer', off), playback(true), ...again, mixer('outer')])
+    expect(levelOf(model, 'inner', high)).toBeCloseTo(dbOf(20), 2)
+    // Rounding leaves a trace.
+    expect(levelOf(model, 'middle', high)).toBeLessThan(-150)
+  })
+  test('comes back as it was, when a group was off before the song started to play', async () => {
+    await fc.assert(fc.property(fc.constantFrom('cymbals', 'drums'), rows, gains, orders, fc.integer({ min: 1, max: 3 }), fc.integer({ min: 0, max: 3 }), (switched, row, gain, order, before, after) => {
+      const all = halves(before + after)
+      const heard = all.map((at, i) => inOrder(reports(at, { row, gain, isOff: i < before ? switched : undefined }), order))
+      const again = (messages: readonly object[]) => messages.map((message) => ({ ...message, pass: 2 }))
+      const model = send(start, [
+        ...clicks(2), ...halves(2).flatMap((at) => reports(at, { row, gain })), playback(false), mixer(switched, off), playback(true),
+        ...again([...clicks(all.length), ...heard.slice(0, before).flat()]), mixer(switched), ...again(heard.slice(before).flat()),
+      ])
+      expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick', 'hat', 'ride'])
+      expect(levelOf(model, 'kick', low)).toBeCloseTo(dbOf(50 * gain * 2), 1)
+      expect(levelOf(model, 'hat', row)).toBeCloseTo(dbOf(50 * gain * 2), 1)
+      expect(levelOf(model, 'ride', high)).toBeCloseTo(dbOf(20 * gain * 2), 1)
+    }))
+  })
 })

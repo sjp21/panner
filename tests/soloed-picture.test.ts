@@ -212,6 +212,19 @@ describe('solo is pressed and released while the song plays, and the reports of 
       expect(byRow(look(after))).toEqual(everyone)
     }))
   })
+  test('a track in the group that was turned off before that holds nothing up', () => {
+    const synthOff = mixer('synth', { on: false })
+    const without = (messages: readonly { readonly kind: string; readonly source: string }[]) => messages.filter(({ kind, source }) => kind !== 'measured' || source !== 'synth')
+    const kick = (bar: number, soloed: readonly string[]) => without(reports(bar, 0, ['drum'])).map((message) => ({ ...message, soloed }))
+    const mix = send(kit, [0, 1, 2, 3].flatMap((beat) => reports(1, beat, [])))
+    // It was off before what is heard now began, so the first beat already tells what the groups do to the kick alone.
+    const alone = { [drumRow]: -16.99, ...returns }
+    const during = send(mix, [synthOff, soloing('drums'), ...kick(2, ['drums'])])
+    expect(byRow(look(during))).toEqual(alone)
+    const withBoth = send(mix, [soloing('drums'), ...reports(2, 0, ['drums']), soloing()])
+    expect(byRow(look(send(withBoth, [synthOff, soloing('drums'), ...kick(3, ['drums'])])))).toEqual(alone)
+    expect(byRow(look(send(withBoth, [soloing('drums'), synthOff, soloing(), ...kick(3, [])])))).toEqual({ ...alone, [clickRow]: 0, [guitarRow]: -20 })
+  })
 })
 
 describe('the sliders, the list and the lines', () => {

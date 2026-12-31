@@ -1,0 +1,103 @@
+import { describe, expect, test, vi } from 'vitest'
+import { pretendLive, type Manners, type Values } from './pretend-live'
+
+const nothing = () => undefined
+function watching(how: Manners, of: 'guitar' | 'song' | 'pan', property: string) {
+  const live = pretendLive(how)
+  const guitar = live.addTrack({ name: 'Guitar' })
+  const reports: Values[] = []
+  const stop = live.door.watch({ guitar: guitar.id, song: 'live_set', pan: guitar.pan.id }[of], property, (values) => { reports.push(values) })
+  return { live, guitar, reports, stop }
+}
+
+describe('what it says', () => {
+  test('the first report comes at once or a little later', () => {
+    const now = watching({ first: 'at once' }, 'pan', 'value')
+    expect(now.reports).toEqual([[0]])
+    const later = watching({ first: 'later' }, 'pan', 'value')
+    expect(later.reports).toEqual([])
+    later.live.wait(50)
+    expect(later.reports).toEqual([[0]])
+  })
+  test('values that did not change are repeated, and names with spaces come in quotes', () => {
+    const { live, guitar, reports } = watching({}, 'guitar', 'name')
+    live.rename(guitar, 'Lead vox')
+    live.rename(guitar, 'Vox')
+    expect(reports).toEqual([['Guitar'], ['"Lead vox"'], ['"Lead vox"'], ['Vox'], ['Vox']])
+  })
+  test.each(['same number', 'new number'] as const)('something that is gone answers nothing, is announced without values, and is not followed after an undo with the %s', (undone) => {
+    const { live, guitar, reports } = watching({ undone }, 'pan', 'value')
+    const { id } = guitar.pan
+    live.remove(guitar)
+    live.wait(1000)
+    expect(live.door.get(id, 'value')).toEqual([])
+    expect(reports.length).toBeGreaterThan(2)
+    expect(reports.slice(1).every((values) => values.length === 0)).toBe(true)
+    const before = reports.length
+    live.undo()
+    live.turn(guitar.pan, 1)
+    expect(reports).toHaveLength(before)
+    expect(guitar.pan.id === id).toBe(undone === 'same number')
+    expect(live.door.get(guitar.pan.id, 'value')).toEqual([1])
+  })
+})
+
+describe('what it does not allow', () => {
+  test('its clock going back, which would keep a wait going forever', () => {
+    const live = pretendLive()
+    const broken = vi.spyOn(Math, 'max').mockReturnValue(0)
+    try {
+      expect(() => { live.wait(2000) }).toThrow('The clock went back')
+    } finally {
+      broken.mockRestore()
+    }
+  })
+  type Door = ReturnType<typeof pretendLive>['door']
+  const cases: readonly { readonly what: string; readonly act: (door: Door, guitar: string, group: string) => void; readonly problem: string }[] = [
+    { what: 'reading inside a report', act: (door, guitar) => { door.watch(guitar, 'name', () => { door.get(guitar, 'color') }) }, problem: 'read color from inside a report' },
+    { what: 'watching inside a report', act: (door, guitar) => { door.watch(guitar, 'name', () => { door.watch('live_set', 'tempo', nothing) }) }, problem: 'watched tempo from inside a report' },
+    { what: 'reading what does not exist', act: (door, _, group) => { door.get(group, 'arrangement_clips') }, problem: 'read arrangement_clips of a group, which has none' },
+    { what: 'watching what does not exist', act: (door, guitar) => { door.watch(guitar, 'volume', nothing) }, problem: 'watched volume of a track, which has none' },
+    { what: 'watching what Live never announces', act: (door, guitar) => { door.watch(guitar, 'group_track', nothing) }, problem: 'watched group_track, which Live never announces' },
+    { what: 'reading something that never was', act: (door) => { door.get('undefined', 'name') }, problem: 'read name of "undefined", which never existed' },
+  ]
+  test.each(cases)('$what', ({ act, problem }) => {
+    const live = pretendLive()
+    const guitar = live.addTrack()
+    act(live.door, guitar.id, live.makeGroup('Group', [guitar]).id)
+    expect(live.problems).toContain(problem)
+  })
+  test('going on watching something that is gone, unless that is stopped in time', () => {
+    const leak = watching({}, 'pan', 'value')
+    leak.live.remove(leak.guitar)
+    leak.live.wait(4000)
+    expect(leak.live.problems).toEqual([])
+    leak.live.wait(4000)
+    expect(leak.live.problems).toEqual(['still watching value of a slider that is gone'])
+    const good = watching({}, 'pan', 'value')
+    good.live.remove(good.guitar)
+    good.stop()
+    good.live.wait(8000)
+    expect(good.live.problems).toEqual([])
+  })
+  test('going on watching a clip that is not the clicked one', () => {
+    const live = pretendLive()
+    const clip = live.addClip(live.addTrack(), 0, 4)
+    live.click(clip)
+    live.door.watch(clip.id, 'gain', nothing)
+    live.wait(8000)
+    expect(live.problems).toEqual([])
+    live.click(undefined)
+    live.wait(8000)
+    expect(live.problems).toEqual(['still watching gain of a clip that is gone or not the clicked clip'])
+  })
+  test('it counts what is read and watched in each piece of work', () => {
+    const live = pretendLive()
+    const read = (times: number) => () => { for (let i = 0; i < times; i += 1) live.door.get('live_set', 'tempo') }
+    live.door.after(1, read(7))
+    live.door.after(2, read(12))
+    live.door.after(3, read(5))
+    live.wait(10)
+    expect({ busiest: live.busiest(), asked: live.asked() }).toEqual({ busiest: 12, asked: 24 })
+  })
+})

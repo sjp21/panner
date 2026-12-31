@@ -1,0 +1,645 @@
+import type { LiveSet } from '../src/live/without-max'
+
+export type Values = ReturnType<LiveSet['get']>
+
+type ByBeat = (beat: number) => number
+export type Slider = {
+  readonly kind: 'slider'; readonly what: 'pan' | 'fader' | 'switch' | 'send'
+  id: string; value: number; automation: 0 | 1 | 2; state: 0 | 1 | 2
+  curve: ByBeat | undefined
+}
+export type Clip = {
+  readonly kind: 'clip'; id: string; track: Track; readonly audio: boolean
+  start: number; end: number; startMarker: number; endMarker: number; loopStart: number; loopEnd: number
+  looping: boolean; muted: boolean; warping: boolean; gain: number; pitch: number
+}
+export type Device = { readonly kind: 'device'; id: string; inside: Track | Chain; readonly instrument: boolean }
+type Chain = { readonly kind: 'chain'; id: string; readonly rack: Device }
+type Mixer = { readonly kind: 'mixer'; id: string; readonly track: Track }
+export type Track = {
+  readonly kind: 'track' | 'group' | 'return' | 'master'
+  id: string; name: string; color: number; solo: boolean; output: string; split: boolean; readonly midi: boolean
+  group: Track | undefined; clips: Clip[]; devices: Device[]
+  readonly mixer: Mixer; readonly pan: Slider; readonly fader: Slider; readonly switch: Slider; sends: Slider[]
+}
+type Thing = Track | Mixer | Slider | Clip | Device | Chain | { readonly kind: 'song' | 'view'; id: string }
+
+export type Manners = {
+  readonly first?: 'at once' | 'later'
+  readonly undone?: 'same number' | 'new number'
+  readonly trimsTellTheTrack?: boolean
+  readonly tool?: 'on its track' | 'in racks'
+  readonly trimsMoveTheHiddenLoop?: boolean
+  readonly tellsWhereAMovedTrackGoes?: boolean
+  readonly namesGroups?: 'plainly' | 'with a number'
+  readonly questionTakes?: number
+}
+
+type Watch = { readonly told: (values: Values) => void; readonly property: string; thing: Thing | undefined; hadFirst: boolean; stopped: boolean; uselessSince: number | undefined }
+type Job = { readonly at: number; readonly work: () => void; readonly isPiece: boolean }
+
+const plainClip = { looping: false, muted: false, warping: true, gain: 0.4, pitch: 0 }
+const lateFirstReport = 9
+const leaksAfter = 5000
+const betweenAutomationReports = 27
+const meansSomethingWhenRepeated = ['loop_start', 'loop_end', 'notes']
+const neverAnnounced = ['current_song_time', 'master_track', 'mixer_device', 'has_audio_output', 'is_foldable', 'group_track', 'panning', 'volume', 'track_activator', 'canonical_parent', 'start_time', 'is_audio_clip']
+const madeUp = [0, -80] as const
+const measuredFader = [[0.4, -18], [0.3024, -24], [0.157, -40], madeUp] as const
+
+const withOtherLastDigits = (value: unknown) => (typeof value === 'number' && !Number.isInteger(value) ? value + 1e-9 : value)
+const flag = (yes: boolean) => [yes ? 1 : 0]
+const idOf = (thing: { readonly id: string } | undefined): Values => ['id', thing ? Number(thing.id) : 0]
+const idsOf = (things: readonly { readonly id: string }[]): Values => things.flatMap(idOf)
+
+function wordsFor(value: number): string {
+  if (value === 0) return '-inf dB'
+  const next = measuredFader.findIndex(([at]) => at <= value)
+  const [above, below] = [measuredFader[next - 1], measuredFader[next]]
+  if (!above || !below) return `${(40 * (value - 0.85)).toFixed(1)} dB`
+  return `${(below[1] + ((value - below[0]) / (above[0] - below[0])) * (above[1] - below[1])).toFixed(1)} dB`
+}
+
+export type PretendLive = ReturnType<typeof pretendLive>
+
+export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tellsWhereAMovedTrackGoes = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0 }: Manners = {}) {
+  const problems: string[] = []
+  const complain = (problem: string) => { if (!problems.includes(problem)) problems.push(problem) }
+
+  let lowestNumber = 90_000
+  const newId = () => String((lowestNumber -= 7))
+  const things = new Map<string, Thing>()
+  const deleted = new Set<string>()
+  const add = <T extends Thing>(thing: T): T => {
+    things.set(thing.id, thing)
+    return thing
+  }
+
+  let now = 1_800_000_000_000
+  let jobs: Job[] = []
+  let inPiece = 0
+  let busiest = 0
+  let asked = 0
+  const later = (milliseconds: number, work: () => void, isPiece = false) => { jobs.push({ at: now + milliseconds, work, isPiece }) }
+  const endPiece = () => {
+    busiest = Math.max(busiest, inPiece)
+    inPiece = 0
+  }
+
+  const watches = new Map<Thing | undefined, Set<Watch>>()
+  let reporting = false
+  const report = (watch: Watch, values: Values) => {
+    if (watch.stopped) return
+    const before = reporting
+    reporting = true
+    try {
+      watch.told([...values])
+    } finally {
+      reporting = before
+    }
+  }
+  const giveFirst = (watch: Watch) => {
+    if (watch.hadFirst) return
+    watch.hadFirst = true
+    report(watch, watch.thing && things.get(watch.thing.id) === watch.thing ? read(watch.thing, watch.property) ?? [] : [])
+  }
+  const announced = (thing: Thing, property: string): Values => {
+    const values = read(thing, property) ?? []
+    return property === 'name' ? values.map((name) => (typeof name === 'string' && name.includes(' ') ? `"${name}"` : name)) : values
+  }
+  const tell = (thing: Thing, ...properties: readonly string[]) => {
+    for (const property of properties) {
+      for (const watch of [...watches.get(thing) ?? []].filter((watch) => watch.property === property)) {
+        giveFirst(watch)
+        report(watch, announced(thing, property))
+      }
+    }
+  }
+  const tellTwice = (thing: Thing, ...properties: readonly string[]) => tell(thing, ...properties, ...properties)
+
+  const song = add({ kind: 'song', id: newId() })
+  const view = add({ kind: 'view', id: newId() })
+  const slider = (what: Slider['what'], value: number): Slider => add({ kind: 'slider', what, id: newId(), value, automation: 0, state: 0, curve: undefined })
+  const send = (kind: Track['kind']): Slider => {
+    const made = slider('send', 0)
+    const startsSwitchedOff = kind === 'return'
+    if (startsSwitchedOff) made.state = 1
+    return made
+  }
+  let tracks: Track[] = []
+  let returns: Track[] = []
+  let [tempo, numerator, denominator, loopStart, loopLength, playing, position] = [120, 4, 4, 0, 16, false, 0]
+  let detail: Clip | undefined
+  let recording: Clip | undefined
+  const makeTrack = (kind: Track['kind'], name: string, midi = false): Track => {
+    const mixerId = newId()
+    const track: Track = {
+      kind, id: newId(), name, color: 0x3c78d8, solo: false, output: 'Master', split: false, midi, group: undefined, clips: [], devices: [],
+      get mixer() { return mixer }, pan: slider('pan', 0), fader: slider('fader', 0.85), switch: slider('switch', 1), sends: returns.map(() => send(kind)),
+    }
+    const mixer: Mixer = add({ kind: 'mixer', id: mixerId, track })
+    return add(track)
+  }
+  const master = makeTrack('master', 'Master')
+  const toolTrack = makeTrack('track', 'The tool')
+  tracks.push(toolTrack)
+  const makeDevice = (inside: Track | Chain, instrument = false) => add<Device>({ kind: 'device', id: newId(), inside, instrument })
+  const thisDevice = ((): Device => {
+    const top = makeDevice(toolTrack)
+    toolTrack.devices.push(top)
+    if (tool === 'on its track') return top
+    const inner = makeDevice(add<Chain>({ kind: 'chain', id: newId(), rack: top }))
+    return makeDevice(add<Chain>({ kind: 'chain', id: newId(), rack: inner }))
+  })()
+  let selected: Track = toolTrack
+
+  const hasSound = (track: Track) => !track.midi || track.devices.some(({ instrument }) => instrument)
+  const outputOf = (track: Track) => {
+    if (!hasSound(track)) return 'No Output'
+    return track.output === 'Group' ? `${namesGroups === 'with a number' ? '7-' : ''}${track.group?.name ?? ''}` : track.output
+  }
+
+  function read(thing: Thing, property: string): Values | undefined {
+    const properties = propertiesOf(thing)
+    return Object.hasOwn(properties, property) ? properties[property] : undefined
+  }
+  function propertiesOf(thing: Thing): Readonly<Record<string, Values>> {
+    switch (thing.kind) {
+      case 'song':
+        return {
+          tracks: idsOf(tracks), return_tracks: idsOf(returns), master_track: idOf(master), tempo: [tempo], signature_numerator: [numerator], signature_denominator: [denominator],
+          loop_start: [loopStart], loop_length: [loopLength], is_playing: flag(playing), current_song_time: [position], canonical_parent: idOf(undefined),
+        }
+      case 'view':
+        return { selected_track: idOf(selected), detail_clip: idOf(detail) }
+      case 'master':
+        return { name: [thing.name], color: [thing.color], canonical_parent: idOf(song) }
+      case 'track':
+      case 'group':
+      case 'return':
+        return {
+          name: [thing.name], color: [thing.color], solo: flag(thing.solo), devices: idsOf(thing.devices), mixer_device: idOf(thing.mixer), has_audio_output: flag(hasSound(thing)),
+          output_routing_type: [`{"output_routing_type": {"display_name": ${JSON.stringify(outputOf(thing))}, "identifier": 7}}`], canonical_parent: idOf(song),
+          ...(thing.kind !== 'return' && { is_foldable: flag(thing.kind === 'group'), group_track: idOf(thing.group) }),
+          ...(thing.kind === 'track' && { arrangement_clips: idsOf(thing.clips) }),
+        }
+      case 'mixer': {
+        const { split, sends, pan, fader, switch: on } = thing.track
+        return { panning_mode: flag(split), sends: idsOf(sends), panning: idOf(pan), volume: idOf(fader), track_activator: idOf(on) }
+      }
+      case 'slider':
+        return { value: [thing.value], automation_state: [thing.automation], state: [thing.state] }
+      case 'clip':
+        return {
+          start_time: [thing.start], end_time: [thing.end], is_audio_clip: flag(thing.audio), start_marker: [thing.startMarker], end_marker: [thing.endMarker],
+          loop_start: [thing.loopStart], loop_end: [thing.loopEnd], looping: flag(thing.looping), muted: flag(thing.muted),
+          ...(thing.audio ? { warping: flag(thing.warping), gain: [thing.gain], pitch_coarse: [thing.pitch] } : { notes: ['bang'] }),
+        }
+      case 'device':
+        return { canonical_parent: idOf(thing.inside) }
+      case 'chain':
+        return { canonical_parent: idOf(thing.rack) }
+    }
+  }
+
+  const paths: Readonly<Record<string, Thing>> = { live_set: song, 'live_set view': view, this_device: thisDevice }
+  const ask = (doing: string, of: string, property: string): Thing | undefined => {
+    inPiece += 1
+    asked += 1
+    now += questionTakes
+    if (reporting) complain(`${doing} ${property} from inside a report`)
+    const thing = Object.hasOwn(paths, of) ? paths[of] : things.get(of)
+    if (!thing && !deleted.has(of) && !(of === '0' && doing === 'read')) complain(`${doing} ${property} of "${of}", which never existed`)
+    return thing
+  }
+  const door: LiveSet = {
+    get: (of, property) => {
+      const thing = ask('read', of, property)
+      if (!thing) return []
+      const values = read(thing, property)
+      if (!values) complain(`read ${property} of a ${thing.kind}, which has none`)
+      if (property === 'notes') complain('read notes, which can only be watched')
+      return [...values ?? []]
+    },
+    watch: (of, property, told) => {
+      const thing = ask('watched', of, property)
+      if (thing && !read(thing, property)) complain(`watched ${property} of a ${thing.kind}, which has none`)
+      if (thing && neverAnnounced.includes(property)) {
+        complain(`watched ${property}, which Live never announces`)
+        return () => undefined
+      }
+      const watch: Watch = { told, property, thing, hadFirst: false, stopped: false, uselessSince: thing ? undefined : now }
+      const together = watches.get(thing) ?? new Set()
+      watches.set(thing, together.add(watch))
+      if (first === 'at once') giveFirst(watch)
+      else later(lateFirstReport, () => giveFirst(watch))
+      return () => {
+        watch.stopped = true
+        together.delete(watch)
+      }
+    },
+    words: (of, value) => {
+      const thing = ask('asked for words', of, 'value')
+      if (!thing) return ''
+      if (thing.kind !== 'slider') complain(`asked for words of a ${thing.kind}, which has no value`)
+      return thing.kind === 'slider' && thing.what === 'fader' ? wordsFor(value) : String(value)
+    },
+    now: () => now,
+    after: (milliseconds, work) => later(Math.max(1, milliseconds), work, true),
+  }
+
+  const lookForLeaks = () => {
+    for (const [thing, together] of watches) {
+      const useless = !thing || things.get(thing.id) !== thing || (thing.kind === 'clip' && thing !== detail)
+      for (const watch of together) {
+        watch.uselessSince = useless ? watch.uselessSince ?? now : undefined
+        if (watch.uselessSince !== undefined && now - watch.uselessSince > leaksAfter) {
+          complain(`still watching ${watch.property} of a ${thing?.kind ?? 'thing'} that is ${thing?.kind === 'clip' ? 'gone or not the clicked clip' : 'gone'}`)
+        }
+      }
+    }
+    later(1000, lookForLeaks)
+  }
+  later(1000, lookForLeaks)
+
+  const everySlider = () => [...things.values()].filter((thing) => thing.kind === 'slider')
+  const followCurves = () => {
+    for (const one of everySlider()) {
+      if (!one.curve || one.automation !== 1) continue
+      one.value = one.curve(position)
+      tell(one, 'value')
+    }
+  }
+  let playedUntil = now
+  const movePosition = () => {
+    if (playing) position += ((now - playedUntil) / 60_000) * tempo
+    playedUntil = now
+    if (recording) recording.end = position
+  }
+  let starts = 0
+  const tick = (start: number) => {
+    if (!playing || start !== starts) return
+    followCurves()
+    later(betweenAutomationReports, () => tick(start))
+  }
+  const wait = (milliseconds: number) => {
+    endPiece()
+    const [began, until] = [now, now + milliseconds]
+    for (;;) {
+      const next = jobs.reduce<Job | undefined>((first, job) => (job.at <= until && (!first || job.at < first.at) ? job : first), undefined)
+      if (!next) break
+      jobs = jobs.filter((job) => job !== next)
+      now = Math.max(now, next.at)
+      if (now < began) throw new Error('The clock went back')
+      movePosition()
+      next.work()
+      if (next.isPiece) endPiece()
+      else inPiece = 0
+    }
+    now = Math.max(now, until)
+    movePosition()
+  }
+
+  let undos: (() => void)[] = []
+  const partsOf = (track: Track): Thing[] => [track, track.mixer, track.pan, track.fader, track.switch, ...track.sends, ...track.clips, ...track.devices]
+  const vanish = (parts: readonly Thing[]) => {
+    const left = parts.flatMap((thing) => [...watches.get(thing) ?? []])
+    for (const thing of parts) {
+      things.delete(thing.id)
+      deleted.add(thing.id)
+      const together = watches.get(thing)
+      if (together) {
+        const neverComesBack = { ...thing }
+        watches.delete(thing)
+        watches.set(neverComesBack, together)
+        for (const watch of together) watch.thing = neverComesBack
+      }
+    }
+    const saysNothing = () => left.forEach((watch) => report(watch, []))
+    saysNothing()
+    for (const wait of [40, 400]) later(wait, saysNothing)
+    if (detail && !things.has(detail.id)) {
+      detail = undefined
+      tell(view, 'detail_clip')
+    }
+  }
+  const comeBack = (parts: readonly Thing[]) => {
+    for (const thing of parts) {
+      if (undone === 'new number') thing.id = newId()
+      add(thing)
+    }
+  }
+
+  const within = (track: Track | undefined, group: Track): boolean => track?.group !== undefined && (track.group === group || within(track.group, group))
+  const withEverythingInIt = (track: Track) => tracks.filter((one) => one === track || within(one, track))
+  const repeatAlmostEverything = (track: Track) => {
+    tell(track, 'name', 'color', 'solo', 'devices')
+    if (tellsWhereAMovedTrackGoes) tell(track, 'output_routing_type')
+    if (track.kind === 'track') tell(track, 'arrangement_clips')
+    if (detail?.track === track) tell(detail, 'loop_start', 'loop_end')
+    tell(track.mixer, 'panning_mode', 'sends')
+    for (const one of [track.pan, track.fader, track.switch, ...track.sends]) tell(one, 'value', 'automation_state', 'state')
+  }
+  const tellReturns = () => {
+    for (const { mixer } of [...tracks, ...returns]) tell(mixer, 'sends')
+    tell(song, 'return_tracks')
+  }
+  const putAfter = (block: readonly Track[], last: Track | undefined) => {
+    const others = tracks.filter((track) => !block.includes(track))
+    others.splice(last ? others.indexOf(last) + 1 : others.length, 0, ...block)
+    tracks = others
+  }
+  const regroup = (track: Track, group: Track | undefined) => {
+    track.group = group
+    if (track.output === 'Master' || track.output === 'Group') track.output = group ? 'Group' : 'Master'
+  }
+
+  const changeDevices = (track: Track, devices: Device[]) => {
+    const before = outputOf(track)
+    track.devices = devices
+    tell(track, 'devices')
+    if (outputOf(track) !== before) tell(track, 'output_routing_type')
+  }
+
+  return {
+    door, problems, tracks: (): readonly Track[] => tracks, returns: (): readonly Track[] => returns, toolTrack, master, wait,
+    now: () => now,
+    song: () => ({ tempo, numerator, denominator, loopStart, loopLength, playing, position }),
+    clicked: () => detail,
+    busiest: () => {
+      endPiece()
+      return busiest
+    },
+    asked: () => asked,
+    wasDeleted: (id: string) => deleted.has(id),
+    watching: () => [...watches].flatMap(([thing, together]) => [...together].map(({ property }) => `${thing?.kind ?? 'nothing'} ${property} ${thing?.id ?? ''}`)),
+
+    addTrack: ({ name = 'Track', midi = false, inside }: { readonly name?: string; readonly midi?: boolean; readonly inside?: Track } = {}): Track => {
+      undos = []
+      const track = makeTrack('track', name, midi)
+      regroup(track, inside)
+      putAfter([track], inside && withEverythingInIt(inside).at(-1))
+      tellTwice(song, 'tracks')
+      return track
+    },
+    addReturn: (name = 'Reverb'): Track => {
+      undos = []
+      for (const track of [...tracks, ...returns]) track.sends = [...track.sends, send(track.kind)]
+      const made = makeTrack('return', name)
+      returns = [...returns, made]
+      made.sends = returns.map(() => send('return'))
+      tellReturns()
+      return made
+    },
+    makeGroup: (name: string, inside: readonly Track[]): Track => {
+      undos = []
+      const group = makeTrack('group', name)
+      const top = inside[0]
+      if (!top) throw new Error('a group needs a track')
+      regroup(group, top.group)
+      const block = inside.flatMap(withEverythingInIt)
+      tracks.splice(tracks.indexOf(top), 0, group)
+      for (const track of inside) regroup(track, group)
+      putAfter(block, group)
+      tell(song, 'tracks')
+      block.forEach(repeatAlmostEverything)
+      return group
+    },
+    moveToGroup: (track: Track, group: Track | undefined) => {
+      undos = []
+      const block = withEverythingInIt(track)
+      const near = group ?? track.group
+      regroup(track, group)
+      putAfter(block, near && withEverythingInIt(near).filter((one) => !block.includes(one)).at(-1))
+      tell(song, 'tracks')
+      block.forEach(repeatAlmostEverything)
+    },
+    ungroup: (group: Track) => {
+      undos = []
+      const inside = tracks.filter((track) => track.group === group)
+      for (const track of inside) regroup(track, group.group)
+      tracks = tracks.filter((track) => track !== group)
+      if (selected === group) selected = inside[0] ?? toolTrack
+      vanish(partsOf(group))
+      tell(song, 'tracks')
+      inside.forEach(repeatAlmostEverything)
+      tell(view, 'selected_track')
+    },
+    remove: (track: Track) => {
+      const before = { tracks, returns, sends: new Map([...tracks, ...returns].map((one) => [one, one.sends])), selected }
+      const isReturn = track.kind === 'return'
+      const tellList = () => { if (isReturn) tellReturns(); else tell(song, 'tracks') }
+      const block = isReturn ? [track] : withEverythingInIt(track)
+      const number = returns.indexOf(track)
+      const lost = [...tracks, ...returns].filter((one) => one !== track).flatMap(({ sends }) => sends.filter((_, i) => i === number))
+      const parts = [...block.flatMap(partsOf), ...lost]
+      const below = tracks.slice(tracks.indexOf(track)).find((one) => !block.includes(one))
+      tracks = tracks.filter((one) => !block.includes(one))
+      returns = returns.filter((one) => one !== track)
+      for (const one of [...tracks, ...returns]) one.sends = one.sends.filter((_, i) => i !== number)
+      if (block.includes(selected)) selected = below ?? tracks.at(-1) ?? toolTrack
+      vanish(parts)
+      tellList()
+      if (selected !== before.selected) tell(view, 'selected_track')
+      undos.push(() => {
+        ({ tracks, returns } = before)
+        comeBack(parts)
+        for (const [one, sends] of before.sends) one.sends = sends
+        tellList()
+      })
+    },
+    undo: () => undos.pop()?.(),
+    rename: (track: Track, name: string) => {
+      track.name = name
+      tellTwice(track, 'name')
+    },
+    recolor: (track: Track, color: number) => {
+      track.color = color
+      tellTwice(track, 'color')
+    },
+    setSolo: (track: Track, on: boolean) => {
+      track.solo = on
+      tellTwice(track, 'solo')
+    },
+    setSplitPan: (track: Track, on: boolean) => {
+      track.split = on
+      tellTwice(track.mixer, 'panning_mode')
+    },
+    sendOutputTo: (track: Track, output: string) => {
+      track.output = output
+      tellTwice(track, 'output_routing_type')
+    },
+
+    turn: (one: Slider, value: number) => {
+      one.value = value
+      tellTwice(one, 'value')
+      if (one.automation !== 1) return
+      one.automation = 2
+      tell(one, 'automation_state')
+    },
+    switchSend: (one: Slider, on: boolean) => {
+      one.state = on ? 0 : 1
+      tellTwice(one, 'state')
+    },
+    automate: (one: Slider, curve: ByBeat) => {
+      one.curve = curve
+      one.automation = 1
+      one.value = curve(position)
+      tell(one, 'automation_state', 'value')
+    },
+    backToArrangement: () => {
+      for (const one of everySlider().filter(({ automation }) => automation === 2)) {
+        one.automation = 1
+        one.value = one.curve?.(position) ?? one.value
+        tell(one, 'value', 'automation_state')
+      }
+    },
+
+    addClip: (track: Track, start: number, end: number, more: Partial<Pick<Clip, 'looping' | 'warping' | 'gain'>> & { readonly loopLength?: number } = {}): Clip => {
+      undos = []
+      const { loopLength: length = end - start, ...rest } = more
+      const clip = add<Clip>({
+        kind: 'clip', id: newId(), track, audio: !track.midi, start, end, startMarker: 0, endMarker: length, loopStart: 0, loopEnd: length,
+        ...plainClip, ...rest,
+      })
+      track.clips = [...track.clips, clip]
+      tell(track, 'arrangement_clips')
+      return clip
+    },
+    addSessionClip: (track: Track): Clip => add<Clip>({
+      kind: 'clip', id: newId(), track, audio: true, start: 0, end: 8, startMarker: 0, endMarker: 8, loopStart: 0, loopEnd: 8, ...plainClip, looping: true,
+    }),
+    removeClip: (clip: Clip) => {
+      const { track } = clip
+      const before = track.clips
+      track.clips = before.filter((one) => one !== clip)
+      vanish([clip])
+      tell(track, 'arrangement_clips')
+      undos.push(() => {
+        track.clips = before
+        comeBack([clip])
+        tell(track, 'arrangement_clips')
+      })
+    },
+    moveClip: (clip: Clip, start: number, track = clip.track): Clip => {
+      undos = []
+      const moved = add<Clip>({ ...clip, id: newId(), track, start, end: start + clip.end - clip.start })
+      const wasClicked = clip === detail
+      clip.track.clips = clip.track.clips.filter((one) => one !== clip)
+      track.clips = [...track.clips, moved]
+      vanish([clip])
+      tell(track, 'arrangement_clips')
+      if (wasClicked) {
+        detail = moved
+        tell(view, 'detail_clip')
+      }
+      return moved
+    },
+    trim: (clip: Clip, { start = clip.start, end = clip.end }: { readonly start?: number; readonly end?: number }) => {
+      const placeInside = (beats: number) => (clip.audio && !clip.warping ? (beats * 60) / tempo : beats)
+      const [left, right] = [placeInside(start - clip.start), placeInside(end - clip.end)]
+      clip.startMarker += left
+      if (!clip.looping && trimsMoveTheHiddenLoop) {
+        clip.loopStart += left
+        clip.loopEnd += right
+        clip.endMarker += right
+      }
+      clip.start = start
+      clip.end = end
+      tell(clip, 'loop_start', 'loop_end')
+      if (left !== 0) tell(clip, 'start_marker')
+      if (right !== 0) tell(clip, 'end_marker', 'end_time')
+      if (clip !== detail || trimsTellTheTrack) tell(clip.track, 'arrangement_clips')
+      if (clip === detail) tell(clip, 'loop_start', 'loop_end')
+    },
+    splitClip: (clip: Clip, at: number): Clip => {
+      undos = []
+      const rest = add<Clip>({ ...clip, id: newId(), start: at, startMarker: clip.startMarker + at - clip.start, loopStart: clip.looping ? clip.loopStart : clip.loopStart + at - clip.start })
+      if (!clip.looping) clip.loopEnd = clip.endMarker = rest.startMarker
+      clip.end = at
+      clip.track.clips = [...clip.track.clips, rest]
+      tell(clip, 'loop_end', 'end_marker', 'end_time')
+      tell(clip.track, 'arrangement_clips')
+      return rest
+    },
+    changeClip: (clip: Clip, change: Partial<Pick<Clip, 'gain' | 'muted' | 'warping' | 'pitch' | 'looping' | 'loopStart' | 'loopEnd' | 'startMarker'>>) => {
+      Object.assign(clip, change)
+      const names = { gain: 'gain', muted: 'muted', warping: 'warping', pitch: 'pitch_coarse', looping: 'looping', loopStart: 'loop_start', loopEnd: 'loop_end', startMarker: 'start_marker' }
+      for (const [key, name] of Object.entries(names)) if (Object.hasOwn(change, key)) tell(clip, name)
+    },
+    editNotes: (clip: Clip) => tell(clip, 'notes'),
+    fade: (clip: Clip) => {
+      const repeats = 63
+      for (let i = 0; i < repeats; i += 1) later(i * 14, () => tell(clip, 'loop_start', 'loop_end'))
+    },
+    click: (clip: Clip | undefined) => {
+      detail = clip
+      tellTwice(view, 'detail_clip')
+    },
+
+    addDevice: (track: Track, { instrument = false, at = track.devices.length }: { readonly instrument?: boolean; readonly at?: number } = {}): Device => {
+      const device = makeDevice(track, instrument)
+      changeDevices(track, [...track.devices.slice(0, at), device, ...track.devices.slice(at)])
+      return device
+    },
+    removeDevice: (track: Track, device: Device) => {
+      vanish([device])
+      changeDevices(track, track.devices.filter((one) => one !== device))
+    },
+    moveDevice: (device: Device, from: Track, to: Track, at: number) => {
+      from.devices = from.devices.filter((one) => one !== device)
+      to.devices = [...to.devices.slice(0, at), device, ...to.devices.slice(at)]
+      device.inside = to
+      tell(from, 'devices')
+      if (from !== to) tell(to, 'devices')
+    },
+    switchDevice: (track: Track) => tellTwice(track, 'devices'),
+
+    select: (track: Track) => {
+      selected = track
+      tellTwice(view, 'selected_track')
+    },
+    play: () => {
+      playing = true
+      starts += 1
+      playedUntil = now
+      tellTwice(song, 'is_playing')
+      tick(starts)
+    },
+    stop: () => {
+      playing = false
+      recording = undefined
+      tellTwice(song, 'is_playing')
+    },
+    clickAt: (beat: number) => {
+      position = beat
+      followCurves()
+    },
+    record(track: Track) {
+      recording = this.addClip(track, position, position)
+      this.play()
+    },
+    setTempo: (to: number) => {
+      tempo = to
+      tellTwice(song, 'tempo')
+    },
+    setSignature: (over: number, under: number) => {
+      numerator = over
+      tell(song, 'signature_numerator')
+      denominator = under
+      tell(song, 'signature_denominator')
+    },
+    setLoop: (from: number, to: number) => {
+      loopStart = from
+      tell(song, 'loop_start')
+      loopLength = to - from
+      tell(song, 'loop_length')
+    },
+    repeatEverything: () => {
+      for (const [thing, together] of [...watches]) {
+        if (!thing || things.get(thing.id) !== thing) continue
+        for (const watch of [...together]) if (!meansSomethingWhenRepeated.includes(watch.property)) report(watch, announced(thing, watch.property).map(withOtherLastDigits))
+      }
+    },
+  }
+}
