@@ -13,13 +13,11 @@ concurrency:
 jobs:
   # `npm run prove` starts with `npm run check` on the untouched files, so this runs one or the other. It runs only the
   # check when just documents or studies changed. If git cannot tell, it runs `prove`.
-  everything:
-    name: npm run check, and npm run prove
+  # main requires this name.
+  check:
     runs-on: ubuntu-latest
     # It takes a few minutes. A test that never ends would keep it here for hours.
     timeout-minutes: 20
-    outputs:
-      parts: ${{ steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,44 +42,6 @@ jobs:
         with:
           name: pictures
           path: reports/browser
-      - id: plan
-        run: node tools/prove/plan.mjs >> "$GITHUB_OUTPUT"
-
-  # `prove` keeps the tools loaded to be fast. When `prove`, a tool or a rule's settings change, this also starts the
-  # real tools for every mistake, and stops the merge if the answers differ. That takes long, so eight computers each do
-  # a share. When only the list of mistakes changed, one computer does the new ones. tools/prove/when.mjs decides.
-  compare:
-    needs: [everything]
-    if: needs.everything.outputs.parts != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(needs.everything.outputs.parts) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # All of it, so that it can look at the mistakes that main has.
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run prove -- --compare ${{ matrix.part }}
-
-  # main requires this name. It always runs, because GitHub counts a skipped check as passed.
-  check:
-    needs: [everything, compare]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      # The comparison may only be skipped when there was nothing to compare.
-      - run: test "$RESULTS" = "success success" || test "$RESULTS $PARTS" = "success skipped []"
-        env:
-          RESULTS: ${{ needs.everything.result }} ${{ needs.compare.result }}
-          PARTS: ${{ needs.everything.outputs.parts }}
 
   # Always starts, and finishes at once when nothing here changed. main may require it, and GitHub blocks a merge
   # for good when a required check is skipped as a whole:

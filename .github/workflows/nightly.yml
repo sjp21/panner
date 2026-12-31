@@ -1,0 +1,44 @@
+name: nightly
+# Once a night on main: does the fast `npm run prove` still give the same answers as the real tools? It takes about an
+# hour, so no push or pull request waits for it. Eight computers each do a share.
+on:
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    # A share takes 30 to 50 minutes. A test that never ends would keep it here for hours.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run prove -- --compare --part ${{ matrix.part }}/8
+
+  # Nobody watches a run at night, so a bad one opens an issue that tags the owner. A share that ran out of time counts as
+  # cancelled, not as failed, so this looks for anything but success.
+  tell:
+    needs: [compare]
+    if: always() && needs.compare.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - run: gh issue create --title "The nightly comparison did not pass" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$BODY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BODY: |
+            @${{ github.repository_owner }} The fast checks and the real tools did not give the same answers on `main`, or the comparison did not finish. Until this is fixed, a green `check` may have missed a mistake.
+
+            What went wrong: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

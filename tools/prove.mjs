@@ -6,7 +6,6 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { allowed, breaks, onTop, tricks } from './prove/breaks.mjs'
 import { differences } from './prove/differences.mjs'
-import { asText, breaksInMain } from './prove/main.mjs'
 import { limit } from './prove/limit.mjs'
 import { blind, breakThePage, mistakes } from './prove/page.mjs'
 import { loadTools, makeListening } from './prove/tools.mjs'
@@ -14,19 +13,16 @@ import { loadTools, makeListening } from './prove/tools.mjs'
 /** @typedef {import('./prove/breaks.mjs').Break} Break */
 
 // `npm run prove -- cast` runs only the breaks whose name contains "cast". `npm run prove -- --part 2/8` runs the
-// second of eight equal shares. `npm run prove -- --compare all` also starts the real tools again for every break, which
-// takes over an hour, and checks that the loaded ones give the same answers. `--compare new` does that only for the
-// breaks that main does not have.
-const { values: { part, compare }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' }, compare: { type: 'string' } }, allowPositionals: true })
-if (compare !== undefined && compare !== 'all' && compare !== 'new') throw new Error('Write --compare all, or --compare new')
+// second of eight equal shares. `npm run prove -- --compare` also starts the real tools again for every break, which
+// takes over an hour, and checks that the loaded ones give the same answers.
+const { values: { part, compare }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' }, compare: { type: 'boolean' } }, allowPositionals: true })
 const [share = 0, shares = 0] = part.split('/').map(Number)
-const inMain = compare === 'new' ? await breaksInMain() : new Set()
 /** @type {(Break | { name: string, add: Record<string, string> })[]} */
 const all = [...breaks, ...(compare ? tricks : [])]
-const chosen = all.filter((item, i) => item.name.includes(only) && i % shares === share - 1 && !inMain.has(asText(item)))
+const chosen = all.filter((item, i) => item.name.includes(only) && i % shares === share - 1)
 // These start the browser tests afresh each time, so there is no shortcut to compare with. The first share has all of them.
 const wrongPages = compare || share !== 1 ? [] : mistakes.filter(({ name }) => name.includes(only))
-if (chosen.length === 0 && wrongPages.length === 0 && compare !== 'new') {
+if (chosen.length === 0 && wrongPages.length === 0) {
   console.log(`\nNo break is called "${only}" in part ${part}.`)
   process.exit(1)
 }

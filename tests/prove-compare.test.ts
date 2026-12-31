@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import { differences } from '../tools/prove/differences.mjs'
-import { comparisonFor } from '../tools/prove/when.mjs'
 
 const run = (copy: number, { types = '', lint = '', tests = '', passing = '' }) => {
   const part = (name: string, report: string, otherwise = '') => `\n== ${name}: ${report === '' ? `passed\n${otherwise}` : `FAILED\n${report}`}\n`
@@ -51,25 +50,4 @@ test.each([
 test('a tool that breaks down is a difference', () => {
   expect(differences(run(1, { types }), { status: null, output: 'Error: typed.mjs stopped' })).not.toEqual([])
   expect(differences({ status: null, output: 'Error: no space left' }, { status: null, output: 'Error: typed.mjs stopped' })).not.toEqual([])
-})
-
-test.each([
-  'tools/prove.mjs', 'tools/prove/reach.mjs', 'tools/prove/when.mjs', 'tools/check.mjs', 'tools/no-skipped-tests.mjs', 'tools/lint-rules/live-only-reads.mjs', 'tools/something-new.mjs',
-  'package.json', 'package-lock.json', 'eslint.config.mjs', '.dependency-cruiser.mjs', 'knip.json', 'vitest.config.mjs', 'tsconfig.base.json', 'tsconfig.json', 'src/core/tsconfig.json',
-  'tests/tsconfig.json', 'src/view/tsconfig.build.json', 'src/core/eslint.config.mjs', 'tests/vitest.config.ts', 'src/package.json', 'tests/setup.ts', '.github/workflows/check.yml', 'something-new.json',
-])('a change to %s needs every break compared', (file) => {
-  expect(comparisonFor([file])).toBe('all')
-  expect(comparisonFor(['README.md', 'tools/prove/breaks.mjs', file])).toBe('all')
-})
-
-test('a change to the list of breaks needs only the new ones compared', () => {
-  expect(comparisonFor(['tools/prove/breaks.mjs', 'src/core/mixer.ts'])).toBe('new')
-})
-
-test.each(['src/core/mixer.ts', 'src/view/index.ts', 'tests/known-answers.test.ts', 'README.md', 'studies/a.mjs', 'live-tests/pan.wav', 'tools/breaks/load.mjs', 'tools/mutate.mjs', 'tools/prove/page.mjs'])('a change to %s needs no comparison', (file) => {
-  expect(comparisonFor([file])).toBe('none')
-})
-
-test('no change needs no comparison', () => {
-  expect(comparisonFor([])).toBe('none')
 })
