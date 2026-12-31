@@ -31,7 +31,7 @@ export function playthroughRecorder(withoutNameOf: (id: string) => string) {
     note: (message: Sent) => {
       const isMeasured = measuredIn(message) !== undefined
       if (message.kind === 'playback' && message.playing) {
-        sinceStart = ['clock', 'song', 'loop brace', 'sources'].concat(Object.keys(latest).filter((key) => key.indexOf('mixer moved') === 0)).map((key) => latest[key]).filter((one) => one !== undefined).map(lineOf)
+        sinceStart = ['clock', 'song', 'loop brace', 'sources', 'solo'].concat(Object.keys(latest).filter((key) => key.indexOf('mixer moved') === 0)).map((key) => latest[key]).filter((one) => one !== undefined).map(lineOf)
         measured = leftOut = 0
       }
       if (isMeasured) measured++

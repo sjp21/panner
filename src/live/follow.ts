@@ -82,7 +82,7 @@ export function follow(live: LiveSet, send: (message: Sent) => void, copies: () 
     telling.changes(song, edits, selected)
     if (!isStarted) {
       keepClock()
-      hearing = hearingFor(live, copies, { tracks, song, listed: telling.listed, soloed: telling.soloed, editOf: edits.numberOf, samplesTheSoundIsLate: lateness.samples, send })
+      hearing = hearingFor(live, copies, { tracks, song, listed: telling.listed, soloed: telling.tellSoloed, editOf: edits.numberOf, samplesTheSoundIsLate: lateness.samples, send })
     }
     isStarted = true
   }

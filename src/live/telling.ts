@@ -18,7 +18,8 @@ function lastWords() {
 }
 
 export function tellingFor(tracks: Tracks, now: () => number, send: (message: Sent) => void) {
-  const states: Record<string, string | undefined> = {}
+  const nothingSoloed: SentState = { kind: 'solo', soloed: [] }
+  const states: Record<string, string | undefined> = { solo: JSON.stringify(nothingSoloed) }
   const mixers = lastWords()
   const sends = lastWords()
   let listed: Record<Of, boolean> = {}
@@ -72,9 +73,17 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
     selected = now !== undefined && listed[now] ? now : before ?? 'none'
     if (selected !== before) send({ kind: 'selected', source: selected })
   }
+  const soloed = () => tracks.listed().filter(({ id, solo }) => listed[id] && solo === 1).map(({ id }) => id)
+  function tellSoloed(): readonly Of[] {
+    const now = soloed()
+    tellState({ kind: 'solo', soloed: now })
+    return now
+  }
 
   return {
     clock,
+    soloed,
+    tellSoloed,
     changes: (song: Song, edits: Edits, selectedNow: Of | undefined) => {
       const [all, before] = [tracks.listed(), listed]
       listed = {}
@@ -98,6 +107,5 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
     },
     moves: () => { for (const track of tracks.listed()) if (hasItsSliders(track)) tellMixer(track) },
     listed: () => tracks.listed().filter((track) => listed[track.id] && hasItsSliders(track)),
-    soloed: () => tracks.listed().filter(({ id, solo }) => listed[id] && solo === 1).map(({ id }) => id),
   }
 }

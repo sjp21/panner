@@ -125,6 +125,10 @@ test('whatever the user does, the last thing sent about everything is how it is 
 
     expect(listIn(sent)).toEqual(listNow(live))
     const listed = [...live.tracks(), ...live.returns()].filter((track) => track !== live.toolTrack && (track.kind === 'group' || makesSound(track)))
+    const lastSolo = only(sent, 'solo').at(-1)?.message
+    expect(lastSolo?.kind === 'solo' ? [...lastSolo.soloed].sort() : []).toEqual(listed.filter(({ solo }) => solo).map(({ id }) => id).sort())
+    for (const track of listed) live.setSolo(track, false)
+    live.wait(1000)
     const picture = world.picture()
     for (const track of listed) {
       expect(mixerIn(sent, track)).toEqual(mixerNow(live, track))

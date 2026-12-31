@@ -254,6 +254,7 @@ The rest of that bar is still sent, for the moving picture. `core` does not coun
 ## Known limits of step 2
 - The latency test adds up the latencies by the same rule as the code, so only a run in Live can show that the rule is right.
 - Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
+- What is soloed is told in the same look that notes it for the measurements (`tellSoloed` in `src/live/telling.ts`), so `core` always hears of a solo before anything measured in it. Soloing only what the tool leaves out, such as a MIDI track without an instrument, counts as no solo, though Live then plays nothing.
 - During a solo, a piece reaches `core` a few tenths of a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from that much later.
 - The latency of a rack is that of the rack or of its slowest chain, whichever is longer. A device added inside a rack is not noticed until something on the track itself changes.
 - **A group and everything in it end each quarter of a bar on the same beat, in the same pass,** silent and off ones too. `tests/live-pieces.test.ts` checks it ("a group and everything in it"). An automated one may be cut once more in between, on an eighth.
