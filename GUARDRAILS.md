@@ -50,7 +50,7 @@ Set by the user on 2026-12-29: "a mistake must not occur again and must be preve
 1. **A separate agent writes the mistakes first,** from the rule in plain words, before the check exists. It never sees the check. It also writes similar mistakes, and correct code that must still pass.
 2. **See them get through.** A mistake that something stops already needs no new check.
 3. **Build the check at the earliest point that can stop the whole kind:** a type, then lint, then a test, then a reviewer. Prefer one way in that cannot be used wrongly over a list of wrong ways.
-4. **See each one fail,** with its own message, and see the correct code pass. Keep both in `tools/prove/planted/`. Whoever built the check may not drop or soften a mistake. One that still gets through is listed for the user.
+4. **See each one fail,** with its own message, and see the correct code pass. Keep both in `tools/prove/planted/`. Whoever built the check may not drop or soften a mistake. One that still gets through goes in `missed/` there, and is listed for the user.
 5. **Then delete the written rule** that the check replaces. `CLAUDE.md` keeps only what no check can do.
 
 ## Hygiene

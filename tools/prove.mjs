@@ -9,7 +9,7 @@ import { differences } from './prove/differences.mjs'
 import { asText, breaksInMain } from './prove/main.mjs'
 import { limit } from './prove/limit.mjs'
 import { blind, breakThePage, mistakes } from './prove/page.mjs'
-import { planted, saidAbout, withPlanted } from './prove/planted.mjs'
+import { missed, planted, saidAbout, withPlanted } from './prove/planted.mjs'
 import { loadTools, makeListening } from './prove/tools.mjs'
 
 /** @typedef {import('./prove/breaks.mjs').Break} Break */
@@ -183,4 +183,5 @@ if (wrongPages.length === mistakes.length) {
 
 const andPages = pages.length > 0 ? ` So were all ${pages.length} mistakes on the page.` : ''
 console.log(wrong === 0 ? `\n${compare ? `The loaded tools and the real ones agree on all ${chosen.length} breaks` : `All ${chosen.length} breaks were caught`}, of ${all.length} in total.${andPages}` : `\n${wrong} of the results above are wrong.`)
+console.log(`${missed.length} stored mistakes still get through. They are in tools/prove/planted/missed/, and nothing tries them.`)
 process.exitCode = wrong === 0 ? 0 : 1

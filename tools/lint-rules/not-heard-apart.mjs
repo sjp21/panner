@@ -1,10 +1,10 @@
-import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
+import { AST_NODE_TYPES, ASTUtils, ESLintUtils } from '@typescript-eslint/utils'
 
 /** @import { TSESTree } from '@typescript-eslint/utils' */
 
 const unheard = 'nothing heard yet'
 /** Answers that show nothing by themselves, such as flat ground. */
-const showsNothing = /^(?:0|false|''|""|\[\]|-Infinity)$/
+const showsNothing = /^(?:0|false|""|\[\]|-Infinity)$/
 
 /** Makes `view` read a spot through answerFor, with an answer of its own for "nothing heard yet". */
 export const notHeardApart = ESLintUtils.RuleCreator.withoutDocs({
@@ -28,8 +28,14 @@ export const notHeardApart = ESLintUtils.RuleCreator.withoutDocs({
       if (states?.isUnion() && states.types.some((type) => type.isStringLiteral() && type.value === unheard)) context.report({ node: read, messageId: 'door' })
     }
 
+    /** The code of an answer, or what it says, whichever quotation marks are around it. @param {TSESTree.Expression} answer */
+    const asWritten = (answer) => {
+      const known = ASTUtils.getStaticValue(answer, context.sourceCode.getScope(answer))?.value
+      return typeof known === 'string' ? JSON.stringify(known) : context.sourceCode.getText(answer)
+    }
+
     return {
-      'MemberExpression[property.name=/^(?:state|level)$/]'(/** @type {TSESTree.MemberExpression} */ node) { door(node, node.object) },
+      ':matches(MemberExpression[property.name=/^(?:state|level)$/], MemberExpression[property.value=/^(?:state|level)$/])'(/** @type {TSESTree.MemberExpression} */ node) { door(node, node.object) },
       'BinaryExpression[operator="in"]'(/** @type {TSESTree.BinaryExpression} */ node) { door(node, node.right) },
       ObjectPattern(node) { door(node, node) },
       'CallExpression[callee.name="answerFor"] > ObjectExpression'(/** @type {TSESTree.ObjectExpression} */ node) {
@@ -37,8 +43,8 @@ export const notHeardApart = ESLintUtils.RuleCreator.withoutDocs({
         const answer = (name) => node.properties.flatMap((one) => (one.type === AST_NODE_TYPES.Property && ('value' in one.key ? one.key.value : context.sourceCode.getText(one.key)) === name ? [one.value] : [])).at(0)
         const [silent, notYet] = [answer('silent'), answer(unheard)]
         if (!silent || !notYet) return
-        const same = context.sourceCode.getText(notYet)
-        if (context.sourceCode.getText(silent) === same && !showsNothing.test(same)) context.report({ node: notYet, messageId: 'own' })
+        const same = asWritten(notYet)
+        if (asWritten(silent) === same && !showsNothing.test(same)) context.report({ node: notYet, messageId: 'own' })
       },
     }
   },

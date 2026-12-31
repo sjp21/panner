@@ -64,13 +64,17 @@ export const noAddingLevels = ESLintUtils.RuleCreator.withoutDocs({
       return ts.isCallExpression(call) && ts.isPropertyAccessExpression(call.expression) && call.expression.name.text === 'reduce'
     }
 
+    /** Whether the sum goes back into one of the two, as in total = total + one. @param {ts.Node} sum @param {ts.Node[]} sides */
+    const isPutBack = ({ parent }, sides) => ts.isBinaryExpression(parent) && parent.operatorToken.kind === SyntaxKind.EqualsToken && sides.some((side) => side.getText() === parent.left.getText())
+
     return {
       ':matches(BinaryExpression[operator="+"], AssignmentExpression[operator="+="])'(/** @type {TSESTree.BinaryExpression | TSESTree.AssignmentExpression} */ node) {
-        const { left, right, operatorToken } = services.esTreeNodeToTSNodeMap.get(node)
+        const sum = services.esTreeNodeToTSNodeMap.get(node)
+        const { left, right, operatorToken } = sum
         if (isText(left) || isText(right)) return
         const levels = [levelIn(left), levelIn(right)].flatMap((level) => level ?? [])
         const direct = levels.find(({ isScaled }) => !isScaled)
-        const isGrowing = operatorToken.kind === SyntaxKind.PlusEqualsToken || [left, right].some(isTotal)
+        const isGrowing = operatorToken.kind === SyntaxKind.PlusEqualsToken || isPutBack(sum, [left, right]) || [left, right].some(isTotal)
         const isOnScale = direct && direct.unit !== 'gain' && [left, right].some(isWrittenOut)
         // Such as 0.8 times the old one and 0.2 times the new one.
         const isWeighed = [left, right].every((side) => ts.isBinaryExpression(side) && isScaling(side) && [side.left, side.right].some(isWrittenOut))

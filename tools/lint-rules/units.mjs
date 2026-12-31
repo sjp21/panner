@@ -8,22 +8,22 @@ const levels = new Set(['gain', 'shown level', 'song dB', 'LUFS'])
 export const brandsOf = (type) => (type.isUnion() ? type.types : [type]).flatMap((part) => part.getProperties().filter(({ name }) => /^__@(?:unit|whole|wholeGroup|solo)@/.test(name)))
 
 /**
- * The unit of a type from src/core/types.ts, such as "energy" or "place".
- * @param {TypeChecker} checker @param {Type} type @returns {string | undefined}
+ * The units that a type from src/core/types.ts can have, such as "energy" or "place".
+ * @param {TypeChecker} checker @param {Type} type @returns {string[]}
  */
-export function unitOf(checker, type) {
+function unitsOf(checker, type) {
   const base = checker.getBaseConstraintOfType(type) ?? type
-  if (base.isUnion()) return base.types.map((part) => unitOf(checker, part)).find((name) => name !== undefined)
+  if (base.isUnion()) return base.types.flatMap((part) => unitsOf(checker, part))
   const tag = base.getProperties().find(({ name }) => name.startsWith('__@unit@'))
   const value = tag && checker.getNonNullableType(checker.getTypeOfSymbol(tag))
-  return value?.isStringLiteral() ? value.value : undefined
+  return value?.isStringLiteral() ? [value.value] : []
 }
 
-/** The unit, if it must not be added. @param {TypeChecker} checker @param {Type} type */
-export function levelOf(checker, type) {
-  const unit = unitOf(checker, type)
-  return unit !== undefined && levels.has(unit) ? unit : undefined
-}
+/** @param {TypeChecker} checker @param {Type} type */
+export const unitOf = (checker, type) => unitsOf(checker, type).at(0)
+
+/** The unit, if it can be one that must not be added. @param {TypeChecker} checker @param {Type} type */
+export const levelOf = (checker, type) => unitsOf(checker, type).find((unit) => levels.has(unit))
 
 /** Whether it says no more than "any number". @param {TypeChecker} checker @param {Type} type */
 export const isPlainNumber = (checker, type) =>

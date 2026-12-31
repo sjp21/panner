@@ -114,7 +114,7 @@ const inText = [
 ]
 const fromThePicture = [
   { selector: ':not(CallExpression[callee.name="parse"]) > CallExpression[callee.object.name="JSON"][callee.property.name="parse"]', message: 'Give what came from Max straight to parse() from core, so that nothing here can read it first.' },
-  { selector: 'CallExpression[callee.name="look"] > :not(Identifier).arguments', message: 'This looks at something else than the model that the page keeps. Change that one first, so that what is drawn, hovered and read come from the same picture.' },
+  { selector: ':matches(CallExpression[callee.name="look"] > :not(Identifier).arguments, VariableDeclarator > CallExpression[callee.name="choose"])', message: 'This looks at something else than the model that the page keeps. Change that one first, so that what is drawn, hovered and read come from the same picture.' },
 ]
 const readBack = ['getImageData', 'readPixels', 'toDataURL', 'toBlob'].map((property) => ({
   property, message: 'This reads the answer back from what was drawn. Ask the picture for it, so that what is drawn, hovered and read cannot disagree.',

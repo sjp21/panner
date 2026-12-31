@@ -28,7 +28,7 @@ test('a message counts only for the file that it is about', () => {
 // By the number that the name of the file starts with. Otherwise a mistake can seem caught because of a detail in its own first lines.
 const ofItsRule: Record<string, RegExp> = {
   1: /^Read a spot with answerFor|get the same answer|satisfy the constraint/,
-  2: /^Do not add decibels|gives back a level as any number|takes the list as plain numbers/,
+  2: /^Do not add (?:decibels|gain)|gives back a level as any number|takes the list as plain numbers|^Argument of unary negation/,
   3: /reads a message from Live|keeps one model|reads the answer back|looks at something else|straight to parse|view only shows|view-asks-the-picture/,
   4: /view only draws/,
   5: /Only one place makes this|from the pan slider|Casts hide|A copy with other contents|declared but not written|takes the list as plain numbers/,

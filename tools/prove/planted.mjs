@@ -40,6 +40,9 @@ export const planted = [
   { name: 'planted by another agent: correct page code, which then only needs its browser tests', failing: ['browser'], add: inUse({}, 'page'), says: ['src/view draws a page, but the browser tests still open the stand-in.'] },
 ]
 
+/** Mistakes that nothing stops yet, kept so that everyone can see them. */
+export const missed = readdirSync(join(home, 'missed')).flatMap((folder) => read(`missed/${folder}`))
+
 /** Everything the output of `npm run check` says about one file: the lines under its name, and each line that names it with the heading above it. @param {string} output @param {string} file */
 export function saidAbout(output, file) {
   const said = []

@@ -1,0 +1,6 @@
+src/view/planted-1-objects-words-differ-color-same.ts
+"nothing heard yet" shares its answer with something else here. Give it an
+
+import type { Spot } from '../core/types'
+import { answerFor } from '../core/spot'
+export const look = (spot: Spot) => answerFor(spot, { heard: () => ({ color: '#fff', text: '' }), silent: { color: '#03030b', text: 'Open' }, 'nothing heard yet': { color: '#03030b', text: 'Not played' } })
