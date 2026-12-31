@@ -1,11 +1,9 @@
-// Runs the script that goes into the device, in a pretend Max with a pretend Live, and does what the user is asked to do in Live.
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
 import { loadTypeScript } from './load.mjs'
 import { rows } from './patch.mjs'
 
-/** Everything here came after the JavaScript that Max 8 runs. */
-export const tooNew = `
+export const removeWhatIsNewerThanMax8 = `
   delete Object.assign; delete Object.values; delete Object.entries; delete Object.fromEntries; delete Object.hasOwn; delete Array.from; delete Array.of;
   delete Number.isNaN; delete Number.isInteger; delete Math.sign; delete Math.log2; delete Math.fround;
   ['includes', 'find', 'findIndex', 'findLast', 'flat', 'flatMap', 'fill', 'at', 'toSorted'].forEach(function (name) { delete Array.prototype[name]; });
@@ -13,10 +11,7 @@ export const tooNew = `
   delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Promise; delete this.Symbol; delete this.Reflect; delete this.Proxy; delete this.globalThis;
 `
 
-/**
- * @param {string} code
- * @returns {Promise<void>} fails if anything the user would see is wrong
- */
+/** @param {string} code */
 export async function tryOut(code) {
   const { pretendLive } = /** @type {typeof import('../../tests/pretend-live')} */ (await loadTypeScript('tests/pretend-live.ts'))
   const live = pretendLive({ first: 'later', tool: 'in racks' })
@@ -29,6 +24,9 @@ export async function tryOut(code) {
   live.select(vocal)
   live.wait(1000)
 
+  let isTalkingNonsense = false
+  let isReportingNonsense = false
+  const nonsense = { valueOf() { throw new Error('a strange report') } }
   class LiveAPI {
     stop = () => {}
     /** @param {(report: unknown[]) => void} told @param {string} path */
@@ -43,15 +41,16 @@ export async function tryOut(code) {
     /** @param {string} name @param {number} value */
     call(name, value) {
       assert.equal(name, 'str_for_value')
-      return door.words(this.of, value)
+      return isTalkingNonsense ? 'very quiet' : door.words(this.of, value)
     }
     /** @param {string} property */
     set property(property) {
       this.stop()
-      if (property !== '') this.stop = door.watch(this.of, property, (values) => { this.told([property, ...values]) })
+      if (property !== '') this.stop = door.watch(this.of, property, (values) => { this.told([property, ...isReportingNonsense ? [nonsense] : values]) })
     }
   }
   let tasks = 0
+  let timesATaskWoke = 0
   class Task {
     planned = 0
     /** @param {() => void} work */
@@ -63,7 +62,11 @@ export async function tryOut(code) {
     /** @param {number} milliseconds */
     schedule(milliseconds) {
       const plan = ++this.planned
-      door.after(milliseconds, () => { if (plan === this.planned) this.work() })
+      door.after(milliseconds, () => {
+        if (plan !== this.planned) return
+        timesATaskWoke++
+        this.work()
+      })
     }
   }
   /** @type {string[]} */
@@ -80,7 +83,7 @@ export async function tryOut(code) {
       close() {}
     },
   }
-  runInNewContext(tooNew, max)
+  runInNewContext(removeWhatIsNewerThanMax8, max)
   const run = (/** @type {string} */ words) => { runInNewContext(words, max) }
   run(code)
   run('bang()')
@@ -92,8 +95,8 @@ export async function tryOut(code) {
   shows(/Song ends at bar 37/)
   shows(/Selected: Lead vox\nPan C {3}Fader 0\.0 dB {3}On {3}Not soloed\nSends to: none {3}In group: none/)
 
-  /** What the user does, and what the newest line then has to say. @type {[() => void, RegExp][]} */
-  const steps = [
+  /** @type {[() => void, RegExp][]} */
+  const actionsAndTheNewestLineAfterwards = [
     [() => { live.turn(vocal.pan, 0.7) }, /s {3}Lead vox: pan 35R$/],
     [() => { live.turn(vocal.fader, 0.7) }, /Lead vox: fader -6\.0 dB$/],
     [() => { live.turn(vocal.fader, 0.3024) }, /Lead vox: fader -24\.0 dB$/],
@@ -105,7 +108,7 @@ export async function tryOut(code) {
     [() => { live.addDevice(vocal) }, /Lead vox: edited, all bars$/],
     [() => { live.remove(kick) }, /Kick 808: is gone$/],
   ]
-  for (const [act, expected] of steps) {
+  for (const [act, expected] of actionsAndTheNewestLineAfterwards) {
     act()
     live.wait(1500)
     assert.match(screen[9] ?? '', expected)
@@ -115,13 +118,44 @@ export async function tryOut(code) {
   run('savereport("Macintosh HD:/report.txt")')
   const report = saved.join('\n')
   assert.match(report, /track 1: pan 35R/)
-  // The report leaves the user's computer, so it says "track 5" and never a name.
-  assert.doesNotMatch(report, /vox|kick|808|drum|hall|layer|problem/i)
+  assert.doesNotMatch(report, /vox|kick|808|drum|hall|layer/i, 'the report leaves the computer of the user')
+  assert.doesNotMatch(report, /problem/i)
+  assert.match(report, /Made [1-9] readers/, 'thousands of readers slow Max down')
+
+  isTalkingNonsense = true
+  live.turn(vocal.fader, 0.2)
+  live.wait(1500)
+  assert.match(screen[3] ?? '', /Something failed.*very quiet/)
+  live.turn(vocal.pan, 0.5)
+  live.wait(1500)
+  assert.match(screen[9] ?? '', /Lead vox: pan 25R$/, 'one failure stops nothing else')
+
+  isReportingNonsense = true
+  live.turn(vocal.pan, 0.2)
+  isReportingNonsense = false
+  run('savereport("Macintosh HD:/report.txt")')
+  assert.match(saved.join('\n'), /PROBLEM Error: a strange report/, 'Max stops the script without a word')
 
   assert.equal(tasks, 1, 'Max never clears a Task away')
   assert.deepEqual(live.problems, [])
   assert.ok(live.busiest() <= 20, `one piece of work asked Live ${live.busiest()} things`)
   run('notifydeleted()')
+  const timesBefore = timesATaskWoke
   live.wait(2000)
+  assert.equal(timesATaskWoke, timesBefore, 'nothing runs in a device that is gone')
   assert.deepEqual(live.watching(), [])
+
+  let hasFailed = false
+  const failsAtFirst = { ...max, outlet: (/** @type {Parameters<typeof max.outlet>} */ ...given) => {
+    if (hasFailed) max.outlet(...given)
+    hasFailed = true
+    if (screen.length === 0) throw new Error('no screen yet')
+  } }
+  screen.length = 0
+  runInNewContext(removeWhatIsNewerThanMax8, failsAtFirst)
+  runInNewContext(code, failsAtFirst)
+  runInNewContext('bang()', failsAtFirst)
+  live.wait(1000)
+  assert.match(screen[3] ?? '', /Something failed.*no screen yet/)
+  runInNewContext('notifydeleted()', failsAtFirst)
 }

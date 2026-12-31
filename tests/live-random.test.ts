@@ -1,5 +1,3 @@
-// Random things done to a set, one after the other and sometimes almost at once. Whatever happened on the way, the last thing that
-// was sent about everything has to be how it is in Live now.
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { sourceId } from '../src/core/make'
@@ -9,9 +7,8 @@ import type { PretendLive, Slider, Track } from './pretend-live'
 const number = fc.nat({ max: 1000 })
 const does = [
   'pan', 'fader', 'switch', 'send', 'switch send', 'automate', 'back', 'click around', 'play', 'stop', 'rename', 'color', 'solo', 'split pan', 'output', 'add track', 'add midi', 'add return', 'remove', 'undo', 'remove by mistake',
-  'group', 'into group', 'out of group', 'ungroup', 'add device', 'remove device', 'add clip', 'move clip', 'trim', 'remove clip', 'click clip', 'gain', 'fade', 'tempo', 'signature', 'loop', 'select', 'repeat',
+  'group', 'into group', 'out of group', 'ungroup', 'add device', 'remove device', 'add clip', 'move clip', 'trim', 'remove clip', 'click clip', 'gain', 'fade', 'tempo', 'signature', 'loop', 'select', 'repeat', 'record',
 ] as const
-/** `a`, `b` and `c` choose what it is done to, and how. After it comes a pause, often a very short one. */
 const step = fc.record({ do: fc.constantFrom(...does), a: number, b: number, c: number, pause: fc.constantFrom(0, 0, 5, 30, 120, 400, 1500) })
 type Step = typeof step extends fc.Arbitrary<infer S> ? S : never
 
@@ -78,10 +75,10 @@ function act(live: PretendLive, { do: what, a, b, c }: Step) {
     case 'loop': return live.setLoop(b % 100, (b % 100) + 1 + (c % 32))
     case 'select': return one && live.select(c % 5 === 0 ? live.master : one)
     case 'repeat': return live.repeatEverything()
+    case 'record': return track && !track.midi && !live.song().playing && live.record(track)
   }
 }
 
-// What Live holds now, read off the set itself.
 const automationOf = ({ automation }: Slider) => (['none', 'active', 'overridden'] as const)[automation]
 const around = ({ group }: Track): readonly Track[] => (group ? [group, ...around(group)] : [])
 const makesSound = (track: Track) => !track.midi || track.devices.some(({ instrument }) => instrument)
@@ -105,7 +102,7 @@ function mixerNow({ door }: PretendLive, { pan, fader, switch: on }: Track) {
 }
 
 const how = fc.record({
-  first: fc.constantFrom('at once', 'later'), undone: fc.constantFrom('same number', 'new number'), trimsTellTheTrack: fc.boolean(), namesGroups: fc.constantFrom('plainly', 'with a number'), tool: fc.constantFrom('on its track', 'in racks'),
+  first: fc.constantFrom('at once', 'later'), undone: fc.constantFrom('same number', 'new number'), trimsTellTheTrack: fc.boolean(), namesGroups: fc.constantFrom('plainly', 'with a number'), tool: fc.constantFrom('on its track', 'in racks'), questionTakes: fc.constantFrom(0, 1, 2),
 })
 test('whatever the user does, the last thing sent about everything is how it is in Live', async () => {
   await fc.assert(fc.property(how, fc.array(step, { minLength: 1, maxLength: 25 }), (how, steps) => {
@@ -124,7 +121,7 @@ test('whatever the user does, the last thing sent about everything is how it is 
       live.wait(one.pause)
     }
     live.stop()
-    live.wait(3000)
+    live.wait(3000 * (1 + how.questionTakes))
 
     expect(listIn(sent)).toEqual(listNow(live))
     const listed = [...live.tracks(), ...live.returns()].filter((track) => track !== live.toolTrack && (track.kind === 'group' || makesSound(track)))
@@ -140,15 +137,13 @@ test('whatever the user does, the last thing sent about everything is how it is 
     expect(only(sent, 'loop brace').at(-1)?.message).toMatchObject({ from: loopStart, to: loopStart + loopLength })
     expect(only(sent, 'playback').at(-1)?.message).toMatchObject({ playing: false })
 
-    // Every send that is held by hand was said to be, and nothing else is still taken for it.
     for (const from of listed) {
       live.returns().forEach((to, i) => {
-        // What was said before one of them left the list does not count any more.
-        const left = sent.reduce((left, { message }, i) => (message.kind === 'sources' && [from, to].some(({ id }) => ![...message.list, ...message.groups].some((one) => one.id === id)) ? i : left), 0)
-        const last = sent.slice(left).map(({ message }) => message).filter((message) => message.kind === 'send changed' && message.from === from.id && message.to === to.id).at(-1)
+        const lastTimeOneWasNotListed = sent.reduce((last, { message }, i) => (message.kind === 'sources' && [from, to].some(({ id }) => ![...message.list, ...message.groups].some((one) => one.id === id)) ? i : last), 0)
+        const last = sent.slice(lastTimeOneWasNotListed).map(({ message }) => message).filter((message) => message.kind === 'send changed' && message.from === from.id && message.to === to.id).at(-1)
         const automation = from.sends[i] && automationOf(from.sends[i])
         if (last?.kind === 'send changed') expect(last.automation).toBe(automation)
-        else expect(automation).not.toBe('overridden')
+        else expect(automation, 'a send that is held by hand was said to be').not.toBe('overridden')
       })
     }
     world.close()

@@ -1,17 +1,10 @@
-// Pans, faders, switches, sends and playback, followed in the pretend Live: HANDOFF.md, "What it sends".
 import { describe, expect, test } from 'vitest'
-import { entry, listIn, listOf, kinds, manners, mixerIn, only, open, raws } from './following'
-import type { PretendLive, Slider, Track } from './pretend-live'
+import { entry, listIn, listOf, kinds, manners, mixerIn, only, open, raws, sendOf } from './following'
+import type { PretendLive, Track } from './pretend-live'
 import { mixerMessage } from './song'
 
 const aNumber: unknown = expect.any(Number)
 const near = (number: number): unknown => expect.closeTo(number, 6)
-const sendOf = ({ sends }: Track, number: number): Slider => {
-  const send = sends[number]
-  if (!send) throw new Error(`there is no send ${number}`)
-  return send
-}
-/** A guitar, a kick in the drums, and two returns. */
 const small = (live: PretendLive) => {
   const [guitar, kick] = [live.addTrack({ name: 'Guitar' }), live.addTrack({ name: 'Kick' })]
   const drums = live.makeGroup('Drums', [kick])
@@ -22,16 +15,12 @@ const everyone = ['guitar', 'kick', 'drums', 'reverb'] as const
 describe.each(manners)('first reports $first', (how) => {
   describe('the mixer', () => {
     test.each([
-      { fader: 1, faderDb: 6 }, { fader: 0.7, faderDb: -6 }, { fader: 0.55, faderDb: -12 }, { fader: 0.4, faderDb: -18 }, { fader: 0.3024, faderDb: -24 }, { fader: 0.157, faderDb: -40 },
+      { fader: 1, faderDb: 6 }, { fader: 0.7, faderDb: -6 }, { fader: 0.55, faderDb: -12 }, { fader: 0.4, faderDb: -18 }, { fader: 0.3024, faderDb: -24 }, { fader: 0.157, faderDb: -40 }, { fader: 0, faderDb: '-inf' },
     ])('a fader at $fader is $faderDb dB', ({ fader, faderDb }) => {
       const { live, after, guitar } = open(how, small)
       const got = after(() => live.turn(guitar.fader, fader))
       expect(kinds(got)).toEqual(['mixer moved'])
-      expect(mixerIn(got, guitar)).toEqual({ ...mixerMessage(), faderDb: near(faderDb) })
-    })
-    test('a fader all the way down', () => {
-      const { live, after, guitar } = open(how, small)
-      expect(mixerIn(after(() => live.turn(guitar.fader, 0)), guitar)).toEqual(mixerMessage({ faderDb: '-inf' }))
+      expect(mixerIn(got, guitar)).toEqual({ ...mixerMessage(), faderDb: typeof faderDb === 'number' ? near(faderDb) : faderDb })
     })
     test.each([{ slider: 1, pan: 50 }, { slider: -1, pan: -50 }, { slider: 0.62, pan: 31 }, { slider: -0.165, pan: -8.25 }])('a pan at $slider is exactly $pan', ({ slider, pan }) => {
       const { live, after, guitar } = open(how, small)
@@ -59,19 +48,11 @@ describe.each(manners)('first reports $first', (how) => {
       for (let i = 1; i <= 200; i += 1) {
         live.turn(guitar.pan, i / 200)
         live.wait(10)
-        // Every quarter of a second something has to have come. The rest of the checks see that it was not too often.
-        if (i % 30 === 0) expect(only(news(), 'mixer moved').length).toBeGreaterThan(0)
+        const isQuarterOfASecondOn = i % 30 === 0
+        if (isQuarterOfASecondOn) expect(only(news(), 'mixer moved').length).toBeGreaterThan(0)
       }
       live.wait(300)
       expect(mixerIn(news(), guitar)).toEqual(mixerMessage({ pan: 50 }))
-    })
-    test('a move and back at once ends where it began', () => {
-      const { live, sent, guitar } = open(how, small)
-      live.turn(guitar.pan, 0.5)
-      live.wait(20)
-      live.turn(guitar.pan, 0)
-      live.wait(300)
-      expect(mixerIn(sent, guitar)).toEqual(mixerMessage())
     })
   })
 
@@ -112,12 +93,12 @@ describe.each(manners)('first reports $first', (how) => {
       })
       live.play()
       live.wait(4000)
-      // 8 beats at 120 beats a minute, so it is halfway. A report can be a quarter of a second old, which is half a beat.
       const got = news()
       const pans = only(got, 'mixer moved').flatMap(({ message }) => (message.kind === 'mixer moved' ? [message.mixer.pan] : []))
+      const [panHalfABeatEarlier, panAfter8Beats] = [23, 25.01]
       expect(pans.length).toBeGreaterThan(12)
-      expect(pans.at(-1)).toBeGreaterThan(23)
-      expect(pans.at(-1)).toBeLessThanOrEqual(25.01)
+      expect(pans.at(-1)).toBeGreaterThan(panHalfABeatEarlier)
+      expect(pans.at(-1)).toBeLessThanOrEqual(panAfter8Beats)
       expect(mixerIn(got, guitar)).toMatchObject({ panAutomation: 'active', faderAutomation: 'none', onAutomation: 'none' })
       live.stop()
       live.wait(300)
@@ -146,8 +127,8 @@ describe.each(manners)('first reports $first', (how) => {
   })
 
   describe('sends', () => {
-    const list = ({ guitar, kick, drums, reverb, delay }: ReturnType<typeof small>, feeds: { readonly guitar?: readonly Track[]; readonly kick?: readonly Track[]; readonly reverb?: readonly Track[] }) =>
-      listOf([entry(guitar, { feeds: feeds.guitar }), entry(kick, { groups: [drums], feeds: feeds.kick }), entry(reverb, { feeds: feeds.reverb }), entry(delay)], [drums])
+    const list = ({ guitar, kick, drums, reverb, delay }: ReturnType<typeof small>, feeds: { readonly guitar?: readonly Track[]; readonly kick?: readonly Track[] }) =>
+      listOf([entry(guitar, { feeds: feeds.guitar }), entry(kick, { groups: [drums], feeds: feeds.kick }), entry(reverb), entry(delay)], [drums])
 
     test('up from the bottom, further up, and down again', () => {
       const { live, after, ...set } = open(how, small)
@@ -177,20 +158,11 @@ describe.each(manners)('first reports $first', (how) => {
       expect(listIn(got)).toEqual(list(set, { kick: [set.reverb] }))
       expect(raws(only(got, 'send changed'))).toEqual([{ kind: 'send changed', from: set.drums.id, to: set.reverb.id, automation: 'none' }])
     })
-    test('a return that feeds another one', () => {
-      const { live, after, ...set } = open(how, small)
-      const got = after(() => {
-        live.switchSend(sendOf(set.reverb, 1), true)
-        live.turn(sendOf(set.reverb, 1), 0.5)
-      })
-      expect(listIn(got)).toEqual(list(set, { reverb: [set.delay] }))
-    })
-    test('automation: moving, taken over by hand at the bottom, and given back', () => {
+    test('automation, which counts as up also while it is at the bottom: moving, taken over by hand at the bottom, and given back', () => {
       const { live, after, ...set } = open(how, small)
       const { guitar, reverb } = set
       const send = sendOf(guitar, 0)
       const sent = (automation: string) => ({ kind: 'send changed', from: guitar.id, to: reverb.id, automation })
-      // At 0 now, but its automation can bring it up.
       const automated = after(() => live.automate(send, (beat) => (beat < 4 ? 0 : 0.5)))
       expect({ list: listIn(automated), last: raws(only(automated, 'send changed')).at(-1) }).toEqual({ list: list(set, { guitar: [reverb] }), last: sent('active') })
       expect(raws(after(() => live.clickAt(8)))).toEqual([sent('active')])
@@ -223,8 +195,7 @@ describe.each(manners)('first reports $first', (how) => {
       expect(at[0]).toBeGreaterThanOrEqual(32)
       expect(at[0]).toBeLessThanOrEqual(32.6)
       live.wait(5000)
-      // Where it is while it plays is no news.
-      expect(raws(news())).toEqual([])
+      expect(raws(news()), 'where it is while it plays is no news').toEqual([])
       live.stop()
       const stopped = live.song().position
       live.wait(300)

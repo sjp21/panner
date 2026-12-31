@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm'
 import { pretendBuffer } from '../device/gen.mjs'
 import { script } from '../device/script.mjs'
-import { tooNew } from '../device/try.mjs'
+import { removeWhatIsNewerThanMax8 } from '../device/try.mjs'
 import { beatsOfSong, knownSound } from './known.mjs'
 
 /** @typedef {typeof import('../../tests/pretend-audio').playInto} PlayInto */
@@ -44,7 +44,7 @@ export function rehearse(playInto, code, loops, soundIsLate = 0) {
       close() {}
     },
   }
-  runInNewContext(tooNew, max)
+  runInNewContext(removeWhatIsNewerThanMax8, max)
   runInNewContext(code, max)
   runInNewContext('bang(); samplerate(48000)', max)
   playInto(buffers, 0, Array.from({ length: loops }, () => ({ from: 0, to: beatsOfSong })), knownSound, { soundIsLate, deviceThinksSoundIsLate: 0 }, () => { look() })

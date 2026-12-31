@@ -1,11 +1,9 @@
-// The Max patch around the script: a window with the plain list, and a button to save a report.
-
 /** @typedef {[number, number, number, number]} Rect */
 /** @typedef {{ boxes: { box: object }[], lines: { patchline: object }[] }} Drawing */
 
 export const rows = 26
-// The device itself shows less, for when the window does not open: the counts, what failed, and the last changes.
-const onDevice = [0, 3, 9, 10, 11, 12]
+const [counts, whatFailed, lastChanges] = [0, 3, [9, 10, 11, 12]]
+const rowsOnTheDevice = [counts, whatFailed, ...lastChanges]
 
 export function drawing() {
   /** @type {Drawing} */
@@ -54,8 +52,7 @@ export const settings = (rect) => ({
   bglocked: 0, openinpresentation: 1, default_fontsize: 12, default_fontface: 0, default_fontname: 'Arial', gridonopen: 1, gridsize: [15, 15],
 })
 
-/** A window that stays on top of Live, so that it can be seen while any track is selected. */
-function listWindow() {
+function windowOnTopOfLive() {
   const patch = drawing()
   const inlet = patch.box('inlet', 0, [''])
   const lines = patch.object(`route ${Array.from({ length: rows }, (_, i) => i).join(' ')}`, 1, Array.from({ length: rows + 1 }, () => ''))
@@ -71,13 +68,20 @@ function listWindow() {
   return { ...settings([100, 120, 880, 600]), boxes: patch.boxes, lines: patch.lines }
 }
 
-/** @param {string} script the name of the script's file */
+/** @param {ReturnType<typeof drawing>} patch */
+function passSoundThrough(patch) {
+  const [sound, out] = [patch.object('plugin~', 2, ['signal', 'signal']), patch.object('plugout~', 2, ['signal', 'signal'])]
+  patch.wire(sound, 0, out, 0)
+  patch.wire(sound, 1, out, 1)
+}
+
+/** @param {string} script */
 export function patchFor(script) {
   const patch = drawing()
   const js = patch.object(`js ${script}`, 1, [''], { saved_object_attributes: { filename: script, parameter_enable: 0 } })
   patch.wire(patch.object('live.thisdevice', 1, ['bang', 'int', 'int']), 0, js)
 
-  const list = patch.object('p list', 1, [], { patcher: listWindow() })
+  const list = patch.object('p list', 1, [], { patcher: windowOnTopOfLive() })
   patch.wire(js, 0, list)
   const open = patch.box('message', 2, [''], { text: 'open' })
   const control = patch.object('pcontrol', 1, [''])
@@ -87,18 +91,15 @@ export function patchFor(script) {
 
   patch.saveButton(js, 120)
 
-  const lines = patch.object(`route ${onDevice.join(' ')}`, 1, [...onDevice, 'rest'].map(() => ''))
+  const lines = patch.object(`route ${rowsOnTheDevice.join(' ')}`, 1, [...rowsOnTheDevice, 'rest'].map(() => ''))
   patch.wire(js, 0, lines)
-  onDevice.forEach((_, i) => {
+  rowsOnTheDevice.forEach((_, i) => {
     const set = patch.object('prepend set', 1, [''])
     patch.wire(lines, i, set)
     patch.wire(set, 0, patch.text(i === 0 ? 'Loading. If this does not change, the script did not start.' : ' ', [8, 38 + i * 21, 460, 20]))
   })
 
-  // The sound goes straight through.
-  const [sound, out] = [patch.object('plugin~', 2, ['signal', 'signal']), patch.object('plugout~', 2, ['signal', 'signal'])]
-  patch.wire(sound, 0, out, 0)
-  patch.wire(sound, 1, out, 1)
+  passSoundThrough(patch)
 
   return deviceAround(patch, 480, script, [])
 }

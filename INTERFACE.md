@@ -176,7 +176,8 @@ type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 // Refuses the same things as finishBar.
 export declare function finishGroupBar(parts: readonly GroupMeasured[], span: BarSpan): WholeGroupBar | 'incomplete'
 // own: the group's own sound, before its mixer. left: how much of what is heard from the group that is, from 0 to 1.
-export type GroupEffect = { boost(row: Row): Gain; left(row: Row): Gain; readonly own: WholeGroupBar }
+// silent: nothing went in there and nothing came out, so this bar says nothing about the effects.
+export type GroupEffect = { boost(row: Row): Gain; left(row: Row): Gain; silent(row: Row): boolean; readonly own: WholeGroupBar }
 // What went in: the tracks, and apart from them the own sound of the groups inside it, because only tracks count as real sound.
 export declare function groupEffect(heard: WholeGroupBar, tracks: readonly AtOnePan[], innerGroups: readonly AtOnePan[]): GroupEffect
 

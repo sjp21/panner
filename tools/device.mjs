@@ -1,4 +1,3 @@
-// Builds the test device that shows what the tool sees in Live: reports/device/Panner list.amxd.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { packDevice } from './device/pack.mjs'
 import { patchFor } from './device/patch.mjs'

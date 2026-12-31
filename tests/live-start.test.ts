@@ -1,11 +1,11 @@
-// The first look at a set, and how gently `live` treats Live: HANDOFF.md, "What it sends", 1 to 3.
 import { describe, expect, test } from 'vitest'
-import { about20, edits, entry, listIn, listOf, kinds, manners, mixerIn, only, open, raws } from './following'
-import { follow } from '../src/live/follow'
+import { about20, edits, entry, listIn, listOf, kinds, manners, mixerIn, only, open, raws, sendOf } from './following'
+import { follow } from '../src/live/without-max'
 import { pretendLive, type PretendLive } from './pretend-live'
 import { mixerMessage } from './song'
 
-/** Groups in groups, two returns, a MIDI track without an instrument, and something held by hand on each level. */
+type Sent = Parameters<Parameters<typeof follow>[1]>[0]
+
 const everything = (live: PretendLive) => {
   const guitar = live.addTrack({ name: 'Rhythm guitar' })
   const kick = live.addTrack({ name: 'Kick' })
@@ -16,8 +16,7 @@ const everything = (live: PretendLive) => {
   const band = live.makeGroup('Band', [drums])
   const reverb = live.addReturn('A Reverb')
   const delay = live.addReturn('B Delay')
-  const [guitarToReverb, guitarToDelay, bandToReverb, reverbToDelay] = [guitar.sends[0], guitar.sends[1], band.sends[0], reverb.sends[1]]
-  if (!guitarToReverb || !guitarToDelay || !bandToReverb || !reverbToDelay) throw new Error('a send for each return')
+  const [guitarToReverb, guitarToDelay, bandToReverb, reverbToDelay] = [sendOf(guitar, 0), sendOf(guitar, 1), sendOf(band, 0), sendOf(reverb, 1)]
   live.addDevice(keys, { instrument: true })
   live.recolor(guitar, 0xff9900)
   live.turn(guitar.pan, 0.5)
@@ -41,17 +40,15 @@ const everything = (live: PretendLive) => {
 }
 
 describe.each(manners)('first reports $first', (how) => {
-  test('everything is sent once, in the right order', () => {
+  test('everything is sent once, in the right order, and what is in a group with an automated send feeds that return', () => {
     const { atStart, guitar, kick, snare, keys, drums, band, reverb, delay } = open(how, everything)
     expect(atStart[0]?.message.kind).toBe('clock')
-    // More clocks in between do no harm.
     const order = atStart.map(({ message }) => message.kind).filter((kind) => kind !== 'clock').filter((kind, i, all) => kind !== all[i - 1])
     expect(order).toEqual([ 'song', 'loop brace', 'sources', 'mixer moved', 'send changed', 'selected', 'playback'])
 
     expect(raws(only(atStart, 'song'))).toEqual([{ kind: 'song', end: 33.5, beatsPerBar: 4, tempo: 92.5 }])
     expect(raws(only(atStart, 'loop brace'))).toEqual([{ kind: 'loop brace', from: 16, to: 48 }])
     expect(only(atStart, 'sources')).toHaveLength(1)
-    // The band's send is moved by automation, so what is in the band feeds the reverb.
     expect(listIn(atStart)).toEqual(listOf([
       { ...entry(guitar, { feeds: [reverb] }), label: 'Rhythm guitar', color: 0xff9900 },
       entry(kick, { groups: [drums, band], feeds: [reverb] }), entry(snare, { groups: [drums, band], feeds: [reverb] }), entry(keys),
@@ -73,8 +70,7 @@ describe.each(manners)('first reports $first', (how) => {
     const { atStart, drums, reverb, delay } = open(how, (live) => {
       const drums = live.makeGroup('Drums', [live.addTrack()])
       const [reverb, delay] = [live.addReturn(), live.addReturn('Delay')]
-      for (const send of [drums.sends[0], reverb.sends[1]]) {
-        if (!send) throw new Error('a send for each return')
+      for (const send of [sendOf(drums, 0), sendOf(reverb, 1)]) {
         live.automate(send, () => 0.5)
         live.turn(send, 0.2)
       }
@@ -138,22 +134,90 @@ test('a set of 100 tracks with 50 clips each and 3 returns is looked at and foll
   const clip = one?.clips[20]
   if (!one || !other || !clip) throw new Error('two tracks with clips')
   expect(only(atStart, 'mixer moved')).toHaveLength(104)
-  // At least where each of the 5000 clips ends had to be read first.
-  expect(askedBeforeSending).toBeGreaterThan(5000)
+  const clipsWhoseEndHadToBeRead = 5000
+  expect(askedBeforeSending).toBeGreaterThan(clipsWhoseEndHadToBeRead)
   expect(live.busiest()).toBeLessThanOrEqual(about20)
   expect(live.watching().filter((what) => what.startsWith('clip'))).toEqual([])
 
   const moved = after(() => live.turn(one.pan, 0.2))
   expect(kinds(moved)).toEqual(['mixer moved'])
-  // Reading all clip lists again takes a while here, so this has more time.
+  const readingAllClipListsAgainTakes = 2000
   live.trim(clip, { end: 163 })
-  live.wait(2000)
-  expect(edits(news())).toEqual({ [one.id]: [41] })
-  // From beat 160 to 163, and to 400 on the other track.
+  live.wait(readingAllClipListsAgainTakes)
+  const barOfBeat160 = 41
+  expect(edits(news())).toEqual({ [one.id]: [barOfBeat160] })
   live.moveClip(clip, 400, other)
-  live.wait(2000)
-  expect(edits(news())).toEqual({ [one.id]: [41], [other.id]: [101] })
+  live.wait(readingAllClipListsAgainTakes)
+  const barOfBeat400 = 101
+  expect(edits(news())).toEqual({ [one.id]: [barOfBeat160], [other.id]: [barOfBeat400] })
   expect(live.busiest()).toBeLessThanOrEqual(about20)
+})
+
+test('during the first look Live gets a third of the time, however slow it is', () => {
+  const live = pretendLive({ questionTakes: 2 })
+  for (let i = 0; i < 40; i += 1) live.addTrack()
+  const start = live.now()
+  const share: number[] = []
+  follow(live.door, () => { share.push((live.asked() * 2) / (live.now() - start)) })
+  live.wait(10_000)
+  const [shareOfTimeItStoodStill] = share
+  expect(shareOfTimeItStoodStill).toBeGreaterThan(0.5)
+  expect(shareOfTimeItStoodStill).toBeLessThan(0.7)
+})
+
+test('after each piece of work Live gets at least half as long as that piece took', () => {
+  const live = pretendLive({ questionTakes: 1 })
+  for (let i = 0; i < 84; i += 1) live.addTrack()
+  const pieces: { readonly from: number; readonly to: number }[] = []
+  const after: typeof live.door.after = (milliseconds, work) => {
+    live.door.after(milliseconds, () => {
+      const from = live.now()
+      work()
+      if (live.now() > from) pieces.push({ from, to: live.now() })
+    })
+  }
+  follow({ ...live.door, after }, () => undefined)
+  live.wait(15_000)
+  expect(pieces.length).toBeGreaterThan(100)
+  const rests = pieces.map(({ from, to }, i) => ({ took: to - from, rest: (pieces[i + 1]?.from ?? Infinity) - to }))
+  expect(rests.filter(({ took, rest }) => rest < took / 2)).toEqual([])
+})
+
+test('a value that Live only gives in its first report', () => {
+  const live = pretendLive()
+  live.setTempo(92.5)
+  const vocal = live.addTrack()
+  const clip = live.addClip(vocal, 8, 16)
+  live.click(clip)
+  const notThere = ['tempo', 'tracks', 'detail_clip']
+  const get: typeof live.door.get = (of, property) => {
+    const at = notThere.indexOf(property)
+    if (at < 0) return live.door.get(of, property)
+    notThere.splice(at, 1)
+    return []
+  }
+  const sent: Sent[] = []
+  follow({ ...live.door, get }, (message) => { sent.push(message) })
+  live.wait(2000)
+  live.changeClip(clip, { gain: 0.9 })
+  live.wait(300)
+  expect(sent.filter(({ kind }) => kind === 'song')).toEqual([{ kind: 'song', end: 16, beatsPerBar: 4, tempo: 92.5 }])
+  expect(sent.filter(({ kind }) => kind === 'edited')).toEqual([{ kind: 'edited', source: vocal.id, edit: 1, bars: [3, 4] }])
+})
+
+test('a position in the song that Live does not give is not made up', () => {
+  const live = pretendLive()
+  live.addTrack()
+  let isAsked = false
+  const get: typeof live.door.get = (of, property) => {
+    if (property !== 'current_song_time') return live.door.get(of, property)
+    isAsked = true
+    return []
+  }
+  const positions: number[] = []
+  follow({ ...live.door, get }, (message) => { if (message.kind === 'playback') positions.push(message.at) })
+  live.wait(2000)
+  expect({ isAsked, positions }).toEqual({ isAsked: true, positions: [0] })
 })
 
 describe('time', () => {
@@ -184,6 +248,16 @@ describe('when the device is taken out', () => {
     live.addTrack()
     live.wait(5000)
     expect({ sent: sent.length, watching: live.watching(), problems: live.problems }).toEqual({ sent: before, watching: [], problems: [] })
+  })
+  test('nor when something was deleted right before', () => {
+    for (let milliseconds = 0; milliseconds < 30; milliseconds += 1) {
+      const { live, following, guitar, leave } = open({}, (live) => ({ guitar: live.addTrack() }))
+      live.remove(guitar)
+      live.wait(milliseconds)
+      following.stop()
+      leave()
+      expect(live.watching(), `${milliseconds} ms after`).toEqual([])
+    }
   })
   test.each(manners)('nor when that happens during the first look, first reports $first', (how) => {
     const live = pretendLive(how)
