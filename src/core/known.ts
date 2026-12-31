@@ -78,34 +78,45 @@ export type OnTheWayOut = {
   readonly into: readonly Float64Array[]
 }
 
-export type Known = {
+/** What comes from listening. A solo has its own (soloed.ts), so what is added here must be asked for there too. */
+export type FromListening = {
+  readonly ofSources: Kept<SourceId, Measured, WholeBar>
+  readonly ofGroups: Kept<GroupId, GroupMeasured, GroupEffect>
+  /** What was heard last from each, smoothed. Empty unless the song plays. */
+  readonly recent: ReadonlyMap<Id, Recent>
+  /** What the effects of each group did when they were last worked out. It stays after a stop, for the start of the next pass. */
+  readonly lately: ReadonlyMap<GroupId, Change>
+  /** What was turned on or off by hand since the song started to play, or since something else is soloed. What was off before that is in nothing heard since. */
+  readonly switched: ReadonlySet<Id>
+}
+export const nothingHeard = (): FromListening => ({
+  ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, recent: new Map(), lately: new Map(), switched: new Set(),
+})
+
+export type Known = FromListening & {
   readonly section: Section
   readonly now?: Moment
   readonly song?: Song
   readonly brace?: BarSpan
   readonly playing: boolean
   readonly sources: readonly Source[]
+  /** What plays into a soloed return without being heard itself. It is not in the picture, but the return is out of date when it changes. */
+  readonly onlyFeeding: readonly Source[]
   readonly groups: readonly Group[]
   readonly mixers: ReadonlyMap<Id, Mixer>
   /** The number of the last edit to each. */
   readonly edits: ReadonlyMap<Id, Edit>
-  readonly ofSources: Kept<SourceId, Measured, WholeBar>
-  readonly ofGroups: Kept<GroupId, GroupMeasured, GroupEffect>
   /** How often something that feeds a return, or plays in a group, has changed. */
   readonly changes: ReadonlyMap<Id, number>
   /** The same count, at the moment that the next measurement of that return or group began. */
   readonly settled: ReadonlyMap<Id, number>
   readonly selected: Id | 'none'
+  /** What is soloed now. */
+  readonly soloed: readonly Id[]
   readonly drag: Drag | 'none'
   readonly reverbs: Reverbs
   /** For each track, return or group: the returns whose send the user holds by hand, against its automation. */
   readonly heldSends: ReadonlyMap<Id, ReadonlySet<SourceId>>
-  /** What was heard last from each, smoothed. Empty unless the song plays with nothing soloed. */
-  readonly recent: ReadonlyMap<Id, Recent>
-  /** What the effects of each group did when they were last worked out. It stays after a stop, for the start of the next pass. */
-  readonly lately: ReadonlyMap<GroupId, Change>
-  /** What was turned on or off by hand since the song started to play. */
-  readonly switched: ReadonlySet<Id>
 }
 
 export const withEntry = <K, V>(map: ReadonlyMap<K, V>, key: K, value: V): ReadonlyMap<K, V> => new Map([...map, [key, value]])
@@ -138,6 +149,10 @@ export function insideOf(m: Known, id: GroupId): { readonly tracks: readonly Ins
     groups: [...new Set(sources.flatMap(({ groups }) => between(groups)))].map((group) => ({ id: group, between: between(groupsAround(m, group) ?? []) })),
   }
 }
+/** Everything that the returns get their sound from. */
+export const feeders = (m: Known): readonly Source[] => [...m.sources, ...m.onlyFeeding]
+/** What is soloed now, as far as it is in the set. */
+export const soloedNow = (m: Known): readonly Id[] => m.soloed.filter((id) => [...m.sources, ...m.groups].some((one) => one.id === id))
 /** Whether it is on now. */
 export const isOn = ({ own, groups }: Mixers) => own.on && groups.every(({ mixer }) => mixer.on)
 /** Whether it belongs in the picture. What automation turns off now may have been on in the bars that are shown. */
