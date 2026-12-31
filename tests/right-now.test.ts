@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 import { inLufs } from '../src/core/make'
 import { choose, look, type Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
-import { click, click_, clock, everything, inDrums, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, song, sources, type Part } from './messages'
+import { click, click_, clock, everything, inDrums, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, soloing, song, sources, type Part } from './messages'
 import { steady, seconds } from './steady-sounds'
 import { atRest, differences, listed, lit, loop, looping, send, type Dot } from './song'
 
@@ -42,8 +42,11 @@ describe('when it shows', () => {
     const soloed = send(playing, steps('guitar', 1, [100], solo))
     expect(lit(look(soloed))).toEqual(lit(look(playing)))
     expect(look(soloed).shows.kind).toBe('average')
-    // Also when the solo starts or ends while the song goes on.
-    const partway = send(playing, [...steps('guitar', 1, [100]), ...steps('reverb', 1, [100], solo)])
+    // Also in the middle of the song: it neither adds to the moving picture nor takes anything out.
+    const moving = send(playing, steps('guitar', 1, [100]))
+    expect(lit(look(send(moving, steps('reverb', 1, [100], solo))))).toEqual(lit(look(moving)))
+    // What was heard before a solo is not in the moving picture after it.
+    const partway = send(moving, [soloing('guitar'), ...steps('reverb', 1, [100], solo), soloing()])
     expect(lit(look(partway))).toEqual(lit(look(playing)))
     expect(level(look(send(partway, steps('guitar', 1, [1]))), 'guitar')).toBe(-30)
   })

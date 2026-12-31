@@ -166,6 +166,54 @@ describe('while the song plays', () => {
   })
 })
 
+describe('solo is pressed and released while the song plays, and the reports of what was playing come in late', () => {
+  // The kick and the hat sit in a group in a group. The inner one doubles the full mix, and does four times as much with less in it. The outer one halves.
+  const groups = ['inner', 'drums']
+  const kit = send(set, [
+    sources([click_, guitar, { ...drum, groups }, listed('synth', { groups, feeds: ['reverb'] }), reverb, delay], [{ ...drums, id: 'inner' }, drums]), ...['synth', 'inner'].map((id) => mixer(id)),
+    playback(true),
+  ])
+  const inKit = ['drum', 'synth'] as const
+  /** Everything that is sent about one beat. */
+  const reports = (bar: number, beat: number, who: readonly string[], pass = 1) => {
+    const part = { from: beat, to: beat + 1, soloed: who, pass }
+    const plays = inKit.filter((id) => who.length === 0 || [id, ...groups].some((one) => who.includes(one)))
+    const group = (id: string, energy: number, around: readonly string[]) => ({
+      ...playSound('drum', bar, plays.map((one) => ({ row: rowOf[one], step: 16, energy })), { ...part, then: [{}, ...around.map((group) => ({ group }))] }), kind: 'group measured', group: id,
+    })
+    const inner = who.length === 0 ? 5 : 10
+    return [
+      play('click', bar, 250, part), play('guitar', bar, 2.5, part), ...inKit.map((id) => play(id, bar, 2.5, { ...part, then: [{}, ...groups.map((group) => ({ group }))] })),
+      group('inner', inner, ['drums']), group('drums', inner / 2, []), play('reverb', bar, who.length === 0 ? 2.5 : 0.25, part), play('delay', bar, who.length === 0 ? 2.5 : 0.025, part),
+    ]
+  }
+  const everyone = { [clickRow]: 0, [guitarRow]: -20, [drumRow]: -20, [hatRow]: -20, [reverbRow]: -20, [delayRow]: -20 }
+  const returns = { [reverbRow]: -30, [delayRow]: -40 }
+  /** The old and the new reports of each sound in their own order, and otherwise in any order at all. */
+  const inAnyOrder = (old: readonly object[], fresh: readonly object[], keys: readonly number[]) => {
+    const order = [...old, ...old].map((_, i) => ({ who: i % old.length, key: keys[i] ?? 0 })).sort((one, other) => one.key - other.key)
+    return order.map(({ who }, i) => (order.findIndex((one) => one.who === who) === i ? old : fresh)[who] ?? {})
+  }
+  const keys = fc.uniqueArray(fc.nat(1e6), { minLength: 16, maxLength: 16 })
+  test.each([
+    ['a track in a group in a group', ['drum'], { [drumRow]: -16.99, ...returns }],
+    ['a group in a group', ['inner'], { [drumRow]: -16.99, [hatRow]: -16.99, ...returns }],
+    ['a group', ['drums'], { [drumRow]: -16.99, [hatRow]: -16.99, ...returns }],
+    ['a track outside it', ['guitar'], { [guitarRow]: -20, ...returns }],
+  ])('%s', async (_, who, alone) => {
+    // The click sets 0 dB, so the full mix has to be heard for a bar first.
+    const mix = (pass: number) => [0, 1, 2, 3].flatMap((beat) => reports(1, beat, [], pass))
+    const before = send(kit, [...mix(1), playback(false), playback(true), ...mix(2)])
+    await fc.assert(fc.property(keys, keys, (pressed, released) => {
+      const during = send(before, [soloing(...who), ...inAnyOrder(reports(2, 0, [], 2), reports(2, 1, who, 2), pressed)])
+      expect(byRow(look(during))).toEqual(alone)
+      const after = send(during, [soloing(), ...inAnyOrder(reports(2, 2, who, 2), reports(2, 3, [], 2), released)])
+      expect(look(after).sounds.map(({ id }) => id).sort()).toEqual(['click', 'delay', 'drum', 'guitar', 'reverb', 'synth'])
+      expect(byRow(look(after))).toEqual(everyone)
+    }))
+  })
+})
+
 describe('the sliders, the list and the lines', () => {
   const soloed = send(heard, [soloing('guitar'), playback(true), ...solo(1, ['guitar']), playback(false)])
   test('a pan and a fader count at once', () => {

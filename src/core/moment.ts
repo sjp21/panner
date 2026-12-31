@@ -94,7 +94,8 @@ function settle(m: Known, outermost: GroupId): Known {
 
 /** Adds one more stretch to what is heard right now. */
 export function hear(m: Known, message: Measured | GroupMeasured, beatsPerMinute: number): Known {
-  if (!m.playing || message.soloed.length > 0) return { ...m, recent: new Map() }
+  if (message.soloed.length > 0) return m
+  if (!m.playing) return { ...m, recent: new Map() }
   const id = message.kind === 'measured' ? message.source : message.group
   const { sound, mixers, pass, from, to } = message
   const groups = mixers.groups.map((group) => group.id)
