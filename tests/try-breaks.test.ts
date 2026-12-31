@@ -3,7 +3,6 @@
 import ts from 'typescript'
 import { expect, test } from 'vitest'
 import { load, prepare } from '../tools/breaks/load.mjs'
-import { loadEveryTestOfCore } from '../tools/breaks/loading.mjs'
 import { startWorkers } from '../tools/breaks/workers.mjs'
 
 /** These files are only here, not on the disk. */
@@ -176,10 +175,4 @@ test('adds', () => { expect(tripled(add(2, 1))).toBe(9) })
   const breaks = [breakAt('adds', 'a + b', 'a - b'), breakAt('unseen', 'steps++\n', 'steps--\n')]
   const outcomes = await startWorkers(2, core, examples).tryAll(breaks, new Map())
   expect(Object.fromEntries([...outcomes].map(([id, { verdict }]) => [id, verdict]))).toEqual({ adds: 'caught', unseen: 'missed' })
-})
-
-test('every test of core loads in npm run mutate, which otherwise only GitHub would find out', () => {
-  const { loaded, stopped } = loadEveryTestOfCore()
-  expect(stopped).toEqual([])
-  expect(loaded).toEqual(expect.arrayContaining(['tests/live-listening.test.ts', 'tests/live-to-core.test.ts', 'tests/live-random.test.ts']))
 })

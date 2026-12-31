@@ -13,7 +13,8 @@
     "device": "node tools/device.mjs",
     "master-test": "node tools/master-test.mjs",
     "prove": "node tools/prove.mjs",
-    "mutate": "node tools/mutate.mjs"
+    "mutate": "node tools/mutate.mjs",
+    "loads": "node tools/loads.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
