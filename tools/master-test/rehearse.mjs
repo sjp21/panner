@@ -20,7 +20,7 @@ async function reportOf(code, hearsTheEffects) {
   run('setup()')
   live.wait(10_000)
   assert.equal(screen[0], '4 of 4 ways to hear the Master were accepted. Press play.')
-  assert.deepEqual(live.listensTo().filter((what) => what !== 'No Input'), ['Master, Pre FX', 'Master, Post FX', 'Master, Post Mixer', 'Resampling'])
+  assert.deepEqual(live.listensTo().filter((what) => what !== 'No Input'), ['The tool, Pre FX', 'Master, Pre FX', 'Master, Post FX', 'Master, Post Mixer', 'Resampling'])
 
   const ofThisDevice = Object.fromEntries(Object.entries(buffers).map(([table, buffer]) => [table.replace(`${name}-`, ''), buffer]))
   const effects = hearsTheEffects ? quieterByTheEffects : 1
