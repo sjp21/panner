@@ -12,8 +12,18 @@ export const harmless = [
     why: 'It goes one past the end of the list, and a list of fixed length ignores that.',
   },
   {
+    file: 'src/core/sound.ts', line: 'for (let spot = 0; spot < total.length; spot++) total[spot] = (from[spot] ?? 0) * ofOne + (more[spot] ?? 0) * ofOther',
+    code: 'spot < total.length', became: 'spot <= total.length',
+    why: 'It goes one past the end of the list, and a list of fixed length ignores that.',
+  },
+  {
     file: 'src/core/picture.ts', line: 'learned.push(averageOf(m, memory, `${source.id} on ${onReturn}`, { mixers: back.mixers, bars, track: mixers.own }))',
     code: '`${source.id} on ${onReturn}`', became: '``',
     why: 'Then the learned reverbs share one place to be remembered in, and each is worked out again, with the same answer. Remembering them only saves time.',
+  },
+  {
+    file: 'src/core/moment.ts', line: 'const filledBy = (seconds: number) => -Math.expm1(-seconds / smoothedOver)',
+    code: '-seconds / smoothedOver', became: '-seconds * smoothedOver',
+    why: 'It is one second, and dividing by 1 is the same as multiplying by 1.',
   },
 ]

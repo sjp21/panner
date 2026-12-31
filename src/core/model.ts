@@ -6,7 +6,7 @@ import {
 } from './known'
 import { beat, edit, finishBar, finishGroupBar, isOffByHand, isSwitchedByHand } from './make'
 import { applyMixers, lander, livePan } from './mixer'
-import { hear } from './moment'
+import { allSettled, hear } from './moment'
 import { emptyMemory, pictureOf, type Memory } from './picture'
 import type { Song } from './sections'
 import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
@@ -117,7 +117,7 @@ function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
     mixers: new Map([...m.mixers].filter(([id]) => has([...list, ...groups], id) || !wasListed(id))),
     heldSends: new Map([...m.heldSends].filter(([from]) => has([...list, ...groups], from)).map(([from, held]) => [from, new Set([...held].filter((to) => has(list, to)))])),
     ofSources: keepOnly(ofSources, list.map(({ id }) => id)), ofGroups: keepOnly(ofGroups, groups.map(({ id }) => id)),
-    recent: new Map([...m.recent].filter(([id]) => has([...list, ...groups], id))),
+    recent: new Map([...allSettled(m)].filter(([id]) => has([...list, ...groups], id))),
     selected: m.selected !== 'none' && wasListed(m.selected) && !has([...list, ...groups], m.selected) ? 'none' : m.selected,
   }
   return forgetRewired(m, { ...next, drag: dragOfListed(next) }, isRegrouped)

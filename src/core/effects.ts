@@ -30,14 +30,16 @@ function inRows(sounds: readonly AtOnePan[]): Float64Array {
 /**
  * Compares what comes out of a group with what goes in, row by row. Turning down counts in full. Turning up counts only where
  * its tracks have real sound, and up to a limit: saturation makes new frequencies, and those are not the tracks turned up.
+ * A row where nothing went in and nothing came out says nothing about the effects, so there it is what was known before.
  */
-export function changeBetween(fromTracks: Float64Array, fromGroups: Float64Array, out: Float64Array): Change {
+export function changeBetween(fromTracks: Float64Array, fromGroups: Float64Array, out: Float64Array, before: Change = noEffect): Change {
   const real = Math.max(...fromTracks) * realSound
   const each = rows.map((row) => {
     const tracks = fromTracks[row] ?? 0
     const into = tracks + (fromGroups[row] ?? 0)
-    // Where nothing went in, all of it is the group's own, and a track that was off then is not turned down.
-    const change = into > 0 ? (out[row] ?? 0) / into : Infinity
+    if (into === 0 && out[row] === 0) return { boost: before.boost(row), left: before.left(row) }
+    // Where nothing went in this is Infinity: all of it is the group's own, and a track that was off then is not turned down.
+    const change = (out[row] ?? 0) / into
     const boost = Math.min(change, tracks > 0 && tracks >= real ? mostBoost : 1)
     return { boost, left: boost < change ? 1 - boost / change : 0 }
   })

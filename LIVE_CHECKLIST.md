@@ -143,6 +143,8 @@ Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test se
 - Moving a clip to another track
 - Plugins from other makers
 - A large set
+- Whether a track that is turned off by hand while the song plays still sends its sound. `core` works either way: `tests/right-now-groups.test.ts`, "without waiting for a track that is off"
+- Whether a group and its tracks end their pieces on the same beat. Only then can they be compared while the song plays
 
 ## Combined pass: fader, groups and what Live reports
 Run by the user on 2026-12-25 in Live 11.3.43. Export: `live-tests/fader-group-result.flac`, a lossless copy.

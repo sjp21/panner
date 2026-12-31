@@ -26,6 +26,11 @@ const smoothed = (seconds: readonly number[]) => {
   return (2 * seconds.reduce((sum, energy, i) => sum + energy * (weights[i] ?? 0), 0)) / weights.reduce((sum, weight) => sum + weight, 0)
 }
 const dbOf = (energy: number) => 10 * Math.log10(energy / 1000)
+/** How loud one sound is on its own, and not the total. */
+const levelOf = (model: Model, id: string, row: number) => {
+  const sound = look(model).sounds.find((sound) => sound.id === id)
+  return (sound && lit(sound).get(`row ${row}, place 50`)) ?? -Infinity
+}
 
 describe('a group is as loud as it was heard', () => {
   const drums = [{ group: 'drums' }]
@@ -109,6 +114,92 @@ describe('a group is as loud as it was heard', () => {
     expect(inRow(send(kit, [mixer('hat', { on: false }), ...heard]), low)).toBeCloseTo(-20, 2)
     expect(inRow(send(kit, heard), low)).toBeCloseTo(-10, 2)
   })
+  test('and what a group goes on playing after a part in it stops is its own', () => {
+    // The group lets everything through, and plays 5 of its own where the hat is, with and without the hat.
+    const [both, alone] = [{ kick: 50, hat: 50, out: { [low]: 50, [high]: 55 } }, { kick: 50, hat: 0, out: { [low]: 50, [high]: 5 } }]
+    const model = played([both, both, alone, alone, alone])
+    expect(inRow(model, high)).toBeCloseTo(dbOf(smoothed([55, 55, 5, 5, 5])), 2)
+    expect(levelOf(model, 'hat', high)).toBeCloseTo(dbOf(smoothed([55, 55, 0, 0, 0])), 2)
+    expect(levelOf(model, 'drums', high)).toBeCloseTo(dbOf(smoothed([0, 0, 5, 5, 5])), 2)
+  })
+  test('and the fader of a track that automation moves is no effect', () => {
+    // The group halves everything all along. The kick is turned down for two seconds, and then it is not.
+    const quiet = { faderDb: -20 }
+    const model = send(kit, [...clicks(3), ...halves(3).flatMap((at, i) => [
+      mixer('kick', i < 2 ? quiet : {}), track('kick', at, { [low]: 50 }, drums, i < 2 ? quiet : {}), track('hat', at, {}, drums), group('drums', at, { [low]: i < 2 ? 0.25 : 25 }),
+    ])])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(50), 2)
+  })
+  test('and after a jump it is not compared with what was heard before it', () => {
+    const [first, second] = halves(2)
+    if (!first || !second) throw new Error('nothing to test')
+    const steadily = [track('hat', first, {}, drums), track('kick', first, { [low]: 50 }, drums), group('drums', first, { [low]: 5 })]
+    // The kick was heard up to the end of the bar, then the song jumped back, and the group was heard up to there again.
+    const jumped = { pass: 2 }
+    const model = send(kit, [
+      ...clicks(2), ...steadily, track('hat', second, {}, drums), track('kick', second, { [low]: 50 }, drums), { ...group('drums', second, { [low]: 50 }), ...jumped }, { ...track('hat', second, {}, drums), ...jumped },
+    ])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([5, 5])), 2)
+  })
+  test('and a track that moves to another group keeps what the first one did to it until then', () => {
+    const elsewhere = [{ group: 'other' }]
+    const moved = send(played([{ kick: 50, hat: 0, out: { [low]: 5 } }, { kick: 50, hat: 0, out: { [low]: 5 } }]), [
+      mixer('other'), sources([click_, listed('kick', { groups: ['other'] }), listed('hat', { groups: ['drums'] })], ['drums', 'other'].map((id) => ({ id, label: id, color: 0 }))),
+    ])
+    const next = halves(3)[2]
+    if (!next) throw new Error('nothing to test')
+    const model = send(moved, [play('click', 2, 500, { to: next.to }), track('hat', next, {}, drums), group('drums', next, {}), track('kick', next, { [low]: 50 }, elsewhere), group('other', next, { [low]: 25 })])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([5, 5, 25])), 2)
+  })
+  test.each([
+    ['a jump', 4, { pass: 2 }, 'drums'], ['a gap', 8, {}, 'drums'], ['a move to another group', 4, {}, 'other'],
+  ])('and what was heard of a track just before %s still counts, with the effects as they were', (_, from, jumped, home) => {
+    // The group lets a tenth through. Of the second second only the kick is heard. After that, half is let through.
+    const [first, second] = halves(2)
+    if (!first || !second) throw new Error('nothing to test')
+    const before = [track('hat', first, {}, drums), track('kick', first, { [low]: 50 }, drums), group('drums', first, { [low]: 5 }), track('kick', second, { [low]: 50 }, drums)]
+    const next = { bar: 1, from, to: from + 2 }
+    const list = [mixer('other'), sources([click_, listed('kick', { groups: [home] }), listed('hat', { groups: ['drums'] })], ['drums', 'other'].map((id) => ({ id, label: id, color: 0 })))]
+    const after = [track('hat', next, {}, drums), track('kick', next, { [low]: 50 }, [{ group: home }]), group(home, next, { [low]: 25 })].map((message) => ({ ...message, ...jumped }))
+    const model = send(kit, [...clicks(3), ...before, ...(home === 'other' ? list : []), ...after])
+    expect(levelOf(model, 'kick', low)).toBeCloseTo(dbOf(smoothed([5, 5, 25])), 2)
+  })
+  test('while another group still waits for its own', () => {
+    // All tracks are sent first, and then the groups one by one. Each lets through another part.
+    const model = send(set, [
+      sources([click_, listed('kick', { groups: ['drums'] }), listed('bass', { groups: ['low end'] })], ['drums', 'low end'].map((id) => ({ id, label: id, color: 0 }))),
+      ...['kick', 'bass', 'low end'].map((id) => mixer(id)), playback(true), ...clicks(2), ...halves(2).flatMap((at, i) => [
+        track('kick', at, { [low]: 50 }, drums), track('bass', at, { [high]: 50 }, [{ group: 'low end' }]), group('drums', at, { [low]: [5, 25][i] ?? 0 }), group('low end', at, { [high]: [25, 5][i] ?? 0 }),
+      ]),
+    ])
+    expect(levelOf(model, 'kick', low)).toBeCloseTo(dbOf(smoothed([5, 25])), 2)
+    expect(levelOf(model, 'bass', high)).toBeCloseTo(dbOf(smoothed([25, 5])), 2)
+  })
+  test('and hearing more does not change what an earlier picture was made from', () => {
+    const [first, second] = halves(2)
+    if (!first || !second) throw new Error('nothing to test')
+    const earlier = send(kit, [...clicks(2), track('kick', first, { [low]: 50 }, drums), track('hat', first, {}, drums)])
+    const goOn = () => send(earlier, [track('kick', second, { [low]: 50 }, drums), track('hat', second, {}, drums), group('drums', first, { [low]: 5 }), group('drums', second, { [low]: 5 })])
+    expect(levelOf(goOn(), 'kick', low)).toBeCloseTo(-20, 2)
+    expect(levelOf(goOn(), 'kick', low)).toBeCloseTo(-20, 2)
+  })
+  test('and a second that was heard only from the tracks is not compared', () => {
+    const seconds = halves(3)
+    const model = send(kit, [...clicks(3), ...seconds.flatMap((at, i) => [
+      track('hat', at, {}, drums), track('kick', at, { [low]: 50 }, drums), ...(i === 1 ? [] : [group('drums', at, { [low]: 5 })]),
+    ])])
+    expect(levelOf(model, 'kick', low)).toBeCloseTo(-20, 2)
+  })
+  test('and a track that moved out of the group no longer hears what it does', () => {
+    const [first, second] = halves(2)
+    if (!first || !second) throw new Error('nothing to test')
+    // The kick moves out while its last second still waits for the group. The group is then heard without it, five times as loud.
+    const model = send(kit, [
+      ...clicks(2), track('hat', first, { [low]: 1 }, drums), track('kick', first, { [low]: 50 }, drums), group('drums', first, { [low]: 5.1 }), track('kick', second, { [low]: 50 }, drums),
+      sources([click_, listed('kick'), listed('hat', { groups: ['drums'] })], [{ id: 'drums', label: 'drums', color: 0 }]), track('hat', second, { [low]: 1 }, drums), group('drums', second, { [low]: 5 }),
+    ])
+    expect(levelOf(model, 'kick', low)).toBeCloseTo(dbOf(smoothed([5, 5])), 2)
+  })
   test('also in LUFS, of the last three seconds', () => {
     const tone = steady[0]
     if (!tone) throw new Error('nothing to test')
@@ -152,6 +243,84 @@ test('rule 19 while the song plays: with a group in a group, whatever goes in an
       const shown = (spots.get(`row ${row}, place 50`) ?? -Infinity) - click
       if (real === -Infinity) expect(shown).toBeLessThan(-60)
       else expect(shown).toBeCloseTo(real, 2)
+    }
+  }))
+})
+
+test('rule 19 while the song plays: each sound gets what its groups did to it, in any order and however each is cut', async () => {
+  const chain = ['g1', 'g2', 'g3'] as const
+  const tracks = ['kick', 'hat', 'bell'] as const
+  const names = [...tracks, ...chain]
+  const around = { kick: chain, hat: chain.slice(1), bell: chain.slice(2), g1: chain.slice(1), g2: chain.slice(2), g3: [] }
+  /** Each group adds sound of its own in a row where no track plays. */
+  const ownRows = { g1: 10, g2: 11, g3: 12 } as const
+  const all = [low, high, ...Object.values(ownRows)]
+  const energy = fc.oneof(fc.constant(0), fc.integer({ min: 1, max: 100 }))
+  const played = fc.record({ [low]: energy, [high]: energy }).map((energies): ByRow => energies)
+  const effect = fc.record({ turned: fc.array(fc.constantFrom(0, 0.25, 1, 4), { minLength: all.length, maxLength: all.length }), own: energy })
+  /** How much of a beat is in each piece of it. The pieces are equally long. */
+  const cut = fc.constantFrom([1], [0.5, 0.5], [1, 0], [0, 0.25, 0.75], [0.5, 0, 0, 0.5])
+  const beat = fc.record({
+    kick: played, hat: played, bell: played, g1: effect, g2: effect, g3: effect,
+    cuts: fc.record({ kick: cut, hat: cut, bell: cut, g1: cut, g2: cut, g3: cut }), order: fc.shuffledSubarray(names, { minLength: 6 }), oneByOne: fc.boolean(),
+  })
+  const fader = fc.constantFrom(0, -6, 6)
+  const start = send(set, [
+    sources([click_, ...[...tracks].reverse().map((id) => listed(id, { groups: around[id] }))], chain.map((id) => ({ id, label: id, color: 0 }))), playback(true),
+  ])
+  await fc.assert(fc.property(fc.array(beat, { minLength: 1, maxLength: 6 }), fc.record({ kick: fader, hat: fader, bell: fader, g1: fader, g2: fader, g3: fader }), (beats, faders) => {
+    type Name = keyof typeof faders
+    const knobs = (id: Name) => ({ faderDb: faders[id] })
+    const past = (id: Name) => 10 ** (faders[id] / 10)
+    const pieces: { readonly id: string; readonly row: number; readonly energy: number; readonly ago: number; readonly lasts: number }[] = []
+    const messages = beats.flatMap((beat, i) => {
+      const sent = new Map<Name, ByRow>(tracks.map((id) => [id, beat[id]]))
+      // What each sound is at the end of the chain, worked out group by group.
+      const now = new Map<Name, Record<number, number>>()
+      const at = (id: Name, row: number) => now.get(id)?.[row] ?? 0
+      for (const group of chain) {
+        const { turned, own } = beat[group]
+        for (const id of tracks) if (around[id][0] === group) now.set(id, Object.fromEntries(all.map((row) => [row, (beat[id][row] ?? 0) * past(id)])))
+        const mine: Record<number, number> = {}
+        const out: Record<number, number> = {}
+        all.forEach((row, n) => {
+          const gain = turned[n] ?? 1
+          const real = tracks.some((id) => at(id, row) > 0)
+          // Where no track plays, more than went in is the group's own.
+          const kept = real ? gain : Math.min(gain, 1)
+          const into = [...now.keys()].reduce((sum, id) => sum + at(id, row), 0)
+          mine[row] = into * (gain - kept) + (row === ownRows[group] ? own : 0)
+          for (const sound of now.values()) sound[row] = (sound[row] ?? 0) * kept
+          out[row] = into * gain + (row === ownRows[group] ? own : 0)
+        })
+        now.set(group, mine)
+        sent.set(group, out)
+        for (const sound of now.values()) for (const row of all) sound[row] = (sound[row] ?? 0) * past(group)
+      }
+      // One of them is in one piece, so nothing can be compared before the end of the beat.
+      const of = (id: Name) => (id === beat.order[0] ? [1] : beat.cuts[id]).map((part, n, { length }) => {
+        const [from, to] = [n / length, (n + 1) / length]
+        for (const row of all) pieces.push({ id, row, energy: at(id, row) * part, ago: (beats.length - i - to) / 2, lasts: 1 / length / 2 })
+        const spot = { bar: 1 + Math.floor(i / 4), from: (i % 4) + from, to: (i % 4) + to }
+        const energies = Object.fromEntries(Object.entries(sent.get(id) ?? {}).map(([row, energy]) => [row, energy * part]))
+        return (tracks.some((one) => one === id) ? track : group)(id, spot, energies, around[id].map((id) => ({ group: id, ...knobs(id) })), knobs(id))
+      })
+      const lists = beat.order.map(of)
+      const inOrder = beat.oneByOne ? [0, 1, 2, 3].flatMap((n) => lists.flatMap((list) => list.slice(n, n + 1))) : lists.flat()
+      return [play('click', 1 + Math.floor(i / 4), 250, { from: i % 4, to: (i % 4) + 1 }), ...inOrder]
+    })
+    const model = send(start, [...names.map((id) => mixer(id, knobs(id))), ...messages])
+    const click = levelOf(model, 'click', 50)
+    expect(click).toBeTypeOf('number')
+    for (const id of names) {
+      for (const row of all) {
+        // A piece counts by how long ago it was heard, and what is one second older counts 1/e as much.
+        const heard = pieces.filter((one) => one.id === id && one.row === row).reduce((sum, { energy, ago, lasts }) => sum + (energy * (Math.exp(-ago) - Math.exp(-ago - lasts))) / lasts, 0)
+        const real = dbOf((2 * heard) / (1 - Math.exp(-beats.length / 2)))
+        const shown = levelOf(model, id, row) - click
+        if (real < -60) expect(shown).toBeLessThan(-59)
+        else expect(shown).toBeCloseTo(real, 1)
+      }
     }
   }))
 })

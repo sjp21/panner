@@ -3,7 +3,7 @@
 import { places, rows, sourceId } from '../src/core/make'
 import { look, type Model } from '../src/core/model'
 import type { Picture } from '../src/core/types'
-import { hear, measuredMessage, mixerMessage, send } from './song'
+import { hear, listed, measuredMessage, mixerMessage, send } from './song'
 
 // Every row and position holds sound, which is the slowest a song can be.
 const dots = Array.from({ length: 60 * 33 }, (_, i) => ({ row: Math.floor(i / 33), step: i % 33, energy: 1 + (i % 7) }))
@@ -31,18 +31,44 @@ time('nothing changed', model)
 time('nothing changed, every sound drawn on its own', model, drawEach)
 time('the selected track', model, (shown) => { shown.track(sourceId('track 7')) })
 
-const stretch = (id: string, half: number) => ({
-  ...measuredMessage(id, 1, { dots, then: [{}, { group: `${id}: group 1` }] }), pass: 2, from: half * 2, to: half * 2 + 2,
-})
+// Everything is heard in pieces of the same length, tracks first. A group is heard too, and that is what costs the most.
+const stretch = (id: string, groups: readonly string[], from: number, to: number) =>
+  ({ ...measuredMessage(id, 1 + Math.floor(from / 4), { dots, then: [{}, ...groups.map((group) => ({ group }))] }), pass: 2, from, to })
+const ofGroup = (id: string, around: readonly string[], from: number, to: number) => ({ ...stretch(id, around, from, to), kind: 'group measured', group: id })
 model = send(model, [{ kind: 'playback', playing: true, at: 0 }])
-const [first, second] = [0, 1].map((half) => ids.map((id) => stretch(id, half)))
+const [first, second] = [0, 2].map((from) => [
+  ...ids.map((id) => stretch(id, [`${id}: group 1`], from, from + 2)), ...ids.map((id) => ofGroup(`${id}: group 1`, [], from, from + 2)),
+])
 let start = performance.now()
 model = send(model, first ?? [])
-console.log(`taking in one more stretch of every track: ${(performance.now() - start).toFixed(1)} ms`)
+console.log(`taking in one more stretch of every track and its group: ${(performance.now() - start).toFixed(1)} ms`)
 model = time('the moving picture', model)
 time('the moving picture, every sound drawn on its own', model, drawEach)
 start = performance.now()
 model = send(model, second ?? [])
-console.log(`taking in the last stretch of a bar of every track: ${(performance.now() - start).toFixed(1)} ms`)
+console.log(`taking in the last stretch of a bar of every track and its group: ${(performance.now() - start).toFixed(1)} ms`)
 time('the moving picture, just after that bar', model)
 time('the average again, after a stop', send(model, [{ kind: 'playback', playing: false, at: 0 }]))
+
+// 60 groups, four deep: the most work there is while the song plays. The number of stretches a second should make no difference.
+const tracks = ids.map((id, i) => ({ id, home: [32, 16, 8, 4].map((count) => `group ${i % count} of ${count}`) }))
+const groups = [...new Map(tracks.flatMap(({ home }) => home.map((id, i) => [id, home.slice(i + 1)] as const)))]
+for (const eachSecond of [2, 8, 20]) {
+  const beats = 2 / eachSecond
+  let live = send(song, [
+    { kind: 'sources', list: tracks.map(({ id, home }) => listed(id, { groups: home })), groups: groups.map(([id]) => ({ id, label: id, color: 0 })) },
+    ...groups.map(([of]) => ({ kind: 'mixer moved', of, mixer: mixerMessage() })), { kind: 'playback', playing: true, at: 0 },
+  ])
+  let [taking, drawing] = [0, 0]
+  // Two seconds to fill it, and then one that counts.
+  for (let i = 0; i < 3 * eachSecond; i++) {
+    const [from, to] = [i * beats, (i + 1) * beats]
+    const messages = [...tracks.map(({ id, home }) => stretch(id, home, from, to)), ...groups.map(([id, around]) => ofGroup(id, around, from, to))]
+    const began = performance.now()
+    live = send(live, messages)
+    const taken = performance.now()
+    drawTotal(look(live))
+    if (i >= 2 * eachSecond) [taking, drawing] = [taking + taken - began, drawing + performance.now() - taken]
+  }
+  console.log(`60 groups, ${eachSecond} stretches a second: ${(taking / eachSecond).toFixed(1)} ms to take one in, ${(drawing / eachSecond).toFixed(1)} ms to draw it, and it lasts ${1000 / eachSecond} ms`)
+}
