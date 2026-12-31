@@ -114,6 +114,22 @@ describe('a group is as loud as it was heard', () => {
     expect(inRow(send(kit, [mixer('hat', { on: false }), ...heard]), low)).toBeCloseTo(dbOf(smoothed([50, 50, 50, 5])), 2)
     expect(inRow(send(kit, heard), low)).toBeCloseTo(-10, 2)
   })
+  test('and nothing waits for longer than a bar for a track that sends nothing once it is off', () => {
+    const [first, ...later] = halves(4)
+    if (!first) throw new Error('nothing to test')
+    const model = send(kit, [
+      ...clicks(4), track('kick', first, { [low]: 50 }, drums), track('hat', first, { [high]: 50 }, drums), group('drums', first, { [low]: 5, [high]: 5 }), mixer('hat', { on: false }),
+      ...later.flatMap((at, i) => [track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: [5, 25, 25][i] ?? 0 })]),
+    ])
+    expect(inRow(model, low)).toBeCloseTo(dbOf(smoothed([5, 5, 5, 25])), 2)
+  })
+  test('and a track that is turned off just after a jump does not turn into sound of the group', () => {
+    const both = { kick: 50, hat: 50, out: { [low]: 50, [high]: 50 } }
+    const at = { bar: 4, from: 0, to: 2 }
+    const reports = [play('click', 4, 500, { to: 2 }), track('kick', at, { [low]: 50 }, drums), group('drums', at, { [low]: 50, [high]: 50 })]
+    const model = send(played([both, both]), [mixer('hat', { on: false }), ...reports.map((message) => ({ ...message, pass: 2 }))])
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['click', 'kick'])
+  })
   test('and what a group goes on playing after a part in it stops is its own', () => {
     // The group lets everything through, and plays 5 of its own where the hat is, with and without the hat.
     const [both, alone] = [{ kick: 50, hat: 50, out: { [low]: 50, [high]: 55 } }, { kick: 50, hat: 0, out: { [low]: 50, [high]: 5 } }]

@@ -16,6 +16,10 @@ export const harmless = [
     code: 'tracks >= real', became: 'tracks > real',
     why: 'They differ only for a row that is 40 dB under the loudest one to the last digit. Rounding on the way in moves such a row off that line, so the picture is the same.',
   },
+  ...['true', 'counted >= 0'].map((became) => ({
+    file: 'src/core/moment.ts', line: 'return counted > 0 ? [{ seconds: counted, inRows }] : []', code: 'counted > 0', became,
+    why: 'Then what is too old stays in the list, for 0 seconds, so it counts for nothing. Leaving it out only saves memory.',
+  })),
   {
     file: 'src/core/sound.ts', line: 'for (let spot = 0; spot < total.length; spot++) total[spot] = (from[spot] ?? 0) * ofOne + (more[spot] ?? 0) * ofOther',
     code: 'spot < total.length', became: 'spot <= total.length',
