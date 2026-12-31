@@ -54,6 +54,22 @@ export function lander(curve: PanCurve): Land {
 /** A stretch of a bar, with the mixers it goes through: its own, then for each group it sits in, that group's. */
 type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
 
+/** The energy in each row once a sound is past these mixers, wherever it is from left to right. */
+export function rowsPast(sound: RawSound, mixers: readonly Mixer[], land: Land): Float64Array {
+  const from = amountsIn(sound)
+  const { gains } = land(mixers.map(({ pan }) => pan))
+  const level = mixers.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
+  // Plain loops, as in AtOnePan: a big song has hundreds of these to work out in every stretch.
+  const total = new Float64Array(rows.length)
+  let spot = 0
+  for (const row of rows) {
+    let sum = 0
+    for (let step = 0; step < steps.length; step++) sum += (from[spot++] ?? 0) * (gains[step] ?? 0)
+    total[row] = sum * level
+  }
+  return total
+}
+
 /** All the sound at one pan, at the 33 positions of the lowest row, then the next row up. */
 export class AtOnePan {
   #landing: Landing
