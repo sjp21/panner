@@ -94,10 +94,13 @@ function settle(m: Known, outermost: GroupId): Known {
   // Within a bar the reports come in any order. So what was just turned off is waited for until the next bar is there.
   if (!inIt.every((one) => isAsFar(one) || isGone(one, last.bar))) return m
   const from = last.waiting?.from
-  const comparable = from !== undefined && inIt.every((one) => isGone(one, from) || (isAsFar(one) && heardOf(one)?.waiting?.from === from))
+  const isInFull = (one: Inside) => isAsFar(one) && heardOf(one)?.waiting?.from === from
+  if (from === undefined || !inIt.every((one) => isGone(one, from) || isInFull(one))) return { ...m, recent: allSettled(m, inIt) }
+  // What is in a group that is off holds up nothing, so not all of it may be there. Then its effects stay as they were.
+  const isAllThere = (one: Inside<GroupId>) => { const { tracks, groups } = insideOf(m, one.id); return [one, ...tracks, ...groups].every(isInFull) }
   // From the inside out, because a group needs to know what the groups in it do.
-  const insideOut = [...groups].sort((one, other) => other.between.length - one.between.length).map(({ id }) => id)
-  const known = comparable ? [...insideOut, outermost].reduce((m, group) => ({ ...m, lately: withEntry(m.lately, group, compared(m, group)) }), m) : m
+  const insideOut = [...[...groups].sort((one, other) => other.between.length - one.between.length), { id: outermost, between: [] }]
+  const known = insideOut.filter((one) => !isOff(one) || isAllThere(one)).reduce((m, { id }) => ({ ...m, lately: withEntry(m.lately, id, compared(m, id)) }), m)
   return { ...known, recent: allSettled(known, inIt) }
 }
 
