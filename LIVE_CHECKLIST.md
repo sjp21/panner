@@ -16,6 +16,29 @@ About 10 minutes, for an agent. The Master came in late (Results, "Hearing the M
 
 What we expect from step 3: `npm run master-test -- <report>` says 4.4 ms at 256 samples and 18.1 ms at 1024. The second then fails on time alone, because its limit is 10 ms. Step 4 shows whether the group and the return come in as late, compared with the track.
 
+### What is off, and a solo
+Not run yet. In a new set, without the tool. Make three tracks, each with a steady tone of its own: **Lead** 200 Hz, **Beside** 1000 Hz, **Outside** 5000 Hz. Put Lead in a group called **Inner**, and Inner and Beside in a group called **Outer**. Look at the Master with Live's **Spectrum**, and write down which tones are there. After each row, turn everything on again and un-solo.
+
+"Counted on" is what the tests expect (`tests/off-and-solo.ts`). **Rows 2 to 11 are guesses.**
+
+| # | Off | Soloed | Counted on in the Master |
+|---|---|---|---|
+| 1 | Lead | Nothing | Beside, Outside. Seen on 2026-12-25 |
+| 2 | Inner | Nothing | Beside, Outside |
+| 3 | Outer | Nothing | Outside |
+| 4 | Nothing | Lead | Lead |
+| 5 | Nothing | Inner | Lead |
+| 6 | Nothing | Outer | Lead, Beside |
+| 7 | Lead | Lead | Nothing |
+| 8 | Inner | Lead | Nothing |
+| 9 | Outer | Lead | Nothing |
+| 10 | Inner | Outer | Beside |
+| 11 | Outer | Inner | Nothing |
+
+Then, with Outer off and nothing soloed, take the sound of Lead **Post FX** into another track. Does it still come in? That is why `live` goes by the switches (`INVARIANTS.md`, rule 26). Counted on: yes, as for a track that is off itself. That is a guess too.
+
+If a row comes out differently, correct `isOff` or `isPlayed` in `tests/off-and-solo.ts` first. The tests then fail where the tool is wrong.
+
 ### The listening on a real set
 About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
 1. Make one audio track with nothing on it. Drag `Panner list.amxd` onto it three times. Wait until the first one shows the number of tracks.

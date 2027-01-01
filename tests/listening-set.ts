@@ -11,6 +11,9 @@ export const tone = (hertz: number, level = -12): Sound => (beat) => {
 }
 export const many = (count: number) => (live: PretendLive) => ({ tracks: Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` })) })
 
+const soundsWhileOff = (message: unknown) => typeof message === 'object' && message !== null && 'sound' in message && 'mixers' in message
+  && JSON.stringify(message.mixers).includes('"on":false') && Array.isArray(message.sound) && message.sound.some((energy) => energy !== 0)
+
 export type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number; readonly othersAnswerLate?: boolean }
 export function openSet<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false }: Setting = {}) {
   const live = pretendLive(manners)
@@ -93,7 +96,9 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
       live.wait(3000 + 100 * readingTakes)
       expect(live.problems, 'what Live does not allow').toEqual([])
       expect(live.busiest(), 'the most that was read and watched in one piece of work').toBeLessThanOrEqual(25)
-      return messagesIn(inCharge().playthrough())
+      const messages = messagesIn(inCharge().playthrough())
+      expect(messages.filter(soundsWhileOff), 'sound of something that is off, or sits in a group that is off').toEqual([])
+      return messages
     },
   }
 }

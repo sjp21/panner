@@ -28,6 +28,7 @@ const restForEachMillisecond = 0.5
 const slidersIn = ({ own, groups }: SentMixers) => [own, ...groups.map(({ mixer }) => mixer)]
 const isAutomated = ({ onAutomation, faderAutomation, panAutomation }: SentMixer) => [onAutomation, faderAutomation, panAutomation].indexOf('active') >= 0
 const isSwitchedByAutomation = ({ onAutomation }: SentMixer) => onAutomation === 'active'
+const isOn = ({ mixers }: State) => slidersIn(mixers).every(({ on }) => on)
 const switches = ({ mixers }: State) => slidersIn(mixers).map(({ on, onAutomation }) => (onAutomation === 'active' ? 'automated' : on)).join()
 const modes = ({ mixers }: State) => slidersIn(mixers).map(({ on, onAutomation, faderAutomation, panAutomation }) => [on, onAutomation, faderAutomation, panAutomation].join()).join()
 const whoseGroups = ({ mixers }: State) => mixers.groups.map(({ id }) => id).join()
@@ -189,7 +190,7 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
       const before = lastTold[id]
       const state = before?.bar === thisBar && isCloseTo(before.state, now) ? before.state : now
       lastTold[id] = { bar: thisBar, state }
-      return { from: from + i * length, to: from + (i + 1) * length, state, sound: state.mixers.own.on ? sound : sound.map(() => 0) }
+      return { from: from + i * length, to: from + (i + 1) * length, state, sound: isOn(state) ? sound : sound.map(() => 0) }
     }))
     const waited = Math.round(live.now() - whenAt(to))
     count.sent++

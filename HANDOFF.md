@@ -311,7 +311,7 @@ Built on 2026-12-31, tested outside Live only. A big, fast set must not end up w
 - **How late the sound is:** each device has `latency_in_samples`. Add them up along each path from a track to the Master, also inside racks, and take the longest. **A guess:** one set gave 49.1 ms, with 48.9 ms of plugins on one track.
 - **The tool cannot hear its own track** in the Master, seen in Live on 2026-12-31, and Live does not offer it as an input. So the tool needs an audio track of its own, with nothing on it and not a group. Nothing else relies on hearing that track.
 - **What the tool's own track feeds may come late** by one audio buffer: the Master does, 10.7 ms. The returns are fed by it too, so they may as well. Not measured yet.
-- **Off means zeros,** for a track that is off itself. Live lets it be heard all the same: `GAPS.md`. Off by its automation counts as silence; off by hand never counts as heard.
+- **Off means zeros,** for what is off itself and for everything in a group that is off (`INVARIANTS.md`, rule 26). Live lets it be heard all the same: `GAPS.md`. Off by its automation counts as silence; off by hand never counts as heard.
 - **`pass` goes up** at each start and jump. The first part after one is taken to start on the grid if it is within 0.1 s of it.
 - **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). How much they agree is the average of left times right, divided by the averages of each, and never below zero. The rest is spread evenly by the script, not for each step of the analysis.
 - **One copy thinks, all copies listen.** Three copies sit in one rack. The first reads the set and fetches the tables of all copies, through named `buffer~` objects. Every copy fills in only its own inputs.
