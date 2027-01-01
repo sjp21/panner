@@ -116,7 +116,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | Automation turns something off | Silent there, and that counts as heard, also in a solo (2026-12-28) |
 | A track's fader moves after its reverb was learned by solo | The reverb moves by as many dB. A group's fader is a known limit, and so is a compressor on the return, which would not react evenly. It holds for post-fader sends: a Pre send does not follow the fader (2026-12-28) |
 
-**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`.
+**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`. Since 2026-12-31 a track that was turned off while the song plays has to tell about that bar too, because it may have been on for a part of it. `live` has to send silence for it, as `INTERFACE.md` asks. If it sent nothing, the group's bars would not count until the song is stopped and started. A track that was off by hand before the song started holds up nothing.
 
 **Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
 
