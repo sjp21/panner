@@ -162,6 +162,20 @@ The limits were set before the run, and are our proposal. The set was the one a 
 - Two of the 39 are panned all the way, so their place could not be checked, only their level.
 - This is one song. It says nothing about the drawing.
 
+### The first run of the real listening
+Run by the user on 2026-12-30 in a new set at 48 kHz, on one track that played `known sounds.wav` three times. Limits set before the run: `HANDOFF.md`, "The first run in Live".
+
+| Question | Result |
+|---|---|
+| Heard in parts of an eighth of a bar | **Passed.** 32 of 32 tones in place, at most 0.04 dB off |
+| Heard as whole bars | **Passed.** 45 of 45 in place, at most 0.12 dB off |
+| In time | **Passed.** 0.1 ms late, on a track without plugins |
+| Looping | **Passed.** Each jump back was seen, and the bar after it was complete |
+| Does a high tone fold down into the lows? | **No,** for one of 6.1 kHz: nothing at 89 Hz, more than 50 dB below. Outside Max it does, because the pretend `poly~` has no filter |
+| Reading one input for one bar | 17 ms at most |
+
+Not tested: several inputs at once, returns and groups, plugins that delay the sound, real music.
+
 ### Good to know
 - Reading the tables took 3 to 11 ms on average, but one read took 123 ms and one 309. The cause is unknown.
 - Set up went through the inputs in track order, so a track added in the middle changed every input after it.

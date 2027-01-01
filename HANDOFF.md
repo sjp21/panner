@@ -172,7 +172,7 @@ Run in the real Live 11.3.43 four times on 2026-12-30, on 64 tracks, 14 groups a
 - Every message goes through `parse` and is accepted.
 
 # Step 2 of `live`: listening
-Approved by the user on 2026-12-30, after step 1 passed in Live. This is the design. Nothing of it is built yet.
+Approved by the user on 2026-12-30, after step 1 passed in Live. This is the design. Only the audio code is built.
 
 ## What it has to do
 1. **Set up:** one press fills in the inputs of every copy of the tool at Post FX, and skips those that are right.
@@ -183,6 +183,31 @@ Approved by the user on 2026-12-30, after step 1 passed in Live. This is the des
 - Play the known chorus once. What `core` makes of the messages matches the export: 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB and in the right place. Same limits as the test device: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
 - A click on a bar line lands in that bar, on a track with slow plugins and on one without, and on one with Track Delay (`GAPS.md`: not known yet).
 - A track that is off adds nothing. Nothing clicks.
+
+## What exists
+One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(tables, sampleRate)` says which quarters of a bar were played and what each input played in them. Nothing in the device uses it yet.
+
+| File | What it does | State |
+|---|---|---|
+| `audio/song.genexpr` | Runs for every sample. Numbers every part of a bar and every jump, and says which number the sound belongs to now, for each of the two windows | Passed in Live on 2026-12-30. In quarters of a bar on 2027-01-01, in a real song |
+| `audio/place.genexpr` | Runs for every step of the analysis. Adds the energy to the table of that number, by row and position, and wipes the table when its turn comes | The same |
+| `audio/awake.genexpr` | Lets an input rest after a second of silence | Ran in Live. Whether an input really rests there was not looked at |
+| `steps.ts`, `sound.ts` | Which rows a step belongs to. From a table to the 1980 numbers of a message | Passed in Live on 2026-12-30, and with the cut at 20 kHz on 2027-01-01 |
+| `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
+
+`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`).
+
+## The tables
+- **`tNow`** (4): the newest number, where `tPast` was written last, the piece every input has heard by now, and the part it stopped after. The last two are below 0 while nothing plays.
+- **`tPast`** (400,000 x 3, about 8 seconds): for each sample, the piece, the part, and how many samples ago that part began. It goes round.
+- **`tHeard`** (32 inputs x 2 windows) is written by the script: how many samples ago what an input hears now has faded in.
+- **`tLog`** (64 rows by number: the number, start and end in beats, whether playback jumped there, and the number of its piece).
+- **`tSong`** (6) is written by the script: beats in a bar, parts in a piece (counts from the next bar or jump), samples until every input has heard a moment, the length of `tPast`, and the two fades in samples.
+- **`tWanted`** (1 x 32 inputs) is written by the script: hear this input in parts. It counts from the next piece on, and `tKind` (32 tables x 32 inputs) keeps what counted for each.
+- **`tEnergy`** (32 tables of 3960, x 32 inputs): 60 rows of 33 positions where left and right agree, then the same again where they do not. The short window fills rows 22 to 59, the long one rows 0 to 21.
+- **`tStamp`** (table x 2 windows, x 32 inputs): the number that is really in a table. **No stamp means silence,** not an old table.
+- **`tRows`** (3072 steps x 5, from `stepsFor`, the last for how fast the averages follow at this sample rate) and **`tBlend`** (32 x 3072, x 3), the averages for comparing left and right.
+- A table goes by its number modulo 32. With parts of an eighth of a bar, the script has about three bars to fetch one.
 
 ## Design
 - **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. Together they give the exact position as a signal. It is delayed by as much as the sound is late, and by half an analysis window, so that each step of the analysis knows which part of the song it heard.
