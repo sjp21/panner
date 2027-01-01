@@ -221,12 +221,14 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 - Set up only changes inputs that are wrong. The copy in charge makes the plan; each copy writes its own inputs, one at a time, and stops when the song starts to play.
 - An input is matched to a track by name, because Live offers nothing better: first by the whole name, then without the number in front. Tracks with the same name are taken in order. Live does not offer tracks without sound, nor the tool's own (seen in the reports of the listening test: always the tracks and returns plus 4).
 - Live renames tracks when one is added. So the tool reads the list of inputs before and after the names, and starts over a second later when it changed in between.
-- When an input is changed by hand, it counts as hearing nothing until the song has stopped and the tool has looked again, a second later. What was heard goes to the track that the input had while it played. The tool counts on Live to announce such a change, as [its documentation](https://docs.cycling74.com/apiref/lom/deviceio/) says; without it, the look every 20 seconds while stopped would find it. **Not tried in Live yet.**
+- When an input is changed by hand, it counts as hearing nothing until the song has stopped and the tool has looked again, a second later. What was heard goes to the track that the input had while it played. The tool counts on Live to announce such a change, as [its documentation](https://docs.cycling74.com/apiref/lom/deviceio/) says; and as Live did on 2027-01-01 (`LIVE_CHECKLIST.md`, "An input that changes while the song plays"). Without it, the look every 20 seconds while stopped would find it.
 - A track on two inputs is sent once, from the first of them.
-- Left open, found by a reviewer in the pretend Live:
+- Live sets an input to Post Mixer whenever its track is changed. The tool counts only Post FX, so Post FX has to be chosen again, or Set up pressed.
+- Left open, found by a reviewer in the pretend Live, the last one by an agent in Live:
   - With slow plugins, an input changed about a second before a stop can put the last quarter under the wrong track: in 1 of 40 random runs with 100 ms of delay, in 13 of 40 with a whole second.
   - Nothing on the screen says that Set up is running.
   - Pressed within a second of adding a copy of the tool, Set up can say that tracks don't fit although they do. Pressing it again should help.
+  - "Full bars heard" counts bars of the song, also when a track went unheard in some of them.
 
 ## What it leaves out on purpose
 Everything is sent in quarters of a bar, or in longer pieces when the computer can't keep up (see "Staying current"). A piece is left out when:

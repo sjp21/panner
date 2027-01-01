@@ -325,6 +325,19 @@ Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, 48 kHz, buffer
 - **Three are one track and the two groups around it.** The tool has it 2 dB louder than the export from December. Live recorded the track in the same playback: 0.04 dB from the tool, 2.07 dB from the export. So its level is right. Why Live now plays it differently is not known.
 - **Not settled:** the middle of the outer group is 4.8 pan units off. Only the track's level was recorded.
 
+### An input that changes while the song plays
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, once for each test, in a made-up set: Lead, Bass and Hat, each with a steady tone of its own, and two copies of the tool. A script swapped the inputs of Bass and Hat in the fourth bar. By hand, in the menu, it was not tried.
+
+| | Needed | First test | Second test, Post FX chosen again |
+|---|---|---|---|
+| No track gets the sound of another, no hole in Lead | None | Passed | Passed |
+| The screen says that two are not heard | Within 2 seconds | Passed, 0.03 s | Passed, 0.06 s |
+| After the stop, all three are heard again by themselves | Within 3 seconds | **Failed** | Passed, 0.9 s |
+| A track on two inputs is sent once for each quarter | Always | Blocked by the one before | Passed |
+| Set up repairs an input that is only half changed | | Not in the test | Passed, 1 s |
+
+The first test failed because of its plan: it didn't know that Live sets a changed input to Post Mixer. The screen said so truthfully and asked for Set up.
+
 ### A drum that is turned off in the first quarter of a bar
 The same set, bar 10 in a loop, the track turned off a third of a beat after the bar line.
 - **Passed.** The quarter with the switch was left out for that track, and from then on it came as off and silent. Its two groups were heard all the time.
