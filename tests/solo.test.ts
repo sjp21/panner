@@ -242,9 +242,9 @@ describe('automated switches during the solo', () => {
   const isOff = { onAutomation: 'active', on: false } as const
   const held = { onAutomation: 'overridden' } as const
   type Who = 'guitar' | 'reverb' | 'drums'
-  /** One bar in which this has these sliders: played, and with only one track soloed. What is off sends nothing, and the delay only hears the reverb. */
+  /** One bar in which this has these sliders: played, and with only one track soloed. What is off sends nothing, and the delay only hears the reverb. The guitar is soloed itself, so it sounds all the same: LIVE_CHECKLIST.md, "What is off, and a solo". */
   const inBar = (who: Who, bar: number, knobs: Knobs, pass: number, track = who === 'drums' ? 'drum' : 'guitar') => {
-    const isSilent = knobs.on === false
+    const isSilent = knobs.on === false && who !== 'guitar'
     const [, ...returns] = solo(bar, track, { pass, ...(isSilent && { reverb: 0, delay: 0 }) })
     const switched = returns.map((message) => (message.source === who ? { ...message, mixers: play('reverb', bar, 0, { then: [knobs] }).mixers } : message))
     return { played: [mixer(who, knobs), ...everythingWith(bar, { [who]: knobs }, { pass })], soloed: [mixer(who, knobs), ...switched] }
