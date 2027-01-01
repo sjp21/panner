@@ -42,3 +42,9 @@ test.each(planted.flatMap(({ each = [] }) => each))('%s asks for the message of 
   const [, rule = '8'] = /planted-(\d)/.exec(file) ?? []
   expect(says).toMatch(ofItsRule[rule] ?? /^$/)
 })
+
+test('the tests that never run use only the front door of core, so that a change inside it does not break them in a second way', () => {
+  const files = Object.entries(planted.find(({ name }) => name.endsWith('tests that never run'))?.add ?? {})
+  expect(files.length).toBeGreaterThan(0)
+  expect(files.filter(([, code]) => /from '[^']*\/src\/core\//.test(code)).map(([file]) => file)).toEqual([])
+})
