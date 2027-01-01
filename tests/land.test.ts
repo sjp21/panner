@@ -73,7 +73,7 @@ const middles = [10, 25, 40, 55, 70, 85]
 const average = (list: readonly number[]) => list.reduce((sum, v) => sum + v, 0) / list.length
 
 /** DESIGN.md, "The look": brightness at each level. */
-const steps = [[-45, 0.19], [-36, 0.32], [-26, 0.46], [-16, 0.63], [-7, 0.82], [0, 0.97]] as const
+const steps = [[-44, 0.27], [-36, 0.34], [-26, 0.46], [-16, 0.63], [-7, 0.82], [0, 0.97]] as const
 
 describe('brightness', () => {
   const kinds = [{ kind: 'track', middle: 20 }, { kind: 'wide', middle: 50 }, { kind: 'reverb', middle: 80 }] as const
@@ -119,6 +119,15 @@ describe('dark means that nothing is there', () => {
     const darkest = Math.min(...spots.map(([r, p]) => faint.at(r, p).bright))
     expect(brightestOpen).toBeLessThan(0.19)
     expect(darkest).toBeGreaterThan(brightestOpen)
+  })
+
+  test.each(['track', 'wide', 'reverb'] as const)('where open ends, a quiet %s stands out at once: far brighter than ground just under the line', (kind) => {
+    const brightAt = (level: number) => {
+      const { at } = look(groundOf(track(-3, 10), { kind, level, from: 30, to: 70 }))
+      return average([10, 20, 30, 40, 50].flatMap((r) => [38, 44, 50, 56, 62].map((p) => at(r, p).bright)))
+    }
+    expect(brightAt(-48)).toBeLessThan(0.15)
+    expect(brightAt(-42) - brightAt(-48)).toBeGreaterThan(0.08)
   })
 })
 
