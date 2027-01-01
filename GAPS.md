@@ -125,6 +125,11 @@ The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user bef
 1. **Parts of the mockup that no walkthrough mentions.** It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
 2. **The mockup's drag handle for a track.** The tool only reads from Live. The new line has a handle, but it only moves the line.
 
+## Where a sound sits, while it changes
+Measured in `core` on 2027-01-01, with made-up messages and not in Live. Where a sound sits is judged from all its bars that were heard (`DESIGN.md`, "The look"). That gives two pictures that may surprise. Both are for the user to judge.
+- **A dry track whose pan is swept by automation is purple, also in the moment it plays.** The sweep was even, over 40 places in 8 bars. At any moment the track sits at one place, and the moving picture shows it 9 places wide. But all its bars together are even, so all of it counts as wide: stopped, in one bar and while playing. Only before its first bar is full is it blue. Over 20 places it is the same. Over 12 places it is blue, because 17 places are needed to be even. If it then stays at one place for 2 bars or more, it is blue at that place.
+- **The first time through, a new note can be purple until its bar is full.** That happens when it is 4 rows or more, so over half an octave, from everything that was heard of the track before. After that bar it is blue. The same goes for a place where the track was not heard yet.
+
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
 - **The effect is worked out once,** when the bar is heard, and kept. So a group is never compared with tracks that joined, left or changed later.
@@ -174,10 +179,24 @@ On 2026-12-26. All of it is easy to change.
 | The same fader moves on | 0.02 | 0.05 |
 | Letting go of a slider, or turning a track off | 0.4 to 0.6, once | 0.03 to 0.1, once |
 | The picture after a stop | 0.3, once | 0.05, once |
-| The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed |
+| The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed. Since 2027-01-01 this is part of the table below |
 | The moving picture, for each frame, with 60 groups | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group | the same |
 
 Each sound now has to be placed in every bar, and not once for the whole section. That is where the 1.3 seconds go. It is for 100 bars of the biggest song, and it is why `core` has to run beside the page and not on it.
+
+**What kind of sound is where** (`Picture.everywhere`), in the same song, measured on 2027-01-01 on a slower computer. Every track sits at one place in every row and is wide around it, which is the most work there is. The times include the picture itself.
+
+| What | Seconds |
+|---|---|
+| The first look | 3.6 to 3.8, once. 1.0 of it is the picture itself |
+| A pan or fader starts to move | 0.1 to 0.2 |
+| The same pan moves on | 0.03 |
+| Letting go | 0.06 to 0.15, once |
+| Another section of 8 bars | 0.25, once |
+| The picture after a stop, when every track was heard anew | 2.1, once |
+| The moving picture, for each frame | 0.1, and 0.3 once a bar |
+
+The cause is the same: 10,000 bars are placed once for the total and once for each sound by itself, and each of them is then added up over its neighbors and compared with the loudest bar so far. Once this is known, the sounds one by one cost nothing more. Keeping each sound in parts of 10 bars would make the picture after a stop quicker, for about 200 MB.
 
 So the moving picture can be redrawn about 8 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 
