@@ -288,6 +288,15 @@ describe('a slider moved by hand while the song plays', () => {
       // A dip of a twentieth of a beat takes away 0.2 dB.
       expect(furthest(all)).toBeLessThan(0.3)
     })
+    test('where automation had a fader just before a hand takes it over is a place that it was in', () => {
+      // The hit is at -3.5 dB. It was saved at 0, and before that at -2.1.
+      const all = offs([
+        { of: 'drum', at: 1.05, to: { faderDb: -3.5, faderAutomation: 'active' }, steps: 1 }, { of: 'drum', at: 1.2, to: { faderDb: 0, faderAutomation: 'overridden' }, steps: 1 },
+      ], { ...noEffects, savedAt: 0.3, comesIn: 1, hit: { at: 0.08, lasts: 0.1 }, start: { drum: { faderDb: -2.1, faderAutomation: 'active' } } })
+      // It sounded in the last of the two beats so far, half a second each, and a second ago counts 1/e as much as now. That is 2.1 dB less than a sound that was there in both.
+      expect(all[0]).toBeCloseTo(dB((1 - Math.exp(-0.5)) / (1 - Math.exp(-1))), 1)
+      expect(Math.min(...all)).toBe(all[0])
+    })
     const sliders = fc.constantFrom<number | '-inf'>(-20, -6, -1, 0)
     const first = fc.record({
       start: fc.record({ drum: fc.record({ faderDb: sliders }), inner: fc.record({ faderDb: sliders }) }), savedAt: fc.double({ min: 0.01, max: 0.99, noNaN: true }), late: fc.double({ min: 0.02, max: 1.4, noNaN: true }),

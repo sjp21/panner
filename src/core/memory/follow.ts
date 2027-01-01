@@ -68,7 +68,7 @@ function reaching({ on, fader, pan, onAutomation, faderAutomation, panAutomation
 
 function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const before = m.mixers.get(of)
-  const moved = { ...m, mixers: withEntry(m.mixers, of, mixer), places: m.playing ? withEntry(m.places, of, withPlace(m.places.get(of), mixer)) : m.places }
+  const moved = { ...m, mixers: withEntry(m.mixers, of, mixer), places: m.playing ? withEntry(m.places, of, withPlace(m.places.get(of), before, mixer)) : m.places }
   const isSwitched = before !== undefined && isSwitchedByHand(before, mixer)
   const next = { ...(isSwitched ? switched(moved, of) : moved), switched: isSwitched ? new Set([...m.switched, of]) : m.switched, drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
   const same = before === undefined || reaching(before) === reaching(mixer)
