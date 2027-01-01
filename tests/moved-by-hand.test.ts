@@ -279,6 +279,15 @@ describe('a slider moved by hand while the song plays', () => {
       // It moved 0.3 into the beat, and all the way left doubles the sound. So that beat had 0.7 dB less than where it was saved says, and no stretch can tell.
       expect(furthest(all)).toBeLessThan(0.7)
     })
+    test('a short dip by automation does not hide what they leave of it while a pan is moved by hand', () => {
+      const automated = { faderAutomation: 'active' } as const
+      const moves = beats.flatMap((beat): readonly Move[] => [{ at: 0.1, faderDb: -20 }, { at: 0.15, faderDb: 0 }, ...(beat === 0 ? [{ at: 0.3, faderDb: 0 }] : [])]
+        .map(({ at, faderDb }) => ({ of: 'drum', at: beat + at, to: { ...automated, faderDb, pan: beat + at < 0.3 ? 0 : -50 }, steps: 1 })))
+      const all = offs(moves, { ...noEffects, effects: { inner: -9, outer: 0 }, start: { drum: automated } })
+      expect(all.length).toBeGreaterThan(10)
+      // A dip of a twentieth of a beat takes away 0.2 dB.
+      expect(furthest(all)).toBeLessThan(0.3)
+    })
     const sliders = fc.constantFrom<number | '-inf'>(-20, -6, -1, 0)
     const first = fc.record({
       start: fc.record({ drum: fc.record({ faderDb: sliders }), inner: fc.record({ faderDb: sliders }) }), savedAt: fc.double({ min: 0.01, max: 0.99, noNaN: true }), late: fc.double({ min: 0.02, max: 1.4, noNaN: true }),
