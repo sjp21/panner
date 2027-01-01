@@ -124,12 +124,13 @@ describe('what the effects do to the tracks', () => {
     expectEnergies(heard, [[10, 0, 100]])
   })
   test('counts every stretch of a bar', () => {
+    const moving = { faderAutomation: 'active' } as const
     const heard = send(set, [
-      track('kick', [at(10, 40)], { to: 1 }), track('kick', [at(10, 60)], { from: 1 }, [{ faderDb: -10 }, { group: 'bus' }]), track('hat', []),
+      ...stopped(mixer('kick', moving)), track('kick', [at(10, 40)], { to: 1 }, [moving, { group: 'bus' }]), track('kick', [at(10, 60)], { from: 1 }, [{ ...moving, faderDb: -10 }, { group: 'bus' }]), track('hat', []),
       bus([at(10, 20)], { to: 3 }), bus([at(10, 3)], { from: 3 }),
     ])
-    // 40 and 6 went in and 23 came out, so half. The kick is at 0 dB now, in both stretches.
-    expectEnergies(heard, [[10, 50, 50]])
+    // 40 and 6 went in and 23 came out, so half. The automation does the same again.
+    expectEnergies(heard, [[10, 50, 23]])
   })
 })
 
@@ -191,12 +192,13 @@ describe('groups inside groups', () => {
     ({ ...message('drums', dots, then, part), kind: 'group measured', group: 'drums' })
   test('each does its part', () => {
     const heard = send(nested, [
+      ...stopped(mixer('drums', { faderDb: -10 })),
       // The snare is halved by the inner effects, turned down 10 dB by the inner fader, and halved again.
       track('snare', [at(20, 100)], {}, [{}, { group: 'drums', faderDb: -10 }, { group: 'bus' }]), track('hat', [at(40, 10)]),
       playDrums([at(20, 50)], {}, [{ faderDb: -10 }, { group: 'bus' }]), bus([at(20, 2.5), at(40, 20)]),
     ])
-    expectEnergies(heard, [[20, 50, 25], [40, 50, 20]])
-    expectEnergies(send(heard, [mixer('drums', { faderDb: -10 })]), [[20, 50, 2.5], [40, 50, 20]])
+    expectEnergies(heard, [[20, 50, 2.5], [40, 50, 20]])
+    expectEnergies(send(heard, [mixer('drums')]), [[20, 50, 25], [40, 50, 20]])
   })
   test("the inner group's own sound goes through the outer effects", () => {
     const heard = send(nested, [track('snare', [at(20, 100)], {}, drums), track('hat', []), playDrums([at(20, 100), at(30, 8)]), bus([at(20, 100), at(30, 2)])])
@@ -278,11 +280,12 @@ describe("when a group's bar counts", () => {
     expectEnergies(send(heard, [mixer('hat'), track('hat', [at(40, 10)], { pass: 2 })]), [[10, 50, 50], [40, 50, 10]])
   })
   test.each([
-    { name: 'was moved by hand', change: [mixer('hat', { faderDb: -20 })] },
-    { name: 'was deleted', change: [sources([kick])] },
-    { name: 'left the group', change: [sources([kick, listed('hat')]), track('hat', [], {}, [{}])] },
-  ])('not if something in it $name while the bar played', ({ change }) => {
-    const [first, second] = tracks({ bar: 2 })
+    { name: 'was moved by hand', change: [mixer('hat', { faderDb: -20 })], then: [{ faderDb: -20 }, { group: 'bus' }] },
+    { name: 'was deleted', change: [sources([kick])], then: inBus },
+    { name: 'left the group', change: [sources([kick, listed('hat')]), track('hat', [], {}, [{}])], then: inBus },
+  ])('not if something in it $name while the bar played', ({ change, then }) => {
+    const [first] = tracks({ bar: 2 })
+    const second = track('hat', [at(40, 10)], { bar: 2 }, then)
     const before = [...tracks(), bus(halved)]
     const during = send(set, [...before, first, ...change, second, bus(halved, { bar: 2 })])
     expect(loop(during, 2).changed).toContain('bus')
@@ -290,7 +293,7 @@ describe("when a group's bar counts", () => {
     const between = send(set, [...before, bus([], { bar: 2, to: 2 }), ...change, first, second, bus(halved, { bar: 2, from: 2 })])
     expect(loop(between, 2).changed).toContain('bus')
     // The next bar is right again.
-    const after = send(during, [track('kick', [], { bar: 3 }), track('hat', [], { bar: 3 }), track('hat', [], { bar: 3 }, [{}]), bus([], { bar: 3 })])
+    const after = send(during, [track('kick', [], { bar: 3 }), track('hat', [], { bar: 3 }, then), track('hat', [], { bar: 3 }, [{}]), bus([], { bar: 3 })])
     expect(loop(after, 3).changed).not.toContain('bus')
   })
   test('not if something in it was on for only some of the bar', () => {
@@ -352,7 +355,7 @@ describe("when a group's bar counts", () => {
     expect(changed(send(automated, [first, second, mixer('hat', { faderAutomation: 'active', faderDb: -5 }), bus(halved)]))).toEqual([])
   })
   test('a change while the song stood still does not get in the way either', () => {
-    const heard = send(set, [...stopped(mixer('hat', { faderDb: -10 })), track('kick', []), track('hat', []), bus([])])
+    const heard = send(set, [...stopped(mixer('hat', { faderDb: -10 })), track('kick', []), track('hat', [], {}, [{ faderDb: -10 }, { group: 'bus' }]), bus([])])
     expect(changed(heard)).toEqual([])
   })
   test('a track that left is still in what was heard, so the group is named', () => {

@@ -28,12 +28,12 @@ function inSolo({ sources, selected }: Known, soloed: readonly Id[]): Pick<Known
 
 /** A mix of only what can be heard in the solo, in which nothing was heard yet. */
 export const startSolo = (mix: Known, soloed: readonly Id[]): Known => ({
-  ...mix, ...nothingHeard(), ...inSolo(mix, soloed),
+  ...mix, ...nothingHeard(), heardWith: mix.mixers, ...inSolo(mix, soloed),
 })
 
 /** The same solo, with everything that the full mix knows, except what was heard in it. */
 export const withMix = (solo: Known, mix: Known, soloed: readonly Id[]): Known => {
-  const { ofSources, ofGroups, recent, lately, switched, changes, settled, drag } = solo
-  const heard: FromListening = { ofSources, ofGroups, recent, lately, switched }
+  const { ofSources, ofGroups, recent, lately, switched, heardWith, changes, settled, drag } = solo
+  const heard: FromListening = { ofSources, ofGroups, recent, lately, switched, heardWith }
   return { ...mix, ...heard, ...inSolo(mix, soloed), changes, settled, drag }
 }
