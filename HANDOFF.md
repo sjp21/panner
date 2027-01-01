@@ -282,6 +282,7 @@ Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a gr
 
 ### Staying current
 Built on 2026-12-31, tested outside Live only. A big, fast set must not end up with a picture that lags further and further.
+- **Everything that waits is done in one go** (`src/live/planner.ts`): for up to 8 ms, then a rest of half as long as it took. Live lets the tool go on only about every 10 ms, so one job at a time was too slow for a real set of 72 tracks (`LIVE_CHECKLIST.md`, "Keeping up with a real song"). No other file waits or rests on its own.
 - When a piece comes in while work has been waiting for a second (or for a bar, if that is shorter), it is left out, for every sound alike.
 - Then the pieces get twice as long, from the next bar on: half a bar, then a whole one. That halves the work, because a table costs the same however long its piece is.
 - In longer pieces, an input whose fader or pan is automated takes one table for each piece too, with the slider where it was in the middle. In parts, it would cost as much as before, and with everything in an automated group the picture then lagged 12 beats instead of 4. Only what automation switches on and off is still cut in eighths.
@@ -333,6 +334,6 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 
 ## Next steps
 1. **Done:** the audio code, its first run in Live, the script side, Set up and Save. All but the first are tested outside Live only.
-2. **Now, by an agent with Live:** the two runs in `LIVE_CHECKLIST.md`, "Next in Live".
+2. **Now, by an agent with Live:** the run on a real set in `LIVE_CHECKLIST.md`, "Next in Live", with the newest device. The run on the Master is for later.
 3. Compare the saved messages with the exported chorus. `listening-test/compare.py` in the project files reads the old report, so it needs a small change first.
 4. The Master's effects. Live lets the tool hear them, one audio buffer late. `core` needs a design for it first.

@@ -23,7 +23,6 @@ const longestTimeNotLooked = 250
 const longestInTheQueue = 1000
 const quietestThatMatters = -60
 const [sameFader, samePan] = [1, 2]
-const restForEachMillisecond = 0.5
 
 const slidersIn = ({ own, groups }: SentMixers) => [own, ...groups.map(({ mixer }) => mixer)]
 const isAutomated = ({ onAutomation, faderAutomation, panAutomation }: SentMixer) => [onAutomation, faderAutomation, panAutomation].indexOf('active') >= 0
@@ -213,7 +212,7 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
       const took = live.now() - from
       count.workOnThem += took
       count.longestWork = Math.max(count.longestWork, took)
-      live.after(Math.max(1, took * restForEachMillisecond), work)
+      live.after(0, work)
     }
   }
 

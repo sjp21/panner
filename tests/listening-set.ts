@@ -69,6 +69,7 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
     setUp: () => {
       inCharge().setUp()
       live.wait(12_000)
+      for (let i = 0; i < 20 && !/^Hears all/.test(inCharge().screen()[3] ?? ''); i++) live.wait(2000)
     },
     remove: (copy: number) => {
       tools[copy]?.stop()

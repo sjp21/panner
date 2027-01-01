@@ -7,21 +7,13 @@ Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. Te
 ## Next in Live
 Not run yet, or only in part. What is below passed outside Live, against a pretend one.
 
-### What is off, and a solo: three cases left
-In the set of "What is off, and a solo" (Results, below), without the tool. These are **guesses**; the tests count on them (`tests/off-and-solo.ts`).
-
-| # | Off | Soloed | Counted on in the Master |
-|---|---|---|---|
-| 1 | Lead, Inner | Lead | Nothing |
-| 2 | Lead, Inner | Lead, Inner | Lead |
-| 3 | A reverb return that Lead feeds | That return | Only the reverb |
-
-### Does the sound come in on time when the tool sits on the Master?
-About 10 minutes, for an agent, in a throwaway set. The returns and the Master come in one audio buffer late, probably because the tool's own track feeds them. Nothing feeds from the Master, so a device there shouldn't have to wait. **A guess.**
-1. At 48 kHz with a buffer of 1024: track 1 holds `known sounds.wav` once, inside a group, with its send to return A at 0 dB. Return A has no effects. Group and return at 0 dB.
-2. Put `Panner list.amxd` last on the **Master**, once. Press **Set up**, play bars 1 to 4 once, and save a report.
-
-Passed when every quarter of the return matches the track within 0.05 dB in every row, as the group already does. With the tool on a track of its own, the return was up to 8 dB off in single quarters. Also note whether Set up offers the tracks there, and whether the Master still sounds the same with the device on and off.
+### Can the tool sit on the Master?
+On a track of its own, the returns and the Master come in one audio buffer late. On the Master, the returns are on time (Results, "Keeping time on the Master"). But there every sound of the song goes through the device. Before that is proposed, an agent has to show in a **copy** of a big set, with a buffer of 512:
+1. **The sound stays the same.** Record the Master on a track (Resampling) for eight bars: without the device, with it, and with it switched off. Turn one over and add it to another: nothing may be left above -100 dB. This only counts in a stretch without random effects, so first compare two recordings without the device.
+2. **Nothing clicks,** also while you press Set up, save a report, switch the device off and on, and delete it while the song plays.
+3. **The song isn't held up.** Live shows a latency of 0 for the device, and the CPU meter shows no more than with the device on a track.
+4. **All copies work there.** Three devices on the Master, and Set up ends at "Hears all" with every track, group and return.
+5. **The Master itself.** With the Master test device on the Master: can it hear the Master after its effects, at the right level, and how late? It already couldn't hear its own track, so this may fail. Then the Master's effects need the tool on a track.
 
 ### The listening on a real set
 About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
@@ -32,13 +24,16 @@ About 30 minutes, in a **copy** of the set that the chorus was exported from, at
 5. Look at Live's CPU meter (set to Average) while the busiest part plays: once with the three devices switched on, once with them off (their yellow dots). Write both numbers down.
 6. Turn one track off by hand and play four bars. Then turn it on, put a Track Delay of 100 ms on another one, and play four bars. Save a second report.
 7. Stop. Record a few seconds on a new track. Click a clip, delete it, and undo. Then click a clip and drag its track up one place. Save a third report. The recording and the deleted clip should show up as edits, the drag should not.
-8. Loop one bar and play. Turn a drum in a group off by hand, halfway through the bar, and let the loop go round four more times. Turn it on again, solo it, let the loop go round twice, and un-solo it. Stop after another round, and save a fourth report.
+8. Loop one bar and play. Turn a drum in a group off by hand, **in the first quarter of the bar**, and let the loop go round four more times. Turn it on again, solo it, let the loop go round twice, and un-solo it. Stop after another round, and save a fourth report.
+
+The mute has to come in the first quarter: then the piece with the mute is left out, nothing says that the drum was on, and its group has heard it. That is the case `core` has to get right. Halfway through the bar, `core` from before pull request 37 gets it right too, so that proves nothing (`tests/live-listening.test.ts`, "a drum in a group that is turned off at beat").
 
 Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late. In the fourth report, the track that is off is still there for every quarter of the later rounds, as silence, with `on` false. The messages of that report, sent through `core` on the newest `main`, must give a picture without the drum after every later round, and `Picture.changed` must stop naming the group after the first full round. That is the "Changed" line, which this device doesn't show yet. If it keeps naming the group, the tool isn't sending silence for the drum. The report also has a `solo` line with that track before the first sound measured in the solo, and an empty one after the un-solo.
 
 The report also says two things about speed, for `HANDOFF.md`, "Reporting within the bar":
 - **"Work on what was heard":** time divided by sounds should be 2 ms or less. When it is too much, the tool goes over to halves of a bar or whole bars, and its status line says so.
 - **"Sent after its piece of the bar ended":** should stay under 800 ms on average, and not grow while the song plays on.
+- **The status line** should say nothing of halves, whole bars or pieces left out. The first device that played this set did (Results, "Keeping up with a real song").
 
 ## First, note
 - Mac or Windows, and which model
@@ -309,9 +304,42 @@ Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, without the to
 | Lead | Inner | Nothing |
 | Lead | Outer | Beside |
 | Inner | Outer | Beside |
+| Lead, Inner | Lead | Nothing |
+| Lead, Inner | Lead, Inner | **Lead** |
+| The return | The return | **Only the reverb** |
 
-- **Off doesn't count for what is soloed itself.** The three rows in bold were not expected. A group around it that is off and not soloed still silences it.
+- **Off doesn't count for what is soloed itself.** The first three rows in bold were not expected, the last two were counted on. The return there was fed by Outside. A group around it that is off and not soloed still silences it.
 - **Lead's Post FX carried its tone at full level in every row,** also in a group that is off, and while a solo silenced it. So the tool has to go by the switches.
+
+### Keeping time on the Master
+Run by an agent on 2027-01-01 in real Live, at 48 kHz: a track in a group, a return that it feeds, and the tool on the Master. Sixteen quarters of a bar, each row of each quarter compared with the track.
+
+| The tool is on | Buffer | The group, furthest off | The return, furthest off |
+|---|---|---|---|
+| A track of its own | 1024 | 0.1 dB | 8.0 dB |
+| The Master | 512 | 0.1 dB | 0.1 dB |
+| The Master | 1024 | 0.1 dB | 0.1 dB |
+
+- **Passed: on the Master, the returns come in on time.** A report has levels in steps of 0.1 dB, so 0.1 is one step.
+- Set up offered every track, group and return there.
+- **Not measured:** whether the Master sounds the same with the device on and off. See "Next in Live".
+
+### Keeping up with a real song
+Run by an agent on 2027-01-01 on a Mac mini, in a copy of a real set: 72 tracks, groups and returns, 134 BPM, three copies of the device, without the change described here.
+- **It didn't keep up.** It went over to halves of a bar, and in a loop of one bar to whole bars. Four pieces were left out. Sounds were sent 0.8 s after their piece ended on average, and 2.5 s at most.
+- **The work itself was small:** 4.7 ms for each sound, and the silent ones cost almost nothing. 3.5 s in all, in a playthrough of about 33 s.
+- **The waiting was the problem.** Live let the tool go on only about every 10 ms, and it did one job each time. So each sound took about 12 ms, loud or silent: 72 of them took 0.86 s, and a quarter of a bar lasts 0.45 s.
+- **Changed since:** the tool does all waiting jobs in one go, for up to 8 ms, and then rests half as long as it worked (`src/live/planner.ts`). In the pretend Live, which now waits 10 ms as well, a set of that size stays in quarters (`tests/live-keeping-up.test.ts`). **That has not run in Live yet.**
+- The first look at the set took 7.9 s, probably for the same reason.
+- The slowest single jobs, 0.12 s each, were Set up choosing an input. That was before the song played.
+
+### A real song against its export
+The same set and runs. What the tool heard, against the exported tracks, 37 stretches of half a bar each or shorter.
+- **Over the whole part, 12 of the 12 tracks that count are within 0.05 dB,** once the sound below 20 Hz is taken out of the export. The tool doesn't show that.
+- **In single stretches: within 0.2 dB in 9 of 10,** for 12 of the 12, when the export is cut into pieces the way the tool does it. In three tracks, single beats of the first bar are 1 to 4 dB off. There, a hit lands exactly on the beat, and the two pieces beside it share it. That bar as a whole is within 0.2 dB in all three.
+- **One track looked 29 dB off. The tool was right: where the track plays, it is at most 0.13 dB off.** It only plays in 9 of the 37 stretches, and its bass is close to 20 Hz. Repeated here, a sharp filter that takes out everything below 20 Hz smears that bass into the silence, 35 to 50 dB under the track. Most likely the comparison counted that as sound the tool had missed.
+- Seven of the twelve are in a group that is off. That was the first device, which still heard them. The next one sent them as silence. The newest one has only played one bar of this song.
+- **The drum that was turned off stayed away.** But it was turned off in the middle of the bar, where `core` was never wrong. See step 8 of "The listening on a real set".
 
 ### Good to know
 - Reading the tables took 3 to 11 ms on average, but one read took 123 ms and one 309. The cause is unknown.

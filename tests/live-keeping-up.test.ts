@@ -27,6 +27,14 @@ describe('a set that is too much for the computer', () => {
     expect(bars).toEqual([1, 2, 3, 4])
     expect(status()).toMatch(/ 4 full bars heard\.$/)
   })
+  test('is not what a set of 72 tracks is, although Max wakes the tool up only every 10 ms', () => {
+    const { tracks, live, setUp, play, status } = openSet(many(72), { copies: 3, readingTakes: 1 })
+    live.setTempo(134)
+    setUp()
+    const messages = play([{ from: 0, to: 16, tempo: 134 }], new Map(tracks.filter((_, i) => i % 31 === 0).map((track) => [track, silence])))
+    for (const track of tracks) expect(spans(takesOf(messages, track))).toEqual(quarters(0, 16))
+    expect(status()).toMatch(/ 4 full bars heard\.$/)
+  })
   test('is heard in halves of a bar when quarters are too much, all tracks alike, and stays current', () => {
     const { cuts, lengths, mostBehind, bars, status } = playedBy(10, [{ from: 0, to: 40 }])
     expect(lengths.slice(-8)).toEqual([2, 2, 2, 2, 2, 2, 2, 2])

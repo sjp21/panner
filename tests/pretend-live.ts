@@ -1,4 +1,4 @@
-import type { ChooseForAnInput, LiveSet } from '../src/live/without-max'
+import { plannerFor, type ChooseForAnInput, type LiveSet } from '../src/live/without-max'
 
 export type Values = ReturnType<LiveSet['get']>
 
@@ -38,10 +38,12 @@ export type Manners = {
 }
 
 type Watch = { readonly told: (values: Values) => void; readonly property: string; thing: Thing | undefined; hadFirst: boolean; stopped: boolean; uselessSince: number | undefined }
-type Job = { readonly at: number; readonly work: () => void; readonly isPiece: boolean }
+type Job = { readonly at: number; readonly work: () => void; readonly wakes: { next: number } | undefined }
 
 const plainClip = { looping: false, muted: false, warping: true, gain: 0.4, pitch: 0 }
 const lateFirstReport = 9
+/** Max runs the tool's next piece of work at its next wake-up, and not sooner: LIVE_CHECKLIST.md, "Keeping up with a real song". */
+const betweenWakes = 10
 const leaksAfter = 5000
 const betweenAutomationReports = 27
 const meansSomethingWhenRepeated = ['loop_start', 'loop_end', 'notes']
@@ -88,7 +90,8 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   let inPiece = 0
   let busiest = 0
   let asked = 0
-  const later = (milliseconds: number, work: () => void, isPiece = false) => { jobs.push({ at: now + milliseconds, work, isPiece }) }
+  const later = (milliseconds: number, work: () => void, wakes?: { next: number }) => { jobs.push({ at: now + milliseconds, work, wakes }) }
+  const whenRun = ({ at, wakes }: Job) => (wakes ? Math.max(at, busyUntil, wakes.next) : at)
   const endPiece = () => {
     busiest = Math.max(busiest, inPiece)
     inPiece = 0
@@ -253,6 +256,17 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
       if (!thing && !deleted.has(of) && !(of === '0' && doing === 'read')) complain(`${doing} ${property} of "${of}", which never existed`)
       return thing
     }
+    const wakes = { next: now }
+    let lastWake = 0
+    const wakeOnce = (milliseconds: number, work: () => void) => {
+      const wake = ++lastWake
+      later(milliseconds, () => { if (wake === lastWake) work() }, wakes)
+    }
+    const after = plannerFor(() => now, wakeOnce, (work) => {
+      movePosition()
+      work()
+      endPiece()
+    })
     return {
       get: (of, property) => {
         const thing = ask('read', of, property)
@@ -286,7 +300,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
         return thing.kind === 'slider' && thing.what === 'fader' ? wordsFor(value) : String(value)
       },
       now: () => now,
-      after: (milliseconds, work) => later(Math.max(1, milliseconds), work, true),
+      after,
     }
   }
   const door = doorOf(thisDevice)
@@ -352,19 +366,18 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     endPiece()
     const [began, until] = [now, now + milliseconds]
     for (;;) {
-      const next = jobs.reduce<Job | undefined>((first, job) => (job.at <= until && (!first || job.at < first.at) ? job : first), undefined)
+      const next = jobs.reduce<Job | undefined>((first, job) => {
+        const isSooner = !first || whenRun(job) < whenRun(first) || (whenRun(job) === whenRun(first) && job.at < first.at)
+        return whenRun(job) <= until && isSooner ? job : first
+      }, undefined)
       if (!next) break
       jobs = jobs.filter((job) => job !== next)
-      if (next.isPiece && next.at < busyUntil) {
-        jobs.push({ ...next, at: busyUntil })
-        continue
-      }
-      now = Math.max(now, next.at)
+      now = Math.max(now, whenRun(next))
       if (now < began) throw new Error('The clock went back')
       movePosition()
+      if (next.wakes) next.wakes.next = now + betweenWakes
       next.work()
-      if (next.isPiece) endPiece()
-      else inPiece = 0
+      inPiece = 0
     }
     now = Math.max(now, until)
     movePosition()

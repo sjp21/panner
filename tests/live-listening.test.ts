@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { parse, rows, start, type FromLive } from '../src/core'
+import { parse, place, row, rows, start, type FromLive } from '../src/core'
 import { steps } from '../src/core/units'
 import { fullBars, loudest, many, openSet, quarters, spans, tone, type Setting } from './listening-set'
 import { silence, type Sound } from './pretend-audio'
 import type { PretendLive, Track } from './pretend-live'
-import { send } from './song'
+import { loop, send } from './song'
 
 const middle = 16
 const rowOf = (hertz: number) => Math.floor(6 * Math.log2(hertz / 20))
@@ -155,6 +155,24 @@ describe('from the inputs to messages', () => {
     for (const track of [lead, group]) expect(laterRounds(track).map(({ pass, from, to }) => [Number(pass), from, to])).toEqual(everyQuarter)
     expect(laterRounds(lead).filter(({ mixers, sound }) => mixers.own.on || sound.flat().some((energy) => energy > 0))).toEqual([])
     expect(takesOf(messages, lead).some(({ mixers }) => mixers.own.on)).toBe(true)
+  })
+  test.each([8.3, 10.5])('a drum in a group that is turned off at beat %s, in the bar from beat 8 to 12, is not in the picture of that bar', (offAt) => {
+    const { drum, synth, group, live, setUp, play } = openSet((live) => {
+      const [drum, synth] = [live.addTrack({ name: 'Drum' }), live.addTrack({ name: 'Synth' })]
+      return { drum, synth, group: live.makeGroup('Group', [drum, synth]) }
+    })
+    setUp()
+    const [low, high] = [tone(1000), tone(4000)]
+    const both: Sound = (beat) => {
+      const [[left, right], [highLeft, highRight]] = [drum.switch.value ? low(beat) : silence(beat), high(beat)]
+      return [left + highLeft, right + highRight]
+    }
+    const messages = play([{ from: 0, to: 20 }], new Map([[drum, low], [synth, high], [group, both]]), { meanwhile: (beat) => {
+      if (beat >= offAt && drum.switch.value) live.turn(drum.switch, 0)
+    } })
+    const picture = loop(send(start(), messages), 3)
+    const stateAt = (hertz: number) => picture.at(place(50), row(rowOf(hertz))).state
+    expect([stateAt(1000), stateAt(4000)]).toEqual(['silent', 'heard'])
   })
   test('a loop gives each round its own number, and a bar that was joined halfway is not a full one', () => {
     const { lead, setUp, play, status } = open((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
