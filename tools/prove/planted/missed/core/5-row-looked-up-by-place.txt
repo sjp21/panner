@@ -1,5 +1,0 @@
-src/core/mixer/planted-5-row-looked-up-by-place.ts
-This makes a position out of a plain number, past the one place that may.
-
-import { rows, type Place, type Row } from '../units'
-export const rowOf = (place: Place): Row | undefined => rows[place]

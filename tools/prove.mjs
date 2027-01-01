@@ -8,21 +8,21 @@ import { allowed, breaks, onTop, tricks } from './prove/breaks.mjs'
 import { differences } from './prove/differences.mjs'
 import { limit } from './prove/limit.mjs'
 import { blind, breakThePage, mistakes } from './prove/page.mjs'
-import { missed, planted, saidAbout, withPlanted } from './prove/planted.mjs'
+import { planted, saidAbout, withPlanted } from './prove/planted.mjs'
 import { loadTools, makeListening } from './prove/tools.mjs'
 
 /** @typedef {import('./prove/breaks.mjs').Break} Break */
 
 // `npm run prove -- cast` runs only the breaks whose name contains "cast". `npm run prove -- --part 2/8` runs the
 // second of eight equal shares. `npm run prove -- --compare` also starts the real tools again for every break, which
-// takes over an hour, and checks that the loaded ones give the same answers.
+// takes over an hour, and checks that the loaded ones give the same answers. GitHub runs that at night, and nothing on a push.
 const { values: { part, compare }, positionals: [only = ''] } = parseArgs({ options: { part: { type: 'string', default: '1/1' }, compare: { type: 'boolean' } }, allowPositionals: true })
 const [share = 0, shares = 0] = part.split('/').map(Number)
 /** @type {(Break | { name: string, add: Record<string, string> })[]} */
 const all = [...breaks, ...planted, ...(compare ? tricks : [])]
 const chosen = all.filter((item, i) => item.name.includes(only) && i % shares === share - 1)
-// These start the browser tests afresh each time, so there is no shortcut to compare with. The first share has all of them.
-const wrongPages = compare || share !== 1 ? [] : mistakes.filter(({ name }) => name.includes(only))
+// The first share has all of them. They always start the real browser tests, so there is nothing to compare.
+const wrongPages = share !== 1 ? [] : mistakes.filter(({ name }) => name.includes(only))
 if (chosen.length === 0 && wrongPages.length === 0) {
   console.log(`\nNo break is called "${only}" in part ${part}.`)
   process.exit(1)
@@ -187,7 +187,6 @@ if (wrongPages.length === mistakes.length) {
   report('every browser test notices something', missed.map((test) => `Notices none of the mistakes on the page: ${test}. Let it check more, or add the mistake it is there for to tools/prove/page.mjs.`), `all ${tests.length} do`, '')
 }
 
-const andPages = pages.length > 0 ? ` So were all ${pages.length} mistakes on the page.` : ''
+const andPages = pages.length > 0 ? ` All ${pages.length} mistakes on the page were noticed.` : ''
 console.log(wrong === 0 ? `\n${compare ? `The loaded tools and the real ones agree on all ${chosen.length} breaks` : `All ${chosen.length} breaks were caught`}, of ${all.length} in total.${andPages}` : `\n${wrong} of the results above are wrong.`)
-console.log(`${missed.length} stored mistakes still get through. They are in tools/prove/planted/missed/, and nothing tries them.`)
 process.exitCode = wrong === 0 ? 0 : 1

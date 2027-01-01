@@ -1,5 +1,0 @@
-src/core/mixer/planted-5-places-renamed-on-import-and-indexed.ts
-This makes a position out of a plain number, past the one place that may.
-
-import { places as spots, type Place, type PanSetting } from '../units'
-export const placeOf = (pan: PanSetting): Place | undefined => spots[Math.round(pan) + 50]

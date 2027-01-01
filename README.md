@@ -4,7 +4,7 @@ A pan and frequency view for Ableton Live 11: see what is happening across the s
 
 Status: there is nothing to use yet. The design is agreed and tested against Live. Built so far: the checks, `core` (the math), and the part of `live` that reads the set. Listening to the sound is built on a branch and not merged. `view` can draw the land standing still, but there is no page yet. What comes next is in `GUARDRAILS.md`, "Order".
 
-With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; it takes a few minutes. GitHub runs it too, whenever more than documents or studies change. `npm run mutate` tests the tests for `core`, and also runs there. `npm run browser` runs only the browser tests, and leaves its pictures in `reports/browser`.
+With Node 22.12 or later: `npm install`, then `npm run check` runs every check. `npm run prove` breaks each rule on purpose and shows that it is caught; `npm run mutate` tests the tests for `core`. Each takes 10 minutes or more, so GitHub runs them only at night, on `main`. To try a part of one: `npm run prove -- "part of a name"`, `npm run mutate -- src/core/mixer/sound.ts`. `npm run browser` runs only the browser tests, and leaves its pictures in `reports/browser`.
 
 | File | What it holds |
 |---|---|
