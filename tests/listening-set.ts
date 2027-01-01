@@ -127,12 +127,20 @@ export const loudest = (sound: readonly (readonly number[])[]) => {
   return { row: Math.floor(at / 33), position: at % 33, level: 10 * Math.log10(all.reduce((sum, energy) => sum + energy, 0)) }
 }
 
+const within = (of: unknown, name: string): unknown => (typeof of === 'object' && of !== null ? Object.entries(of).find(([key]) => key === name)?.[1] : undefined)
+const listIn = (of: unknown): readonly unknown[] => (Array.isArray(of) ? of : [])
 export function takesOf(messages: readonly unknown[], { id }: Track) {
   return messages.flatMap((message) => {
-    if (typeof message !== 'object' || message === null || !('sound' in message && 'pass' in message && 'bar' in message && 'from' in message && 'to' in message && 'edit' in message)) return []
-    if (('source' in message ? message.source : 'group' in message && message.group) !== id) return []
-    const all = Array.isArray(message.sound) ? message.sound.map(Number) : []
-    const [pass, bar, from, to, edit] = [Number(message.pass), Number(message.bar), Number(message.from), Number(message.to), Number(message.edit)]
-    return [{ pass, bar, from, to, edit, sound: Array.from({ length: 60 }, (_, row) => all.slice(row * 33, (row + 1) * 33)) }]
+    const sound = listIn(within(message, 'sound')).map(Number)
+    if (sound.length === 0 || (within(message, 'source') ?? within(message, 'group')) !== id) return []
+    const number = (name: string) => Number(within(message, name))
+    const own = within(within(message, 'mixers'), 'own')
+    return [{
+      pass: number('pass'), bar: number('bar'), from: number('from'), to: number('to'), edit: number('edit'),
+      sound: Array.from({ length: 60 }, (_, row) => sound.slice(row * 33, (row + 1) * 33)),
+      mixer: { on: within(own, 'on'), faderDb: Number(within(own, 'faderDb')), pan: Number(within(own, 'pan')) },
+      groups: listIn(within(within(message, 'mixers'), 'groups')).map((group) => within(group, 'id')),
+      soloed: listIn(within(message, 'soloed')),
+    }]
   })
 }

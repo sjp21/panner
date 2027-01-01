@@ -59,7 +59,7 @@ export function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readon
   const isUp = (through: OnTheWay) => through.some(({ id, mixer }) => id === track && mixer.fader > allTheWayDown) && !through.some(({ mixer }) => isOffByHand(mixer))
   const isOff = (through: OnTheWay) => through.some(({ id, mixer }) => id === track && !mixer.on)
   const pieces: SoloReverb['pieces'] = parts.flatMap(({ sound, mixers, soloed, through }) =>
-    soloed.length === 1 && soloed[0] === track && through && isUp(through) ? [{ sound: isOff(through) ? blend([{ sound, level: 0 }]) : sound, mixers, through }] : [])
+    soloed.length === 1 && soloed[0] === track && through && isUp(through) ? [{ sound: isOff(through) ? blend([]) : sound, mixers, through }] : [])
   return isWholeBar(parts, bar) && pieces.length === parts.length ? { track, onReturn, pieces } as SoloReverb : 'incomplete'
 }
 /** What is left of a group's sound once its tracks are taken out. */

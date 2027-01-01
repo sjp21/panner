@@ -15,12 +15,16 @@ const prepared = (file) => {
   return part
 }
 const core = globSync('src/core/**/*.ts').map((file) => resolve(file))
+const madeUpSound = resolve('tests/pretend-audio.ts')
+const needBoth = ['tests/live-heard.test.ts', 'tests/live-solo.test.ts']
 let loaded = 0
 /** @type {string[]} */
 const stopped = []
 for (const file of globSync('tests/**/*.test.ts')) {
   try {
-    if (!canNotice(neededBy(resolve(file), prepared, new Map()), core)) continue
+    const needed = neededBy(resolve(file), prepared, new Map())
+    if (!canNotice(needed, core)) continue
+    if (needed.has(madeUpSound) && !needBoth.includes(file)) stopped.push(`${file} plays made-up sound and loads core. That takes seconds, and npm run mutate would repeat it for every break`)
     if (testsIn(resolve(file), (path) => prepared(path).whole()).length > 0) loaded++
     else stopped.push(`${file} has no tests`)
   } catch (error) {
@@ -28,5 +32,5 @@ for (const file of globSync('tests/**/*.test.ts')) {
   }
 }
 console.log(stopped.length === 0 && loaded > 0 ? `All ${loaded} files of tests that npm run mutate uses load there.`
-  : `These do not load in npm run mutate. Let tools/breaks know what they use, or test it without core:\n${stopped.join('\n')}`)
+  : `These stop npm run mutate, or make it far too slow. Let tools/breaks know what they use, or test it without core:\n${stopped.join('\n')}`)
 process.exitCode = stopped.length === 0 && loaded > 0 ? 0 : 1
