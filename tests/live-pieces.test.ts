@@ -184,6 +184,19 @@ describe('Set up and several copies', () => {
     expect(status()).toMatch(/^Hears all 3/)
     expect(tools).toHaveLength(1)
   })
+  test('tracks that Live renumbers while the tool looks at its inputs are not mixed up', () => {
+    const { live, tracks, setUp, play } = openSet((live) => ({ tracks: Array.from({ length: 20 }, (_, i) => live.addTrack({ name: `${i + 1}-Audio` })) }), { manners: { questionTakes: 1 } })
+    setUp()
+    const asked = live.asked()
+    for (let waited = 0; waited < 30_000 && live.asked() < asked + 30; waited += 5) live.wait(5)
+    tracks.forEach((track, i) => { live.rename(track, `${i + 2}-Audio`) })
+    live.wait(1000)
+    const played = tracks[3]
+    if (!played) throw new Error('the set has 20 tracks')
+    const messages = play([{ from: 0, to: 8 }], new Map([[played, tone(1000)]]))
+    const withSound = tracks.filter((track) => takesOf(messages, track).some(({ sound }) => sound.flat().some((energy) => energy > 0)))
+    expect(withSound.map(({ name }) => name)).toEqual(['5-Audio'])
+  })
   test('a track without sound is not offered by Live, and does not shift the others with that name', () => {
     const { live, bass, setUp, status } = openSet((live) => {
       live.addTrack({ name: '1-MIDI', midi: true })

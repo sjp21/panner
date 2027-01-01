@@ -1,6 +1,6 @@
 import { askingFor } from './asking'
 import type { ChooseForAnInput, LiveSet, Of, RoutingOfAnInput } from './port'
-import { choicesIn, idsIn, numberIn, textIn, withoutNumber, type Choice } from './values'
+import { choicesIn, idsIn, isSame, numberIn, textIn, withoutNumber, type Choice } from './values'
 
 export const inputPassedOn = 0
 const afterTheEffects = 'Post FX'
@@ -39,13 +39,18 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
   function readOffered(done: (offered: readonly Offered[], inputs: readonly Of[]) => void): void {
     later(() => {
       const all = inputs()
+      const typesOffered = () => (all[0] === undefined ? [] : get(all[0], 'available_routing_types'))
+      const before = typesOffered()
       let sources = places().map((id) => ({ id, name: '' }))
       asking.findTrackOfTool(() => sources.map(({ id }) => id), (track) => {
         for (const source of sources) later(() => {
           if (source.id === track || numberIn(get(source.id, 'has_audio_output')) === 0) sources = sources.filter((one) => one !== source)
           else source.name = textIn(get(source.id, 'name'))
         })
-        later(() => { done(sourcesBehind(all[0] === undefined ? [] : choicesIn(get(all[0], 'available_routing_types')), sources), all) })
+        later(() => {
+          if (isSame(before, typesOffered())) done(sourcesBehind(choicesIn(before), sources), all)
+          else readOffered(done)
+        })
       })
     })
   }
