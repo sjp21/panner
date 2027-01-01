@@ -195,16 +195,19 @@ describe('a slider moved by hand while the song plays', () => {
     const inGroup = (id: string, beat: number, energy: number, faderDb = 0) =>
       ({ ...measuredMessage(id, 1 + Math.floor(beat / 4), { dots: [{ row, step: middle, energy }], then: [{ faderDb }, { group: 'outer' }] }), from: beat, to: beat + 1 })
     const click = (beat: number) => ({ ...measuredMessage('click', 1 + Math.floor(beat / 4), { dots: [{ row: 2, step: middle, energy: 250 }], then: [{}] }), from: beat, to: beat + 1 })
-    const model = send(start(), [
+    const played = (hatAt: (beat: number) => number) => send(start(), [
       clock(0), song(), { kind: 'sources', list: [click_, listed('kick', { groups: ['outer'] }), listed('hat', { groups: ['outer'] })], groups: [{ id: 'outer', label: 'outer', color: 0 }] },
       ...['click', 'kick', 'hat', 'outer'].map((of) => mixer(of)), playback(true),
       ...beats.flatMap((beat) => [
-        mixer('hat', { faderDb: -beat }), click(beat), inGroup('kick', beat, 2.5), inGroup('hat', beat, 0, -beat),
+        mixer('hat', { faderDb: hatAt(beat + 1) }), click(beat), inGroup('kick', beat, 2.5), inGroup('hat', beat, 0, hatAt(beat)),
         { ...inGroup('outer', beat, beat < 4 ? 2.5 : 0.25), kind: 'group measured', group: 'outer', mixers: measuredMessage('outer', 1, { dots: [], then: [{}] }).mixers },
       ]),
     ])
     // A little of the second before the change is still in it.
-    expect(loudest(look(model), 'kick')).toBeCloseTo(-30, 0)
+    expect(loudest(look(played((beat) => -beat)), 'kick')).toBeCloseTo(-30, 0)
+    // Moved once, after the last place that was saved in the second bar: the third bar of the group counts.
+    const stopped = send(played((beat) => (beat < 8 ? 0 : -6)), [playback(false)])
+    expect([3, 4].map((bar) => loop(stopped, bar).changed)).toEqual([[], []])
   })
   test('whatever is moved, whenever it is saved and told, and whatever the groups do', async () => {
     const fader = fc.constantFrom(-20, -6, -1, 0)
@@ -261,7 +264,14 @@ describe('a slider moved by hand while the song plays', () => {
       expect(furthest(offs(ride(6.3), { ...way, comesIn: 6 }).map((off, i) => off - (without[i] ?? NaN)))).toBeLessThan(0.25)
       // Of the 3 dB of the inner group, a ride can explain as much as it moves in two beats. Those of the outer one are known.
       expect(furthest(offs(ride(0.3), { ...way, effects: halving.effects }))).toBeLessThan(Math.abs(to - from) > 6 ? 3.05 : 0.25)
+      // The same with a group that turns up.
+      expect(furthest(offs(ride(0.3), { ...way, effects: { inner: 6, outer: 0 } }))).toBeLessThan(0.25)
       for (const at of [0, 0.45, 0.9]) expect(furthest(offs(ride(0.3), { ...way, hit: { at, lasts: 0.1 } }))).toBeLessThan(1.5)
+    })
+    test('a guess is gone with the next piece, so a compressor that lets go is followed', () => {
+      // 4 dB in each beat. From where the last piece was saved until this one came in, a move explains 4.4 dB more or less than what was saved.
+      const ride: Move = { of: 'inner', at: 0.3, to: { faderDb: -16 }, steps: 40 }
+      expect(furthest(offs([ride], { ...noEffects, effects: { inner: 0, outer: compressor } }))).toBeLessThan(4.4)
     })
     test('a pan shows what they leave of it as soon as it is let go', () => {
       const all = offs([{ of: 'drum', at: 0.3, to: { pan: -50 }, steps: 1 }], { ...halving, step: farLeft })
@@ -320,6 +330,21 @@ describe('a slider moved by hand while the song plays', () => {
       expect(all[0]).toBeCloseTo(-3.9, 0)
       expect(Math.min(...all)).toBeGreaterThan(-4)
     })
+    test('the groups inside a group are worked out from the inside out, whatever their order in the list', () => {
+      const [bass, hat] = [{ row, energy: 250 }, { row: 30, energy: 0.005 }]
+      const around = (groups: readonly string[]) => [{}, ...groups.map((group) => ({ group }))]
+      const heard = (id: string, dots: readonly { readonly row: number; readonly energy: number }[], groups: readonly string[]) => ({ ...measuredMessage(id, 1, { dots: dots.map((dot) => ({ ...dot, step: middle })), then: around(groups) }), from: 0, to: 1 })
+      const ofGroup = (id: string, message: object) => ({ ...message, kind: 'group measured', group: id })
+      // The innermost group takes 60 dB off the bass. So next to the hat there is nothing loud in the one around it, which turns the hat up by 4 dB.
+      const [quiet, louder] = [{ ...bass, energy: bass.energy * gain(-60) }, { ...hat, energy: hat.energy * gain(4) }]
+      const model = send(start(), [
+        clock(0), song(), { kind: 'sources', list: [click_, listed('hat', { groups: ['inner', 'outer'] }), listed('bass', { groups: ['innermost', 'inner', 'outer'] })], groups: ['outer', 'inner', 'innermost'].map((id) => ({ id, label: id, color: 0 })) },
+        ...['click', 'hat', 'bass', 'innermost', 'inner', 'outer'].map((of) => mixer(of)), playback(true), clock(500),
+        heard('click', [{ row: 2, energy: 250 }], []), heard('hat', [hat], ['inner', 'outer']), heard('bass', [bass], ['innermost', 'inner', 'outer']),
+        ofGroup('innermost', heard('innermost', [quiet], ['inner', 'outer'])), ofGroup('inner', heard('inner', [quiet, louder], ['outer'])), ofGroup('outer', heard('outer', [quiet, louder], [])),
+      ])
+      expect(loudest(look(model), 'hat') - loudest(look(model), 'click')).toBeCloseTo(dB(0.005 / 250) + 4, 1)
+    })
     test('a fader in a group that is all the way down changes nothing for the others', () => {
       const list = [click_, listed('drum', { groups: ['inner', 'outer'] }), listed('hat', { groups: ['outer'] })]
       let model = send(start(), [
@@ -339,6 +364,22 @@ describe('a slider moved by hand while the song plays', () => {
         expect([beat, (loudest(look(model), 'hat') - loudest(look(model), 'click')).toFixed(1)]).toEqual([beat, (dB(0.005 / 250) + 4).toFixed(1)])
       }
     })
+    test('a move is no effect either on a track at the same pitch that is not moved', () => {
+      let model = send(start(), [
+        clock(0), song(), { kind: 'sources', list: [click_, ...['kick', 'hat'].map((id) => listed(id, { groups: ['outer'] }))], groups: [{ id: 'outer', label: 'outer', color: 0 }] },
+        ...['click', 'kick', 'hat', 'outer'].map((of) => mixer(of)), playback(true),
+      ])
+      for (const beat of beats) {
+        // The hat is hit before its fader drops in the first beat, and saved after that.
+        const dropped = { faderDb: -12 }
+        const heard = (id: string, energy: number, then: readonly Knobs[]) => ({ ...measuredMessage(id, 1 + Math.floor(beat / 4), { dots: [{ row: id === 'click' ? 2 : row, step: middle, energy }], then }), from: beat, to: beat + 1 })
+        model = send(model, [
+          clock((beat + 1) * 500), ...(beat === 0 ? [mixer('hat', dropped)] : []), heard('click', 250, [{}]), heard('kick', 2.5, [{}, { group: 'outer' }]), heard('hat', 2.5, [dropped, { group: 'outer' }]),
+          { ...heard('outer', 2.5 + 2.5 * (beat === 0 ? 1 : gain(-12)), [{}]), kind: 'group measured', group: 'outer' },
+        ])
+        expect([beat, loudest(look(model), 'kick').toFixed(2)]).toEqual([beat, '-20.00'])
+      }
+    })
     test('a sound that comes in while it is moved, where only the group itself had sound, is a track and not the group', () => {
       const inRows = (energies: Readonly<Record<number, number>>) => Float64Array.from(rows, (_, i) => energies[i] ?? 0)
       const [here, loud] = [rows[row], rows[2]]
@@ -349,6 +390,11 @@ describe('a slider moved by hand while the song plays', () => {
       // A quarter came out of what was saved, and the slider let through at least half of that and at most twice as much.
       const guess = changeBetween(into, into, inRows({ 2: 1, [row]: 0.25 }), before, { least: inRows({ 2: 1, [row]: 0.5 }), most: inRows({ 2: 1, [row]: 2 }) })
       expect([guess.boost(here), guess.left(here), guess.boost(loud), guess.left(loud)]).toEqual([0.25, 0, 1, 0])
+      // Half of it was the group's own. That explains it if as much went in as when that was learned.
+      const half = changeBetween(inRows({ [row]: 1 }), inRows({ [row]: 1 }), inRows({ [row]: 20 * 10 ** 1.2 / 10 }))
+      const same = changeBetween(inRows({ [row]: 1.5 }), inRows({ [row]: 1.5 }), inRows({ [row]: 20 * 10 ** 1.2 / 10 }), half, { least: inRows({ [row]: 0.9 }), most: inRows({ [row]: 1.6 }) })
+      expect(half.left(here)).toBeCloseTo(0.5, 9)
+      expect([same.boost(here), same.left(here)]).toEqual([half.boost(here), half.left(here)])
       // New frequencies, 60 dB below the rest, from the move itself.
       const quiet = (energy: number) => inRows({ 2: 1, [row]: energy })
       const noise = changeBetween(quiet(1e-6), quiet(1e-6), quiet(1e-5), noEffect, { least: quiet(1e-7), most: quiet(1e-6) })

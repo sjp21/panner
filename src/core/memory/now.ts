@@ -27,7 +27,7 @@ function wayOut({ sound, mixers: { own, groups } }: Measured | GroupMeasured, pl
   // What is between two places of a slider lets through no more and no less than both, so only the outermost ones matter.
   const ends = (of: 'fader' | 'pan') => [...places, own].sort((one, other) => one[of] - other[of]).filter((_, i, all) => i === 0 || i === all.length - 1)
   const [down, up] = ends('fader').map(({ fader }) => fader)
-  const atZero = ends('pan').filter(({ pan }, i, all) => i === 0 || pan !== all[0]?.pan).map(({ pan }) => pastAll({ ...own, fader: gain(1), pan }).into[0])
+  const atZero = [...new Set(ends('pan').map(({ pan }) => pan))].map((pan) => pastAll({ ...own, fader: gain(1), pan }).into[0])
   const among = (pick: (...energies: readonly number[]) => number, fader = 0) => silence().map((_, row) => fader * pick(...atZero.map((into) => into?.[row] ?? 0)))
   return { ...saved, moved: { least: among(Math.min, down), most: among(Math.max, up) } }
 }

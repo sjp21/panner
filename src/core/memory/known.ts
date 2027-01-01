@@ -91,7 +91,7 @@ export type FromListening = {
   readonly lately: ReadonlyMap<GroupId, GroupEffect>
   /** What was turned on or off by hand since the song started to play, or since something else is soloed. What was off before that is in nothing heard since. */
   readonly switched: ReadonlySet<Id>
-  /** The sliders that the last stretch of each was saved with, and each place they were in since. At the start, those it starts with. */
+  /** The sliders that the last stretch of each was saved with, and each place they were moved to by hand since. At the start, those it starts with. */
   readonly places: ReadonlyMap<Id, readonly Mixer[]>
 }
 export const nothingHeard = (): FromListening => ({
@@ -145,10 +145,10 @@ export const wasMoved = (m: Known, id: Id, { sound, mixers: { own } }: Measured 
 export function placesSince(places: readonly Mixer[] = [], saved: Mixer): readonly Mixer[] {
   return [saved, ...places.slice(places.findIndex((place) => !isMovedByHand(place, saved)) + 1)]
 }
-/** With one more place. Of what automation does, only the newest is kept, because it goes on for the whole song. */
+/** With one more place. What automation does is not kept, because it goes on for the whole song. */
 export function withPlace(places: readonly Mixer[] = [], now: Mixer): readonly Mixer[] {
   const last = places[places.length - 1]
-  return [...(places.length > 1 && last && !isMovedByHand(last, now) ? places.slice(0, -1) : places), now]
+  return last && !isMovedByHand(last, now) ? places : [...places, now]
 }
 export const placesNow = (mixers: Known['mixers']): Known['places'] => new Map([...mixers].map(([id, mixer]) => [id, [mixer]]))
 /** The groups that something sits in, innermost first. Nothing if it is not listed. */
