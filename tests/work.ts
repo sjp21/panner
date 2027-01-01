@@ -21,7 +21,10 @@ const drawn = (model: Model) => {
   return model
 }
 
-const details = (found: TrackDetails | 'not heard') => { if (found === 'not heard') throw new Error('This was not heard, so its work says nothing.') }
+const details = (found: TrackDetails | 'not heard') => {
+  if (found === 'not heard') throw new Error('This was not heard, so its work says nothing.')
+  if (!places.some((place) => rows.some((row) => found.outline.at(place, row) === 'inside'))) throw new Error('This has no outline, so its work says nothing.')
+}
 
 /** Every track goes through two groups, and all of them are heard in the same pieces. */
 const heardNow = (from: number, to: number) => {
@@ -55,6 +58,12 @@ export const jobs: Readonly<Record<string, () => () => void>> = {
   'a selected group with 9 of its 12 tracks off': () => {
     const model = drawn(send(oneGroup(), ids.slice(3).map((of) => ({ kind: 'mixer moved', of, mixer: { ...mixerMessage(), on: false } }))))
     return () => details(look(model).track(groupId('drums')))
+  },
+  'a selected group after one of its tracks moved': () => {
+    const model = drawn(oneGroup())
+    details(look(model).track(groupId('drums')))
+    const moved = send(model, [{ kind: 'mixer moved', of: 'track 3', mixer: mixerMessage({ faderDb: -3 }) }])
+    return () => details(look(moved).track(groupId('drums')))
   },
   'the same picture of a solo again': () => { const model = afterSolos(); return () => drawn(model) },
   'taking in what plays': () => { const [model, heard] = [drawn(playing()), heardNow(5, 6)]; return () => send(model, heard) },
