@@ -157,7 +157,7 @@ export function load(file, partOf, packages) {
   const get = (path) => {
     const before = loaded.get(path)
     if (before) return before
-    if (!path.endsWith('.ts')) throw new Error(`${path} is not known here yet`)
+    if (!/\.(?:ts|mjs)$/.test(path)) throw new Error(`${path} is not known here yet`)
     const exports = partOf(path)((from) => get(pathOf(from, path)))
     loaded.set(path, exports)
     return exports
