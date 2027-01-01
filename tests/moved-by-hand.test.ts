@@ -151,6 +151,31 @@ describe('a slider moved by hand while the song plays', () => {
     const { notNamed } = check([{ of: 'drum', at: 8, to: { ...to, ...slidersOf('active') }, steps: 1 }], { ...halving, step: farLeft, start: { drum: slidersOf('active') } })
     expect(notNamed).toEqual([1, 2, 3, 4])
   })
+  test('just after the start of a solo', () => {
+    const { opening, inOrder, rightAt } = playedInLive([{ of: 'drum', at: 4.3, to: { faderDb: -16 }, steps: 1 }], noEffects)
+    const isInSolo = (message: object | undefined) => message !== undefined && 'from' in message && Number(message.from) >= 4
+    let model = opening
+    for (const { at, messages } of [...inOrder, { at: 4, messages: [{ kind: 'solo', soloed: [named('outer')] }] }].sort((one, other) => one.at - other.at)) {
+      model = send(model, messages.map((message) => (isInSolo(message) ? { ...message, soloed: ['outer'] } : message)))
+      if (at > 5 + noEffects.late) expect(loudest(look(model), 'drum'), `at beat ${at}`).toBeCloseTo(rightAt(at), 1)
+    }
+  })
+  test('while the track is silent, it does not hold up what the group does to the others', () => {
+    // The group starts to turn the kick down by 10 dB, while the fader of the silent hat is dragged.
+    const inGroup = (id: string, beat: number, energy: number, faderDb = 0) =>
+      ({ ...measuredMessage(id, 1 + Math.floor(beat / 4), { dots: [{ row, step: middle, energy }], then: [{ faderDb }, { group: 'outer' }] }), from: beat, to: beat + 1 })
+    const click = (beat: number) => ({ ...measuredMessage('click', 1 + Math.floor(beat / 4), { dots: [{ row: 2, step: middle, energy: 250 }], then: [{}] }), from: beat, to: beat + 1 })
+    const model = send(start(), [
+      clock(0), song(), { kind: 'sources', list: [click_, listed('kick', { groups: ['outer'] }), listed('hat', { groups: ['outer'] })], groups: [{ id: 'outer', label: 'outer', color: 0 }] },
+      ...['click', 'kick', 'hat', 'outer'].map((of) => mixer(of)), playback(true),
+      ...beats.flatMap((beat) => [
+        mixer('hat', { faderDb: -beat }), click(beat), inGroup('kick', beat, 2.5), inGroup('hat', beat, 0, -beat),
+        { ...inGroup('outer', beat, beat < 4 ? 2.5 : 0.25), kind: 'group measured', group: 'outer', mixers: measuredMessage('outer', 1, { dots: [], then: [{}] }).mixers },
+      ]),
+    ])
+    // A little of the second before the change is still in it.
+    expect(loudest(look(model), 'kick')).toBeCloseTo(-30, 0)
+  })
   test('whatever is moved, whenever it is saved and told, and whatever the groups do', async () => {
     const fader = fc.constantFrom(-20, -6, -1, 0)
     const order = fc.shuffledSubarray([0, 1, 2], { minLength: 3, maxLength: 3 })
@@ -161,7 +186,8 @@ describe('a slider moved by hand while the song plays', () => {
     })
     const move = fc.record({ of: fc.constantFrom<Slider>('drum', 'inner', 'outer'), after: fc.integer({ min: 110, max: 500 }), faderDb: fader, steps: fc.constantFrom(1, 7, 20) })
     await fc.assert(fc.property(way, fc.array(move, { minLength: 1, maxLength: 3 }), (way, chosen) => {
-      let end = 1.1
+      // What the groups do has to be known before the first move.
+      let end = 2.4
       const moves = chosen.map(({ of, after, faderDb, steps }): Move => {
         const at = end + after / 100 + 0.003
         end = at + steps / 10

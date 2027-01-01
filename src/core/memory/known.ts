@@ -1,5 +1,5 @@
 // What core knows, and the questions that several of its files ask about it.
-import type { GroupEffect } from '../mixer'
+import { rowsPast, type GroupEffect } from '../mixer'
 import type { FromLive, Group, Mixer, Mixers, RawSound, Source } from '../shapes'
 import type { Bar, Beat, Edit, GroupId, Moment, Pass, SourceId } from '../units'
 import { isMovedByHand, isOffByHand, type BarSpan, type BarState, type GroupBar, type OnTheWay, type SoloReverb, type WholeBar } from './bars'
@@ -136,10 +136,11 @@ export function mixersOf(m: Known, id: Id, groups: readonly GroupId[]): Mixers |
   return own && around.length === groups.length ? { own, groups: around } : undefined
 }
 /**
- * Whether its fader or pan was moved by hand in a stretch that was saved with these sliders: they are not those of the stretch before it,
- * or not those of now. A move can be told before or after the stretch that it was heard in.
+ * Whether its fader or pan was moved by hand in this stretch: it was saved with other sliders than the stretch before it, or than those of now.
+ * A move is told at once and its sound comes in later, so it can be in this stretch or in one that is still to come. In silence a slider does nothing.
  */
-export const wasMoved = (m: Known, id: Id, own: Mixer) => [m.heardWith.get(id), m.mixers.get(id)].some((other) => other !== undefined && isMovedByHand(other, own))
+export const wasMoved = (m: Known, id: Id, { sound, mixers: { own } }: Measured | GroupMeasured) =>
+  [m.heardWith.get(id), m.mixers.get(id)].some((other) => other !== undefined && isMovedByHand(other, own)) && rowsPast(sound, []).heard.some((energy) => energy > 0)
 /** The groups that something sits in, innermost first. Nothing if it is not listed. */
 export function groupsAround(m: Known, id: Id): readonly GroupId[] | undefined {
   const source = m.sources.find((source) => isIn(source, id))
