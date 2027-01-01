@@ -17,7 +17,10 @@ export function pretendMax() {
   const buffers = {}
   /** @type {((words: string) => void)[]} */
   const copies = []
-  const seen = { tasks: 0, wokeTasks: 0, saved: /** @type {string[]} */ ([]) }
+  const seen = { tasks: 0, wokeTasks: 0, saved: /** @type {string[]} */ ([]), toWindow: /** @type {(string | number)[][]} */ ([]), opened: 0 }
+  /** @type {Record<string, string>} */
+  const files = {}
+  const disk = { isFull: false }
   /** @type {{ words: string | undefined, report: unknown[] | undefined }} */
   const nonsense = { words: undefined, report: undefined }
   class Buffer {
@@ -98,7 +101,9 @@ export function pretendMax() {
     }
     return {
       LiveAPI, Task, Buffer, jsarguments: ['script', name], max: { version: '8.5.8', os: 'pretend' }, Date: class { getTime() { return door.now() } },
-      outlet: (/** @type {number} */ outlet, /** @type {number | string | (string | number)[]} */ first, /** @type {string} */ text) => {
+      outlet: (/** @type {number} */ outlet, /** @type {number | string | (string | number)[]} */ first, /** @type {string} */ text, /** @type {(string | number)[]} */ ...more) => {
+        if (outlet === 2 && !Array.isArray(first)) seen.toWindow.push([first, text, ...more].filter((word) => word !== undefined))
+        if (outlet === 3) seen.opened++
         if (outlet === 0) screen[first === 'show' ? 0 : Number(first)] = text
         if (!Array.isArray(first)) return
         const [call, ...words] = first
@@ -106,15 +111,25 @@ export function pretendMax() {
       },
       File: class {
         isopen = true
+        position = 0
+        /** @param {string} path */
+        constructor(path) { this.path = path }
+        get eof() { return files[this.path]?.length ?? 0 }
+        set eof(at) { files[this.path] = (files[this.path] ?? '').slice(0, at) }
         /** @param {string} text */
         writeline(text) { seen.saved.push(text) }
+        /** @param {string} text */
+        writestring(text) {
+          assert.ok(text.length <= 8000 && /^[\x20-\x7e\n]*$/.test(text), 'Max cuts long text, and writes other letters as more than one byte')
+          if (!disk.isFull) files[this.path] += text
+        }
         close() {}
       },
     }
   }
 
   return {
-    buffers, seen, nonsense,
+    buffers, seen, nonsense, files, disk,
     /** @param {string} code @param {Copy} copy @param {string} name @param {(given: ReturnType<typeof maxFor>) => object} [changed] */
     start: (code, copy, name, changed = (given) => given) => {
       /** @type {string[]} */

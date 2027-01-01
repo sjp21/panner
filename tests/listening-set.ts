@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
-import { toolFor } from '../src/live/without-max'
+import { toolFor, type PictureWindow } from '../src/live/without-max'
 import { messagesIn } from '../tools/playthrough.mjs'
 import { playInto, pretendTables, type Played, type Sound } from './pretend-audio'
+import { pretendWindow } from './pretend-window'
 import { pretendLive, type Manners, type PretendLive, type Track } from './pretend-live'
 
 const inputsPerCopy = 32
@@ -18,8 +19,8 @@ function soundsWhileSilenced(message: unknown): boolean {
   return off.some((id) => !soloed.includes(id)) && Array.isArray(message.sound) && message.sound.some((energy) => energy !== 0)
 }
 
-export type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number; readonly othersAnswerLate?: boolean }
-export function openSet<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false }: Setting = {}) {
+export type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number; readonly othersAnswerLate?: boolean; readonly window?: PictureWindow }
+export function openSet<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false, window = pretendWindow().window }: Setting = {}) {
   const live = pretendLive(manners)
   const set = build(live)
   const doors = [live, ...Array.from({ length: count - 1 }, live.addCopy)]
@@ -46,7 +47,7 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
   const everyone = () => tools.filter((_, i) => !gone.has(i))
   doors.forEach(({ door, choose }, i) => {
     const tool = toolFor(door, {
-      name: `${i + 1}-listening`, choose, tablesOf,
+      name: `${i + 1}-listening`, choose, tablesOf, window,
       say: {
         here: (...words) => { for (const tool of everyone()) tool.here(...words) },
         fill: (...words) => { for (const tool of everyone()) tool.fill(...words) },

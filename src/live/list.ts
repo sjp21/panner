@@ -34,12 +34,12 @@ function barsText(bars: readonly number[] | 'all'): string {
 }
 
 export type List = ReturnType<typeof listFor>
-export function listFor(live: LiveSet, copies?: () => readonly Copy[]) {
+export function listFor(live: LiveSet, copies?: () => readonly Copy[], toWindow: (message: Sent, line: string) => void = () => undefined) {
   const startedAt = live.now()
   const playthrough = playthroughRecorder((id) => withoutNameOf(id))
   const following = follow(live, (message) => {
     receive(message)
-    playthrough.note(message)
+    toWindow(message, playthrough.note(message))
   }, copies)
   let now = startedAt
   let isReady = false

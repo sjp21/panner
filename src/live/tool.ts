@@ -4,6 +4,7 @@ import type { Copy } from './hearing'
 import { inputsFor } from './inputs'
 import { listFor, type List } from './list'
 import { listening, type Listening, type Tables } from './listening/index'
+import { pictureFor, type PictureWindow } from './picture'
 import type { ChooseForAnInput, LiveSet } from './port'
 
 export const listeningRow = 3
@@ -13,13 +14,15 @@ type Around = {
   readonly name: string
   readonly choose: ChooseForAnInput
   readonly tablesOf: (copy: string) => Tables
+  readonly window: PictureWindow
   readonly say: Parameters<typeof copiesFor>[0]['say']
 }
 
 export type Tool = ReturnType<typeof toolFor>
-export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) {
+export function toolFor(live: LiveSet, { name, choose, tablesOf, window, say }: Around) {
   const inputs = inputsFor(live, choose)
   const { now, after } = live
+  const picture = pictureFor({ name, now, after, window })
   let isStopped = false
   const copies = copiesFor({ name, say, now, after: (milliseconds, work) => { after(milliseconds, () => { if (!isStopped) work() }) }, places: inputs.places, hears: inputs.hears, fill: inputs.fill })
   let ears: Record<string, { readonly sampleRate: number; readonly listening: ReturnType<typeof listening> } | undefined> = {}
@@ -46,7 +49,8 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
     if (copies.isInCharge() === (list !== undefined)) return
     list?.stop()
     ears = {}
-    list = copies.isInCharge() ? listFor(live, heardCopies) : undefined
+    picture.start()
+    list = copies.isInCharge() ? listFor(live, heardCopies, picture.note) : undefined
   }
 
   function listeningText(): string {
@@ -87,14 +91,18 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
       answer = doNotFit > 0 ? `${doNotFit} tracks, groups and returns do not fit. Add another copy of Panner next to this one, and press Set up again.` : undefined
     },
     screen: (): readonly string[] => {
-      if (!list) return [copies.all().some(({ isInCharge }) => isInCharge) ? 'Another copy of Panner is in charge. This one hears more tracks for it.' : 'Starting.']
+      if (!list) return [copies.all().some(({ isInCharge }) => isInCharge) ? 'Another copy of Panner is in charge. This one hears more tracks for it. Open the picture there.' : 'Starting.']
       return list.screen().map((line, i) => (i === listeningRow ? listeningText() : line))
     },
     report: () => (list ? [listeningText(), ...costOfHearing(list.heard()), `In the order of the set: ${inputs.places().join(' ')}`, ...list.report()] : ['Another copy of Panner is in charge.']),
+    openPicture: () => { if (list) picture.open() },
+    windowSays: picture.hears,
+    picture: picture.report,
     playthrough: () => list?.playthrough() ?? [],
     firstLook: () => list?.firstLook() ?? 0,
     stop: () => {
       isStopped = true
+      picture.stop()
       list?.stop()
       inputs.stop()
     },

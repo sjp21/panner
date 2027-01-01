@@ -58,6 +58,37 @@ export const settings = (rect) => ({
   bglocked: 0, openinpresentation: 1, default_fontsize: 12, default_fontface: 0, default_fontname: 'Arial', gridonopen: 1, gridsize: [15, 15],
 })
 
+/** @param {ReturnType<typeof drawing>} patch @param {string} title */
+function floats(patch, title) {
+  const float = patch.box('message', 2, [''], { text: `title ${title}, window flags float, window exec` })
+  patch.wire(patch.object('loadbang', 1, ['bang']), 0, float)
+  patch.wire(float, 0, patch.object('thispatcher', 1, ['', '']))
+}
+
+/** @param {number} width @param {number} height */
+function pictureWindow(width, height) {
+  const patch = drawing()
+  const inlet = patch.box('inlet', 0, [''])
+  const web = patch.box('jweb', 1, [''], { presentation: 1, presentation_rect: [0, 0, width, height], patching_rect: [20, 200, width, height], rendermode: 0 })
+  patch.wire(inlet, 0, web)
+  patch.wire(web, 0, patch.box('outlet', 1, []))
+  floats(patch, 'Panner')
+  return { ...settings([80, 100, width, height]), boxes: patch.boxes, lines: patch.lines }
+}
+
+/** @param {ReturnType<typeof drawing>} patch @param {string} js @param {number} left */
+export function addPicture(patch, js, left) {
+  const open = patch.box('message', 2, [''], { text: 'openpicture' })
+  patch.wire(patch.button('Open picture', left), 0, open)
+  patch.wire(open, 0, js)
+  const picture = patch.object('p picture', 1, [''], { patcher: pictureWindow(1040, 640) })
+  patch.wire(js, 2, picture)
+  patch.wire(picture, 0, js)
+  const control = patch.object('pcontrol', 1, [''])
+  patch.wire(js, 3, control)
+  patch.wire(control, 0, picture)
+}
+
 function windowOnTopOfLive() {
   const patch = drawing()
   const inlet = patch.box('inlet', 0, [''])
@@ -68,9 +99,7 @@ function windowOnTopOfLive() {
     patch.wire(lines, i, set)
     patch.wire(set, 0, patch.text(i === 0 ? 'Loading.' : ' ', [10, 8 + i * 22, 860, 22], 13))
   }
-  const float = patch.box('message', 2, [''], { text: 'title Panner list, window flags float, window exec' })
-  patch.wire(patch.object('loadbang', 1, ['bang']), 0, float)
-  patch.wire(float, 0, patch.object('thispatcher', 1, ['', '']))
+  floats(patch, 'Panner list')
   return { ...settings([100, 120, 880, 600]), boxes: patch.boxes, lines: patch.lines }
 }
 

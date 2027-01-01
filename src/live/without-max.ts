@@ -1,5 +1,7 @@
 export { follow } from './follow'
 export { listFor } from './list'
+export { pictureFor } from './picture'
 export { plannerFor } from './planner'
 export { toolFor } from './tool'
+export type { PictureWindow } from './picture'
 export type { ChooseForAnInput, LiveSet } from './port'

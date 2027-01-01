@@ -89,7 +89,7 @@ export const abstractions = (windows, waitsToWake) => [
 
 /** @param {Drawing} patch @param {string} scriptName */
 export function addScript(patch, scriptName) {
-  const js = patch.object(`js ${scriptName} ${tablesOfThisDevice}`, 1, ['', ''], { saved_object_attributes: { filename: scriptName, parameter_enable: 0 } })
+  const js = patch.object(`js ${scriptName} ${tablesOfThisDevice}`, 1, ['', '', '', ''], { saved_object_attributes: { filename: scriptName, parameter_enable: 0 } })
   const ready = patch.object('live.thisdevice', 1, ['bang', 'int', 'int'])
   const engine = patch.object('dspstate~', 1, ['int', 'float', 'int', 'int'])
   const rate = patch.object('prepend samplerate', 1, [''])

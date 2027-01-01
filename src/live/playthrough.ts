@@ -17,27 +17,33 @@ export function playthroughRecorder(withoutNameOf: (id: string) => string) {
   let measured = 0
   let leftOut = 0
 
-  function withoutNames(message: Sent): Sent {
-    if (message.kind !== 'sources') return message
+  function withoutNames(message: Sent): Sent | undefined {
+    if (message.kind !== 'sources') return undefined
     const list = message.list.map((one) => ({ ...one, label: withoutNameOf(one.id) }))
     return { ...message, list, groups: message.groups.map((one) => ({ ...one, label: withoutNameOf(one.id) })) }
   }
   function lineOf(message: Sent): string {
     const measured = measuredIn(message)
-    return JSON.stringify(measured ? { ...measured, sound: soundText(measured.sound) } : withoutNames(message))
+    return JSON.stringify(measured ? { ...measured, sound: soundText(measured.sound) } : message)
+  }
+  function lineWithoutNames(message: Sent): string {
+    return lineOf(withoutNames(message) ?? message)
   }
 
   return {
-    note: (message: Sent) => {
+    /** Gives the line with the real names, for the window on the user's own computer. */
+    note: (message: Sent): string => {
+      const line = lineOf(message)
       const isMeasured = measuredIn(message) !== undefined
       if (message.kind === 'playback' && message.playing) {
-        sinceStart = ['clock', 'song', 'loop brace', 'sources', 'solo'].concat(Object.keys(latest).filter((key) => key.indexOf('mixer moved') === 0)).map((key) => latest[key]).filter((one) => one !== undefined).map(lineOf)
+        sinceStart = ['clock', 'song', 'loop brace', 'sources', 'solo'].concat(Object.keys(latest).filter((key) => key.indexOf('mixer moved') === 0)).map((key) => latest[key]).filter((one) => one !== undefined).map(lineWithoutNames)
         measured = leftOut = 0
       }
       if (isMeasured) measured++
       else latest[message.kind === 'mixer moved' ? `mixer moved ${message.of}` : message.kind] = message
-      if (sinceStart.length < mostKept) sinceStart.push(lineOf(message))
+      if (sinceStart.length < mostKept) sinceStart.push(message.kind === 'sources' ? lineWithoutNames(message) : line)
       else leftOut++
+      return line
     },
     lines: () => [`${measured} measured, ${leftOut} messages left out`, ...sinceStart],
   }

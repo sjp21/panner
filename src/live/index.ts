@@ -1,5 +1,6 @@
 import { tablesInMax } from './max-buffers'
 import { chooseInMax } from './max-inputs'
+import { windowInMax } from './max-window'
 import { plannerFor } from './planner'
 import type { LiveSet, Of, Values } from './port'
 import { listeningRow, toolFor, type Tool } from './tool'
@@ -10,7 +11,7 @@ const rows = 26
 
 autowatch = 0
 inlets = 1
-outlets = 2
+outlets = 4
 
 const count = { reads: 0, watches: 0, reports: 0, pieces: 0, busy: 0, readers: 0 }
 let problems: string[] = []
@@ -18,6 +19,7 @@ let slowest: { readonly at: number; readonly took: number }[] = []
 let startedAt = 0
 let tool: Tool | undefined
 let sampleRate = 0
+let pageInPieces: readonly string[] = []
 const shown: string[] = []
 let isGone = false
 
@@ -114,7 +116,7 @@ export function bang(): void {
   startedAt = now()
   keepGoing(() => {
     tool = toolFor(live, {
-      name: String(jsarguments[1]), choose: chooseInMax, tablesOf: tablesInMax,
+      name: String(jsarguments[1]), choose: chooseInMax, tablesOf: tablesInMax, window: windowInMax(String(jsarguments[1]), pageInPieces),
       say: {
         here: (...words) => { outlet(1, ['copyhere', ...words]) },
         fill: (...words) => { outlet(1, ['copyfill', ...words]) },
@@ -131,6 +133,10 @@ export function samplerate(rate: number): void {
 }
 export function copyhere(...words: Parameters<Tool['here']>): void { keepGoing(() => { tool?.here(...words) }) }
 export function copyfill(...words: Parameters<Tool['fill']>): void { keepGoing(() => { tool?.fill(...words) }) }
+export function page(...pieces: readonly string[]): void { pageInPieces = pieces }
+export function openpicture(): void { keepGoing(() => { tool?.openPicture() }) }
+// Max hands on what a page says as "list hello", seen in Live 11 on 2026-12-31.
+export function list(word: string, ...rest: readonly unknown[]): void { keepGoing(() => { tool?.windowSays(word, rest) }) }
 export function setup(): void { keepGoing(() => { tool?.setUp() }) }
 
 export function savereport(...path: readonly string[]): void {
@@ -147,7 +153,7 @@ export function savereport(...path: readonly string[]): void {
     `Slowest pieces: ${slowest.map(({ at, took }) => `${took} ms at ${(at / 1000).toFixed(1)} s`).join(', ')}`,
     ...problems.map((problem) => `PROBLEM ${problem}`), '',
   ]
-  for (const line of work.concat(tool?.report() ?? [], 'PLAYTHROUGH', tool?.playthrough() ?? [])) file.writeline(line)
+  for (const line of work.concat(tool?.report() ?? [], tool?.picture() ?? [], 'PLAYTHROUGH', tool?.playthrough() ?? [])) file.writeline(line)
   file.close()
 }
 

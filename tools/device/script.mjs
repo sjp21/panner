@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import ts from 'typescript'
 
-const callsOfTheTool = ['bang', 'copyfill', 'copyhere', 'notifydeleted', 'samplerate', 'savereport', 'setup']
+const callsOfTheTool = ['bang', 'copyfill', 'copyhere', 'list', 'notifydeleted', 'openpicture', 'page', 'samplerate', 'savereport', 'setup']
 const mayNameWhatMaxHasNotMadeYet = { alwaysStrict: false }
 
 /** @param {string} entry */
