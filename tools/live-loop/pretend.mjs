@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 
 /**
@@ -22,4 +25,22 @@ export function whatItWrites(script, tracks) {
   }
   runInNewContext(`${script}\nbang(); bang()`, { LiveAPI, File })
   return written
+}
+
+/** @param {string} words */
+function asLiveSavesText(words) {
+  const length = Buffer.alloc(4)
+  length.writeUInt32LE(words.length)
+  return Buffer.concat([length, Buffer.from(words, 'utf16le')])
+}
+
+/** A folder like Live's own after a crash with these sets open. @param {string[]} sets */
+export async function afterACrashWith(...sets) {
+  const preferences = await mkdtemp(join(tmpdir(), 'live-'))
+  await mkdir(`${preferences}/Undo`)
+  await mkdir(`${preferences}/BaseFiles`)
+  const betweenTexts = Buffer.from([0, 7, 0])
+  const texts = ['CrashRecoveryInfo', ...sets, `${preferences}/BaseFiles/a.als`]
+  await writeFile(`${preferences}/CrashRecoveryInfo.cfg`, Buffer.concat(texts.flatMap((text) => [betweenTexts, asLiveSavesText(text)])))
+  return { preferences, holds: async (folder = '') => (await readdir(join(preferences, folder))).sort() }
 }
