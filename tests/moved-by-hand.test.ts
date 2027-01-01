@@ -320,6 +320,25 @@ describe('a slider moved by hand while the song plays', () => {
       expect(all[0]).toBeCloseTo(-3.9, 0)
       expect(Math.min(...all)).toBeGreaterThan(-4)
     })
+    test('a fader in a group that is all the way down changes nothing for the others', () => {
+      const list = [click_, listed('drum', { groups: ['inner', 'outer'] }), listed('hat', { groups: ['outer'] })]
+      let model = send(start(), [
+        clock(0), song(), { kind: 'sources', list, groups: ['inner', 'outer'].map((id) => ({ id, label: id, color: 0 })) },
+        ...['click', 'drum', 'hat', 'outer'].map((of) => mixer(of)), mixer('inner', { faderDb: '-inf' }), playback(true),
+      ])
+      for (const beat of beats) {
+        const own = { faderDb: -Math.max(0, beat - 3) }
+        const inner = { group: 'inner', faderDb: '-inf' } as const
+        const heard = (id: string, energy: number, then: readonly Knobs[]) => ({ ...measuredMessage(id, 1 + Math.floor(beat / 4), { dots: [{ row: id === 'drum' || id === 'inner' ? row : 30, step: middle, energy }], then }), from: beat, to: beat + 1 })
+        const ofGroup = (id: string, message: object) => ({ ...message, kind: 'group measured', group: id })
+        model = send(model, [
+          clock((beat + 1) * 500), ...(beat > 3 ? [mixer('drum', own)] : []), heard('click', 250, [{}]), heard('drum', 250, [own, inner, { group: 'outer' }]), heard('hat', 0.005, [{}, { group: 'outer' }]),
+          ofGroup('inner', heard('inner', 250 * gain(own.faderDb), [inner, { group: 'outer' }])), ofGroup('outer', heard('outer', 0.005 * gain(4), [{}])),
+        ])
+        // The hat is 47 dB below the click, and its group turns it up by 4.
+        expect([beat, (loudest(look(model), 'hat') - loudest(look(model), 'click')).toFixed(1)]).toEqual([beat, (dB(0.005 / 250) + 4).toFixed(1)])
+      }
+    })
     test('a sound that comes in while it is moved, where only the group itself had sound, is a track and not the group', () => {
       const inRows = (energies: Readonly<Record<number, number>>) => Float64Array.from(rows, (_, i) => energies[i] ?? 0)
       const [here, loud] = [rows[row], rows[2]]

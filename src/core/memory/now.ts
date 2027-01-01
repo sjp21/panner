@@ -87,7 +87,7 @@ function compared(m: Known, group: GroupId): GroupEffect {
     const into = way?.into[between.length]
     const left = leftOf(m, id, between)
     // A track can have been heard before it was pulled all the way down, and saved after that.
-    if (into) for (const row of rows) fromTracks[row] = (fromTracks[row] ?? 0) + (into[row] || (way.moved?.most[row] ?? 0)) * left(row)
+    if (into) for (const row of rows) fromTracks[row] = (fromTracks[row] ?? 0) + (way.into[0]?.[row] ? into[row] ?? 0 : way.moved?.most[row] ?? 0) * left(row)
   }
   const wentIn = (by?: keyof Span) => {
     const total = silence()

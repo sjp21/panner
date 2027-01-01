@@ -137,8 +137,8 @@ On 2026-12-26, while the user was away. All of it is easy to change.
   - A ride of 6 dB over three seconds is off by 0.3 dB, and by 0.7 with short drum hits. One of 12 dB over two seconds: 0.8 and 2.1. Over a second and a half: 1.2 and 4.0.
   - **12 dB within a second or less can still be 9 dB too loud** for a beat or two, and that fades in about three seconds.
   - Small effects can go unseen until a piece without a move was heard: those of up to as many dB as the slider moves in about a second.
-  - If a group turns up and the group around it turns down, a quick move can be further off than if neither was known, by as much as the inner one does.
-  - A quick dip and back to the very same place, just before a ride, can make the first beats of that ride up to 5 dB too loud.
+  - If one group turns up and the group around or inside it turns down, a quick move can be further off than if neither was known, by as much as the inner one does.
+  - A quick dip and back to the very same place, just before a ride, can make the first beats of that ride nearly as far off as if nothing was guessed.
 - **A new solo of a whole group starts with what the full mix knows about its effects.** If a fader or pan is moved at once, that can be wrong until a moment after the move, when the effects change as the solo starts, when a loud track that drove a compressor is turned off just then, or when the group is inside another group that isn't soloed, because what that one does is not known yet. It is then off by as much as the effects differ: 10 and 15 dB in made-up messages. The same solo again goes on with what it knew.
 - **A solo of only some of a group's tracks starts without its effects,** because an effect such as a compressor may do something else with one track than with all of them. So if such a track is moved before it was heard without a move in that solo, it is shown without the group's effects until a moment after the move.
 - **A nudge of less than 1 dB** can cost the group the bar after it too, if `live` goes on saving the old slider until the end of the bar. The listening that is being built does that.
