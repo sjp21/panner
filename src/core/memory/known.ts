@@ -147,7 +147,7 @@ export function placesSince(places: readonly Mixer[] = [], saved: Mixer): readon
 }
 /** With one more place, and the one just before it. What automation does is not kept, because it goes on for the whole song. */
 export const withPlace = (places: readonly Mixer[] = [], before: Mixer | undefined, now: Mixer): readonly Mixer[] =>
-  before === undefined ? [now] : isMovedByHand(before, now) ? [...places, before, now] : places
+  before && isMovedByHand(before, now) ? [...places, before, now] : places
 export const placesNow = (mixers: Known['mixers']): Known['places'] => new Map([...mixers].map(([id, mixer]) => [id, [mixer]]))
 /** The groups that something sits in, innermost first. Nothing if it is not listed. */
 export function groupsAround(m: Known, id: Id): readonly GroupId[] | undefined {
