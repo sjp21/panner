@@ -1,19 +1,18 @@
-import { inNumbers, type InNumbers } from './in-numbers'
+import { inBytes, inNumbers, type InNumbers } from './in-numbers'
 import type { PictureWindow } from './picture'
 
 const folder = '/tmp/'
-const numbersAtOnce = 2000
+const bytesAtOnce = 8000
 
 export function startFile(path: string) {
   const file = new File(path, 'write', 'TEXT')
   if (!file.isopen) throw new Error(`Could not write ${path}`)
-  file.byteorder = 'little'
   file.eof = 0
   file.position = 0
   let letters = 0
   return {
     add: (text: InNumbers) => {
-      for (let i = 0; i < text.length; i += numbersAtOnce) file.writeint32(text.slice(i, i + numbersAtOnce))
+      for (let i = 0; i < text.length; i += bytesAtOnce / 4) file.writebytes(inBytes(text.slice(i, i + bytesAtOnce / 4)))
       letters += 4 * text.length
     },
     close: () => {

@@ -15,6 +15,13 @@ export function inNumbers(anyText: string): InNumbers {
   return numbers
 }
 
+/** One number for each letter. Live's memory stayed flat with these in `writebytes`, and grew with `writeint32`. Measured in Live on 2027-01-01. */
+export function inBytes(text: InNumbers): number[] {
+  const bytes: number[] = []
+  for (const four of text) bytes.push(four & 255, four >> 8 & 255, four >> 16 & 255, four >> 24 & 255)
+  return bytes
+}
+
 /** A place in a sound and its level in tenths of a dB, as four letters from # to [, which a text in JSON can hold as they are. */
 export function spotInNumbers(place: number, tenths: number): number {
   let rest = place * levels + Math.max(0, Math.min(levels - 1, tenths - quietest))

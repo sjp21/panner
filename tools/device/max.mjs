@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
-import { textIn } from '../playthrough.mjs'
 import { pretendBuffer } from './gen.mjs'
 
 const removeWhatIsNewerThanMax8 = `
@@ -128,7 +127,6 @@ export function pretendMax() {
       File: class {
         isopen = true
         position = 0
-        byteorder = 'native'
         /** @param {string} path */
         constructor(path) {
           keep('File', [path])
@@ -136,10 +134,10 @@ export function pretendMax() {
         }
         get eof() { return files[this.path]?.length ?? 0 }
         set eof(at) { files[this.path] = (files[this.path] ?? '').slice(0, at) }
-        /** @param {readonly number[]} numbers */
-        writeint32(numbers) {
-          const text = textIn(numbers)
-          assert.ok(this.byteorder === 'little' && numbers.length <= 2000 && /^[\x20-\x7e\n]*$/.test(text), 'the page could not read this')
+        /** @param {readonly number[]} bytes */
+        writebytes(bytes) {
+          const text = String.fromCharCode(...bytes)
+          assert.ok(bytes.length <= 16_384 && /^[\x20-\x7e\n]*$/.test(text), 'the page could not read this')
           if (!disk.isFull) files[this.path] += text
         }
         close() {}

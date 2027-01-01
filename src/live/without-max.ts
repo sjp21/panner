@@ -1,5 +1,5 @@
 export { follow } from './follow'
-export { inNumbers, spotInNumbers } from './in-numbers'
+export { inBytes, inNumbers, spotInNumbers } from './in-numbers'
 export { listFor } from './list'
 export { pictureFor } from './picture'
 export { plannerFor } from './planner'

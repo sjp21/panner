@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { inNumbers, spotInNumbers } from '../src/live/without-max'
+import { inBytes, inNumbers, spotInNumbers } from '../src/live/without-max'
 import { unpacked } from '../src/view/unpack'
 import { messagesIn, textIn } from '../tools/playthrough.mjs'
 
@@ -11,6 +11,9 @@ test('text goes into numbers as it is, filled up with spaces', () => {
   expect([...inNumbers('abcd')]).toEqual([0x64636261])
   expect(textIn(inNumbers('{"a":1}'))).toBe('{"a":1} ')
   expect(JSON.parse(textIn(inNumbers('"Bäss 低"')))).toBe('Bäss 低')
+})
+test('a file gets one number for each letter', () => {
+  expect(inBytes(inNumbers('abcd{"e'))).toEqual([97, 98, 99, 100, 123, 34, 101, 32])
 })
 test('a spot is four letters, worked out by hand', () => {
   expect(textOf([0, -4500])).toBe('####')
