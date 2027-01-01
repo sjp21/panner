@@ -231,7 +231,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Tested outside Live |
 | `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Tested outside Live |
 | `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
-| `src/live/master-test.ts`, `tools/master-test.mjs`, `tools/master-test/` | Only for one question in Live: `LIVE_CHECKLIST.md`, "Can the tool hear the Master after its effects?". **Delete them once it is answered,** with their lines in `knip.json` and `package.json` | Rehearsed outside Live |
+| `src/live/master-test.ts`, `tools/master-test.mjs`, `tools/master-test/` | Only for the Master in Live. It can be heard (`LIVE_CHECKLIST.md`, "Hearing the Master after its effects"). **Delete them once the run with other buffer sizes is done,** with their lines in `knip.json` and `package.json` | Passed in Live |
 
 `tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and gives `core` what comes out. `tests/live-keeping-up.test.ts` is about too much work, looks that come late and copies that join, and `tests/live-pieces.test.ts` about what is told when. Both leave `core` out, because GitHub repeats every test that loads `core` for each planted mistake.
 
@@ -309,6 +309,8 @@ Built on 2026-12-31, tested outside Live only. A big, fast set must not end up w
 - **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. Treat very low faders alike. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
 - **Sliders are matched by song position,** never by when a message arrives. Every announced value is kept with the position at that moment.
 - **How late the sound is:** each device has `latency_in_samples`. Add them up along each path from a track to the Master, also inside racks, and take the longest. **A guess:** one set gave 49.1 ms, with 48.9 ms of plugins on one track.
+- **The tool cannot hear its own track** in the Master, seen in Live on 2026-12-31, and Live does not offer it as an input. So the tool needs an audio track of its own, with nothing on it and not a group. Nothing else relies on hearing that track.
+- **What the tool's own track feeds may come late** by one audio buffer: the Master does, 10.7 ms. The returns are fed by it too, so they may as well. Not measured yet.
 - **Off means zeros,** for a track that is off itself. Live lets it be heard all the same: `GAPS.md`. Off by its automation counts as silence; off by hand never counts as heard.
 - **`pass` goes up** at each start and jump. The first part after one is taken to start on the grid if it is within 0.1 s of it.
 - **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). How much they agree is the average of left times right, divided by the averages of each, and never below zero. The rest is spread evenly by the script, not for each step of the analysis.
@@ -331,6 +333,6 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 
 ## Next steps
 1. **Done:** the audio code, its first run in Live, the script side, Set up and Save. All but the first are tested outside Live only.
-2. **Now, by the user:** the two runs in `LIVE_CHECKLIST.md`, "Next in Live".
+2. **Now, by an agent with Live:** the two runs in `LIVE_CHECKLIST.md`, "Next in Live".
 3. Compare the saved messages with the exported chorus. `listening-test/compare.py` in the project files reads the old report, so it needs a small change first.
-4. The Master's effects, if Live lets the tool hear them. `core` needs a design for it first.
+4. The Master's effects. Live lets the tool hear them, one audio buffer late. `core` needs a design for it first.

@@ -7,17 +7,14 @@ Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. Te
 ## Next in Live
 Not run yet. Both devices only passed outside Live, against a pretend one.
 
-### Can the tool hear the Master after its effects?
-About 5 minutes, in a new empty set at 48 kHz and 120 BPM. `npm run master-test` builds the device and `known sounds.wav`.
-1. Drag `known sounds.wav` to bar 1 of the first audio track. Turn its Warp off. Put the loop around bars 1 to 4 and switch Loop on.
-2. Drag `Panner Master test.amxd` onto that same track.
-3. On the Master: add Utility with its Gain at -12 dB, and type -6 as the volume.
-4. Press **Set up** on the device. It should say "4 of 4 ways to hear the Master were accepted".
-5. Play from bar 1 until the device says "Heard 9 bars". Stop.
-6. Solo the track. Play from bar 1 until it says 5 bars more. Stop.
-7. Press **Save report** and send the file.
+### Is a sound that Live sends round late by one audio buffer?
+About 10 minutes, for an agent. The Master came in late (Results, "Hearing the Master after its effects"), and returns may do the same, because the tool's own track feeds them too. In a new empty set at 48 kHz and 120 BPM:
+1. Put `known sounds.wav` on track 1 and on track 2, from bar 1, Warp off, both at 0 dB. Loop bars 1 to 4. `npm run master-test` builds the sound and the device.
+2. Put `Panner Master test.amxd` on track 1. On the Master: Utility with its Gain at -12 dB, and the volume at -6.
+3. In Live's Audio settings, set the buffer to 256 samples. Press **Set up**, play until the device says "Heard 9 bars", stop, and press **Save report**. Do the same again with a fresh copy of the device and a buffer of 1024.
+4. In another empty set: track 1 holds `known sounds.wav` once, inside a group, with its send to return A at 0 dB. Return A has no effects. Group and return at 0 dB. Track 2 is empty and holds `Panner list.amxd` once. Press **Set up**, play bars 1 to 4 once, and save a report. Once with a buffer of 512, once with 1024.
 
-What we expect: before the effects the tones come in at 0 dB, after them (Post FX) at -12, after the volume (Post Mixer and Resampling) at -18, all in time, with and without the solo. `npm run master-test -- <report>` checks that. If Live does not offer the Master, the report says what it does offer. Then the way out to try is a copy of the tool on the Master itself.
+What we expect from step 3: `npm run master-test -- <report>` says 4.4 ms at 256 samples and 18.1 ms at 1024. The second then fails on time alone, because its limit is 10 ms. Step 4 shows whether the group and the return come in as late, compared with the track.
 
 ### The listening on a real set
 About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
@@ -269,6 +266,20 @@ Run by the user on 2026-12-30 in a new set at 48 kHz, on one track that played `
 | Reading one input for one bar | 17 ms at most |
 
 Not tested: several inputs at once, returns and groups, plugins that delay the sound, real music.
+
+### Hearing the Master after its effects
+Run by an agent on 2026-12-31 in real Live 11.3.43 on a Mac mini, 48 kHz, with `known sounds.wav` and the Master test device. A helper script in the same device pressed the buttons. **Passed: the tool can hear the Master after its effects.**
+
+| Listening to | Expected | Off by | Late |
+|---|---|---|---|
+| Master, Pre FX | 0 dB | 0.00 dB | one audio buffer |
+| Master, Post FX, behind Utility at -12 dB | -12 dB | 0.00 dB | one audio buffer |
+| Master, Post Mixer, volume at -6 dB | -18 dB | 0.00 dB | one audio buffer |
+
+- All 26 tones were in the right place, and with a solo too. With Utility at 0 dB, the check failed by 12 dB, as it should.
+- **The tool cannot hear its own track in the Master.** With device and sound on the same track, the Master's inputs were accepted but silent. The sound has to be on another track. The real tool sits on an empty track, so it misses nothing there.
+- **Resampling is not offered** to a device.
+- **Late by 512 samples, 10.7 ms.** The report says 8.9 ms, because the check reads a delay about a sixth too short. Sent through the pretend Max, a delay of exactly 512 samples gives the same 8.9 ms, and 480 or 576 samples do not. 512 is a common buffer size, so it is probably one audio buffer: the tool's own track feeds the Master, so Live can only give it the Master from one buffer ago. **A guess** until it has run with other buffers.
 
 ### Good to know
 - Reading the tables took 3 to 11 ms on average, but one read took 123 ms and one 309. The cause is unknown.
