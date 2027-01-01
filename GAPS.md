@@ -140,7 +140,7 @@ What it gets wrong:
 - **A dry bar right beside a much louder wide one can be missed,** because the wide one is added to it. That is the 4% above.
 - **The colors of wide sounds change a little more while playing:** on the two songs, 2 to 3% of the spots from one picture to the next.
 - **A dry sound with a stereo reverb inside it stays 23 to 29% purple.** That was so with every rule that was tried. The listening smears it, so choosing other bars cannot fix it.
-- **A dry track whose pan is swept fast by automation is purple when stopped:** when it goes over 17 places or more in three bars. It was even for 100 places in 8 bars. 40 places in 8 bars is blue. While playing it is blue where it is.
+- **A dry track whose pan is swept by automation can be purple when stopped,** and is not counted then. A bar is judged with the two beside it, so this happens when the track goes over 17 places or more in three bars, or only 9 places next to 50L or 50R. 20L to 20R in 8 bars is blue. 50L to 10L in 8 bars is purple in the first two bars. While playing, a track that the pan slider moves is blue where it is. If an effect inside the track moves it 5 places a bar, 12% of it is purple while playing, and the count misses it 35% of the time. Judged by all heard bars, it was 21 to 26%.
 
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
