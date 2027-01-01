@@ -29,7 +29,10 @@ const everywhere = (model: Model) => {
 /** Each track also sits at one place. */
 const seated = () => send(song(), ids.map((id) => ({ ...measuredMessage(id, 1, { dots: dots.map((dot) => (dot.step === 16 ? { ...dot, energy: 1000 } : dot)) }), pass: 2 })))
 
-const details = (found: TrackDetails | 'not heard') => { if (found === 'not heard') throw new Error('This was not heard, so its work says nothing.') }
+const details = (found: TrackDetails | 'not heard') => {
+  if (found === 'not heard') throw new Error('This was not heard, so its work says nothing.')
+  if (!places.some((place) => rows.some((row) => found.outline.at(place, row) === 'inside'))) throw new Error('This has no outline, so its work says nothing.')
+}
 
 /** Every track goes through two groups, and all of them are heard in the same pieces. */
 const heardNow = (from: number, to: number) => {
@@ -67,6 +70,12 @@ export const jobs: Readonly<Record<string, () => () => void>> = {
   'what is everywhere': () => { const model = drawn(seated()); return () => everywhere(model) },
   'what is everywhere again': () => { const model = everywhere(seated()); return () => everywhere(model) },
   'what is everywhere after a slider is let go': () => { const model = send(everywhere(pan(seated(), 5)), [clock(2e6)]); return () => everywhere(model) },
+  'a selected group after one of its tracks moved': () => {
+    const model = drawn(oneGroup())
+    details(look(model).track(groupId('drums')))
+    const moved = send(model, [{ kind: 'mixer moved', of: 'track 3', mixer: mixerMessage({ faderDb: -3 }) }])
+    return () => details(look(moved).track(groupId('drums')))
+  },
   'the same picture of a solo again': () => { const model = afterSolos(); return () => drawn(model) },
   'taking in what plays': () => { const [model, heard] = [drawn(playing()), heardNow(5, 6)]; return () => send(model, heard) },
   'taking in the end of a bar': () => { const [model, heard] = [drawn(playing()), heardNow(5, 8)]; return () => send(model, heard) },

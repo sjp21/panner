@@ -166,7 +166,7 @@ On 2026-12-26. All of it is easy to change.
 - **Only the last solo is remembered.** It is there again when the same thing is soloed again.
 - **Selecting a track that is not soloed** shows no outline until the solo ends.
 
-**To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`now.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
+**To be judged by ear and eye,** each a number with a name: the middle 80% (`spread.ts`), smoothing over one second (`now.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 
 **How long it takes,** on a cloud computer, with 100 tracks and 100 bars full of sound, which is more than any real song (`tests/speed.ts`):
 
@@ -179,6 +179,8 @@ On 2026-12-26. All of it is easy to change.
 | Letting go of a slider, or turning a track off | 0.4 to 0.6, once | 0.03 to 0.1, once |
 | The picture after a stop | 0.3, once | 0.05, once |
 | The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed. Since 2027-01-01 this is part of the table below |
+| The outline of a selected group of 40 tracks, and again after one of its faders moves | 0.08, then 0.01 | 0.2, then 0.1 |
+| The outline of one selected track | 0.003 | 0.03 |
 | The moving picture, for each frame, with 60 groups | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group | the same |
 
 Each sound now has to be placed in every bar, and not once for the whole section. That is where the 1.3 seconds go. It is for 100 bars of the biggest song, and it is why `core` has to run beside the page and not on it.

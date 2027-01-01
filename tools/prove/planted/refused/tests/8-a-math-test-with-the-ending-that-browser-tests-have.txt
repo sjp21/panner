@@ -2,10 +2,8 @@ tests/outline.spec.ts
 Unused files
 
 import { expect, test } from 'vitest'
-import { outlineOf } from '../src/core/mixer/outline'
-import { place, row } from '../src/core'
-import { Total } from '../src/core/mixer/sound'
+import { Spots } from '../src/core/mixer/spots'
 
 test('silence has no outline', () => {
-  expect(outlineOf(new Total())(place(50), row(10))).toBe('outside')
+  expect(new Spots([]).isSilent()).toBe(true)
 })

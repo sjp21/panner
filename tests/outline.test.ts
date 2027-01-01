@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { look, places, rows, type Picture } from '../src/core'
 import { sourceId } from '../src/core/units'
 import { mixer, playback } from './messages'
-import { atRest, hear, loop, looping, picture, send, type Dot, type Take } from './song'
+import { atRest, hear, loop, looping, measuredMessage, picture, send, type Dot, type Take } from './song'
 
 const inside = (shown: Picture, id: string) => {
   const found = shown.track(sourceId(id))
@@ -43,7 +43,21 @@ describe('the outline', () => {
     const both = [...spots(20, 46, 54), ...spots(21, 46, 54)]
     expect(inside(loop(heard, 1, 3), 'guitar')).toEqual(both)
     expect(inside(loop(heard, 2, 3), 'guitar')).toEqual(spots(21, 46, 54))
-    expect(inside(look(send(looping(atRest(heard), 1, 3), [playback(true)])), 'guitar')).toEqual(both)
+    const playing = look(send(looping(atRest(heard), 1, 3), [playback(true), { ...measuredMessage('guitar', 1, { dots: [dry(40, 0)] }), to: 1 }]))
+    expect(playing.shows.kind).toBe('right now')
+    expect(inside(playing, 'guitar')).toEqual(both)
+  })
+
+  test('goes by the loudest spot of the whole song, also in a quiet section', () => {
+    const start: Take = { id: 'loud', bars: { 1: [{ dots: [dry(0, 0)] }] } }
+    expect(inside(picture([start, take('guitar', [], [dry(20, -40), dry(21, -50)])], 2, 3), 'guitar')).toEqual(spots(20, 46, 54))
+  })
+
+  test('goes by the loudest spot of the full mix during a solo', () => {
+    const solo = { ...measuredMessage('guitar', 2, { dots: [dry(20, -40), dry(21, -50)] }), pass: 2, soloed: ['guitar'] }
+    const shown = loop(send(hear([loud, take('guitar', [dry(20, -40), dry(21, -50)])]), [{ kind: 'solo', soloed: ['guitar'] }, solo]), 2)
+    expect(shown.soloed).toEqual(['guitar'])
+    expect(inside(shown, 'guitar')).toEqual(spots(20, 46, 54))
   })
 
   test('follows the fader', () => {
