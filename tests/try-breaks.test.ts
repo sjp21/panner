@@ -157,3 +157,38 @@ test('the first of a list, and adds', async () => { addUp(); expect(await Promis
   const outcomes = await startWorkers(2, core, examples).tryAll(breaks, new Map())
   expect(Object.fromEntries([...outcomes].map(([id, { verdict }]) => [id, verdict]))).toEqual({ adds: 'caught', first: 'caught', unseen: 'missed' })
 })
+
+test('tests may use a tool that is plain JavaScript and reads a file', async () => {
+  const examples = files({
+    'tests/tool.mjs': `
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+export const tripled = (value) => (readFileSync('package.json', 'utf8') !== '' ? runInNewContext('3 * value', { value }) : 0)
+`,
+    'tests/tool.test.ts': `
+import { expect, test } from 'vitest'
+import { add } from '../core/sums'
+import { tripled } from './tool.mjs'
+test('adds', () => { expect(tripled(add(2, 1))).toBe(9) })
+`,
+  })
+  const breaks = [breakAt('adds', 'a + b', 'a - b'), breakAt('unseen', 'steps++\n', 'steps--\n')]
+  const outcomes = await startWorkers(2, core, examples).tryAll(breaks, new Map())
+  expect(Object.fromEntries([...outcomes].map(([id, { verdict }]) => [id, verdict]))).toEqual({ adds: 'caught', unseen: 'missed' })
+})
+
+test('a tool that writes a file stops the check, because several breaks are tried at the same time', async () => {
+  const examples = files({
+    'tests/tool.mjs': `
+import { writeFileSync } from 'node:fs'
+export const keep = (value) => { writeFileSync('/dev/null', String(value)) }
+`,
+    'tests/tool.test.ts': `
+import { expect, test } from 'vitest'
+import { add } from '../core/sums'
+import { keep } from './tool.mjs'
+test('adds', () => { keep(add(2, 1)); expect(add(2, 1)).toBe(3) })
+`,
+  })
+  await expect(startWorkers(2, core, examples).tryAll([breakAt('adds', 'a + b', 'a - b')], new Map())).rejects.toThrow('writeFileSync')
+})
