@@ -28,6 +28,11 @@ async function within(limit, isDone) {
   return false
 }
 
+async function secondsSinceTouched() {
+  const nanoseconds = /"HIDIdleTime" = (\d+)/.exec(await output('ioreg', ['-c', 'IOHIDSystem', '-d', '4']))?.[1]
+  return Number(nanoseconds) / 1e9
+}
+
 /** @param {string} why */
 function stopBlocked(why) {
   console.log(`blocked: ${why}`)
@@ -73,7 +78,8 @@ if ((await output('launchctl', ['managername'])) !== 'Aqua') stopBlocked('Nobody
 // Keeps the screen on until this script ends.
 void output('caffeinate', ['-d', '-w', String(process.pid)])
 
-const started = new Date().toISOString().replace(/\W/g, '')
+const began = Date.now()
+const started = new Date(began).toISOString().replace(/\W/g, '')
 for (let i = 1; i <= times; i++) {
   const from = Date.now()
   const { result, why } = await once(`${started}-${i}`)
@@ -81,4 +87,6 @@ for (let i = 1; i <= times; i++) {
   // What is left behind by a Live that hangs or crashes can spoil the next run.
   if (result !== 'passed') process.exit(result === 'blocked' ? 2 : 1)
 }
+const isUntouched = (await secondsSinceTouched()) > (Date.now() - began) / 1000
+console.log(isUntouched ? 'Nobody used the mouse or keyboard meanwhile.' : 'Not proven untouched: the mouse or keyboard was used meanwhile.')
 process.exit(0)

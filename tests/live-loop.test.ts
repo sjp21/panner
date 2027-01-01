@@ -35,6 +35,7 @@ test('the helper lands on the first audio track, with ids nobody else has', () =
   expect(set).toContain('<AutomationTarget Id="50">')
   expect(set).toContain('<Pointee Id="51" />')
   expect(set).toContain('<Path Value="/tmp/run/helper.amxd" />')
+  expect(set, 'Live crashes without it').toMatch(/<BlobSlot><Value><MxDBlob /)
 })
 
 test('a template that looks different is refused', () => {

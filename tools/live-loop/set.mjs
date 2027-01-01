@@ -1,4 +1,7 @@
-/** @param {string} device @param {number} id */
+/**
+ * Live 11.3.43 crashes on a Max device with an empty BlobSlot, so this one holds an MxDBlob without data.
+ * @param {string} device @param {number} id
+ */
 const savedDevice = (device, id) => `<Devices>
 <MxDeviceAudioEffect Id="0">
 <LomId Value="0" /><LomIdView Value="0" /><IsExpanded Value="true" />
@@ -11,7 +14,7 @@ const savedDevice = (device, id) => `<Devices>
 <FileRef><RelativePathType Value="1" /><RelativePath Value="${device.replace(/^.*\//, '')}" /><Path Value="${device}" /><Type Value="2" /><LivePackName Value="" /><LivePackId Value="" /><OriginalFileSize Value="0" /><OriginalCrc Value="0" /></FileRef>
 <LastModDate Value="0" /><SourceContext /><SampleUsageHint Value="0" />
 </MxDPatchRef></Value></PatchSlot>
-<ParameterList><ParameterList /></ParameterList><FileDropList><FileDropList /></FileDropList><IdRefList><IdRefList /></IdRefList><BlobSlot><Value /></BlobSlot>
+<ParameterList><ParameterList /></ParameterList><FileDropList><FileDropList /></FileDropList><IdRefList><IdRefList /></IdRefList><BlobSlot><Value><MxDBlob Id="0"><Blob></Blob><HasData Value="false" /></MxDBlob></Value></BlobSlot>
 <Routables><InRoutings /><OutRoutings /><MidiInRoutings /><MidiOutRoutings /></Routables><MpeEnabled Value="false" />
 </MxDeviceAudioEffect>
 </Devices>`
