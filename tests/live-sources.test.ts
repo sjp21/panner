@@ -242,7 +242,7 @@ describe.each(manners)('first reports $first', (how) => {
   })
 
   describe('what is soloed', () => {
-    test('tracks, groups and returns in the list, and it is no news for core', () => {
+    test('tracks, groups and returns in the list, and core is told', () => {
       const { live, after, following, news, ...set } = open(how, (live) => {
         const set = small(live)
         live.setSolo(set.kick, true)
@@ -253,9 +253,9 @@ describe.each(manners)('first reports $first', (how) => {
       expect(now()).toEqual(idsOf(set.kick))
       expect(raws(after(() => {
         for (const one of [set.band, set.reverb, set.silent, live.toolTrack]) live.setSolo(one, true)
-      }))).toEqual([])
+      }))).toEqual([{ kind: 'solo', soloed: following.soloed() }])
       expect(now()).toEqual(idsOf(set.kick, set.band, set.reverb))
-      expect(raws(after(() => live.setSolo(set.kick, false)))).toEqual([])
+      expect(raws(after(() => live.setSolo(set.kick, false)))).toEqual([{ kind: 'solo', soloed: following.soloed() }])
       expect(now()).toEqual(idsOf(set.band, set.reverb))
       live.remove(set.band)
       live.wait(1000)
