@@ -56,7 +56,7 @@ Keep all 60 rows. Below 250 Hz use a long window (341 ms), above it a short one 
 
 - Fewer, taller bass rows were considered. With one short window they would have to be about 47 Hz tall, which puts kick and bass in the same row.
 - The lows can be listened to at one eighth of the sample rate with the same result, so the extra cost should be small. It was not measured by itself.
-- Where the windows meet, levels match within 0.1 dB if each analysis step is split between the rows it overlaps.
+- Where the windows meet, broad sound matches within 0.1 dB if each analysis step is split between the rows it overlaps. A steady tone between about 245 and 265 Hz can be up to 1.25 dB too loud or too quiet, in the right row and place (measured outside Live on 2027-01-01).
 - Never count only windows that fit fully inside a bar: a downbeat kick then reads 11.8 dB too quiet with the long window.
 - Scripts: `studies/two_windows.py`, and `studies/low_rows.py`, which confirmed the gap separately.
 
