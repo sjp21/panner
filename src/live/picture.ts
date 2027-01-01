@@ -23,7 +23,7 @@ export type PictureWindow = {
 }
 type Around = { readonly name: string; readonly now: () => number; readonly after: (milliseconds: number, work: () => void) => void; readonly window: PictureWindow }
 type Line = { readonly text: string; readonly at: number }
-type SentFile = { readonly file: number; readonly at: number; readonly isAnswered: boolean }
+type SentFile = { readonly file: number; readonly at: number; readonly messages: number; readonly isAnswered: boolean }
 
 const inAscii = (text: string) => text.replace(/[^\x20-\x7e]/g, (letter) => `\\u${`000${letter.charCodeAt(0).toString(16)}`.slice(-4)}`)
 
@@ -60,8 +60,7 @@ export function pictureFor({ name, now, after, window }: Around) {
   let isWriting = false
   let next = 0
   let files: readonly SentFile[] = []
-  let sent = 0
-  let received = 0
+  let confirmed = { sent: 0, taken: 0, refused: 0 }
   let times = noTimes
   let toShown: number[] = []
   let numbers: readonly string[] = []
@@ -84,7 +83,7 @@ export function pictureFor({ name, now, after, window }: Around) {
     isWriting = false
     queue = startsWith.concat(rest).map((key) => state[key]?.line).filter((line) => line !== undefined)
     files = []
-    sent = received = 0
+    confirmed = { sent: 0, taken: 0, refused: 0 }
     toShown = []
     numbers = []
     still = []
@@ -152,8 +151,7 @@ export function pictureFor({ name, now, after, window }: Around) {
       cost.files++
       isWriting = false
       if (onTheirWay() === 0) heardFromAt = now()
-      files = files.concat({ file, at, isAnswered: false })
-      sent += lines.length
+      files = files.concat({ file, at, messages: lines.length, isAnswered: false })
       window.fileIs(file, nameOf(file))
     }
     inTurns()
@@ -166,11 +164,11 @@ export function pictureFor({ name, now, after, window }: Around) {
     after(asksAgainAfter, () => { if (heardFromAt < loadedAt) load(mine, times + 1) })
   }
   const shownAt = (file: number, milliseconds: number) => (files.filter((one) => one.file === file)[0]?.at ?? NaN) + milliseconds
-  function answer(word: string, file: number, number: number): void {
+  function answer(word: string, file: number, number: number, refused: number): void {
     switch (word) {
       case 'got':
-        files = files.map((one) => (one.file === file ? { ...one, isAnswered: true } : one))
-        received = number
+        confirmed = { sent: confirmed.sent + (files.filter((one) => one.file === file)[0]?.messages ?? 0), taken: number, refused }
+        files = files.map((one) => (one.file === file ? { ...one, messages: 0, isAnswered: true } : one))
         return
       case 'shown':
         if (toShown.length < mostTimes) toShown.push(number)
@@ -212,7 +210,7 @@ export function pictureFor({ name, now, after, window }: Around) {
       after(opensIn, () => { if (now() - heardFromAt > isQuietAfter) load(mine) })
     },
     hears: (word: string, rest: readonly unknown[]) => {
-      const [first = NaN, second = NaN] = rest.map(Number)
+      const [first = NaN, second = NaN, third = NaN] = rest.map(Number)
       const inText = () => decodeURIComponent(String(rest[0]))
       if (word === 'trouble') {
         if (troubles.length < 20) troubles = troubles.concat(inText())
@@ -222,10 +220,10 @@ export function pictureFor({ name, now, after, window }: Around) {
       if (word === 'hello' || !isThere) begin()
       else if (word === 'still') still[first] = rest.slice(1).join(' ')
       else if (word === 'numbers') numbers = inText().split('\n')
-      else answer(word, first, second)
+      else answer(word, first, second, third)
     },
     report: (): readonly string[] => [
-      `window ${isThere ? 'there' : 'not there'}, ${sent} messages sent, ${received} received, ${onTheirWay()} files on their way, ${queue.length} messages waiting`,
+      `window ${isThere ? 'there' : 'not there'}, ${confirmed.sent} messages sent, ${confirmed.taken} taken by core, ${confirmed.refused} refused, ${onTheirWay()} files on their way, ${queue.length} messages waiting`,
       `from sent to first shown: ${spreadOf(toShown)}`,
       `from play to first moving picture: ${inWords(times.toMoving)}, from stop to still picture: ${inWords(times.toStill)}`,
       `work of the script: ${cost.total} ms for ${cost.files} files, longest turn ${cost.longest} ms`,

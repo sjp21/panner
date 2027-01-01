@@ -114,7 +114,7 @@ describe('while it plays', () => {
     }
     expect(short(messages())).toEqual(sent)
     expect(mostWaiting()).toBe(2)
-    expect(picture.report()[0]).toBe('PICTURE window there, 120 messages sent, 120 received, 0 files on their way, 0 messages waiting')
+    expect(picture.report()[0]).toBe('PICTURE window there, 120 messages sent, 120 taken by core, 0 refused, 0 files on their way, 0 messages waiting')
   })
   test('what could not be written is written again, in the same order', () => {
     let isFull = false

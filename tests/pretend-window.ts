@@ -57,7 +57,7 @@ export function pretendWindow({ onWriting = () => undefined }: { readonly onWrit
         const file = read(one)
         arrived.push(file)
         count += file.messages.length
-        hears('got', [one.file, count])
+        hears('got', [one.file, count, 0])
       }
     },
   }

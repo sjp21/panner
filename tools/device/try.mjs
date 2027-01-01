@@ -21,7 +21,7 @@ function pretendWindow({ files, seen }, run) {
         runInNewContext(files[`/tmp/${name}`] ?? '', { arrived: (/** @type {number} */ file, /** @type {number} */ _at, /** @type {boolean} */ _isWhole, /** @type {Record<string, unknown>[]} */ messages) => { arrived.push({ file, messages }) } })
         assert.equal(arrived[arrived.length - 1]?.file, file, 'the window was told about a file before it was written')
         count += arrived[arrived.length - 1]?.messages.length ?? 0
-        run(`list('got', ${file}, ${count})`)
+        run(`list('got', ${file}, ${count}, 0)`)
       }
     },
   }
@@ -99,7 +99,7 @@ export async function tryOut(code, page) {
   live.wait(1500)
   run("list('hello')")
   live.wait(200)
-  assert.deepEqual(seen.toWindow[0], ['begin', 0])
+  assert.deepEqual(seen.toWindow[0], ['st_begin', 0])
   for (let i = 0; i < 20; i++) {
     window.answer()
     live.wait(200)
@@ -112,7 +112,7 @@ export async function tryOut(code, page) {
 
   run('savereport("Macintosh HD:/report.txt")')
   const report = saved.join('\n')
-  assert.match(report, /^PICTURE window there, (\d+) messages sent, \1 received/m)
+  assert.match(report, /^PICTURE window there, (\d+) messages sent, \1 taken by core, 0 refused/m)
   assert.match(report, /^PICTURE two words$/m)
   assert.match(report, /^PICTURE TROUBLE broken$/m)
   assert.match(report, /^STILL 0 -1200 0$/m)
