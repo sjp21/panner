@@ -8,5 +8,3 @@ export type GroupEffect = {
   readonly boost: (row: Row) => Gain // never above 12 dB: 'boosts stop at 12 dB' in tests/groups.test.ts
   readonly left: (row: Row) => Gain
 }
-/** Sure in the rows that were heard while no slider in the group was moved by hand. In the others it is a guess. */
-export type LatelyEffect = GroupEffect & { readonly isSure: (row: Row) => boolean }

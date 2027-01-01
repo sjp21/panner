@@ -78,14 +78,6 @@ export function rowsPast(sound: RawSound, sliders: readonly Sliders[]): { readon
   return { heard: after([]), past: sliders.map((_, i) => after(sliders.slice(0, i + 1))) }
 }
 
-/** How many times more of a sound gets past a fader and pan in one of these places than in another, at most, wherever it is from left to right. */
-export function mostBetween(places: readonly Sliders[]): number {
-  const between = (gains: readonly Gain[]) => { const most = Math.max(...gains); return most === 0 ? 1 : most / Math.min(...gains) }
-  // Sound in between is some of the left and some of the right, so it changes no more than the side that changes most.
-  const pans = places.map(({ pan }) => livePan(pan))
-  return between(places.map(({ fader }) => fader)) * Math.max(between(pans.map(({ left }) => left)), between(pans.map(({ right }) => right)))
-}
-
 /** All the sound at one pan, at the 33 positions of the lowest row, then the next row up. */
 export class AtOnePan {
   #landing: Landing

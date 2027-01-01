@@ -1,5 +1,5 @@
 // What core knows, and the questions that several of its files ask about it.
-import { rowsPast, type LatelyEffect } from '../mixer'
+import { rowsPast, type GroupEffect } from '../mixer'
 import type { FromLive, Group, Mixer, Mixers, RawSound, Source } from '../shapes'
 import type { Bar, Beat, Edit, GroupId, Moment, Pass, SourceId } from '../units'
 import { isMovedByHand, isOffByHand, type BarSpan, type BarState, type GroupBar, type OnTheWay, type SoloReverb, type WholeBar } from './bars'
@@ -77,8 +77,8 @@ export type OnTheWayOut = {
   readonly heard: Float64Array
   /** What went into each group it sits in, innermost first. */
   readonly into: readonly Float64Array[]
-  /** How many times more or less than `into` can really have gone in, because its fader or pan was moved by hand in it. 1 if it was not. */
-  readonly moved: number
+  /** Its fader or pan was moved by hand in it, so `into` is not what really went in. */
+  readonly isMoved: boolean
 }
 
 /** What comes from listening. A solo has its own (soloed.ts), so what is added here must be asked for there too. */
@@ -88,7 +88,7 @@ export type FromListening = {
   /** What was heard last from each, smoothed. Empty unless the song plays. */
   readonly recent: ReadonlyMap<Id, Recent>
   /** What the effects of each group did when they were last worked out. It stays after a stop, for the start of the next pass. */
-  readonly lately: ReadonlyMap<GroupId, LatelyEffect>
+  readonly lately: ReadonlyMap<GroupId, GroupEffect>
   /** What was turned on or off by hand since the song started to play, or since something else is soloed. What was off before that is in nothing heard since. */
   readonly switched: ReadonlySet<Id>
   /** The sliders that the last stretch of each was saved with. At the start, those it starts with. */
