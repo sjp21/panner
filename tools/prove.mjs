@@ -115,8 +115,8 @@ const inTurn = limit(availableParallelism())
 // The real tools keep three to four processors busy, so more at once is no faster, and tests with a time limit run out of it.
 const inTurnForReal = limit(Math.ceil(availableParallelism() / 4))
 
-// A change to the settings or the tools can change anything, so that needs the real tools.
-const canBeLoaded = (/** @type {readonly string[]} */ names) => names.every((name) => /^(?:src|tests|browser)\/(?!.*\.config\.).+\.m?ts$|\.md$/.test(name))
+// A change to the settings or the tools can change anything, so that needs the real tools. Code in another agent's worktree cannot.
+const canBeLoaded = (/** @type {readonly string[]} */ names) => names.every((name) => /^(?:\.claude\/worktrees\/[^/]+\/)?(?:src|tests|browser)\/(?!.*\.config\.).+\.m?ts$|\.md$/.test(name))
 
 /** Runs the real command, with answers from the loaded tools, or with the real tools. @param {boolean} real @param {Record<string, string>} add @param {[file: string, text: string]} [top] */
 async function checkCopy(real, add, top) {
