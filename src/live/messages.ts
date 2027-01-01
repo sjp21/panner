@@ -12,6 +12,7 @@ export type SentState =
   | { readonly kind: 'song'; readonly end: number; readonly beatsPerBar: number; readonly tempo: number }
   | { readonly kind: 'loop brace'; readonly from: number; readonly to: number }
   | { readonly kind: 'sources'; readonly list: readonly SentSource[]; readonly groups: readonly SentGroup[] }
+  | { readonly kind: 'solo'; readonly soloed: readonly string[] }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: number }
 export type Sent =
   | SentState
