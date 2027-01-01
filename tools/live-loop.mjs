@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { helper } from './live-loop/helper.mjs'
 import { putAwayRecovery } from './live-loop/recovery.mjs'
+import { isLocked } from './live-loop/screen.mjs'
 import { setWith } from './live-loop/set.mjs'
 import { verdict } from './live-loop/verdict.mjs'
 
@@ -34,6 +35,8 @@ async function secondsSinceTouched() {
   const nanoseconds = /"HIDIdleTime" = (\d+)/.exec(await output('ioreg', ['-c', 'IOHIDSystem', '-d', '4']))?.[1]
   return Number(nanoseconds) / 1e9
 }
+
+const screenIsLocked = async () => isLocked(await output('ioreg', ['-a', '-n', 'Root', '-d', '1']))
 
 /** @param {string} why */
 function stopBlocked(why) {
@@ -63,6 +66,7 @@ async function once(run, endsInACrash) {
   const reportPath = `${folder}/${run}.txt`
   await writeFile(device, helper(run, reportPath, endsInACrash))
 
+  if (await screenIsLocked()) stopBlocked('The screen of this Mac is locked.')
   if ((await openLive()) !== '') stopBlocked('Live is already open, and this run did not open it.')
   if ((await putAwayRecovery(preferences, ourSets, run)) === 'not ours') stopBlocked('Live wants to recover a set that this loop did not make. Open Live and choose.')
   await output('open', ['-a', app, set])
@@ -73,13 +77,14 @@ async function once(run, endsInACrash) {
   let report = ''
   const read = async () => (report = await readFile(reportPath, 'utf8').catch(() => '')).endsWith('.')
   await within(seconds.toReport, async () => (await read()) || !(await isOpen(pid)))
+  const wasLocked = await screenIsLocked()
   if (endsInACrash && (await isOpen(pid))) {
     await sleep(seconds.toNoteAChange * 1000)
     await crash(pid)
-    return verdict({ run, report, closedByItself: true, crashed: true })
+    return verdict({ run, report, closedByItself: true, crashed: true, wasLocked })
   }
   const closedByItself = (await isOpen(pid)) && (await close(pid))
-  return verdict({ run, report, closedByItself })
+  return verdict({ run, report, closedByItself, wasLocked })
 }
 
 const times = Number(process.argv[2] ?? 1)

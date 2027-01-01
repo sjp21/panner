@@ -3,10 +3,11 @@ const tracksInLivesEmptySet = 4
 /** @typedef {{ result: 'passed' | 'failed' | 'blocked', why: string }} Verdict */
 
 /**
- * @param {{ run: string, report: string, closedByItself: boolean, crashed?: boolean }} seen
+ * @param {{ run: string, report: string, closedByItself: boolean, crashed?: boolean, wasLocked?: boolean }} seen
  * @returns {Verdict}
  */
-export function verdict({ run, report, closedByItself, crashed = false }) {
+export function verdict({ run, report, closedByItself, crashed = false, wasLocked = false }) {
+  if (wasLocked) return { result: 'blocked', why: 'The screen was locked during the run.' }
   const [, from, tracks] = /^run (\S+): (\d+) tracks\.$/.exec(report) ?? []
   if (from === undefined) return { result: 'blocked', why: 'No whole report came out of Live.' }
   if (from !== run) return { result: 'blocked', why: `The report is from another run, ${from}.` }

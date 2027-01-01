@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { helper, helperScript } from '../tools/live-loop/helper.mjs'
 import { afterACrashWith, whatItWrites } from '../tools/live-loop/pretend.mjs'
 import { putAwayRecovery } from '../tools/live-loop/recovery.mjs'
+import { isLocked } from '../tools/live-loop/screen.mjs'
 import { setWith } from '../tools/live-loop/set.mjs'
 import { verdict } from '../tools/live-loop/verdict.mjs'
 
@@ -16,6 +17,7 @@ test.each([
   ['another set than the empty one', { ...good, report: 'run b7: 37 tracks.' }, 'failed'],
   ['a right report before a crash on purpose', { ...good, crashed: true }, 'passed'],
   ['no report before a crash on purpose', { ...good, report: '', crashed: true }, 'blocked'],
+  ['a right report from behind a locked screen', { ...good, wasLocked: true }, 'blocked'],
   ['a Live that had to be stopped', { ...good, closedByItself: false }, 'failed'],
 ])('%s', (_, seen, expected) => {
   expect(verdict(seen).result).toBe(expected)
@@ -68,4 +70,15 @@ test.each([
   const before = await holds()
   expect(await putAwayRecovery(preferences, '/tmp/ours', 'now')).toBe('not ours')
   expect(await holds()).toEqual(before)
+})
+
+const session = (isOnScreen: boolean, lock = '') => `<dict><key>kCGSSessionOnConsoleKey</key>\n<${String(isOnScreen)}/>\n${lock}</dict>`
+test.each([
+  ['a screen in use', session(true), false],
+  ['a screen that was locked and is open again', session(true, '<key>CGSSessionScreenIsLocked</key>\n<false/>'), false],
+  ['a locked screen', session(true, '<key>CGSSessionScreenIsLocked</key>\n<true/>'), true],
+  ['the screen of another user', session(false), true],
+  ['no answer from macOS', '', true],
+])('%s', (_, said, expected) => {
+  expect(isLocked(said)).toBe(expected)
 })
