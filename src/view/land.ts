@@ -1,20 +1,20 @@
-import { openBelow, rows, type Everywhere, type Place, type Row } from '../core'
+import { openBelow, rows, type Place, type Row } from '../core'
 import { lowest, paint, sky, type Look } from './color'
-import { fieldsOf, fineAcross, highestRow, inFields, valueAt, type Fields } from './ground'
+import { fieldsOf, fineAcross, highestRow, inFields, valueAt, type Fields, type Ground } from './ground'
 import { between, eased, read, type Numbers } from './numbers'
 import { rock, still } from './rock'
 
 /** Width and height in CSS pixels, and how many screen pixels go into each. */
 export type Size = { readonly width: number; readonly height: number; readonly sharpness: number }
 /** Red, green, blue and opaque for each screen pixel, row by row from the top: what a canvas takes. */
-type Pixels = { readonly width: number; readonly height: number; readonly data: Uint8ClampedArray }
+type Pixels = { readonly width: number; readonly height: number; readonly data: Uint8ClampedArray<ArrayBuffer> }
 
 export type Drawn = {
   readonly pixels: Pixels
   /** Where a spot shows on the screen, in CSS pixels. Sound lifts the ground, so this belongs to one picture. */
   readonly at: (row: Row, place: Place) => { readonly x: number; readonly y: number }
 }
-export type Land = { readonly draw: (ground: Everywhere) => Drawn }
+export type Land = { readonly draw: (ground: Ground) => Drawn }
 
 const pinWidth = 2.9
 const rowDepth = 2.25

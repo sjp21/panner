@@ -1,4 +1,4 @@
-import { openBelow, places, rows, type Everywhere } from '../core'
+import { openBelow, places, rows } from '../core'
 import { lowest } from './color'
 import { between, read, type Numbers } from './numbers'
 
@@ -34,7 +34,10 @@ const dropInPitch = [0, 2, 5, 9.5, 15, 21, 28]
 const dropInPan = Array.from({ length: 31 }, (_, d) => (d < 6 ? 3.2 * d + 0.1 * d * d : 22.8 + 5 * (d - 6)))
 const steepestInSight = 0.058
 
-const heightsOf = (level: Numbers, { crest, wide }: Everywhere): Numbers => {
+/** The five lists of Everywhere, or anything between two of them. */
+export type Ground = Readonly<Record<'all' | 'wide' | 'returns' | 'crest' | 'tracks', ArrayLike<number>>>
+
+const heightsOf = (level: Numbers, { crest, wide }: Ground): Numbers => {
   const tracks = field((row, place) => (inPlace(place) === place ? nearest(crest, row, place) - fallPastTheEnds(row, place) : -99))
   const ridges = raiseAround(tracks, dropInPitch, across, -99, (at) => at >= openBelow)
   const slopes = soften(soften(raiseAround(ridges, dropInPan, 1, -78, (at) => at >= -70), across), 1)
@@ -50,7 +53,7 @@ const heightsOf = (level: Numbers, { crest, wide }: Everywhere): Numbers => {
 export type Fields = { readonly level: Numbers; readonly wide: Numbers; readonly reverb: Numbers; readonly height: Numbers; readonly tracks: Numbers }
 
 /** `all` is the brightness, and nothing else is. `crest` only gives the ground its shape. */
-export const fieldsOf = (ground: Everywhere): Fields => {
+export const fieldsOf = (ground: Ground): Fields => {
   const { all, wide, returns, crest, tracks } = ground
   for (const list of [all, wide, returns, crest, tracks]) {
     if (list.length !== rows.length * places.length) throw new Error(`A list has ${list.length} spots, not ${rows.length * places.length}`)
