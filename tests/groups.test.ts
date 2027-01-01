@@ -380,7 +380,6 @@ describe("when a group's bar counts", () => {
     for (const order of [[first, second, group], [first, group, second]]) expectEnergies(send(split, order), [[10, 50, 50]])
   })
   test('a track that was turned off before the song started does not have to be measured', () => {
-    // In the next bar, or in the same bar again.
     for (const later of [{ bar: 2 }, { pass: 2 }]) {
       const heard = send(set, [...tracks(), bus(halved), ...stopped(mixer('hat', { on: false })), track('kick', [at(10, 100)], later), bus([at(10, 20)], later)])
       expectEnergies(heard, [[10, 50, 20]], later.bar)

@@ -1,5 +1,5 @@
 import { beat, edit, type Bar, type GroupId, type Moment, type Pass, type SourceId } from '../units'
-import type { FromLive, Group, Mixer, Source } from '../shapes'
+import type { FromLive, Group, Mixer, Mixers, Source } from '../shapes'
 import { blend, groupEffect, noEffect, type Stretch } from '../mixer'
 import { finishBar, finishGroupBar, isOffByHand, isSwitchedByHand, withOwnSound, type BarSpan, type Piece } from './bars'
 import { dragged, dragOfListed, stillDragged } from './drag'
@@ -123,19 +123,17 @@ function heardIn<I, B>(bars: ReadonlyMap<I, Bars<B>>, id: I, number: Bar, pass: 
   return heard?.state === 'heard' && heard.pass === pass ? heard.bar : undefined
 }
 
-/**
- * Whether something in a group was off all through a bar. What was off by hand before the song started may never tell, so
- * there its switch has to do. Anything else tells, even if it is off now: it may have been on for a part of the bar.
- */
-function wasOff(m: Known, id: Id, between: readonly GroupId[], take: Take<Measured | GroupMeasured> | undefined, { number, pass, span }: { readonly number: Bar; readonly pass: Pass; readonly span: BarSpan }): boolean {
+/** Whether something in a group was off all through a bar, going by what it told about that bar and not by its switch now. */
+function wasOffAllBar(m: Known, { id, between }: Inside, take: Take<Measured | GroupMeasured> | undefined, { number, pass, span }: { readonly number: Bar; readonly pass: Pass; readonly span: BarSpan }): boolean {
   if (!take) {
     const now = mixersOf(m, id, between)
-    return now !== undefined && !isShown(now) && !m.switched.has(id)
+    const wasOffBeforePlaying = now !== undefined && !isShown(now) && !m.switched.has(id)
+    return wasOffBeforePlaying
   }
   const { parts } = take
-  const isAll = parts[0]?.bar === number && parts[0].pass === pass && parts[0].from === span.from && parts[parts.length - 1]?.to === span.to
-  // A group further out that is off does not stop it from reaching this one.
-  return isAll && !parts.some(({ mixers: { own, groups } }) => isOn({ own, groups: groups.slice(0, between.length + 1) }))
+  const hasToldWholeBar = parts[0]?.bar === number && parts[0].pass === pass && parts[0].from === span.from && parts[parts.length - 1]?.to === span.to
+  const reachesGroup = ({ own, groups }: Mixers) => isOn({ own, groups: groups.slice(0, between.length + 1) })
+  return hasToldWholeBar && !parts.some(({ mixers }) => reachesGroup(mixers))
 }
 
 /**
@@ -151,10 +149,10 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
   const heard = finishGroupBar(take.parts, span)
   if (heard === 'incomplete' || heardIn(m.ofGroups.bars, id, number, pass)) return m
 
-  /** Something in the group, unless it was off all through the bar. Until it has told about all of the bar, nobody knows. */
+  /** Something in the group, unless it was off all through the bar. */
   const played = <I extends Id, B>({ id: one, between }: Inside<I>, { takes, bars }: Kept<I, Measured | GroupMeasured, B>) => {
     const bar = heardIn(bars, one, number, pass)
-    return !bar && wasOff(m, one, between, takes.get(one), { number, pass, span }) ? [] : [{ between, bar }]
+    return !bar && wasOffAllBar(m, { id: one, between }, takes.get(one), { number, pass, span }) ? [] : [{ between, bar }]
   }
   const inIt = insideOf(m, id)
   const tracks = inIt.tracks.flatMap((track) => played(track, m.ofSources))
@@ -206,9 +204,9 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const take = withPart(takes.get(source), { ...message, ...(track && { through: onTheWay(m, track, source) }) }, changes)
   const bar = finishBar(take.parts, span)
   const withTake = learnReverb({ ...next, reverbs, ofSources: { bars, takes: withEntry(takes, source, take) } }, take.parts, span)
-  // Something that was off by hand all through the bar has no bar to keep, but its groups may have waited for it.
-  if (bar === 'incomplete') return finishGroups(withTake)
-  return finishGroups({ ...withTake, ofSources: { ...withTake.ofSources, bars: keep(bars, source, number, { bar, at: now, changes: take.changes, pass, seconds: secondsPerBar(song) }) } })
+  const withBar = bar === 'incomplete' ? withTake
+    : { ...withTake, ofSources: { ...withTake.ofSources, bars: keep(bars, source, number, { bar, at: now, changes: take.changes, pass, seconds: secondsPerBar(song) }) } }
+  return finishGroups(withBar)
 }
 
 export function update(m: Known, message: FromLive): Known {
