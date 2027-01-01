@@ -122,7 +122,7 @@ At least these breaks:
 **Next, in this order.** Until the user has tried the real page, in Live, on a real song, the freeze in `CLAUDE.md` holds, and all work goes here.
 1. **`live`, listening** (`HANDOFF.md`, "Step 2 of `live`"). Built on the branch `claude/project-thread-9lzvfh`. An agent ran it in Live on 2027-01-01 on a real song of 72 tracks, and it passed. What is left is merging it, and the user's own check below.
    - **The chorus failed as written** in Live, on 2027-01-01: 33 of 39 levels, where 90% was needed. Why, and what an independent reviewer made of it: `LIVE_CHECKLIST.md`, "The first chorus, with the real listening". The user decides whether that is enough.
-   - Not tried in Live yet: each sound shifted by its own delay with slow plugins, a recording and a deleted clip while it listens, and what it costs on the CPU meter.
+   - Not tried in Live yet: a recording and a deleted clip while it listens, and what it costs on the CPU meter.
    - The user checks it by playing one chorus. It has to pass in the user's own Live before the next step starts.
 2. **Listening connected to the math:** the messages of `live` reach `core` in the page.
 3. **The real page, drawn in Live,** built to the look the user picked (`DESIGN.md`, "The look").

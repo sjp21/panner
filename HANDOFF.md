@@ -206,6 +206,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
 | `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Passed in Live on 2027-01-01, in a real song |
 | `src/live/hearing.ts` | From played quarters of a bar to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Passed in Live on 2027-01-01, in a real song |
+| `src/live/lateness.ts` | How late each sound is, from `latency_in_samples` of every device | Right in Live (2027-01-01), in a real song with slow plugins |
 | `src/live/inputs.ts` | What this copy's inputs hear | Passed in Live on 2027-01-01, in a real song |
 | `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Passed in Live on 2027-01-01, in a real song |
 | `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Passed in Live on 2027-01-01, in a real song |
@@ -235,10 +236,13 @@ Everything is sent in quarters of a bar. A piece is left out when:
 The rest of that bar is still sent, for the moving picture. `core` does not count the bar as heard, because it has a hole.
 
 ## Known limits of step 2
+- The test of how late sounds are uses the numbers Live gave in a made-up set. What the tool can't know about it is in `GAPS.md`, "Plugins that delay the sound".
 - Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
 - What is soloed is told in the same look that notes it for the measurements (`tellSoloed` in `src/live/telling.ts`), so `core` always hears of a solo before anything measured in it. Soloing only what the tool leaves out, such as a MIDI track without an instrument, counts as no solo, though Live then plays nothing.
 - After a change to a longer bar while playing, such as 3/4 to 4/4, nothing is heard until the count of bar parts passes the old one: a third of the beats already played. The screen doesn't say why. A stop or a jump ends it.
+- No test would notice if a rack's own delay were added to that of its chain: in the pretend Live a rack reports 0.
 - During a solo, a piece reaches `core` a few tenths of a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from that much later.
+- The latency of a rack is that of the rack or of its slowest chain, whichever is longer. A device added inside a rack is not noticed until something on the track itself changes.
 - **A group and everything in it end each quarter of a bar on the same beat, in the same pass,** silent and off ones too. `tests/live-pieces.test.ts` checks it ("a group and everything in it"). An automated one may be cut once more in between, on an eighth.
 - A track misses a quarter when it is switched by hand, moved to another group, new, or read too late. Its group's effects then stay as they were for that quarter and the next one. A track without an input (Set up not pressed, or no room) never reports, and then its group's effects are never worked out.
 
@@ -281,6 +285,7 @@ Built on 2026-12-31, and ran in Live on 2027-01-01. The group fix (bug 18) needs
 - **Most sources use one table for each piece.** Only those whose own or whose groups' sliders are moved by automation use one for each part. The script then joins the two parts of a piece again if the sliders are the same.
 - **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. Treat very low faders alike. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
 - **Sliders are matched by song position,** never by when a message arrives. Every announced value is kept with the position at that moment.
+- **How late each sound is:** each device has `latency_in_samples`. A track is late by its own, also inside racks. A group by the slowest path in it plus its own, a return by the slowest path in the set plus its own. So each input looks up its own moment in `tPast`. Measured: `LIVE_CHECKLIST.md`, "How late each sound is".
 - **The tool cannot hear its own track** in the Master, seen in Live on 2026-12-31, and Live does not offer it as an input. So the tool needs an audio track of its own, with nothing on it and not a group. Nothing else relies on hearing that track.
 - **What the tool's own track feeds comes late** by one audio buffer: the Master exactly (5.3, 10.7 and 21.3 ms with 256, 512 and 1024 samples), and the returns too, as far as we can tell. Groups don't. `LIVE_CHECKLIST.md`, "Hearing the Master after its effects". A device can't ask Live for its buffer, as far as [people](https://cycling74.com/forums/how-to-get-lives-audio-buffer-size) [have](https://cycling74.com/forums/can-i-get-the-audio-buffer-size-of-live) found. The error is small in a picture of several bars, so nothing is done about it yet. Next: see whether the tool hears everything on time from the Master (`LIVE_CHECKLIST.md`, "Next in Live").
 - **Off means zeros,** for what is off itself and for everything in a group that is off (`INVARIANTS.md`, rule 27), except what is soloed itself. Live lets it be heard all the same: `GAPS.md`. Off by its automation counts as silence; off by hand never counts as heard.

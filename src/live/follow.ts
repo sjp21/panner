@@ -1,6 +1,7 @@
 import { askingFor } from './asking'
 import { editsFor } from './edits'
 import { hearingFor, nothingHeard, type Copy, type Hearing } from './hearing'
+import { latenessFor } from './lateness'
 import type { Sent } from './messages'
 import type { LiveSet, Of } from './port'
 import { tellingFor } from './telling'
@@ -24,6 +25,7 @@ export function follow(live: LiveSet, send: (message: Sent) => void, copies: () 
   const song = { tempo: NaN, numerator: NaN, denominator: NaN, loopStart: NaN, loopLength: NaN, isPlaying: false, at: 0 }
   const edits = editsFor(asking, tracks, song, sendSoon)
   const telling = tellingFor(tracks, now, send)
+  const lateness = latenessFor(asking, tracks)
   let selected: Of | undefined
   let hearing: Hearing | undefined
 
@@ -80,7 +82,7 @@ export function follow(live: LiveSet, send: (message: Sent) => void, copies: () 
     telling.changes(song, edits, selected)
     if (!isStarted) {
       keepClock()
-      hearing = hearingFor(live, copies, { tracks, song, listed: telling.listed, soloed: telling.tellSoloed, editOf: edits.numberOf, samplesLate: () => ({}), send })
+      hearing = hearingFor(live, copies, { tracks, song, listed: telling.listed, soloed: telling.tellSoloed, editOf: edits.numberOf, samplesLate: lateness.samples, send })
     }
     isStarted = true
   }
