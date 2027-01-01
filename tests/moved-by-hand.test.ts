@@ -151,17 +151,13 @@ describe('a slider moved by hand while the song plays', () => {
     const { notNamed } = check([{ of: 'drum', at: 8, to: { ...to, ...slidersOf('active') }, steps: 1 }], { ...halving, step: farLeft, start: { drum: slidersOf('active') } })
     expect(notNamed).toEqual([1, 2, 3, 4])
   })
-  const soloOuter = (isOn: boolean) => ({ kind: 'solo', soloed: isOn ? [named('outer')] : [] })
-  test.each([
-    { name: 'just after the start of a solo', solos: [{ at: 4, isOn: true }], of: 4 },
-    { name: 'just after the same group is soloed again, when nothing played in the first solo', solos: [{ at: -2, isOn: true }, { at: -1, isOn: false }, { at: 4, isOn: true }], of: 4 },
-  ])('$name', ({ solos, of }) => {
-    const { opening, inOrder, rightAt } = playedInLive([{ of: 'drum', at: of + 0.3, to: { faderDb: -16 }, steps: 1 }], halving)
-    const isInSolo = (message: object | undefined) => message !== undefined && 'from' in message && Number(message.from) >= of
+  test('just after the start of a solo', () => {
+    const { opening, inOrder, rightAt } = playedInLive([{ of: 'drum', at: 4.3, to: { faderDb: -16 }, steps: 1 }], halving)
+    const isInSolo = (message: object | undefined) => message !== undefined && 'from' in message && Number(message.from) >= 4
     let model = opening
-    for (const { at, messages } of [...solos.map(({ at, isOn }) => ({ at, messages: [soloOuter(isOn)] })), ...inOrder].sort((one, other) => one.at - other.at)) {
+    for (const { at, messages } of [...inOrder, { at: 4, messages: [{ kind: 'solo', soloed: [named('outer')] }] }].sort((one, other) => one.at - other.at)) {
       model = send(model, messages.map((message) => (isInSolo(message) ? { ...message, soloed: ['outer'] } : message)))
-      if (at > of + 1) expect(loudest(look(model), 'drum'), `at beat ${at}`).toBeCloseTo(rightAt(at), 1)
+      if (at > 5) expect(loudest(look(model), 'drum'), `at beat ${at}`).toBeCloseTo(rightAt(at), 1)
     }
   })
   test('just after one track is soloed, which the compressor of its group leaves alone without the others', () => {

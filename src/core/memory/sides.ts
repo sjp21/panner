@@ -2,7 +2,7 @@ import type { FromLive } from '../shapes'
 import { factsOf, type Facts } from './facts'
 import { nothingYet, update } from './follow'
 import { soloedNow, type Id, type Known } from './known'
-import { isSameSolo, isSendInSolo, latelyOfWhole, startSolo, withMix } from './soloed'
+import { isSameSolo, isSendInSolo, startSolo, withMix } from './soloed'
 import type { Section } from './types'
 
 /** The last solo. It is kept apart, so that nothing heard in it gets into the full mix. */
@@ -26,9 +26,6 @@ function follow(solo: Solo | 'none', mix: Known, message: FromLive): Solo | 'non
         return isSameSolo(of, message.soloed) ? update(known, { ...message, soloed: [] }) : known
       case 'send changed':
         return isSendInSolo(mix.sources, of, message) ? update(known, message) : known
-      case 'solo':
-        // The same solo again. The full mix may have played since.
-        return { ...update(known, message), lately: new Map([...known.lately, ...latelyOfWhole(mix, of)]) }
       default:
         return update(known, message)
     }
