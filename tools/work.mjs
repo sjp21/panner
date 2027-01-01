@@ -11,7 +11,10 @@ import { build } from 'esbuild'
 const saved = 'tools/work.json'
 const spare = 1.1
 
-const { outputFiles: [file] } = await build({ entryPoints: ['tests/work.ts'], bundle: true, write: false, format: 'esm', logLevel: 'error' })
+// The code is run from its own text. Without a name, a crash prints all of that text, and a pipe cuts it off. The night run
+// caught that with "trick: some results change for whoever loads it" in tools/prove/breaks.mjs.
+const bundle = 'tests/work.js'
+const { outputFiles: [file] } = await build({ entryPoints: ['tests/work.ts'], bundle: true, write: false, format: 'esm', logLevel: 'error', footer: { js: `//# sourceURL=${bundle}` } })
 const address = `data:text/javascript;base64,${Buffer.from(file?.contents ?? '').toString('base64')}`
 
 let bytes = 0
@@ -43,7 +46,7 @@ function steps() {
   let sum = 0
   session.post('Profiler.takePreciseCoverage', (error, { result }) => {
     if (error) throw error
-    for (const { url, functions } of result) if (url === address) for (const { ranges } of functions) for (const { count } of ranges) sum += count
+    for (const { url, functions } of result) if (url === bundle) for (const { ranges } of functions) for (const { count } of ranges) sum += count
   })
   return sum
 }
