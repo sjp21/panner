@@ -143,6 +143,8 @@ const runnerInTests = [
 ]
 
 export default tseslint.config(
+  // Whole copies of this repo that other agents work in. Each one is checked from its own folder.
+  { ignores: ['.claude/worktrees/'] },
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   {
     files: ['**/*.{ts,tsx,mts,cts,mjs}'],
