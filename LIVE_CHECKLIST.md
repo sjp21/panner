@@ -299,9 +299,20 @@ Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, 48 kHz, buffer
 
 With everything deleted, all of it was 0 late except the returns, which kept the one buffer. That is the check on the test itself.
 
-**In a real song:** a part with up to 93 ms of plugin delay, heard by a version that shifted everything by the slowest path, against its export. A typical quarter of a bar was 1.13 dB off, over 29 tracks. Worked out with the rule above it is 0.18 dB. **Not run in Live yet** with the version that follows the rule.
+**In a real song:** a part with up to 93 ms of plugin delay, against its export, before and after the tool followed this rule.
 
-**Not explained:** the 49.1 ms of 2026-12-30 on a track without plugins, in the user's own set. Its Live version and its input (Post FX) were the same. Its `LatencyCompensation` and its buffer were not noted.
+| | Before | After, 2027-01-01 |
+|---|---|---|
+| A typical quarter of a bar, middle of 25 tracks | 1.07 dB off | 0.15 dB |
+| Every quarter measured, nothing left out, off tracks silent | Passed | Passed |
+
+That comparison was rough about time: it put one track 7 ms off, over the limit of 6. Sent through the tool's own audio code in the pretend Max, the exported sound gives the same split between two quarters as Live did. Measured that way:
+
+- 13 of the 15 tracks with single hits are at most 1 ms off. The other two, 3 and 15 ms off, have a Delay or an Echo on them. Of their sound, 0.5 and 1.6% is in the wrong quarter.
+- The same tracks in the two runs from before the fix fit the rule too, most within 1 ms.
+- What is left differs from run to run. **A guess:** those tracks have effects that never play the same twice.
+
+**Not explained:** the 49.1 ms of 2026-12-30 on a track without plugins, in the user's own set. The old device reads delays right: in the made-up set it gave 100.0 and 154.2 ms, as it should. So that set was different. Its `LatencyCompensation` and its buffer were not noted.
 
 ### What is off, and a solo
 Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, without the tool. Three tracks with a steady tone of their own: Lead, in a group Inner, which is in a group Outer with Beside; and Outside. The tones in the Master were measured.

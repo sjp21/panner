@@ -226,7 +226,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
 | `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Passed in Live on 2027-01-01, in a real song |
 | `src/live/hearing.ts` | From played quarters of a bar to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Passed in Live on 2027-01-01, in a real song |
-| `src/live/lateness.ts` | How late each sound is, from `latency_in_samples` of every device | The rule is measured in Live (2027-01-01). This code has not run there yet |
+| `src/live/lateness.ts` | How late each sound is, from `latency_in_samples` of every device | Right in Live (2027-01-01), in a real song with slow plugins |
 | `src/live/inputs.ts`, `src/live/max-inputs.ts` | What this copy's inputs hear, and filling them in. The second is the only file that writes | Passed in Live on 2027-01-01, in a real song |
 | `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Passed in Live on 2027-01-01, in a real song |
 | `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Passed in Live on 2027-01-01, in a real song |
@@ -335,6 +335,6 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 
 ## Next steps
 1. **Done:** the audio code, the script side, Set up and Save, and a run on a real song of 72 tracks in Live (`LIVE_CHECKLIST.md`, "A real song against its export").
-2. **Not tried in Live yet:** each sound on its own time with slow plugins, a recording and a deleted clip while it listens, and what the device costs on the CPU meter. They are in `LIVE_CHECKLIST.md`, "The listening on a real set", steps 5 to 7.
+2. **Not tried in Live yet:** a recording and a deleted clip while it listens, and what the device costs on the CPU meter. They are in `LIVE_CHECKLIST.md`, "The listening on a real set", steps 5 to 7.
 3. The tool on the Master, where nothing comes in late: what has to be shown first is in `LIVE_CHECKLIST.md`, "Next in Live".
 4. The Master's effects. Live lets the tool hear them, one audio buffer late. `core` needs a design for it first.
