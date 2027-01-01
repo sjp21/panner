@@ -129,6 +129,8 @@ The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user bef
 On 2026-12-26, while the user was away. All of it is easy to change.
 - **The effect is worked out once,** when the bar is heard, and kept. So a group is never compared with tracks that joined, left or changed later.
 - **Something in the group is moved by hand, edited, deleted or taken out while the bar plays,** or is on for only some of it: that bar of the group does not count. What was known before stays. If a track in it was heard anew in that bar, the "changed" line names the group.
+- **A move close to a bar line** can cost the group both bars, because the tool cannot tell in which of the two it was heard. A fader or pan that is moved and put back within a quarter of a bar can be missed: the group is then a little off until the next quarter, and that bar until a replay.
+- **Unmuting a track in a group while the song plays** has the same weakness: the switch is saved in one place for the whole quarter. In made-up messages the track was up to 0.6 dB too soft for a moment, and 0.3 dB in that bar until a replay. Or the group showed as a sound of its own for a few seconds. Not fixed, and not tried in Live.
 - **A track that is deleted or leaves a group** names the group in the "changed" line, in the bars where the group was heard with it. Nothing else would say that it is still in what was heard.
 - **A track that starts or stops going to another track** counts as leaving or joining its groups.
 - **A group's own sound** disappears when everything in the group is off.

@@ -33,7 +33,7 @@ export const startSolo = (mix: Known, soloed: readonly Id[]): Known => ({
 
 /** The same solo, with everything that the full mix knows, except what was heard in it. */
 export const withMix = (solo: Known, mix: Known, soloed: readonly Id[]): Known => {
-  const { ofSources, ofGroups, recent, lately, switched, changes, settled, drag } = solo
-  const heard: FromListening = { ofSources, ofGroups, recent, lately, switched }
+  const { ofSources, ofGroups, recent, lately, switched, heardWith, changes, settled, drag } = solo
+  const heard: FromListening = { ofSources, ofGroups, recent, lately, switched, heardWith }
   return { ...mix, ...heard, ...inSolo(mix, soloed), changes, settled, drag }
 }
