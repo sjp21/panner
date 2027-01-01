@@ -1,20 +1,6 @@
-import { openBelow, places, rows, type ShownLevel } from '../core'
+import { openBelow, places, rows, type Everywhere } from '../core'
 import { lowest } from './color'
 import { between, read, type Numbers } from './numbers'
-
-/** What the land is drawn from. Each list has one number for each spot: row by row, the lowest first, and in a row from 50L to 50R. */
-export type Ground = {
-  /** The level of everything that is heard there, added up. The brightness shows this and nothing else. */
-  readonly all: readonly ShownLevel[]
-  /** How much of the energy there comes from wide tracks and returns together, 0 to 1. */
-  readonly wide: readonly number[]
-  /** How much of the energy there comes from returns alone, 0 to 1. */
-  readonly returns: readonly number[]
-  /** The loudest track at exactly that one place, before anything is added up over the 8 units it is drawn on. It gives the ground its shape, never its brightness. */
-  readonly crest: readonly ShownLevel[]
-  /** How many tracks are there, counted when within 10 dB of the loudest. */
-  readonly tracks: readonly number[]
-}
 
 const beside = 10
 const beyond = 6
@@ -48,7 +34,7 @@ const dropInPitch = [0, 2, 5, 9.5, 15, 21, 28]
 const dropInPan = Array.from({ length: 31 }, (_, d) => (d < 6 ? 3.2 * d + 0.1 * d * d : 22.8 + 5 * (d - 6)))
 const steepestInSight = 0.058
 
-const heightsOf = (level: Numbers, { crest, wide }: Ground): Numbers => {
+const heightsOf = (level: Numbers, { crest, wide }: Everywhere): Numbers => {
   const tracks = field((row, place) => (inPlace(place) === place ? nearest(crest, row, place) - fallPastTheEnds(row, place) : -99))
   const ridges = raiseAround(tracks, dropInPitch, across, -99, (at) => at >= openBelow)
   const slopes = soften(soften(raiseAround(ridges, dropInPan, 1, -78, (at) => at >= -70), across), 1)
@@ -63,7 +49,8 @@ const heightsOf = (level: Numbers, { crest, wide }: Ground): Numbers => {
 
 export type Fields = { readonly level: Numbers; readonly wide: Numbers; readonly reverb: Numbers; readonly height: Numbers; readonly tracks: Numbers }
 
-export const fieldsOf = (ground: Ground): Fields => {
+/** `all` is the brightness, and nothing else is. `crest` only gives the ground its shape. */
+export const fieldsOf = (ground: Everywhere): Fields => {
   const { all, wide, returns, crest, tracks } = ground
   for (const list of [all, wide, returns, crest, tracks]) {
     if (list.length !== rows.length * places.length) throw new Error(`A list has ${list.length} spots, not ${rows.length * places.length}`)
