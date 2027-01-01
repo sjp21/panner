@@ -1,5 +1,5 @@
-import type { Bar, GroupId, LiveColor, Moment, PanSetting, SourceId } from '../units'
-import type { Mixers, Source } from '../shapes'
+import type { Bar, LiveColor, Moment, PanSetting, SourceId } from '../units'
+import type { Source } from '../shapes'
 import { noEffect, type Stretch } from '../mixer'
 import { isOffByHand } from './bars'
 import { isPanned, panned } from './drag'
@@ -20,7 +20,7 @@ export type Part = {
   /** As long as all of these are the very same, so is everything it plays, or what it plays in that bar. */
   readonly madeFrom: () => { readonly inAll: readonly unknown[]; readonly inBar: (bar: Bar) => readonly unknown[] }
 }
-type Who = { readonly id: Id; readonly isOn: boolean; readonly isPanned: boolean; readonly isIn: (id: Id) => boolean }
+type Who = { readonly id: Id; readonly isReturn: boolean; readonly isOn: boolean; readonly isPanned: boolean; readonly isIn: (id: Id) => boolean }
 type Playing = Who & { readonly play: () => { readonly stretch: Stretch; readonly share: number }; readonly madeFrom: readonly unknown[]; readonly weight: () => number }
 export type ZeroFrom = { readonly choices: Choices; readonly heard: readonly Part[] }
 export type Facts = {
@@ -48,12 +48,12 @@ function partOf(m: Known, name: string, one: Listened, bars: Part['bars']): Part
     name, bars, play: (bar) => inForceIn(one, bar, (group) => m.ofGroups.bars.get(group)?.get(bar)?.bar ?? noEffect),
     madeFrom: () => {
       const inUse = slidersInUse(one)
-      return { inAll: [one.bars, inUse, ...one.mixers.groups.map(({ id }) => m.ofGroups.bars.get(id))], inBar: (bar) => [one.bars.get(bar)?.bar, inUse] }
+      return { inAll: [one.bars, inUse, ...one.mixers.groups.map(({ id }) => m.ofGroups.bars.get(id))], inBar: (bar) => [one.bars.get(bar)?.bar, inUse, ...one.mixers.groups.map(({ id }) => m.ofGroups.bars.get(id)?.get(bar)?.bar)] }
     },
   }
 }
-const whoIs = (m: Known, one: { readonly id: Id; readonly groups: readonly GroupId[]; readonly mixers: Mixers }): Who =>
-  ({ id: one.id, isOn: isShown(one.mixers), isPanned: isPanned(m, one), isIn: (id) => isIn(one, id) })
+const whoIs = (m: Known, one: ReturnType<typeof sounding>[number]): Who =>
+  ({ id: one.id, isReturn: 'source' in one && one.source.kind === 'return', isOn: isShown(one.mixers), isPanned: isPanned(m, one), isIn: (id) => isIn(one, id) })
 const heardOf = (m: Known): Facts['heard'] => sounding(m).map((one) => ({ ...whoIs(m, one), ...partOf(m, one.id, one, one.bars) }))
 
 const playingNow = (m: Known): readonly Playing[] => sounding(m).flatMap((one) => {

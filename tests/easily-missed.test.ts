@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { look, parse, receive } from '../src/core'
 import { click, click_, delay, drum, drums, everything, guitar, level, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, sendChanged, set, sources } from './messages'
-import { lit, loop, send } from './song'
+import { lit, loop, nearby, send } from './song'
 
 test('a solo teaches the delay of a track while its other return is off', () => {
   const solo = { pass: 2, soloed: ['guitar'] }
@@ -77,5 +77,5 @@ test('what the band adds goes when the only group in it is turned off', () => {
     { ...playDrums(1, {}), group: 'band', sound: playSound('drum', 1, [{ row: rowOf.drum, step: 16, energy: 100 }, added]).sound }, playback(false),
   ])
   expect(lit(loop(heard, 1)).get('row 40, place 50')).toBeCloseTo(-10, 5)
-  expect([...lit(loop(send(heard, [mixer('drums', { on: false })]), 1)).keys()]).toEqual([`row ${rowOf.click}, place 50`])
+  expect([...lit(loop(send(heard, [mixer('drums', { on: false })]), 1)).keys()]).toEqual([...nearby(new Map([[`row ${rowOf.click}, place 50`, 0]])).keys()])
 })

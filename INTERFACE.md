@@ -1,18 +1,11 @@
 # The handoffs between listening, math and picture
 
-Status: **agreed, ready to build from.** What it should feel like to use is in `WALKTHROUGHS.md`, which the user signed off. What counts as heard is in `DESIGN.md`. The user has not read the types below line by line. If one turns out wrong, fix it here too and say so; do not quietly build something else. Anything marked **guess** has not been shown in Live.
+Status: **agreed, and `core` is built to it.** The user has not read the types below line by line. If one turns out wrong, fix it here too and say so; do not quietly build something else. Anything marked **guess** has not been shown in Live.
 
 ## The idea
 1. **Listening** says: "This track, this stretch of time, before its fader and pan: this much energy at each frequency and position." It also reports what changes in Live.
 2. **Math** keeps track of what has been heard, applies pan and fader once, and adds the tracks together.
 3. **Picture** asks "what is at this spot?" and draws the answer. Hover asks the same question.
-
-## Decided by the user (2026-12-25)
-1. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything. Looping less than a bar never fills that bar in.
-2. **Nothing is remembered after closing the set.** Play the song through once after reopening. Live gives each track an ID, but [does not save it](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), and the tool cannot know what changed while it was away.
-3. **The user's reverb is mostly on returns.** See the next section.
-4. **Solo teaches the tool a track's reverb.**
-5. **Out of date is all or nothing.** Three fixed lines, no graying: what changed, how long ago it was played, and when the reverb is behind (the third: 2026-12-26).
 
 ## Reverb on returns
 A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. Live allows both answers: returns can be listened to, and a solo leaves only that track in the return (`LIVE_CHECKLIST.md`, B and H).
@@ -195,7 +188,8 @@ export interface AtOnePan {                          // gives one for each pan, 
 }
 export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
 // Everything is worked out for one sound at a time and remembered until something it depends on changes. So a moving slider
-// needs only its own sound redone, and a finished bar only that bar. The last answer is kept, never more: 100 averages are 5 MB.
+// needs only its own sound redone, and a finished bar only that bar. Each bar is kept added up in crowds of 12 sounds, and
+// a crowd is mixed again without what moves. The last answers are kept, never more: for 200 sounds and 100 bars about 80 MB. What was kept for a deleted track stays until the set is opened again.
 export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }>
   readonly track?: Mixer } // only for a reverb learned by solo: the sliders of its track, as they are now
 export type EffectOf = (group: GroupId, bar: Bar) => GroupEffect | undefined // undefined while it was not heard
@@ -220,7 +214,18 @@ export type Spot =
 // One sound on its own, on the same scale as the whole picture. A group here means its own sound.
 export type Sound = {
   readonly id: SourceId | GroupId
+  readonly isReturn: boolean
   readonly at: (place: Place, row: Row) => Exclude<Spot, { readonly state: 'nothing heard yet' }>
+}
+// Every spot at once, and what kind of sound is there. Each list has one number for each spot: row by row, the lowest first,
+// and in a row from 50L to 50R. A track is narrow where it sits at one place, and the rest of it is wide. All of a return is a
+// return. A group's own sound counts as a track. In the two lists of levels, silence is -Infinity.
+export type Everywhere = {
+  readonly all: readonly ShownLevel[]                // the level of at()
+  readonly wide: readonly number[]                   // how much of the energy is wide or from returns, 0 to 1, with each sound in its own loudest bar there
+  readonly returns: readonly number[]                // how much of it is from returns alone, 0 to 1
+  readonly crest: readonly ShownLevel[]              // the loudest narrow part of any one track at exactly that place, without its neighbors
+  readonly tracks: readonly number[]                 // how many tracks have a narrow part there: down to openBelow, and to 10 dB below the loudest of them
 }
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
@@ -231,7 +236,8 @@ export type Details = {
   // Three at most, and none if it is silent there. A group here means its own sound.
   readonly loudest: readonly { readonly source: SourceId | GroupId; readonly level: SongDb }[] | 'nothing heard yet'
 }
-// The outline and the spread have the reverb that a solo taught, and go by the average of the section, also while playing.
+// The outline and the spread have the reverb that a solo taught, and hold still while playing: the outline goes by the loudest
+// bars of the section, down to openBelow, and the spread by their average.
 export type TrackDetails = {
   readonly outline: Outline
   readonly spread: { readonly from: Place; readonly to: Place } | 'silent'           // middle 80% of its energy
@@ -241,9 +247,10 @@ export interface Picture {
   readonly choices: Choices
   readonly shows:
     | { readonly kind: 'right now' }                 // while playing
-    | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
+    | { readonly kind: 'loudest bar'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
+  readonly everywhere: Everywhere | 'nothing heard yet' // what sounds in at(), at every spot at once
   readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: SourceId | GroupId | 'none'
   readonly soloed: readonly (SourceId | GroupId)[]   // not empty: all of this picture is of what was heard while exactly these were soloed
@@ -290,7 +297,7 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **At the start,** send `clock`, `song`, `loop brace`, `sources`, and one `mixer moved` for each track, return and group, before anything measured. `core` ignores what it cannot place yet: a measurement before the first `clock` and `song`, or of something not in `sources`. A source is left out of the picture until its sliders and its groups' are known. The same goes for anything added later.
 - **`mixers` names every group** that the source sits in, also one that is off. `core` ignores a measurement whose groups are not the ones in `sources` now.
 - **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, whenever an automated slider has moved far enough, and whenever a slider or switch is taken over from its automation or that automation is turned back on. Within a bar, each stretch starts at exactly the beat where the last one ended.
-- **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count. While the song plays, `core` works out what the group's effects do each time that everything in it has been heard as far as the group: the same `pass`, and the same `to`. What was turned off by hand while the song plays is waited for until the next bar, and what was off before that not at all. So the moving picture follows a compressor as closely as the longest stretch of anything in the group allows.
+- **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count. A stretch is saved with one place of each slider, and a move is told a little before its sound comes in. So a stretch counts as moved by hand when a fader or pan in it is not where it was in the stretch before, or not where it is now. What the effects do is never worked out from such a stretch, and the last that was known goes on. While the song plays, `core` works out what the group's effects do each time that everything in it has been heard as far as the group: the same `pass`, and the same `to`. What was turned off by hand while the song plays is waited for until the next bar, and what was off before that not at all. So the moving picture follows a compressor as closely as the longest stretch of anything in the group allows.
 - **Everything about a bar comes before anything about the next one.** Within a bar the order of the stretches does not matter, but each is sent as soon as it ends.
 - **What is off is measured too,** with `on` as false. If it was turned off by hand, `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars. If its automation turned it off (`onAutomation` is `active`), the stretch counts, as silence. So its sound must then be all zeros.
 - **Each stretch has the sliders of that moment,** also the sliders of the groups. `core` uses them to work out what went into a group.
@@ -306,13 +313,9 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, 0.01 to 1000 beats in a bar, and a tempo from 0.01 to 100,000. Anything past them is refused.
 
 ## Agreed on 2026-12-28 and 29, not built yet
-The types above and `src/core` do not have these yet. Whoever builds one updates the types here in the same change, and takes it off this list.
-1. **The loudest bar.** While stopped, `Picture.at` gives each spot's loudest bar of the section: everything heard in one bar added up, and the highest of those. `sounds`, and `loudest` in `details`, give each sound's own loudest bar, for each spot separately. The outline goes by the track's own loudest bar too (see 5). LUFS and `spread` stay averages. `shows` calls this something other than `'average'`. `INVARIANTS.md`, rules 22 and 23.
-2. **Quiet boosts.** Where what is heard from a group is at most 12 dB above what its tracks alone put in, `groupEffect` gives the whole boost to the tracks, however quiet they are at that frequency. The own sound of a group inside it does not count as tracks, as before. Anywhere else nothing changes. `DESIGN.md`, decision 22. The test for 40 dB in `tests/groups.test.ts` expects the old rule, so its answers have to be worked out again by hand. The test with a saturated bass must still pass as it is.
-3. **Which sound is a return.** `core` knows it (`Source.kind`), but `Picture` does not say it, and the look needs it for its gray.
-4. **Nothing else for the card.** `details` gives three sounds of any kind, but the card needs the loudest tracks, the wide ones and the returns apart. `sounds` has what it takes, so `view` can work it out.
-5. **The outline covers everything** (2026-12-29). A spot is inside when the selected track by itself, added up over the 4 units on either side, is at most 45 dB below zero dB in the bar where it is loudest at that spot. That is the same "level at a spot" that the picture's brightness uses (`DESIGN.md`, "The look"). Now it is 22 dB below the track's own loudest spot, and each place counts alone. So wide sound, which is spread thin, mostly falls outside. 45 is the picture's own limit for dark, and both have to read it from one place. `view` may draw the line a little further out, as far as it paints the track, and never further in. `INVARIANTS.md`, rule 24.
-6. **Nothing changes here for how left and right are compared** (2026-12-29, `DESIGN.md`, decision 24). That happens while listening, before a message is sent.
+One change is left. The types above and `src/core` do not have it yet, and it waits until the freeze in `CLAUDE.md` is over. Whoever builds it updates the types here in the same change, and takes it out of here.
+
+**Quiet boosts.** Where what is heard from a group is at most 12 dB above what its tracks alone put in, `groupEffect` gives the whole boost to the tracks, however quiet they are at that frequency. The own sound of a group inside it does not count as tracks, as before. Anywhere else nothing changes. `DESIGN.md`, decision 22. The test for 40 dB in `tests/groups.test.ts` expects the old rule, so its answers have to be worked out again by hand. The test with a saturated bass must still pass as it is.
 
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.
@@ -320,12 +323,12 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | Decision | Home |
 |---|---|
 | 1, 4 No categories or verdicts | Nothing in the types can carry one |
-| 2, 3, 12, 31, 32 The view and its look | `Picture` gives facts: the total (`at`), each sound on its own (`sounds`), and names, Live colors and pans. How to draw them is up to `view` |
+| 2, 3, 12, 31, 32 The view and its look | `Picture` gives facts: the total (`at`), each sound on its own (`sounds`), what kind of sound is where (`everywhere`), and names, Live colors and pans. How to draw them is up to `view` |
 | 5, 11 Hover, then click | `at`, then `details` |
 | 6 One track at a time | `track` takes one track |
 | 7, 10, 14 Width, outline, reverb by solo | `TrackDetails`, `SoloReverb`, `reverbMissing` |
 | 8 Out of date is visible | `BarState`, `Picture.changed`, `Picture.reverbBehind`, `Picture.oldest` |
-| 9 Now or average | `Picture.shows` |
+| 9 Now or the loudest bar | `Picture.shows` |
 | 13 Keep it simple | One new control: the section choice |
 | 15 Full bars only | `WholeBar`, `finishBar` |
 | 16 Nothing remembered | No type for saving |
@@ -343,11 +346,13 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 ## Keeping the look replaceable
 A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new look must need no change in `core` or `live`.
 - `core` hands over facts and never says how to draw them. `LiveColor` is allowed because it is the user's own choice in Live. No other color, size, font or pixel belongs in `core`.
-- While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, once the loudest bar is built. So take brightness from `at`, and only the color from `sounds`.
+- While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, because each goes by its own loudest bar. So take brightness from `at`, and only the color from the sounds one by one. `everywhere` does both, and its brightness is that of `at`.
 - **What this does not free up:** 60 rows, 33 positions, one average for each bar, and a second of smoothing during playback. A look that needs finer detail changes `core`.
-- Asking about each of 100 sounds at every spot takes about 0.03 seconds in the biggest set: `GAPS.md`, "How long it takes".
+- `view` may draw the outline a little further out, as far as it paints the track, and never further in (`INVARIANTS.md`, rule 24).
+- Working out `everywhere`, or asking about each of 100 sounds at every spot, takes 5 to 6 seconds in the biggest set the first time, up to 20 if automation sweeps 20 of its tracks in 16 steps in every bar, by their own pans or a group's, and then only for what changed: `GAPS.md`, "How long it takes".
 
 ## Small print
+- **The card** needs the loudest tracks, the wide ones and the returns apart, but `details` gives three sounds of any kind. `sounds` has what it takes, and says which ones are returns, so `view` can work it out.
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`, and starts when the first sound arrives. Send `playback` when playing starts, or it never does. Levels above 0 are possible; `view` gives them the top color.
 - **A group that was not heard yet** is taken to change nothing. Its tracks are drawn as they went in, and the "changed" line names the group.
 - **During a solo** the whole `Picture` is about the solo (`WALKTHROUGHS.md`, 12), and `soloed` says of what, so that `view` can say "nothing heard in this solo yet". What cannot be heard is not in it, also not as `selected`. `soloed` names only what is in the set. If everything that was soloed has been deleted, the `Picture` is the full mix again, also before `live` says that nothing is soloed. Inside `core` a solo is a second mix with fewer sources: the same math runs on it. The only thing added for solo is a list of what feeds a soloed return without being heard, so that the reverb line is right.

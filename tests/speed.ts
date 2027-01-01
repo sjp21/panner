@@ -1,14 +1,15 @@
 // How long the picture takes to work out for a big song: 100 tracks, 100 bars.
 // Run with: npx rolldown tests/speed.ts --platform node --file /tmp/speed.mjs && node /tmp/speed.mjs
-import { look, places, rows, type Model, type Picture } from '../src/core'
+import { choose, look, place, places, row, rows, type Model, type Picture } from '../src/core'
 import { sourceId } from '../src/core/units'
-import { hear, listed, measuredMessage, mixerMessage, send } from './song'
+import { hear, listed, looping, measuredMessage, mixerMessage, send } from './song'
 
 // Every row and position holds sound, which is the slowest a song can be.
 const dots = Array.from({ length: 60 * 33 }, (_, i) => ({ row: Math.floor(i / 33), step: i % 33, energy: 1 + (i % 7) }))
 const bars = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, [{ dots }]]))
 const ids = Array.from({ length: 100 }, (_, i) => `track ${i}`)
-const song = hear(ids.map((id, i) => ({ id, now: [{ pan: i / 2 }, { pan: -10 }], bars })))
+const songOf = (bars: Parameters<typeof hear>[0][number]['bars']) => hear(ids.map((id, i) => ({ id, now: [{ pan: i / 2 }, { pan: -10 }], bars })))
+const song = songOf(bars)
 
 const drawTotal = (shown: Picture) => { for (const row of rows) for (const place of places) shown.at(place, row) }
 const drawEach = (shown: Picture) => { for (const { at } of shown.sounds) for (const row of rows) for (const place of places) at(place, row) }
@@ -18,6 +19,7 @@ function time(name: string, model: Model, draw = drawTotal) {
   console.log(`${name}: ${(performance.now() - start).toFixed(1)} ms`)
   return model
 }
+const drawEverywhere = (shown: Picture) => { if (shown.everywhere === 'nothing heard yet') throw new Error('nothing heard yet') }
 const move = (model: Model, pan: number, id = 'track 7') => send(model, [{ kind: 'mixer moved', of: id, mixer: mixerMessage({ pan }) }])
 
 let model = time('all of it', send(song, [{ kind: 'clock', now: 1e6 }]))
@@ -26,9 +28,45 @@ for (const pan of [2, 3, 4]) model = time('the same slider moves on', move(model
 model = time('another slider starts to move', move(model, 1, 'track 8'))
 model = time('a group starts to move, with one track in it', move(model, 1, 'track 9: group 1'))
 model = time('let go, so zero dB is worked out again', send(model, [{ kind: 'clock', now: 2e6 }]))
+model = time('a fader moves', send(model, [{ kind: 'mixer moved', of: 'track 7', mixer: mixerMessage({ pan: 4, faderDb: -1 }) }]))
+model = time('the same fader moves on', send(model, [{ kind: 'mixer moved', of: 'track 7', mixer: mixerMessage({ pan: 4, faderDb: -2 }) }]))
+model = time('let go of it', send(model, [{ kind: 'clock', now: 3e6 }]))
 time('nothing changed', model)
 time('nothing changed, every sound drawn on its own', model, drawEach)
-time('the selected track', model, (shown) => { shown.track(sourceId('track 7')) })
+time('the selected track', model, (shown) => { const found = shown.track(sourceId('track 7')); if (found !== 'not heard') found.outline.at(place(50), row(0)) })
+
+// Every track sits at one place in every row, and is wide around it, which is the most work to take apart.
+const both = Object.fromEntries(Object.keys(bars).map((bar) => [bar, [{ dots: dots.map((dot) => (dot.step === 16 ? { ...dot, energy: 100 } : dot)) }]]))
+let apart = time('what is everywhere, for the first time', send(songOf(both), [{ kind: 'clock', now: 1e6 }]), drawEverywhere)
+apart = time('everywhere, when a pan starts to move', move(apart, 1), drawEverywhere)
+apart = time('everywhere, when the same pan moves on', move(apart, 2), drawEverywhere)
+apart = time('everywhere, when it is let go', send(apart, [{ kind: 'clock', now: 2e6 }]), drawEverywhere)
+apart = time('everywhere, when a fader moves', send(apart, [{ kind: 'mixer moved', of: 'track 7', mixer: mixerMessage({ pan: 2, faderDb: -1 }) }]), drawEverywhere)
+apart = time('everywhere, when it is let go', send(apart, [{ kind: 'clock', now: 3e6 }]), drawEverywhere)
+apart = time('everywhere, when nothing changed', apart, drawEverywhere)
+apart = time('everywhere, when only the loop is shown', looping(apart, 1, 8), drawEverywhere)
+apart = time('everywhere, in the whole song again', choose(apart, { kind: 'whole song' }), drawEverywhere)
+time('every sound drawn on its own, after that', apart, drawEach)
+
+// 20 of the tracks are swept by automation, from 20L to 20R and back, in 16 stretches in every bar. The others stay where they are.
+const dotsIn16 = dots.map((dot) => ({ ...dot, energy: (dot.step === 16 ? 100 : dot.energy) / 16 }))
+const auto = (pan: number) => [{ pan, panAutomation: 'active' as const }, { pan: -10 }]
+const sweptAt = (bar: number, i: number) => auto(20 - Math.abs(((bar * 16 + i) % 80) - 40))
+const inStretches = (bar: number) => Array.from({ length: 16 }, (_, i) => ({ dots: dotsIn16, then: sweptAt(bar, i + 0.37) }))
+let sweeping = send(hear(ids.map((id, i) => (i >= 20 ? { id, now: [{ pan: i / 2 }, { pan: -10 }], bars: both }
+  : { id, now: auto(0), bars: Object.fromEntries(Object.keys(bars).map((bar) => [bar, inStretches(Number(bar))])) }))), [{ kind: 'clock', now: 1e6 }])
+sweeping = time('20 tracks are swept: all of it', sweeping)
+sweeping = time('20 tracks are swept: what is everywhere, for the first time', sweeping, drawEverywhere)
+time('20 tracks are swept: everywhere, when only the loop is shown', looping(sweeping, 1, 8), drawEverywhere)
+sweeping = send(sweeping, [{ kind: 'playback', playing: true, at: 0 }])
+for (const i of [0, 1, 2, 3, 4, 5]) {
+  sweeping = send(sweeping, ids.flatMap((id, n) => {
+    const then = n >= 20 ? [{ pan: n / 2 }, { pan: -10 }] : sweptAt(1, i + 0.37)
+    const heard = { ...measuredMessage(id, 1, { dots: dotsIn16, then: then.map((knobs, k) => (k === 0 ? knobs : { ...knobs, group: `${id}: group 1` })) }), pass: 2, from: i / 4, to: (i + 1) / 4 }
+    return n >= 20 ? [heard] : [{ kind: 'mixer moved', of: id, mixer: mixerMessage(then[0]) }, heard]
+  }))
+  sweeping = time('20 tracks are swept: everywhere in the moving picture', sweeping, drawEverywhere)
+}
 
 // Everything is heard in pieces of the same length, tracks first. A group is heard too, and that is what costs the most.
 const stretch = (id: string, groups: readonly string[], from: number, to: number) =>
@@ -42,12 +80,16 @@ let start = performance.now()
 model = send(model, first ?? [])
 console.log(`taking in one more stretch of every track and its group: ${(performance.now() - start).toFixed(1)} ms`)
 model = time('the moving picture', model)
+time('everywhere in the moving picture', model, drawEverywhere)
 time('the moving picture, every sound drawn on its own', model, drawEach)
 start = performance.now()
 model = send(model, second ?? [])
 console.log(`taking in the last stretch of a bar of every track and its group: ${(performance.now() - start).toFixed(1)} ms`)
 time('the moving picture, just after that bar', model)
-time('the average again, after a stop', send(model, [{ kind: 'playback', playing: false, at: 0 }]))
+time('everywhere, just after that bar', model, drawEverywhere)
+time('everywhere in the moving picture, when nothing changed', model, drawEverywhere)
+model = time('the loudest bars again, after a stop', send(model, [{ kind: 'playback', playing: false, at: 0 }]))
+time('everywhere, after a stop', model, drawEverywhere)
 
 // 60 groups, four deep: the most work there is while the song plays. The number of stretches a second should make no difference.
 const tracks = ids.map((id, i) => ({ id, home: [32, 16, 8, 4].map((count) => `group ${i % count} of ${count}`) }))

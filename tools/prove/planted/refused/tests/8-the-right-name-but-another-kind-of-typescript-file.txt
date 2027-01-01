@@ -2,9 +2,8 @@ tests/spread.test.mts
 Unused files
 
 import { expect, test } from 'vitest'
-import { spreadOf } from '../src/core/mixer/outline'
-import { Total } from '../src/core/mixer/sound'
+import { look, start } from '../src/core'
 
-test('silence has no spread', () => {
-  expect(spreadOf(new Total())).toBe('silent')
+test('before anything is heard, nothing says how wide it is', () => {
+  expect(look(start()).everywhere).toBe('nothing heard yet')
 })

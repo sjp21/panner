@@ -1,18 +1,9 @@
 import { places } from '../units'
 import type { Total } from './sound'
-import type { Place, Row } from '../units'
+import type { Place } from '../units'
 
-// Both are to be judged by ear and eye on real songs, so change them here if they look wrong.
-/** How far below the loudest spot of a sound its outline is drawn, in dB: DESIGN.md, decision 10. */
-const outlineDepth = 22
-/** The part of the energy that counts as the width: DESIGN.md, "Popover". */
+/** To be judged by ear and eye on real songs. The part of the energy that counts as the width: DESIGN.md, "Popover". */
 const middle = 0.8
-
-export function outlineOf(sound: Total): (place: Place, row: Row) => 'inside' | 'outside' {
-  const loudest = sound.loudest()
-  const edge = loudest * 10 ** (-outlineDepth / 10)
-  return (place, row) => (loudest > 0 && sound.at(row, place) >= edge ? 'inside' : 'outside')
-}
 
 /** From where to where the middle of the energy is, whatever its frequency. The same share is left out on each side. */
 export function spreadOf(sound: Total): { readonly from: Place; readonly to: Place } | 'silent' {

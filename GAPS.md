@@ -1,6 +1,6 @@
 # What we do not know yet
 
-Updated 2026-12-29. It holds what the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
+What the user's sets show, the agreed fixes with their evidence, and what is still unknown. The scripts behind the numbers are in `studies/`.
 
 ## What the user's sets show
 Four Live 11.3.43 set files were read for counts only: two indie pop songs, one EDM track, and a stems session that is left out here because it is not a normal mix. "Playing" means switched on, with clips.
@@ -20,7 +20,7 @@ Four Live 11.3.43 set files were read for counts only: two indie pop songs, one 
 **None of the sets use** Split Stereo Pan, Pre sends, time signature or tempo changes, the crossfader, frozen tracks, or tracks sent into other tracks. So those limits cost nothing here. The rule against counting twice is simple: draw only what reaches the Master directly or through groups, and name anything else.
 
 ## Agreed fixes, tested in simulation
-The user agreed to all of them on 2026-12-25. Live confirmed that fix 1 is possible, and fix 4 for single clips.
+The user agreed to all of them on 2026-12-25. Live confirmed that fix 1 is possible, and fix 4 for single clips. `core` has its part of them; fixes 2 and 3 belong to the listening step.
 
 ### 1. Hear what groups do (new, and the most important)
 The design said effects on groups are not heard. In these sets that is 74%, 78% and 93% of the playing tracks, mostly EQ and compression. The picture would be wrong for most of the mix.
@@ -42,7 +42,6 @@ Script: `studies/group_effects.py`.
 - **Changed on 2026-12-28: a boost of 12 dB or less goes to the tracks however quiet they are.** On the real chorus, one group's effects lifted everything above 10 kHz by about 10 dB. Its tracks were more than 40 dB below their loudest row there, so their own air was drawn as the group, at places where no track sits. The amount was right, the owner was not. With the new rule, that group and one other have no sound of their own left that could be drawn (loudest row under -60 dB), and every row of the picture keeps its total. The saturated bass still passes its test, because saturation lifts those rows by far more than 12 dB. Tried in a copy; not built. All other tests pass with it.
 - **What the new rule can get wrong:** a quiet track, more than 40 dB down, with new frequencies from saturation right on top of it. It can then be drawn up to 12 dB too loud there, and those new frequencies are missing where they really are. A made-up case from the review: a pad at 38L, 40.5 dB down, and new bass harmonics at C, 29 dB down. All of it is drawn at 38L and C stays dark. The old rule does the same for any track less than 40 dB down. If it shows up in a real song, compare where the group was heard with where its tracks sit.
 - **There is a jump at 12 dB.** For a quiet track, a boost of 11.9 dB goes to the track and one of 12.1 goes to the group. A stronger EQ boost than that would bring the old problem back.
-- This needs a known-answer test: a bass through a saturated group.
 - Confirmed in Live: a group can be heard after its effects and before its fader.
 
 ### 2. The low end: two windows
@@ -56,7 +55,7 @@ Keep all 60 rows. Below 250 Hz use a long window (341 ms), above it a short one 
 | Snares, hats and vocals stay sharp in time | Yes | Yes | No |
 
 - Fewer, taller bass rows were considered. With one short window they would have to be about 47 Hz tall, which puts kick and bass in the same row.
-- The lows can be listened to at one eighth of the sample rate with the same result, so the extra cost should be small. CPU is not measured.
+- The lows can be listened to at one eighth of the sample rate with the same result, so the extra cost should be small. It was not measured by itself.
 - Where the windows meet, levels match within 0.1 dB if each analysis step is split between the rows it overlaps.
 - Never count only windows that fit fully inside a bar: a downbeat kick then reads 11.8 dB too quiet with the long window.
 - Scripts: `studies/two_windows.py`, and `studies/low_rows.py`, which confirmed the gap separately.
@@ -73,10 +72,10 @@ For each moment and frequency, check how well left and right agree. The part tha
 | Mono at 35R | Stays at 35R | Stays at 35R |
 
 - How: take the phase difference between left and right in one moment and frequency. The share that agrees is `(1 + cos(difference)) / 2`. The rest is spread evenly around the spot its balance points to, as far each way as there is room: across the whole width for a spot at C, and not at all at 50R. Script: `studies/wide_sounds.py`.
-- **Changed on 2026-12-26.** The rule before this spread what both sides share across the whole width and sent the excess to the far edge. It drew a bright line at 50L and 50R for any reverb, even at C: 6 to 7 dB brighter than anything between them. With the new rule the edges are 2 to 4 dB darker than the brightest spot between them. Found while checking Codex's review.
+- **Changed on 2026-12-26.** The rule before this spread what both sides share across the whole width and sent the excess to the far edge. It drew a bright line at 50L and 50R for any reverb, even at C: 6 to 7 dB brighter than anything between them. With the new rule the edges are 2 to 4 dB darker than the brightest spot between them.
 - It needs no extra saved data, and moving a pan by math keeps the level right (within 0.05 dB). Where the wide part sits is less exact: see "Known limits".
 - Reverb will look wider than in the mockup.
-- **Changes again, agreed on 2026-12-29, not built yet.** In a single moment, two unrelated sides agree by chance half the time, and that half was put in the middle. So the agreement is judged over about a quarter of a second: a running average of left times right, divided by the averages of left and right alone, and never below zero. Tried in a copy of the listening, on made-up sounds: of two dense takes hard left and right, 23% lands in the middle instead of 40%, where an even spread is 15%. Of noise, 16% instead of 20%.
+- **Changed again, agreed on 2026-12-29, for the listening step.** In a single moment, two unrelated sides agree by chance half the time, and that half was put in the middle. So the agreement is judged over about a quarter of a second: a running average of left times right, divided by the averages of left and right alone, and never below zero. Tried in a copy of the listening, on made-up sounds: of two dense takes hard left and right, 23% lands in the middle instead of 40%, where an even spread is 15%. Of noise, 16% instead of 20%.
    - It does not put the takes at their sides. Two dense takes and a wide pad can be the same data, so both are drawn as wide. The user agreed to that.
    - A voice in the middle of a wide pad gets no better: 43% instead of 46%, where 58% is right.
    - On the three songs, 8, 12 and 33% of the spots change by more than 1 dB.
@@ -90,31 +89,12 @@ Watching every clip would take an estimated 8-13 seconds to set up in the EDM se
 None of the sets has one. Whole song and Loop cover how the user works today.
 
 ## What would settle the rest
-| # | From the user | Answers |
-|---|---|---|
-| 1 | **Eight bars of a dense chorus,** as individual tracks plus the Master. One song done, two to come | Whether the math matches a real mix |
-| 2 | **Three real pan decisions:** the part, where it ended up, and why | Whether the picture would have pointed to the same place |
-
-Set files and audio are private. Record only counts and measurements, and never commit them.
+**Three real pan decisions** from the user: the part, where it ended up, and why. They show whether the picture would have pointed to the same place. Nobody has tried that yet.
 
 ## Settled for `core`
-Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, and to the paragraph under the table as part of the plan for `core`. The details are in `DESIGN.md`.
-
-| Question | Answer |
-|---|---|
-| A track moves into or out of a group | Counts as an edit in every bar |
-| Where the outline is drawn | 22 dB below the track's own loudest spot. Replaced on 2026-12-29: "What the outline left out" |
-| 33 positions kept, 101 drawn | Filled between two neighbors only when both have sound, so the worked example does not change |
-| LUFS | Worked out from the 60 rows. Within 0.05 dB on six made-up steady sounds |
-| Between two of the 101 places | A dry sound goes to the nearest one. Halves go away from the center, as Live's own display does (30.5L shows as 31L) |
-| Moving a group's or a return's pan | Same as a track. For a group, everything in it |
-| A group inside a group | Only tracks count as real sound, not the inner group's own |
-| Where a group's own sound sits, left to right | Spread the way the group itself was heard at that frequency |
-| Reverb on a return is behind after a pan, fader, send or on/off change by hand, or after its automation is turned back on | A fixed line says so |
-| The tempo or time signature changes | An edit to everything, in every bar |
-| Automation is redrawn | A known limit. The "played" line is the only hint |
-| Automation turns something off | Silent there, and that counts as heard, also in a solo (2026-12-28) |
-| A track's fader moves after its reverb was learned by solo | The reverb moves by as many dB. A group's fader is a known limit, and so is a compressor on the return, which would not react evenly. It holds for post-fader sends: a Pre send does not follow the fader (2026-12-28) |
+Agreed by the user on 2026-12-26. The answers are in `DESIGN.md`. Only these are not:
+- **Between two of the 101 places,** a dry sound goes to the nearest one. Halves go away from the center, as Live's own display does (30.5L shows as 31L).
+- **A compressor on a return** is a known limit for reverb learned by solo: when the track's fader moves, it would not react evenly.
 
 **A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`. Since 2026-12-31 a track that was turned off while the song plays has to tell about that bar too, because it may have been on for a part of it. `live` has to send silence for it, as `INTERFACE.md` asks. If it sent nothing, the group's bars would not count until the song is stopped and started. A track that was off by hand before the song started holds up nothing.
 
@@ -125,10 +105,36 @@ The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user bef
 1. **Parts of the mockup that no walkthrough mentions.** It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
 2. **The mockup's drag handle for a track.** The tool only reads from Live. The new line has a handle, but it only moves the line.
 
+## Where a sound sits, while it changes
+Measured on 2027-01-01 with 59 made-up tracks of 16 bars, where the right answer is known, and on parts of two real songs, not in Live. The rule is in `DESIGN.md`, "The look": a bar with its neighbors when stopped, the current moment while playing.
+
+| On average, and at worst | All its bars, as it was | Now |
+|---|---|---|
+| Dry verse before a wide chorus 9 to 15 dB louder: purple when stopped | 30%, 100% | 0.4%, 2% |
+| The same: the count misses it | 47%, 100% | 4%, 17% |
+| The same while it is played again: purple | 30%, 100% | 0 |
+| New dry note after faint stereo noise: purple in its first bar | 10%, 71% | 0 |
+
+What it gets wrong:
+- **In long sections the count takes in more wide sound,** because every bar has its own chance to stick out: 16% of the spots of wide sounds in 16 bars, and it was 8%. In one bar it is 6%, and it was 5%.
+- **A dry bar right beside a much louder wide one can be missed,** because the wide one is added to it. That is the 4% above.
+- **The colors of wide sounds change a little more while playing:** on the two songs, 2 to 3% of the spots from one picture to the next.
+- **A dry sound with a stereo reverb inside it stays 23 to 29% purple.** That was so with every rule that was tried. The listening smears it, so choosing other bars cannot fix it.
+
+**Pans that automation moves** no longer make a track purple (`DESIGN.md`, "The look"). Checked in `core` with made-up messages, not in Live. What is left:
+- **An Auto Pan device still makes a dry track purple** once it goes far enough. It moves the sound before the slider, so the tool cannot tell it from a wide sound. When stopped, that is so if it was heard at 17 places in a row, about equally loud, in three bars. Next to 50L or 50R, 9 places are enough. While playing, it goes by where the sound is at that moment: moved 5 places a bar, 12% of it is purple, and the count misses it 35% of the time. The same is true of a plugin that moves the sound. It stays like this for now.
+- **What a group's effects add where its tracks are silent can still be purple.** Say a dry track is swept inside a group with a saturator. The track itself is blue. The new overtones move along with it, but the tool hears them as the group's own sound, and the group's slider stands still, so they look wide. In a made-up mix, 47 to 99% of them were purple over a sweep from 20L to 20R. It was the same before. If only the group's pan is swept and the track in it stands still, they are blue.
+- **Close to 50L or 50R a whole track is squeezed into a few places,** also a pad. An even pad counts as a track at a few places from about 42L or 42R on, turns blue at its far end from about 43L or 43R on, and is all blue only at 50L or 50R. It is the same when its slider stays there.
+- **A big song with many swept tracks is slow the first time:** 17 to 20 seconds with 100 tracks and 100 bars, 20 of the tracks swept in 16 steps in every bar, and it is 5 to 6 without a sweep. Each step is judged on its own. Showing 8 bars of it takes 0.6 to 0.7, and a frame of the moving picture 0.1 to 0.2, hardly more than without a sweep. A set nearer to a real one has 40 tracks over 100 full bars, 4 of them swept in 16 steps in every bar. It was measured with the math before this rule and with it: 2.4 and now 4.2 the first time, and 0.7 and now 1.1 when the pan of a group of 10 is let go. With sweeps in only 16 of the bars, the first time was 1.8 and is now 2.1. If Live cuts every bar into 64 steps, it was 5 and is now 13. How many steps Live gives is not known. Dragging the fader of a swept track by hand judges its whole path again at each move: 0.3 in that set before, and 0.8 now. For a track that is not swept it is 0.1, as before. Nothing on the page asks for these lists yet, so judge that with the real page. Sweeping one group's pan costs as much as sweeping every track in it. It could be made faster by letting pans less than one place apart share one answer, but that saves about half at most, and wide sounds are then a little off.
+
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
 - **The effect is worked out once,** when the bar is heard, and kept. So a group is never compared with tracks that joined, left or changed later.
 - **Something in the group is moved by hand, edited, deleted or taken out while the bar plays,** or is on for only some of it: that bar of the group does not count. What was known before stays. If a track in it was heard anew in that bar, the "changed" line names the group.
+- **A move close to a bar line** can cost the group both bars, because the tool cannot tell in which of the two it was heard. A fader or pan that is moved and put back within a quarter of a bar can be missed: the group is then a little off until the next quarter, and that bar until a replay.
+- **While a fader or pan in a group is being dragged, the group's effects hold still** at the last that was known. If they react strongly to the move, such as a limiter that a track is pushed into, the track is shown too loud until a moment after the drag. In made-up messages, a push of 12 dB into a hard limiter was up to 12 dB too loud.
+- **A nudge of less than 1 dB** can cost the group the bar after it too, if `live` goes on saving the old slider until the end of the bar. The listening that is being built does that.
+- **Unmuting a track in a group while the song plays** has the same weakness: the switch is saved in one place for the whole quarter. In made-up messages the track was up to 0.6 dB too soft for a moment, and 0.3 dB in that bar until a replay. Or the group showed as a sound of its own for a few seconds. Not fixed. In four recordings from Live (2027-01-01, unmuted at beats 8.3 and 8.7) it did not happen, because the listening part leaves out the quarter in which a track is unmuted. The track then comes in like any sound that starts: 4 dB down at first, and right after about 3 seconds.
 - **A track that is deleted or leaves a group** names the group in the "changed" line, in the bars where the group was heard with it. Nothing else would say that it is still in what was heard.
 - **A track that starts or stops going to another track** counts as leaving or joining its groups.
 - **A group's own sound** disappears when everything in the group is off.
@@ -136,7 +142,7 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 
 ## Decided while building step 4 of `core`
 On 2026-12-26. All of it is easy to change.
-- **The outline and the spread go by the average of the section,** also while the song plays, so they hold still. (The outline changes to the loudest bar: `INTERFACE.md`, "Agreed on 2026-12-28 and 29".)
+- **The outline goes by the loudest bars of the section, and the spread by their average,** also while the song plays, so they hold still.
 - **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" if it was learned in none, or if automation was turned back on after a solo in one of them (2026-12-28).
 - **A return that is off** adds nothing to the outline and is not called missing.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
@@ -153,7 +159,7 @@ On 2026-12-26. All of it is easy to change.
 - **A track has no outline, spread or LUFS** until one bar of the section is full, also while the song plays. A group's LUFS while playing has every track in it.
 - **LUFS goes by how long a bar lasted when it was heard,** so it does not change with the tempo until a replay. In the picture, half as fast means twice the energy in a bar. So while some bars are replayed at a new tempo and others are not, they do not compare exactly: 0.4 dB apart at 10% faster. The line about changed tracks shows until the rest is replayed.
 - **A switch turned on or off during a solo** keeps what was learned before, but that bar teaches nothing. Nor does a return that plays while a return before it is off.
-- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
+- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the loudest bars stay. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
 - **A sound that stopped** fades by 4 dB a second and never quite reaches silence. `view` has to hide what is too soft to matter.
 
 **Decided while building solo** (2026-12-31, for the user to judge; all of it is easy to change):
@@ -162,20 +168,44 @@ On 2026-12-26. All of it is easy to change.
 - **Only the last solo is remembered.** It is there again when the same thing is soloed again.
 - **Selecting a track that is not soloed** shows no outline until the solo ends.
 
-**To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`now.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
+**To be judged by ear and eye,** each a number with a name: the middle 80% (`spread.ts`), smoothing over one second (`now.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 
 **How long it takes,** on a cloud computer, with 100 tracks and 100 bars full of sound, which is more than any real song (`tests/speed.ts`):
 
-| What | Before step 4 | Now |
+| What | Showing the average | Showing the loudest bar (2026-12-31) |
 |---|---|---|
-| Another slider starts to move | about 1 second | 0.02 |
-| The same slider moves on | 0.03 | 0.02 |
-| The moving picture, for each frame, with 60 groups | | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group |
-| The same with all 100 sounds asked about one by one | | 0.04 |
-| Letting go of a slider, or turning a track off | about 1 second | 0.4 to 0.6, once |
-| The average after a stop | about 0.8 | 0.3, once |
+| A pan starts to move | 0.02 | 0.1 |
+| The same pan moves on | 0.02 | 0.01 |
+| A fader starts to move | 0.02 | 0.1 |
+| The same fader moves on | 0.02 | 0.05 |
+| Letting go of a slider, or turning a track off | 0.4 to 0.6, once | 0.03 to 0.1, once |
+| The picture after a stop | 0.3, once | 0.05, once |
+| The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed. Since 2027-01-01 this is part of the table below |
+| The outline of a selected group of 40 tracks, and again after one of its faders moves | 0.08, then 0.01 | 0.2, then 0.1 |
+| The outline of one selected track | 0.003 | 0.03 |
+| The moving picture, for each frame, with 60 groups | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group | the same |
 
-So the moving picture can be redrawn about 8 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
+Each sound now has to be placed in every bar, and not once for the whole section. That is where the 1.3 seconds go. It is for 100 bars of the biggest song, and it is why `core` has to run beside the page and not on it.
+
+**What kind of sound is where** (`Picture.everywhere`), in the same song, measured on 2027-01-01 on a slower computer. Every track sits at one place in every row and is wide around it, which is the most work there is. The times include the picture itself.
+
+| What | Seconds |
+|---|---|
+| The first look | 5 to 6, once. 1.0 of it is the picture itself |
+| A pan or fader starts to move | 0.2 |
+| The same pan moves on | 0.02 |
+| Letting go | 0.05 to 0.2, once |
+| Letting go of the pan of a group with 40 tracks | 2.1 to 2.2, once |
+| Another section of 8 bars | 0.25, once |
+| The whole song again after that | 0.4, once |
+| The picture after a stop, when every track was heard anew in one bar | 0.5, once |
+| The moving picture, for each frame | 0.1 to 0.15 |
+
+The cause is the same: 10,000 bars are placed once for the total and once for each sound by itself, and each of them is then added up over its neighbors and compared with the loudest bar so far. Judging where a sound sits takes about a third of the first look, because it is done for every bar. Once this is known, the sounds one by one cost nothing more.
+
+Each sound is kept in parts of 10 bars. When one bar of a track is heard, 3 bars are judged again and 10 are taken apart again, or 20 at the edge of a part. Before, it was all 100. That takes 155 MB more in this song: 356 MB in all, and it was 201.
+
+So the moving picture can be redrawn about 7 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 
 ## What a real chorus showed
 Six bars from one of the user's songs on 2026-12-26, exported as single tracks, and only their average. Only numbers are kept here.
@@ -245,11 +275,6 @@ Most dark spots hold something very quiet. So on 2026-12-29 the user took a blin
 - **Turning off one track in a group.** What its saturation added stays until a replay, and no line says so. The user accepted this for now (2026-12-26). The other choice is a line, which would show at every mute in a group.
 - What was not judged above.
 - One that leans on reverb or delay returns, and one as unlike the first three as possible.
-
-## Open for the Post FX test device
-Ask the user; do not guess.
-
-- **Who chooses the device's inputs?** Answered by the user on 2026-12-28: pressing Set up may fill them in (`DESIGN.md`, decision 26). By hand that would be about 80 inputs in a big set, with up to two menus each. Still open: the lint rule against writing to Live has no exception for Set up yet, so it has to get one together with that code.
 
 ## Known limits for the first version
 - Layered copies of the same sound on tracks that do not share a group. Real level can be 3 dB higher, or cancel.

@@ -15,6 +15,6 @@ test("a group's effect turns each row up or down, on top of the group's own fade
   const placed = mix([[{ sound, own, groups: [{ effect, mixer: group.mixer }] }]])
   // A tenth for the fader, then the effect.
   for (const [at, want] of [[8, 2], [40, 0.25], [50, 0]] as const) {
-    expect(placed.at(row(at), place(50))).toBeCloseTo(want, 6)
+    expect(placed.nearby().at(row(at), place(50))).toBeCloseTo(want, 6)
   }
 })

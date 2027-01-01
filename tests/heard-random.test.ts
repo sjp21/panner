@@ -5,7 +5,7 @@ import { choose, look, place, row, type Model, type Picture } from '../src/core'
 import {
   click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part,
 } from './messages'
-import { atRest, differences, lit, loop, send } from './song'
+import { atRest, differences, lit, loop, nearby, send } from './song'
 
 const names = ['guitar', 'drum', 'reverb', 'drums'] as const
 type Thing = (typeof names)[number]
@@ -50,6 +50,12 @@ function script(steps: readonly Step[]) {
   let reverbUnsure = false
   // The same for the drum group, whose tracks may have changed since its last measurement. And what its effects did, and to which tracks.
   let groupUnsure = false
+  /** The sliders that each was last heard with, and what was moved by hand since its last stretch or in the bar it just played. */
+  const slidersIn = new Map<Thing, string>()
+  const movedIn = new Set<Thing>()
+  const slidersOf = (what: Thing) => `${knobs[what].faderDb}, ${knobs[what].pan}`
+  /** Everything here plays in the middle, where a pan changes nothing about how much there is. */
+  const intoGroup = (what: Thing, energy: number) => energy * 10 ** (knobs[what].faderDb / 10)
   const learned = new Map<number, { readonly times: number; readonly tracks: readonly Thing[] }>()
   let effects: { readonly times: number; readonly added: number } = { times: 1, added: 1 }
 
@@ -71,27 +77,34 @@ function script(steps: readonly Step[]) {
     reverbUnsure = true
   }
   const start = () => {
-    if (!playing) reverbUnsure = groupUnsure = false
+    if (!playing) {
+      reverbUnsure = groupUnsure = false
+      for (const name of names) slidersIn.set(name, slidersOf(name))
+    }
     playing = true
     sent.push(playback(true))
   }
-  /** One message, with the switches as they are. */
+  /** One message, with the sliders as they are. */
   const part = (what: Thing, bar: number, energy: number, more: Part = {}) => {
-    const then = [{ on: knobs[what].on }, ...(inGroup(what) ? [{ group: 'drums', on: knobs.drums.on }] : [])]
+    const then = [knobs[what], ...(inGroup(what) ? [{ group: 'drums', ...knobs.drums }] : [])]
+    const isFromBeforeEdit = more.edit !== undefined
+    if (slidersIn.has(what) && slidersIn.get(what) !== slidersOf(what)) movedIn.add(what)
+    if (!isFromBeforeEdit) slidersIn.set(what, slidersOf(what))
     const all = { edit: edits[what], pass, then, ...more }
     if (what !== 'drums') sent.push(play(what, bar, energy, all))
     else {
       const { times, added } = effects
-      const [fromDrum, fromGuitar] = [playDrums(bar, all, isOn('drum') ? times * energy : 0), play('guitar', bar, grouped && isOn('guitar') ? times * energy : 0, all)]
+      const [fromDrum, fromGuitar] = [playDrums(bar, all, isOn('drum') ? times * intoGroup('drum', energy) : 0), play('guitar', bar, grouped && isOn('guitar') ? times * intoGroup('guitar', energy) : 0, all)]
       // As much of what is added as this stretch is of the bar.
       const own = new Map([[addedRow * 33 + 16, (added * ((more.to ?? 4) - (more.from ?? 0))) / 4]])
       sent.push({ ...fromDrum, sound: fromDrum.sound.map((energy, i) => energy + (fromGuitar.sound[i] ?? 0) + (own.get(i) ?? 0)) })
     }
   }
-  /** The group's bar counts once everything in it that is on was heard in the same pass. */
+  /** The group's bar counts once everything in it that is on was heard in the same pass, with sliders that were not moved by hand. */
   const finishGroup = (bar: number) => {
     const inIt = (['drum', 'guitar'] as const).filter((name) => inGroup(name) && isOn(name))
     if (!inIt.every((name) => { const heard = table.get(name)?.get(bar); return heard?.state === 'heard' && heard.pass === pass })) return
+    if (inIt.some((name) => movedIn.has(name))) return
     const was = table.get('drums')?.get(bar)
     table.get('drums')?.set(bar, { state: 'heard', amount: effects.added, at: now, pass, newIn: was?.state === 'heard' ? was.newIn : pass })
     learned.set(bar, { times: effects.times, tracks: inIt })
@@ -102,6 +115,7 @@ function script(steps: readonly Step[]) {
     if (what === 'drums') groupSure = !groupUnsure
     if (what === 'drums') groupUnsure = false
     const beat = (i: number) => (4 * i) / stretches
+    movedIn.delete(what)
     part(what, bar, amount / stretches, { from: beat(0), to: beat(1) })
     if (what === 'reverb') reverbUnsure = false
     if (what === 'reverb' && isOn(what) && !unsure) reverbBehind.delete(bar)
@@ -161,7 +175,7 @@ function script(steps: readonly Step[]) {
           part(what, bar, amount, { from: 2, soloed: ['guitar'] })
         }
         if (how === 'off') {
-          part(what, bar, amount, { to: 2, then: [{ on: false }, ...(inGroup(what) ? [{ group: 'drums' }] : [])] })
+          part(what, bar, amount, { to: 2, then: [{ ...knobs[what], on: false }, ...(inGroup(what) ? [{ group: 'drums', ...knobs.drums }] : [])] })
           part(what, bar, amount, { from: 2 })
         }
         if (how === 'edit') {
@@ -263,7 +277,7 @@ test('rules 1, 9 and 18: any order of playing, editing and moving gives what the
       const want = expected(bar)
       expect({ bar, changed: [...picture.changed].sort(), reverbBehind: picture.reverbBehind, oldest: picture.oldest })
         .toEqual({ bar, changed: want.changed, reverbBehind: want.reverbBehind, oldest: 500 })
-      expect(differences(lit(picture), want.lit)).toEqual([])
+      expect(differences(lit(picture), nearby(want.lit))).toEqual([])
       // With the click off, the oldest of the others. With everything off, it is the click again.
       expect(loop(send(model, [mixer('click', { on: false })]), bar).oldest).toBe(want.times.length > 0 ? Math.min(...want.times) : 500)
     }

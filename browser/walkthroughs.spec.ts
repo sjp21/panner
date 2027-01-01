@@ -88,6 +88,9 @@ test.describe('7. Hover and click', () => {
     expect((await tool.point(25, guitarRow)).says).toContain('25L')
     expect((await tool.point(50, bassRow)).says).toMatch(/\bC\b/)
     for (const [place, row] of [[10, 5], [90, 55], [50, bassRow + 8]] as const) expect((await tool.point(place, row)).level).toBe('no level')
+    // A track counts as far as it is drawn, 4 units to each side.
+    for (const place of [71, 79]) expect((await tool.point(place, guitarRow)).level).toBeCloseTo(-9.6, 0)
+    for (const place of [70, 80]) expect((await tool.point(place, guitarRow)).level).toBe('no level')
   })
 
   test('click adds the three loudest at the spot, loudest first, and the spread and LUFS of the selected track', async ({ tool }) => {
@@ -132,17 +135,17 @@ test.describe('8. Choosing a section', () => {
       { id: 'First', bars: [[{ row: 20, step: 8, energy: 100 }], []] },
       { id: 'Second', bars: [[], [{ row: 20, step: 24, energy: 100 }]] },
     ]))
-    const half = async () => {
-      // Heard in one of the two bars, so half the energy.
-      expect((await tool.point(25, 20)).level).toBeCloseTo(-3, 0)
-      expect((await tool.point(75, 20)).level).toBeCloseTo(-3, 0)
+    const both = async () => {
+      // Each is as loud as in the one bar where it plays.
+      expect((await tool.point(25, 20)).level).toBeCloseTo(0, 0)
+      expect((await tool.point(75, 20)).level).toBeCloseTo(0, 0)
     }
-    await half()
+    await both()
     await tool.choose(/^Loop/)
     expect((await tool.point(25, 20)).level).toBeCloseTo(0, 0)
     expect((await tool.point(75, 20)).level).toBe('no level')
     await tool.choose(/^Whole song/)
-    await half()
+    await both()
   })
 
   test('bars that nobody has played do not look or read like silent ones', async ({ tool }) => {
@@ -218,7 +221,9 @@ test.describe('Example worked by hand', () => {
       for (const [place, row] of spots) found.push(Number((await tool.point(place, row)).level))
       return found
     }
-    for (const [section, answers] of [[/^Whole song/, [0, -12.2, -20, -20]], [/^Loop/, [0, -9.6, -20, -20]]] as const) {
+    const [both, bar1, bar2] = [[0, -9.6, -20, -20], [0, -9.6, -20, -20], [0, -20, -20, -20]]
+    for (const [section, bar, answers] of [[/^Loop/, 2, bar2], [/^Whole song/, 2, both], [/^Loop/, 1, bar1]] as const) {
+      await tool.hear([{ kind: 'loop brace', from: (bar - 1) * 4, to: bar * 4 }])
       await tool.choose(section)
       // Half a decibel either way, so a page may show whole numbers.
       for (const [i, level] of (await levels()).entries()) expect(level).toBeCloseTo(answers[i] ?? NaN, 0)

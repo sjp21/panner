@@ -1,6 +1,5 @@
 // What is heard right now, for the moving picture: DESIGN.md, decision 9.
 import { blend, changeBetween, noEffect, rowsPast, weighed, type GroupEffect } from '../mixer'
-import type { Mixers, RawSound } from '../shapes'
 import { beat, gain, rows, type Beat, type GroupId, type Row } from '../units'
 import {
   groupsAround, insideOf, isShown, mixersOf, withEntry, type GroupMeasured, type Id, type Inside, type Known, type LoudFor, type Measured, type OnTheWayOut, type Recent,
@@ -15,16 +14,16 @@ const loudnessOver = 3
 const filledBy = (seconds: number) => -Math.expm1(-seconds / smoothedOver)
 
 const silence = (): Float64Array => new Float64Array(rows.length)
-function wayOut(sound: RawSound, { own, groups }: Mixers): OnTheWayOut & { readonly out: Float64Array } {
+function wayOut({ sound, mixers: { own, groups } }: Measured | GroupMeasured, isMoved: boolean): OnTheWayOut & { readonly out: Float64Array } {
   const { heard, past } = rowsPast(sound, [own, ...groups.map(({ mixer }) => mixer)])
   return {
     // A group that is off lets nothing out, so what goes in then says nothing about its effects.
-    heard, into: groups.map(({ mixer }, i) => (mixer.on && past[i]) || silence()), out: past[groups.length] ?? silence(),
+    heard, into: groups.map(({ mixer }, i) => (mixer.on && past[i]) || silence()), isMoved, out: past[groups.length] ?? silence(),
   }
 }
 function added(one: OnTheWayOut, other: OnTheWayOut): OnTheWayOut {
   const add = (inRows: Float64Array, more = silence()) => inRows.map((energy, row) => energy + (more[row] ?? 0))
-  return { heard: add(one.heard, other.heard), into: one.into.map((into, i) => add(into, other.into[i])) }
+  return { heard: add(one.heard, other.heard), into: one.into.map((into, i) => add(into, other.into[i])), isMoved: one.isMoved || other.isMoved }
 }
 
 /** What the effects now leave of a sound that goes through these groups. Of what a group plays, only its own sound counts, because its tracks are there already. */
@@ -93,14 +92,15 @@ function settle(m: Known, outermost: GroupId): Known {
   if (from === undefined || !inIt.every((one) => isGone(one, from) || isInFull(one))) return { ...m, recent: allSettled(m, inIt) }
   // What is in a group that is off holds up nothing, so not all of it may be there. Then its effects stay as they were.
   const isAllThere = (one: Inside<GroupId>) => { const { tracks, groups } = insideOf(m, one.id); return [one, ...tracks, ...groups].every(isInFull) }
+  const isMoved = ({ id }: Inside<GroupId>) => { const { tracks, groups } = insideOf(m, id); return [...tracks, ...groups].some(({ id }) => m.recent.get(id)?.waiting?.rows.isMoved) }
   // From the inside out, because a group needs to know what the groups in it do.
   const insideOut = [...[...groups].sort((one, other) => other.between.length - one.between.length), { id: outermost, between: [] }]
-  const known = insideOut.filter((one) => !isOff(one) || isAllThere(one)).reduce((m, { id }) => ({ ...m, lately: withEntry(m.lately, id, compared(m, id)) }), m)
+  const known = insideOut.filter((one) => (!isOff(one) || isAllThere(one)) && !isMoved(one)).reduce((m, { id }) => ({ ...m, lately: withEntry(m.lately, id, compared(m, id)) }), m)
   return { ...known, recent: allSettled(known, inIt) }
 }
 
 /** Adds one more stretch to what is heard right now. */
-export function hear(m: Known, message: Measured | GroupMeasured, song: Song): Known {
+export function hear(m: Known, message: Measured | GroupMeasured, song: Song, isMoved: boolean): Known {
   if (message.soloed.length > 0) return m
   if (!m.playing) return { ...m, recent: new Map() }
   const id = message.kind === 'measured' ? message.source : message.group
@@ -108,7 +108,7 @@ export function hear(m: Known, message: Measured | GroupMeasured, song: Song): K
   const groups = mixers.groups.map((group) => group.id)
   const seconds = ((to - from) * 60) / song.tempo
   const fresh = filledBy(seconds)
-  const { out, ...way } = wayOut(sound, mixers)
+  const { out, ...way } = wayOut(message, isMoved)
   const stretch = { seconds, inRows: out.map((energy) => energy / seconds) }
 
   const last = m.recent.get(id)
