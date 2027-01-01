@@ -151,14 +151,38 @@ describe('a slider moved by hand while the song plays', () => {
     const { notNamed } = check([{ of: 'drum', at: 8, to: { ...to, ...slidersOf('active') }, steps: 1 }], { ...halving, step: farLeft, start: { drum: slidersOf('active') } })
     expect(notNamed).toEqual([1, 2, 3, 4])
   })
-  test('just after the start of a solo', () => {
-    const { opening, inOrder, rightAt } = playedInLive([{ of: 'drum', at: 4.3, to: { faderDb: -16 }, steps: 1 }], halving)
-    const isInSolo = (message: object | undefined) => message !== undefined && 'from' in message && Number(message.from) >= 4
+  const soloOuter = (isOn: boolean) => ({ kind: 'solo', soloed: isOn ? [named('outer')] : [] })
+  test.each([
+    { name: 'just after the start of a solo', solos: [{ at: 4, isOn: true }], of: 4 },
+    { name: 'just after the same group is soloed again, when nothing played in the first solo', solos: [{ at: -2, isOn: true }, { at: -1, isOn: false }, { at: 4, isOn: true }], of: 4 },
+  ])('$name', ({ solos, of }) => {
+    const { opening, inOrder, rightAt } = playedInLive([{ of: 'drum', at: of + 0.3, to: { faderDb: -16 }, steps: 1 }], halving)
+    const isInSolo = (message: object | undefined) => message !== undefined && 'from' in message && Number(message.from) >= of
     let model = opening
-    for (const { at, messages } of [...inOrder, { at: 4, messages: [{ kind: 'solo', soloed: [named('outer')] }] }].sort((one, other) => one.at - other.at)) {
+    for (const { at, messages } of [...solos.map(({ at, isOn }) => ({ at, messages: [soloOuter(isOn)] })), ...inOrder].sort((one, other) => one.at - other.at)) {
       model = send(model, messages.map((message) => (isInSolo(message) ? { ...message, soloed: ['outer'] } : message)))
-      if (at > 5) expect(loudest(look(model), 'drum'), `at beat ${at}`).toBeCloseTo(rightAt(at), 1)
+      if (at > of + 1) expect(loudest(look(model), 'drum'), `at beat ${at}`).toBeCloseTo(rightAt(at), 1)
     }
+  })
+  test('just after one track is soloed, which the compressor of its group leaves alone without the others', () => {
+    const stretch = (id: string, beat: number, energy: number, faderDb = 0) => ({
+      ...measuredMessage(id, 1 + Math.floor(beat / 4), { dots: [{ row: id === 'hat' ? 40 : row, step: middle, energy }], then: [{ faderDb }, { group: 'outer' }] }), from: beat, to: beat + 1,
+    })
+    const ofGroup = (beat: number, kick: number, hat: number) => {
+      const [low, high] = [stretch('kick', beat, kick), stretch('hat', beat, hat)]
+      return { ...low, sound: low.sound.map((energy, i) => energy + (high.sound[i] ?? 0)), kind: 'group measured', group: 'outer', mixers: measuredMessage('outer', 1, { dots: [], then: [{}] }).mixers }
+    }
+    const inSolo = (messages: readonly object[]) => messages.map((message) => ({ ...message, soloed: ['hat'] }))
+    // With the kick, the compressor turns everything down by 10 dB. Then the hat plays alone, and its fader goes down 1 dB in each beat.
+    const model = send(start(), [
+      clock(0), song(), { kind: 'sources', list: [listed('kick', { groups: ['outer'] }), listed('hat', { groups: ['outer'] })], groups: [{ id: 'outer', label: 'outer', color: 0 }] },
+      ...['kick', 'hat', 'outer'].map((of) => mixer(of)), playback(true),
+      ...[0, 1, 2, 3].flatMap((beat) => [stretch('kick', beat, 250), stretch('hat', beat, 2.5), ofGroup(beat, 25, 0.25)]), { kind: 'solo', soloed: [named('hat')] },
+      ...[4, 5, 6, 7].flatMap((beat) => [mixer('hat', { faderDb: 3 - beat }), ...inSolo([stretch('hat', beat, 2.5, 3 - beat), ofGroup(beat, 0, 2.5 * gain(3 - beat))])]),
+    ])
+    // The loudest in the full mix is the kick at 25, and 2.5 is 10 dB below that.
+    expect(loudest(look(model), 'hat')).toBeCloseTo(-10 - 4, 1)
+    expect(names(look(model))).toEqual(['hat'])
   })
   test('while the track is silent, it does not hold up what the group does to the others', () => {
     // The group starts to turn the kick down by 10 dB, while the fader of the silent hat is dragged.

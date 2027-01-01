@@ -26,9 +26,15 @@ function inSolo({ sources, selected }: Known, soloed: readonly Id[]): Pick<Known
   }
 }
 
-/** A mix of only what can be heard in the solo, in which nothing was heard yet. Until it is, the groups do what they did in the full mix. */
+/** What the full mix knows about the effects of the groups that are heard whole in the solo. With only some of its tracks, a group may do something else. */
+export function latelyOfWhole({ sources, lately }: Known, soloed: readonly Id[]): Known['lately'] {
+  const heard = heardInSolo(sources, soloed)
+  return new Map([...lately].filter(([group]) => sources.every((source) => heard.includes(source) || !source.groups.includes(group))))
+}
+
+/** A mix of only what can be heard in the solo, in which nothing was heard yet. */
 export const startSolo = (mix: Known, soloed: readonly Id[]): Known => ({
-  ...mix, ...nothingHeard(), heardWith: mix.mixers, lately: mix.lately, ...inSolo(mix, soloed),
+  ...mix, ...nothingHeard(), heardWith: mix.mixers, lately: latelyOfWhole(mix, soloed), ...inSolo(mix, soloed),
 })
 
 /** The same solo, with everything that the full mix knows, except what was heard in it. */
