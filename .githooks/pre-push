@@ -1,2 +1,2 @@
 #!/bin/sh
-exec npm run check
+npm run check && exec npm run loads
