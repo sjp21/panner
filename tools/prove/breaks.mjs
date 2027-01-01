@@ -124,7 +124,7 @@ export const breaks = [
   { name: 'mix-up: a pan setting made into a place', failing: ['types'],
     add: { 'src/core/mixer/desk.ts': `void ((pan: Parameters<PanCurve>[0]) => place(pan))\n` },
     says: [`Argument of type 'PanSetting' is not assignable to parameter of type`, fix.types] },
-  { name: 'mix-up: a gain made into energy', failing: ['lint'],
+  { name: 'mix-up: a gain made into energy', failing: ['types'],
     add: { [math]: `void ((amount: ReturnType<typeof import('../units').gain>) => energy(amount))\n` },
     says: [`Argument of type 'Gain' is not assignable to parameter of type`, fix.types] },
 
