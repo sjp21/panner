@@ -1,6 +1,6 @@
 # Live checklist
 
-Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. Tests 1 and 2 used no code of ours; the spike did.
+What was tested in Live, and the results. Tests 1 and 2 used no code of ours; the spikes did. The step-by-step instructions of finished tests are in the git history.
 
 **Always work in a copy of your set** (File > Save Live Set As).
 
@@ -40,89 +40,32 @@ The report also says two things about speed, for `HANDOFF.md`, "Reporting within
 - Live version (from About Live)
 - Sample rate and buffer size (Preferences > Audio)
 
-## Test 1: can one device listen to many tracks?
-Uses Audio Matrix, from Cycling '74's free [Audio Routes](https://maxforlive.com/library/device/5830/audio-routes) pack.
-
-1. Open a copy of a big, real set. Play the busiest section and note the CPU meter (set to Average).
-2. Add a new audio track and drop **Audio Matrix** on it. Click **Open** to see its inputs.
-3. For the first input, pick one of your tracks. In the second menu, look for **Post FX**.
-   - **A. Is Post FX there?**
-   - **B. Does the first menu also list your returns? Your groups?** Returns matter most, because that is where your reverb is.
-   - If returns are listed, use one of the 16 inputs for your main reverb return, Post FX.
-4. Set the other inputs to different tracks, Post FX. Leave the grid empty, so the device stays silent.
-5. Play the same section.
-   - **C. Do all 16 input meters move?**
-   - **D. What does the CPU meter say now?**
-6. While it plays, switch one input to a different track, a few times.
-   - **E. Do you hear any click or gap?**
-7. Look at the Edit menu.
-   - **F. Did those switches add Undo steps?**
-8. Turn one of the 16 tracks off (its number button).
-   - **G. Does its input meter keep moving?**
-9. Turn it back on. Right-click a Solo button and check that Solo in Place is on. Then solo one track that feeds the reverb return.
-   - **H. Do the other tracks' input meters keep moving? Does the return's?**
-10. Unsolo. Save, close and reopen the copy.
-   - **I. Are all 16 inputs still on the right tracks?**
-
-If you have the patience, add a second Audio Matrix with 16 more tracks and note the CPU again.
-
-## Test 2: what does Live's pan slider really do?
-Uses [`live-tests/pan-test.wav`](live-tests/pan-test.wav): 4 seconds, a low tone on the left and a higher tone on the right. Keep your speakers low.
-
-1. New empty set, tempo **120**, nothing on the Master.
-2. Make 7 audio tracks. Put the file on each one, one after another in Arrangement: bar 1, bar 3, bar 5, and so on. Each fills exactly two bars.
-3. Turn **Warp off** on every clip. Leave clip gain and faders at 0 dB.
-4. Set the pans in this order: **50L, 31L, 10L, C, 10R, 35R, 50R**.
-5. Export 14 bars from bar 1: Rendered Track **Master**, **WAV**, **48000**, 24 bit. **Normalize off**, **Render as Loop off**.
-6. Send me the file.
-
-## What each answer changes
-| Answer | What we do |
-|---|---|
-| A or C is no | Use a small device on each track instead |
-| D is a big jump | Same. Listening alone is already too heavy, before any analysis |
-| E or F is yes | Never switch sources while playing. Use enough devices to cover every track |
-| B | If returns are missing, each return needs a small device of its own. If groups are missing, that is fine |
-| G | Decides whether a track that is off still gets measured |
-| H | Decides whether soloing a track can teach the tool its reverb, and whether solo disturbs the rest |
-| I is no | The tool must set up its inputs again each time a set opens |
-| Test 2 | Gives the real pan curve, and real audio to test our math against |
-
-## What we expect
-- **Post FX** should be there. The Live 11 manual describes it for [track routing](https://www.ableton.com/en/live-manual/11/routing-and-i-o/).
-- **The pan curve** is probably a cosine that adds 3 dB at the far sides. Audio Matrix has a copy of Live's panning built in, and that is what it uses. It is Cycling '74's model, not a measurement.
-- Everything else is unknown.
-
-## What this does not tell us
-- The CPU cost of analyzing the sound. Audio Matrix only passes it along.
-- Whether 32 tracks per device works. This one stops at 16.
-- If F is yes, whether our own device would do the same. Clicking its menus may be what adds the step. A no is good news either way.
-- How panning a whole group behaves, or Split Stereo Pan.
-
 ## Results
 Run by the user on 2026-12-25, on a Mac, in a copy of a real set with 79 tracks and 3 returns.
 
 ### Test 1: listening to many tracks
+One copy of Audio Matrix, from Cycling '74's free [Audio Routes](https://maxforlive.com/library/device/5830/audio-routes) pack, with its 16 inputs on different tracks and one return at Post FX, and its grid empty so that it stays silent.
+
 | | Answer | Means |
 |---|---|---|
 | A | Post FX is there | The main plan works |
 | B | Returns, groups and the Master are all listed | No extra devices needed on returns |
 | C | All 16 meters move, including the reverb return | One device can listen to 16 sources |
-| D | CPU 51-53% with or without the device | Listening alone costs almost nothing. Analysis is still untested |
+| D | CPU 51-53% with or without the device | Listening alone costs almost nothing. With the analysis: "Spike: listening to every track at once" |
 | E | **Clicks** when an input is switched during playback | Never switch while playing |
 | F | **Yes**, undo steps back to the previous input | Switching also fills up undo. Set inputs once and leave them |
-| G | Meter stops when the track is off | An off track cannot be measured. Its silence must not be recorded as real, unless its automation turned it off |
+| G | Meter stops when the track is off | An off track cannot be measured. In a later run 12 such tracks were heard all the same: "Spike: listening to every track at once". The silence of an off track must not be recorded as real, unless its automation turned it off |
 | H | Solo does not change the meters. The return's meter stays active | See the follow-up |
 | I | All inputs still right after reopening | Live remembers them |
 
 **Follow-up for H:** the user soloed a track whose sends are all at -inf, and the reverb return **went quiet**. So during a solo the return carries only the soloed track, and solo can teach the tool a track's reverb. Tested with post-fader sends only.
 
-In the screenshot, 8 of the other 15 meters were moving. The rest may simply not have been playing at that spot. To be safe, the tool records nothing else during a solo.
+In the screenshot, 8 of the other 15 meters were moving. The rest may simply not have been playing at that spot.
 
 Not recorded: Live version, sample rate and buffer size during Test 1.
 
 ### Test 2: the pan slider
-Export: `live-tests/pan-result.flac`, a lossless copy of the user's 24-bit, 48 kHz file.
+[`live-tests/pan-test.wav`](live-tests/pan-test.wav) on 7 tracks, one after another, each with its own pan: 4 seconds, a low tone on the left and a higher one on the right. Warp off, clip gain and faders at 0 dB, nothing on the Master. Exported with Normalize off. Export: `live-tests/pan-result.flac`, a lossless copy of the user's 24-bit, 48 kHz file.
 
 **The pan curve is confirmed.** It is an equal-power cosine: no change at center, +3 dB at the far side. With `a = (pan + 50) / 100 * 90 degrees`, left gain is `1.414 * cos(a)` and right gain is `1.414 * sin(a)`. Left and right are not mixed into each other (leak below -99 dB).
 
@@ -167,13 +110,9 @@ Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test se
 
 ### Not tested
 - Soloing a return that feeds another return: whether the second one then plays only what comes from the first
-- Jumping to another spot during playback
-- Pan or volume automation
-- On/off and send automation. `core` counts on Live saying both of these: that the switch or send has automation (none, active or overridden), also when it is taken over or turned back on, and when it moves
+- On/off and send automation. `core` counts on Live saying that the switch or send has automation (none, active or overridden), also when it is taken over or turned back on. That Live announces their moves was shown later: "Spike: listening to every track at once"
 - Whether what a return plays follows the track's fader by as many dB, with a post-fader send
-- Moving a clip to another track
 - Plugins from other makers
-- A large set
 - Whether a track that is turned off by hand while the song plays still sends its sound. `core` works either way: `tests/right-now-groups.test.ts`, "without waiting for a track that is off"
 - Whether a group and its tracks end their pieces on the same beat. Only then can they be compared while the song plays
 
@@ -189,7 +128,7 @@ Run by the user on 2026-12-25 in Live 11.3.43. Export: `live-tests/fader-group-r
 | -24 dB | 0.3024 | -24.000 dB |
 | -40 dB | 0.1570 | -40.000 dB |
 
-From 0.4 up (-18 dB and louder), the level in dB is `40 * (number - 0.85)`. Below that the curve bends. Cycling '74's 101-step table fits it exactly when read between steps as level, not dB. **Still to choose:** where our own numbers for faders below -18 dB come from. Live can also give the level as text through `str_for_value`, which would avoid copying their table.
+From 0.4 up (-18 dB and louder), the level in dB is `40 * (number - 0.85)`. Below that the curve bends. Cycling '74's 101-step table fits it exactly when read between steps as level, not dB. `live` does not copy that table: below 0.4 it asks Live for the level as text, through `str_for_value`.
 
 ### Group pan and fader are measured
 Two tracks inside a group set to 25R and -6 dB.

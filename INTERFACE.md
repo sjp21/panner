@@ -1,18 +1,11 @@
 # The handoffs between listening, math and picture
 
-Status: **agreed, ready to build from.** What it should feel like to use is in `WALKTHROUGHS.md`, which the user signed off. What counts as heard is in `DESIGN.md`. The user has not read the types below line by line. If one turns out wrong, fix it here too and say so; do not quietly build something else. Anything marked **guess** has not been shown in Live.
+Status: **agreed, and `core` is built to it.** The user has not read the types below line by line. If one turns out wrong, fix it here too and say so; do not quietly build something else. Anything marked **guess** has not been shown in Live.
 
 ## The idea
 1. **Listening** says: "This track, this stretch of time, before its fader and pan: this much energy at each frequency and position." It also reports what changes in Live.
 2. **Math** keeps track of what has been heard, applies pan and fader once, and adds the tracks together.
 3. **Picture** asks "what is at this spot?" and draws the answer. Hover asks the same question.
-
-## Decided by the user (2026-12-25)
-1. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything. Looping less than a bar never fills that bar in.
-2. **Nothing is remembered after closing the set.** Play the song through once after reopening. Live gives each track an ID, but [does not save it](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), and the tool cannot know what changed while it was away.
-3. **The user's reverb is mostly on returns.** See the next section.
-4. **Solo teaches the tool a track's reverb.**
-5. **Out of date is all or nothing.** Three fixed lines, no graying: what changed, how long ago it was played, and when the reverb is behind (the third: 2026-12-26).
 
 ## Reverb on returns
 A return mixes many tracks, so its sound cannot be split back into "this track's reverb". The whole picture is still right, because the return is drawn as a sound of its own. Two things need care. Live allows both answers: returns can be listened to, and a solo leaves only that track in the return (`LIVE_CHECKLIST.md`, B and H).
@@ -320,10 +313,9 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **Numbers have limits,** so that none can turn into infinity later: energy up to 1e30, beats and bars up to a billion, 0.01 to 1000 beats in a bar, and a tempo from 0.01 to 100,000. Anything past them is refused.
 
 ## Agreed on 2026-12-28 and 29, not built yet
-The types above and `src/core` do not have these yet. Whoever builds one updates the types here in the same change, and takes it off this list.
-2. **Quiet boosts.** Where what is heard from a group is at most 12 dB above what its tracks alone put in, `groupEffect` gives the whole boost to the tracks, however quiet they are at that frequency. The own sound of a group inside it does not count as tracks, as before. Anywhere else nothing changes. `DESIGN.md`, decision 22. The test for 40 dB in `tests/groups.test.ts` expects the old rule, so its answers have to be worked out again by hand. The test with a saturated bass must still pass as it is.
-4. **Nothing else for the card.** `details` gives three sounds of any kind, but the card needs the loudest tracks, the wide ones and the returns apart. `sounds` has what it takes, and says which ones are returns, so `view` can work it out.
-6. **Nothing changes here for how left and right are compared** (2026-12-29, `DESIGN.md`, decision 24). That happens while listening, before a message is sent.
+One change is left. The types above and `src/core` do not have it yet, and it waits until the freeze in `CLAUDE.md` is over. Whoever builds it updates the types here in the same change, and takes it out of here.
+
+**Quiet boosts.** Where what is heard from a group is at most 12 dB above what its tracks alone put in, `groupEffect` gives the whole boost to the tracks, however quiet they are at that frequency. The own sound of a group inside it does not count as tracks, as before. Anywhere else nothing changes. `DESIGN.md`, decision 22. The test for 40 dB in `tests/groups.test.ts` expects the old rule, so its answers have to be worked out again by hand. The test with a saturated bass must still pass as it is.
 
 ## Where each decision lives
 Numbers are from `DESIGN.md`. A decision with no home, or a type with no decision, is a mistake.
@@ -360,6 +352,7 @@ A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new l
 - Working out `everywhere`, or asking about each of 100 sounds at every spot, takes 5 to 6 seconds in the biggest set the first time, and then only for what changed: `GAPS.md`, "How long it takes".
 
 ## Small print
+- **The card** needs the loudest tracks, the wide ones and the returns apart, but `details` gives three sounds of any kind. `sounds` has what it takes, and says which ones are returns, so `view` can work it out.
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`, and starts when the first sound arrives. Send `playback` when playing starts, or it never does. Levels above 0 are possible; `view` gives them the top color.
 - **A group that was not heard yet** is taken to change nothing. Its tracks are drawn as they went in, and the "changed" line names the group.
 - **During a solo** the whole `Picture` is about the solo (`WALKTHROUGHS.md`, 12), and `soloed` says of what, so that `view` can say "nothing heard in this solo yet". What cannot be heard is not in it, also not as `selected`. `soloed` names only what is in the set. If everything that was soloed has been deleted, the `Picture` is the full mix again, also before `live` says that nothing is soloed. Inside `core` a solo is a second mix with fewer sources: the same math runs on it. The only thing added for solo is a list of what feeds a soloed return without being heard, so that the reverb line is right.
