@@ -2,9 +2,14 @@
 // Automated sends are in heard.test.ts and solo.test.ts, with the other sends.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { look, place, row, type Model } from '../src/core'
+import { inLufs, look, place, row, type Model, type Picture } from '../src/core'
 import { click, click_, clock, drums, everything, everythingWith, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, sources } from './messages'
 import { listed, lit, loop, send, type Knobs } from './song'
+
+const lufs = (shown: Picture, id: string) => {
+  const found = shown.track(named(id))
+  return found === 'not heard' || found.loudness === 'silent' ? NaN : inLufs(found.loudness)
+}
 
 describe('an on/off switch that automation moves', () => {
   const isOn = { onAutomation: 'active' } as const
@@ -23,8 +28,9 @@ describe('an on/off switch that automation moves', () => {
     const model = send(played(who), [mixer(who, now)])
     const shown = { 'bar 1': loop(model, 1), 'bar 2': loop(model, 2), both: loop(model, 1, 2) }
     const levels = Object.fromEntries(Object.entries(shown).map(([bars, picture]) => [bars, level(picture, heardAs)]))
-    // Silent for half of the time, so half the energy: 3 dB less.
-    expect(levels).toEqual({ 'bar 1': -20, 'bar 2': 'silent', both: -23.01 })
+    expect(levels).toEqual({ 'bar 1': -20, 'bar 2': 'silent', both: -20 })
+    // Silent for half of the time, so LUFS have half the energy: 3 dB less.
+    expect(lufs(shown.both, heardAs) - lufs(shown['bar 1'], heardAs)).toBeCloseTo(-3.01, 2)
   })
   test.each(cases)('$name: no line asks for a replay after one, stopped while $stopped', ({ who, now }) => {
     const { changed, reverbBehind } = loop(send(played(who), [mixer(who, now)]), 1, 2)
@@ -102,8 +108,9 @@ describe('an on/off switch that automation moves', () => {
     const off = { onAutomation, on: false }
     const model = send(set, [playback(true), ...everything(1), mixer('guitar', off), ...everythingWith(2, { guitar: off }), playback(false), mixer('guitar', { onAutomation })])
     expect(loop(model, 2).changed).toEqual(['guitar'])
-    // Only bar 1 was heard, so it is not made 3 dB quieter.
     expect(level(loop(model, 1, 2), 'guitar')).toBe(-20)
+    // Only bar 1 was heard, so its LUFS are not 3 dB lower.
+    expect(lufs(loop(model, 1, 2), 'guitar')).toBeCloseTo(lufs(loop(model, 1), 'guitar'), 6)
   })
   test('turned on by hand where automation had it off, it has to be heard there first', () => {
     const model = send(played('guitar'), [mixer('guitar', { onAutomation: 'overridden' })])

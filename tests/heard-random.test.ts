@@ -5,7 +5,7 @@ import { choose, look, place, row, type Model, type Picture } from '../src/core'
 import {
   click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part,
 } from './messages'
-import { atRest, differences, lit, loop, send } from './song'
+import { atRest, differences, lit, loop, nearby, send } from './song'
 
 const names = ['guitar', 'drum', 'reverb', 'drums'] as const
 type Thing = (typeof names)[number]
@@ -263,7 +263,7 @@ test('rules 1, 9 and 18: any order of playing, editing and moving gives what the
       const want = expected(bar)
       expect({ bar, changed: [...picture.changed].sort(), reverbBehind: picture.reverbBehind, oldest: picture.oldest })
         .toEqual({ bar, changed: want.changed, reverbBehind: want.reverbBehind, oldest: 500 })
-      expect(differences(lit(picture), want.lit)).toEqual([])
+      expect(differences(lit(picture), nearby(want.lit))).toEqual([])
       // With the click off, the oldest of the others. With everything off, it is the click again.
       expect(loop(send(model, [mixer('click', { on: false })]), bar).oldest).toBe(want.times.length > 0 ? Math.min(...want.times) : 500)
     }

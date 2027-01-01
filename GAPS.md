@@ -153,7 +153,7 @@ On 2026-12-26. All of it is easy to change.
 - **A track has no outline, spread or LUFS** until one bar of the section is full, also while the song plays. A group's LUFS while playing has every track in it.
 - **LUFS goes by how long a bar lasted when it was heard,** so it does not change with the tempo until a replay. In the picture, half as fast means twice the energy in a bar. So while some bars are replayed at a new tempo and others are not, they do not compare exactly: 0.4 dB apart at 10% faster. The line about changed tracks shows until the rest is replayed.
 - **A switch turned on or off during a solo** keeps what was learned before, but that bar teaches nothing. Nor does a return that plays while a return before it is off.
-- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
+- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the loudest bars stay. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
 - **A sound that stopped** fades by 4 dB a second and never quite reaches silence. `view` has to hide what is too soft to matter.
 
 **Decided while building solo** (2026-12-31, for the user to judge; all of it is easy to change):
@@ -166,14 +166,18 @@ On 2026-12-26. All of it is easy to change.
 
 **How long it takes,** on a cloud computer, with 100 tracks and 100 bars full of sound, which is more than any real song (`tests/speed.ts`):
 
-| What | Before step 4 | Now |
+| What | Showing the average | Showing the loudest bar (2026-12-31) |
 |---|---|---|
-| Another slider starts to move | about 1 second | 0.02 |
-| The same slider moves on | 0.03 | 0.02 |
-| The moving picture, for each frame, with 60 groups | | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group |
-| The same with all 100 sounds asked about one by one | | 0.04 |
-| Letting go of a slider, or turning a track off | about 1 second | 0.4 to 0.6, once |
-| The average after a stop | about 0.8 | 0.3, once |
+| A pan starts to move | 0.02 | 0.1 |
+| The same pan moves on | 0.02 | 0.01 |
+| A fader starts to move | 0.02 | 0.1 |
+| The same fader moves on | 0.02 | 0.05 |
+| Letting go of a slider, or turning a track off | 0.4 to 0.6, once | 0.03 to 0.1, once |
+| The picture after a stop | 0.3, once | 0.05, once |
+| The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed |
+| The moving picture, for each frame, with 60 groups | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group | the same |
+
+Each sound now has to be placed in every bar, and not once for the whole section. That is where the 1.3 seconds go. It is for 100 bars of the biggest song, and it is why `core` has to run beside the page and not on it.
 
 So the moving picture can be redrawn about 8 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 

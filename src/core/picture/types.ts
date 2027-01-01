@@ -30,10 +30,10 @@ export type TrackDetails = {
 export interface Picture {
   readonly choices: Choices
   readonly shows:
-    | { readonly kind: 'right now' }                 // while playing
-    | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
+    | { readonly kind: 'right now' }                 // while playing: the current moment
+    | { readonly kind: 'loudest bar'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
-  readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
+  readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, each going by its own loudest bar
   readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: Id | 'none'
   readonly soloed: readonly Id[]                     // not empty: all of this picture is of what was heard while exactly these were soloed

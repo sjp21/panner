@@ -3,7 +3,7 @@ import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { inDb, look, places, row, rows, start, type Picture } from '../src/core'
 import { click, click_, clock, delay, drums, guitar, level, mixer, named, play, reverb, sendChanged, set, song, sources } from './messages'
-import { atRest, differences, hear, listed, lit, loop, measuredMessage, send, type Dot, type Take } from './song'
+import { atRest, differences, hear, listed, lit, loop, measuredMessage, nearby, send, type Dot, type Take } from './song'
 
 const energy = fc.double({ min: -5, max: 3, noNaN: true }).map((power) => 10 ** power)
 // Few rows, so that a group and its tracks often sound in the same one and its effects turn them up or down.
@@ -138,7 +138,7 @@ test('rule 17 in a big set: each of 120 tracks is drawn once, or named', () => {
     bars: { 1: [{ dots: [{ row: Math.floor(i / 2), step: i % 2 === 0 ? 0 : 32, energy: 1 }] }] },
   }))
   const picture = loop(hear(tracks), 1)
-  expect(differences(lit(picture), new Map(tracks.filter(({ drawable }) => drawable === 'yes').map(({ spot }) => [spot, 0])))).toEqual([])
+  expect(differences(lit(picture), nearby(new Map(tracks.filter(({ drawable }) => drawable === 'yes').map(({ spot }) => [spot, 0]))))).toEqual([])
   // All are equally loud, so a picture with everything in it twice would look the same.
   expect(picture.sounds.map(({ id }) => id)).toEqual(tracks.filter(({ drawable }) => drawable === 'yes').map(({ id }) => id))
   expect(picture.cannotShow.map(({ source }) => source)).toEqual(tracks.filter(({ drawable }) => drawable !== 'yes').map(({ id }) => id))

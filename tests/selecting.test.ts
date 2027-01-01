@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { inDb, inLufs, look, place, places, row, rows, type Model, type Picture } from '../src/core'
 import { click, click_, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, named, play, playDrums, playSound, reverb, set, song, sources } from './messages'
 import { seconds, steady } from './steady-sounds'
-import { listed, lit, loop, send, type Dot } from './song'
+import { listed, lit, loop, nearby, send, type Dot } from './song'
 
 const at = (row: number, energy: number, step = 16): Dot => ({ row, step, energy })
 const details = (shown: Picture, id: string) => {
@@ -145,7 +145,9 @@ describe('the three loudest at a spot', () => {
   test('are fewer when fewer sound there', () => {
     const shown = loop(send(everyone([100, 30, 0]), [mixer('b', { on: false })]), 1)
     expect(clicked(shown, 30).loudest).toEqual(['a -10.0'])
-    expect(clicked(shown, 30, 51)).toEqual({ spot: { state: 'silent' }, loudest: [] })
+    // A track reaches 4 places to each side.
+    expect(clicked(shown, 30, 54).loudest).toEqual(['a -10.0'])
+    expect(clicked(shown, 30, 55)).toEqual({ spot: { state: 'silent' }, loudest: [] })
     expect(clicked(loop(band, 2), 30)).toEqual({ spot: { state: 'nothing heard yet' }, loudest: 'nothing heard yet' })
   })
   test("a group's own sound can be one of them", () => {
@@ -162,10 +164,10 @@ describe('each sound on its own', () => {
     const added = { ...playDrums(1, { pass: 2 }), sound: playSound('drum', 1, [at(20, 10), at(40, 100)]).sound }
     const shown = loop(send(set, [...everything(1), play('drum', 1, 10, { pass: 2, then: inDrums }), added]), 1)
     expect(ids(shown)).toEqual(['click', 'guitar', 'drum', 'reverb', 'delay', 'drums'])
-    const alone = new Map(shown.sounds.map((sound) => [sound.id, [...lit(sound)].map(([spot, db]) => `${spot}: ${db.toFixed(1)}`)]))
-    expect([...alone.values()]).toEqual([
-      ['row 50, place 50: 0.0'], ['row 30, place 50: -20.0'], ['row 20, place 50: -20.0'], ['row 10, place 50: -20.0'], ['row 5, place 50: -20.0'], ['row 40, place 50: -10.0'],
-    ])
+    const written = (spots: Map<string, number>) => [...spots].map(([spot, db]) => `${spot}: ${db.toFixed(1)}`)
+    expect(shown.sounds.map((sound) => written(lit(sound)))).toEqual(
+      ([[50, 0], [30, -20], [20, -20], [10, -20], [5, -20], [40, -10]] as const).map(([row, db]) => written(nearby(new Map([[`row ${row}, place 50`, db]])))),
+    )
   })
   test('what is off, silent or not heard in the section is left out', () => {
     const heard = send(set, [...everything(1), ...click(2), play('reverb', 1, 0, { pass: 2 })])
