@@ -153,7 +153,7 @@ On 2026-12-26. All of it is easy to change.
 - **A track has no outline, spread or LUFS** until one bar of the section is full, also while the song plays. A group's LUFS while playing has every track in it.
 - **LUFS goes by how long a bar lasted when it was heard,** so it does not change with the tempo until a replay. In the picture, half as fast means twice the energy in a bar. So while some bars are replayed at a new tempo and others are not, they do not compare exactly: 0.4 dB apart at 10% faster. The line about changed tracks shows until the rest is replayed.
 - **A switch turned on or off during a solo** keeps what was learned before, but that bar teaches nothing. Nor does a return that plays while a return before it is off.
-- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the average stays. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
+- **The moving picture starts** when the first sound arrives, not at the press of play. Until then the loudest bars stay. Sounds that have not arrived yet are missing, so `view` has to wait for the whole stretch before it draws.
 - **A sound that stopped** fades by 4 dB a second and never quite reaches silence. `view` has to hide what is too soft to matter.
 
 **Decided while building solo** (2026-12-31, for the user to judge; all of it is easy to change):

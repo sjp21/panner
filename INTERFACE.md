@@ -196,7 +196,7 @@ export interface AtOnePan {                          // gives one for each pan, 
 export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
 // Everything is worked out for one sound at a time and remembered until something it depends on changes. So a moving slider
 // needs only its own sound redone, and a finished bar only that bar. Each bar is kept added up in crowds of 12 sounds, and
-// a crowd is mixed again without what moves. The last answers are kept, never more: for 200 sounds and 100 bars about 80 MB.
+// a crowd is mixed again without what moves. The last answers are kept, never more: for 200 sounds and 100 bars about 80 MB. What was kept for a deleted track stays until the set is opened again.
 export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }>
   readonly track?: Mixer } // only for a reverb learned by solo: the sliders of its track, as they are now
 export type EffectOf = (group: GroupId, bar: Bar) => GroupEffect | undefined // undefined while it was not heard
@@ -325,7 +325,7 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | 6 One track at a time | `track` takes one track |
 | 7, 10, 14 Width, outline, reverb by solo | `TrackDetails`, `SoloReverb`, `reverbMissing` |
 | 8 Out of date is visible | `BarState`, `Picture.changed`, `Picture.reverbBehind`, `Picture.oldest` |
-| 9 Now or average | `Picture.shows` |
+| 9 Now or the loudest bar | `Picture.shows` |
 | 13 Keep it simple | One new control: the section choice |
 | 15 Full bars only | `WholeBar`, `finishBar` |
 | 16 Nothing remembered | No type for saving |
@@ -345,7 +345,7 @@ A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new l
 - `core` hands over facts and never says how to draw them. `LiveColor` is allowed because it is the user's own choice in Live. No other color, size, font or pixel belongs in `core`.
 - While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, because each goes by its own loudest bar. So take brightness from `at`, and only the color from `sounds`.
 - **What this does not free up:** 60 rows, 33 positions, one average for each bar, and a second of smoothing during playback. A look that needs finer detail changes `core`.
-- Asking about each of 100 sounds at every spot takes about 0.03 seconds in the biggest set: `GAPS.md`, "How long it takes".
+- Asking about each of 100 sounds at every spot takes about 1.3 seconds in the biggest set the first time, and then only for what changed: `GAPS.md`, "How long it takes".
 
 ## Small print
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`, and starts when the first sound arrives. Send `playback` when playing starts, or it never does. Levels above 0 are possible; `view` gives them the top color.

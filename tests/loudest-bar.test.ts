@@ -2,8 +2,8 @@
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { inDb, look, place, places, row, rows, type Picture, type Spot } from '../src/core'
-import { mixer } from './messages'
-import { atRest, hear, loop, looping, picture, send, type Take } from './song'
+import { click, level, mixer, play, playDrums, inDrums, set, sources, click_ } from './messages'
+import { atRest, hear, listed, loop, looping, measuredMessage, picture, send, type Take } from './song'
 
 const inFull = (energy: number) => [{ dots: [{ row: 20, step: 16, energy }] }]
 /** A dry track: one sound at one place, with an energy for each bar. At any pan it is as loud as at C. */
@@ -105,4 +105,17 @@ describe('on random mixes of dry tracks', () => {
       expect(places.map((place) => at(followed, place))).toEqual(places.map((where) => { const want = at(fresh, where); return typeof want === 'number' ? close(want, 5) : want }))
     }))
   })
+})
+
+test('a track follows what the effects of its group do, however many sounds are between the two', () => {
+  const others = Array.from({ length: 30 }, (_, i) => listed(`other ${i}`))
+  const heard = (group: number, pass: number) => [play('drum', 1, 10, { pass, then: inDrums }), playDrums(1, { pass }, group)]
+  const levels: unknown[] = []
+  let model = send(set, [sources([click_, listed('drum', { groups: ['drums'] }), ...others]), ...click(1), ...others.flatMap(({ id }) => [mixer(id), measuredMessage(id, 1, { dots: [{ row: 40, step: 16, energy: 1 }] })])])
+  for (const message of [...heard(10, 1), ...heard(2.5, 2), ...heard(1, 3)]) {
+    model = send(model, [message])
+    levels.push(level(look(atRest(model)), 'drum'))
+  }
+  // The drum is a hundredth of the click, and then the group takes another 6 and 10 dB off.
+  expect(levels.slice(1)).toEqual([-20, expect.anything(), -26.02, expect.anything(), -30])
 })
