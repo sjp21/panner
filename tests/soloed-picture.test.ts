@@ -86,9 +86,13 @@ describe('what counts as soloed', () => {
   test('a return: only what it plays, although the other return is still measured', () => {
     expect(played(['reverb'], [], { reverb: 10, delay: 10 })).toEqual({ [reverbRow]: -20 })
   })
-  test('a return that feeds another one: both', () => {
+  test('a return that feeds another one: only the soloed one, because Live then silences the other (LIVE_CHECKLIST.md, "What is heard in a solo", row 5)', () => {
     const model = send(heard, [soloing('reverb'), playback(true), ...solo(1, ['reverb'], { reverb: 10, delay: 1 }), playback(false)])
-    expect(seen(model)).toEqual({ [reverbRow]: -20, [delayRow]: -30 })
+    expect(seen(model)).toEqual({ [reverbRow]: -20 })
+    expect(look(model).sounds.map(({ id }) => id)).toEqual(['reverb'])
+    // With a track soloed too, that track is heard through both.
+    const withTrack = send(heard, [soloing('reverb', 'guitar'), playback(true), ...solo(1, ['reverb', 'guitar'], { reverb: 10, delay: 1 }), playback(false)])
+    expect(seen(withTrack)).toEqual({ [guitarRow]: -20, [reverbRow]: -20, [delayRow]: -30 })
   })
 })
 
@@ -264,7 +268,7 @@ describe('the sliders, the list and the lines', () => {
     })
     test('and what feeds it stays out of the picture and the other line', () => {
       const shown = loop(send(returnSoloed('reverb'), [clock(5000), mixer('guitar', { pan: 20 }), edited('guitar', 1)]), 1)
-      expect([shown.changed, shown.moving, byRow(shown)]).toEqual([[], [], { [reverbRow]: -20, [delayRow]: -30 }])
+      expect([shown.changed, shown.moving, byRow(shown)]).toEqual([[], [], { [reverbRow]: -20 }])
     })
     test('and a replay settles it', () => {
       const moved = send(returnSoloed('reverb'), [mixer('guitar', { faderDb: -10 }), playback(true), ...solo(1, ['reverb'], { pass: 3, reverb: 3, delay: 1 }), playback(false)])
