@@ -7,7 +7,7 @@ export type { Choice } from './memory'
 export { answerFor } from './picture'
 export type { Details, Picture, Sound, Spot, TrackDetails } from './picture'
 export type { FromLive } from './shapes'
-export { inDb, inLufs, place, places, row, rows } from './units'
+export { inDb, inLufs, openBelow, place, places, row, rows } from './units'
 export type { GroupId, Lufs, PanSetting, Place, Row, ShownLevel, SongDb, SourceId } from './units'
 
 const inside: unique symbol = Symbol('inside')

@@ -3,7 +3,7 @@ import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { look, places, rows, type Model, type Picture } from '../src/core'
 import { click, click_, clock, delay, drum, drums, everything, guitar, inDrums, level, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, set, sources } from './messages'
-import { differences, dryAt, listed, lit, looping, nearby, send, type Dot } from './song'
+import { around, differences, dryAt, listed, lit, looping, nearby, send, type Dot } from './song'
 
 const at = (row: number, energy: number, step = 16): Dot => ({ row, step, energy })
 /** Played a while ago. The guitar is the loudest there is, 10 dB above the click. */
@@ -28,7 +28,7 @@ test('while a pan moves, its color drops out and its outline moves, until it has
     const shown = look(model)
     expect(shown.moving).toEqual(['guitar'])
     expect(levels(model)).toEqual(without)
-    expect(outline(shown, 'guitar')).toEqual([`row ${rowOf.guitar}, place ${50 + pan}`])
+    expect(outline(shown, 'guitar')).toEqual(around(`row ${rowOf.guitar}, place ${50 + pan}`))
     expect(shown.sounds.map(({ id }) => id)).toEqual(['click', 'drum', 'reverb', 'delay'])
     expect(shown.pan(named('guitar'))).toBe(pan)
   }
@@ -75,7 +75,7 @@ describe('a group or a return', () => {
     const shown = look(send(kit, [mixer('drums', { pan: 10 })]))
     expect(shown.moving).toEqual(['drums'])
     expect([level(shown, 'drum'), level(shown, 'guitar'), lit(shown).has('row 40, place 50'), lit(shown).has('row 40, place 60')]).toEqual(['silent', 0, false, false])
-    expect(outline(shown, 'drums')).toEqual(['row 20, place 60', 'row 40, place 60'])
+    expect(outline(shown, 'drums')).toEqual(around('row 20, place 60', 'row 40, place 60'))
   })
   test("a track in it goes alone, and the group's own sound stays", () => {
     const shown = look(send(kit, [mixer('drum', { pan: 10 })]))
@@ -204,7 +204,7 @@ test('walkthrough 9: placing a new part', () => {
   expect(level(look(model), 'synth')).toBe(-30)
   const moved = send(model, [mixer('synth', { pan: 24 })])
   expect(level(look(moved), 'guitar')).toBe(0)
-  expect([look(moved).selected, look(moved).moving, outline(look(moved), 'synth'), level(look(moved), 'synth')]).toEqual(['synth', ['synth'], [`row ${rowOf.synth}, place 74`], 'silent'])
+  expect([look(moved).selected, look(moved).moving, outline(look(moved), 'synth'), level(look(moved), 'synth')]).toEqual(['synth', ['synth'], around(`row ${rowOf.synth}, place 74`), 'silent'])
   const still = look(send(moved, [clock(11_000)]))
   expect(dryAt(lit(still), rowOf.synth, 74)).toBeCloseTo(-30, 5)
 })

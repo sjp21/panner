@@ -22,8 +22,8 @@ const ownRow = { guitar: 54, kick: 55, hat: 56, bus: 53, reverb: 57 }
 const knownRow = 59
 const atC = (row: number, energy = 1): Dot => ({ row, step: 16, energy })
 
-/** The mix after one bar. It can be heard louder, with left and right swapped, or listed and sent the other way round. */
-function heard({ sound, now }: Whole, { times = 1, swapped = false, reversed = false } = {}) {
+/** The mix after one bar. `known` and `own` are how loud those sounds are. It can be heard louder, with left and right swapped, or listed and sent the other way round. */
+function heard({ sound, now }: Whole, { times = 1, swapped = false, reversed = false, known = 1e8, own = 1 } = {}) {
   const inOrder = <T>(all: readonly T[]) => (reversed ? [...all].reverse() : all)
   const bar = (id: string, dots: readonly Dot[], groups: readonly string[] = []) =>
     measuredMessage(id, 1, { dots: dots.map(({ row, step, energy }) => ({ row, step: swapped ? 32 - step : step, energy: energy * times })), then: [{}, ...groups.map((group) => ({ group }))] })
@@ -31,10 +31,10 @@ function heard({ sound, now }: Whole, { times = 1, swapped = false, reversed = f
   return send(start(), [
     clock(0), song(), sources(inOrder(list), [{ ...drums, id: 'bus' }]), ...['known', ...names].map((id) => mixer(id)),
     ...inOrder([
-      bar('known', [atC(knownRow, 1e8)]), bar('guitar', [...sound.guitar, atC(ownRow.guitar)]), bar('reverb', [...sound.reverb, atC(ownRow.reverb)]),
-      bar('kick', [...sound.kick, atC(ownRow.kick)], ['bus']), bar('hat', [...sound.hat, atC(ownRow.hat)], ['bus']),
+      bar('known', [atC(knownRow, known)]), bar('guitar', [...sound.guitar, atC(ownRow.guitar, own)]), bar('reverb', [...sound.reverb, atC(ownRow.reverb, own)]),
+      bar('kick', [...sound.kick, atC(ownRow.kick, own)], ['bus']), bar('hat', [...sound.hat, atC(ownRow.hat, own)], ['bus']),
       // Its effects leave what its tracks have in their own rows as it is.
-      { ...bar('', [...sound.bus, atC(ownRow.bus), atC(ownRow.kick), atC(ownRow.hat)]), kind: 'group measured', group: 'bus' },
+      { ...bar('', [...sound.bus, atC(ownRow.bus, own), atC(ownRow.kick, own), atC(ownRow.hat, own)]), kind: 'group measured', group: 'bus' },
     ]),
     ...names.map((id) => mixer(id, { ...now[id], pan: swapped ? -now[id].pan : now[id].pan })),
   ])
@@ -115,10 +115,16 @@ test('rule 11 for outlines: swapping left and right mirrors them too', async () 
     return rows.flatMap((row) => places.filter((place) => at(place, row) === 'inside').map((place) => ({ row, place: Number(place) })))
   }
   await fc.assert(fc.property(whole, (mix) => {
-    const [one, other] = [shown(mix), shown(mix, { swapped: true })]
+    // The outline ends 45 dB below zero, so zero is closer here. That puts many of the random sounds inside.
+    const levels = { known: 1e6, own: 5e4 }
+    const [one, other] = [shown(mix, levels), shown(mix, { ...levels, swapped: true })]
     for (const id of names) {
       const [outline, swapped] = [inside(one, id), inside(other, id)]
-      expect(outline.length > 0).toBe(!isSilenced(mix.now, id))
+      // Nothing else is in its own row, so the picture tells what has to be inside there.
+      const itsOwn = places.filter((place) => { const spot = one.at(place, row(ownRow[id])); return spot.state === 'heard' && inDb(spot.level) >= -45 })
+      expect(outline.filter((spot) => spot.row === ownRow[id]).map(({ place }) => place)).toEqual(itsOwn.map(Number))
+      // It is 13 dB down, and one fader takes off 30 at most. Through two faders it can be too quiet.
+      if (id !== 'kick' && id !== 'hat') expect(itsOwn).not.toEqual([])
       const back = swapped.map(({ row, place }) => ({ row, place: 100 - place })).sort((a, b) => a.row - b.row || a.place - b.place)
       expect(back).toEqual(outline)
     }

@@ -1,7 +1,7 @@
 import type { Energy } from '../units'
 import { applyMixers, AtOnePan, lander, type Stretch } from './desk'
 import { weighed } from './loudness'
-import { outlineOf, spreadOf } from './outline'
+import { spreadOf } from './spread'
 import { Total } from './sound'
 
 /** Sound after its sliders, ready to be asked about. */
@@ -18,7 +18,6 @@ export class Mix {
   /** What each spot has with everything nearby added up. */
   nearby(): Total { return this.#total.nearby() }
   loudest(): Energy { return this.#total.loudest() }
-  outline() { return outlineOf(this.#total) }
   spread() { return spreadOf(this.#total) }
   weight(): number { return weighed(this.#total.addedUp('row')) }
 }

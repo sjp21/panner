@@ -136,7 +136,7 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 
 ## Decided while building step 4 of `core`
 On 2026-12-26. All of it is easy to change.
-- **The outline and the spread go by the average of the section,** also while the song plays, so they hold still. (The outline changes to the loudest bar: `INTERFACE.md`, "Agreed on 2026-12-28 and 29".)
+- **The outline goes by the loudest bars of the section, and the spread by their average,** also while the song plays, so they hold still.
 - **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" if it was learned in none, or if automation was turned back on after a solo in one of them (2026-12-28).
 - **A return that is off** adds nothing to the outline and is not called missing.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.

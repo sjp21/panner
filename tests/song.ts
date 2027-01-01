@@ -130,6 +130,9 @@ export function nearby(single: ReadonlyMap<string, number>): Map<string, number>
   return new Map([...energies].map(([spot, energy]) => [spot, 10 * Math.log10(energy)]))
 }
 
+/** The spots where a dry sound shows that is at any of these places alone. */
+export const around = (...single: readonly string[]) => [...nearby(new Map(single.map((spot) => [spot, 0]))).keys()]
+
 /** The level of a dry sound at this place. It has to show there as one track does, and nothing else may be near it. */
 export function dryAt(spots: ReadonlyMap<string, number>, row: number, place: number): number | 'silent' {
   const db = spots.get(`row ${row}, place ${place}`)
