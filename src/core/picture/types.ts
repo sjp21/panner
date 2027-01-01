@@ -21,7 +21,8 @@ export type Details = {
   // Three at most, and none if it is silent there. A group here means its own sound.
   readonly loudest: readonly { readonly source: Id; readonly level: SongDb }[] | 'nothing heard yet'
 }
-// The outline and the spread have the reverb that a solo taught, and go by the average of the section, also while playing.
+// The outline and the spread have the reverb that a solo taught, and hold still while playing: the outline goes by the loudest
+// bars of the section, down to openBelow, and the spread by their average.
 export type TrackDetails = {
   readonly outline: Outline
   readonly spread: { readonly from: Place; readonly to: Place } | 'silent'           // middle 80% of its energy
@@ -30,10 +31,10 @@ export type TrackDetails = {
 export interface Picture {
   readonly choices: Choices
   readonly shows:
-    | { readonly kind: 'right now' }                 // while playing
-    | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
+    | { readonly kind: 'right now' }                 // while playing: the current moment
+    | { readonly kind: 'loudest bar'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
-  readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
+  readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, each going by its own loudest bar
   readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: Id | 'none'
   readonly soloed: readonly Id[]                     // not empty: all of this picture is of what was heard while exactly these were soloed

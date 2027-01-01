@@ -2,7 +2,7 @@ tests/spread.test.mts
 Unused files
 
 import { expect, test } from 'vitest'
-import { spreadOf } from '../src/core/mixer/outline'
+import { spreadOf } from '../src/core/mixer/spread'
 import { Total } from '../src/core/mixer/sound'
 
 test('silence has no spread', () => {

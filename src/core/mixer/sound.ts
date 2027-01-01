@@ -66,6 +66,9 @@ export function gapsBetween(at: readonly Place[]) {
   }
 }
 
+/** How far on either side sound counts at a spot, because a track is drawn 8 units wide. */
+const reach = 4
+
 /** Adds up energy, spot by spot. It starts out silent. */
 export class Total implements PlacedSound {
   readonly stage = 'after mixer'
@@ -109,6 +112,27 @@ export class Total implements PlacedSound {
 
   addAll(other: Total): void {
     addList(this.#energy, other.#energy)
+  }
+
+  /** At each spot, everything within reach in the same row added up. */
+  nearby(): Total {
+    const total = new Total()
+    const to = total.#energy
+    // Plain loops, as in addPositions: every bar of every track goes through them.
+    for (let start = 0; start < to.length; start += places.length) {
+      for (let place = 0; place < places.length; place++) {
+        const amount = this.#energy[start + place] ?? 0
+        if (amount === 0) continue
+        const last = start + Math.min(places.length - 1, place + reach)
+        for (let spot = start + Math.max(0, place - reach); spot <= last; spot++) to[spot] = (to[spot] ?? 0) + amount
+      }
+    }
+    return total
+  }
+
+  /** Keeps the louder of the two at each spot. */
+  raiseTo(other: Total): void {
+    for (let spot = 0; spot < this.#energy.length; spot++) this.#energy[spot] = Math.max(this.#energy[spot] ?? 0, other.#energy[spot] ?? 0)
   }
 
   loudest(): Energy {

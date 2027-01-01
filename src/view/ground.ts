@@ -1,5 +1,5 @@
-import { places, rows, type ShownLevel } from '../core'
-import { lowest, openBelow } from './color'
+import { openBelow, places, rows, type ShownLevel } from '../core'
+import { lowest } from './color'
 import { between, read, type Numbers } from './numbers'
 
 /** What the land is drawn from. Each list has one number for each spot: row by row, the lowest first, and in a row from 50L to 50R. */

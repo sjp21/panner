@@ -1,7 +1,7 @@
+import { openBelow } from '../core'
 import { between, eased, read, type Numbers } from './numbers'
 
 export const lowest = -62
-export const openBelow = -45
 
 const steps = [lowest, openBelow, -36, -26, -16, -7, 0]
 const brightness = [0.13, 0.19, 0.32, 0.46, 0.63, 0.82, 0.97]

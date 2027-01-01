@@ -1,7 +1,7 @@
 // "Example worked by hand" from WALKTHROUGHS.md. The numbers were written down before any math exists.
 // Rows count from 0 at 20 Hz, six to an octave. Places count from 0 at 50L to 100 at 50R, so C is 50.
 import { describe, expect, test } from 'vitest'
-import { differences, lit, picture, type Take } from './song'
+import { differences, lit, nearby, picture, type Take } from './song'
 
 type Sound = {
   readonly name: string
@@ -25,15 +25,16 @@ type Answer = {
   readonly place: number
   readonly bar1: number
   readonly bar2: number
+  readonly loudest: number
   readonly average: number
 }
 
 // In dB below the loudest spot. Every spot that is not listed is silent.
 const answers: readonly Answer[] = [
-  { row: 8, place: 50, bar1: 0, bar2: 0, average: 0 },
-  { row: 32, place: 75, bar1: -9.6, bar2: -20, average: -12.2 },
-  { row: 32, place: 50, bar1: -20, bar2: -20, average: -20 },
-  { row: 32, place: 25, bar1: -20, bar2: -20, average: -20 },
+  { row: 8, place: 50, bar1: 0, bar2: 0, loudest: 0, average: 0 },
+  { row: 32, place: 75, bar1: -9.6, bar2: -20, loudest: -9.6, average: -12.2 },
+  { row: 32, place: 50, bar1: -20, bar2: -20, loudest: -20, average: -20 },
+  { row: 32, place: 25, bar1: -20, bar2: -20, loudest: -20, average: -20 },
 ]
 const barOneAfterMove = [
   { row: 32, place: 85, db: -10 },
@@ -60,11 +61,12 @@ describe('the example agrees with its own working', () => {
     expect(Math.floor(6 * Math.log2(hz / 20))).toBe(row)
   })
 
-  test.each(answers)('row $row, place $place: $bar1, $bar2, average $average dB', ({ row, place, bar1, bar2, average }) => {
+  test.each(answers)('row $row, place $place: $bar1, $bar2, loudest $loudest, average $average dB', ({ row, place, bar1, bar2, loudest, average }) => {
     const first = energyAt(song, 0, row, place)
     const second = energyAt(song, 1, row, place)
     expect(belowBass(first)).toBeCloseTo(bar1, 1)
     expect(belowBass(second)).toBeCloseTo(bar2, 1)
+    expect(belowBass(Math.max(first, second))).toBeCloseTo(loudest, 1)
     expect(belowBass((first + second) / 2)).toBeCloseTo(average, 1)
   })
 
@@ -97,16 +99,16 @@ const takes = (sounds: readonly Sound[]): readonly Take[] =>
     const kind = name === 'Reverb return' ? 'return' : 'track'
     return { id: name, kind, now: [{ pan, faderDb }], bars: { 1: heard(energy[0]), 2: heard(energy[1]) } }
   })
-/** The answers are given to a tenth of a decibel. Any spot that is lit and has no answer here is a mistake. */
+/** The answers are given to a tenth of a decibel. Any spot that is lit and is not within 4 places of an answer is a mistake. */
 const rounded = (shown: Map<string, number>) => new Map([...shown].map(([spot, db]) => [spot, Math.round(db * 10) / 10]))
 const expected = (list: readonly { row: number; place: number; db: number }[]) =>
-  new Map(list.map(({ row, place, db }) => [`row ${row}, place ${place}`, db]))
+  nearby(new Map(list.map(({ row, place, db }) => [`row ${row}, place ${place}`, db])))
 
 describe('core gives the answers worked out by hand', () => {
   test.each([
     { name: 'bar 1', from: 1, to: 1, pick: 'bar1' },
     { name: 'bar 2', from: 2, to: 2, pick: 'bar2' },
-    { name: 'the average of both', from: 1, to: 2, pick: 'average' },
+    { name: 'the loudest bar of both', from: 1, to: 2, pick: 'loudest' },
   ] as const)('$name, at every spot, with silence everywhere else', ({ from, to, pick }) => {
     const want = expected(answers.map((answer) => ({ ...answer, db: answer[pick] })))
     expect(differences(rounded(lit(picture(takes(song), from, to))), want)).toEqual([])
@@ -126,6 +128,6 @@ describe('core gives the answers worked out by hand', () => {
   ] as const)('a sound only in the left channel, at pan $pan', ({ pan, want }) => {
     const left = { id: 'left', now: [{ pan }], bars: { 1: [{ dots: [{ row: 32, step: 0, energy: 10 }] }] } }
     const center = { id: 'center', bars: { 1: [{ dots: [{ row: 8, step: 16, energy: 10 }] }] } }
-    expect(differences(rounded(lit(picture([left, center], 1))), new Map(want))).toEqual([])
+    expect(differences(rounded(lit(picture([left, center], 1))), nearby(new Map(want)))).toEqual([])
   })
 })

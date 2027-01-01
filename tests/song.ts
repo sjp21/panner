@@ -98,7 +98,7 @@ export const atRest = (model: Model): Model => send(model, [{ kind: 'playback', 
 export const looping = (model: Model, from: number, to = from): Model =>
   choose(send(model, [{ kind: 'loop brace', from: (from - 1) * 4, to: to * 4 }]), { kind: 'loop' })
 
-/** The average that core shows for these bars, at rest. */
+/** What core shows for these bars, at rest. */
 export const loop = (model: Model, from: number, to = from): Picture => look(looping(atRest(model), from, to))
 
 /** The picture of these takes, over a range of bars. */
@@ -115,6 +115,47 @@ export function lit(shown: Pick<Picture, 'at'>): Map<string, number> {
     }
   }
   return found
+}
+
+/** What a picture shows for these levels at single places: at each spot, everything within 4 places in its row added up as energy. */
+export function nearby(single: ReadonlyMap<string, number>): Map<string, number> {
+  const energies = new Map<string, number>()
+  for (const [spot, db] of single) {
+    const [row, place] = spot.split(', place ')
+    for (let at = Math.max(0, Number(place) - 4); at <= Math.min(100, Number(place) + 4); at++) {
+      const near = `${row}, place ${at}`
+      energies.set(near, (energies.get(near) ?? 0) + 10 ** (db / 10))
+    }
+  }
+  return new Map([...energies].map(([spot, energy]) => [spot, 10 * Math.log10(energy)]))
+}
+
+/** The spots where a dry sound shows that is at any of these places alone. */
+export const around = (...single: readonly string[]) => [...nearby(new Map(single.map((spot) => [spot, 0]))).keys()]
+
+/** The level of a dry sound at this place. It has to show there as one track does, and nothing else may be near it. */
+export function dryAt(spots: ReadonlyMap<string, number>, row: number, place: number): number | 'silent' {
+  const db = spots.get(`row ${row}, place ${place}`)
+  if (db === undefined) return 'silent'
+  const around = new Map([...spots].filter(([spot]) => spot.startsWith(`row ${row},`) && Math.abs(Number(spot.split('place ')[1]) - place) <= 9))
+  const wrong = differences(around, nearby(new Map([[`row ${row}, place ${place}`, db]])))
+  if (wrong.length > 0) throw new Error(`Not one dry sound at place ${place}: ${wrong.join('; ')}`)
+  return db
+}
+
+/**
+ * The energy at this place and everywhere to the left of it, where 1 is the energy of 0 dB. Each spot shows nine places
+ * together, so spots that are nine apart have each place once. Counting from one of the two ends comes out even, except for
+ * every ninth place, starting at 0.
+ */
+export function upTo(spots: ReadonlyMap<string, number>, row: number, place: number): number {
+  if (place % 9 === 0) throw new Error(`What is up to place ${place} cannot be told`)
+  const everyNinth = (from: number, to: number) => {
+    let sum = 0
+    for (let at = from; at <= to; at += 9) sum += 10 ** ((spots.get(`row ${row}, place ${at}`) ?? -Infinity) / 10)
+    return sum
+  }
+  return place % 9 >= 4 ? everyNinth((place % 9) - 4, place - 4) : everyNinth(0, 100) - everyNinth(place + 5, 100)
 }
 
 /** The spots where two pictures differ by more than a ten-thousandth of a decibel. An empty list means they are the same. */

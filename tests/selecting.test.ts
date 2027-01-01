@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { inDb, inLufs, look, place, places, row, rows, type Model, type Picture } from '../src/core'
 import { click, click_, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, named, play, playDrums, playSound, reverb, set, song, sources } from './messages'
 import { seconds, steady } from './steady-sounds'
-import { listed, lit, loop, send, type Dot } from './song'
+import { around, listed, lit, loop, nearby, send, type Dot } from './song'
 
 const at = (row: number, energy: number, step = 16): Dot => ({ row, step, energy })
 const details = (shown: Picture, id: string) => {
@@ -24,36 +24,30 @@ const lufs = (shown: Picture, id: string) => {
 }
 
 describe('the outline', () => {
-  test('is a thin shape where a dry sound is, and moves with its pan', () => {
-    const heard = send(set, [...click(1), play('guitar', 1, 10)])
-    expect(inside(loop(heard, 1), 'guitar')).toEqual(['row 30, place 50'])
-    expect(inside(loop(send(heard, [mixer('guitar', { pan: 35 })]), 1), 'guitar')).toEqual(['row 30, place 85'])
+  // How far down it goes, and in which bar, is in outline.test.ts.
+  test('moves with the pan', () => {
+    const heard = send(set, [...click(1), play('guitar', 1, 10), mixer('guitar', { pan: 35 })])
+    expect(inside(loop(heard, 1), 'guitar')).toEqual(around('row 30, place 85'))
   })
-  test("ends 22 dB below the track's own loudest spot, however quiet that is in the mix", () => {
-    // 21.9 and 22.1 dB down.
-    const quiet = playSound('guitar', 1, [at(30, 0.01), at(31, 0.01 * 10 ** -2.19), at(32, 0.01 * 10 ** -2.21)])
-    expect(inside(loop(send(set, [...click(1), quiet]), 1), 'guitar')).toEqual(['row 30, place 50', 'row 31, place 50'])
-  })
-  test('goes by the average of the section', () => {
-    // At row 31 it is 20 dB down in bar 1 and silent in bar 2: 23 dB down on average.
-    const heard = send(set, [...click(1, 2), playSound('guitar', 1, [at(30, 100), at(31, 1)]), playSound('guitar', 2, [at(30, 100)])])
-    expect(inside(loop(heard, 1), 'guitar')).toEqual(['row 30, place 50', 'row 31, place 50'])
-    expect(inside(loop(heard, 1, 2), 'guitar')).toEqual(['row 30, place 50'])
-  })
-  test('of a group is its tracks combined, with what its effects add', () => {
+  test('of a group is its tracks combined, bar by bar, with what its effects add', () => {
+    // Each is 47 dB below the click, and both together 44.
+    const quiet = 1000 * 10 ** -4.7
+    const drum = (bar: number, ...dots: readonly Dot[]) => playSound('drum', bar, dots, { then: inDrums })
+    const hat = (bar: number, ...dots: readonly Dot[]) => ({ ...drum(bar, ...dots), source: 'hat' })
+    const group = (bar: number, ...dots: readonly Dot[]) => ({ ...playDrums(bar), sound: drum(bar, ...dots).sound })
     const kit = send(set, [
-      sources([click_, listed('drum', { groups: ['drums'] }), listed('hat', { groups: ['drums'] })]), mixer('hat'), ...click(1),
-      // At row 40 each is 24 dB below the drum's loudest spot, and both together 21.
-      playSound('drum', 1, [at(20, 100), at(40, 100 * 10 ** -2.4)], { then: inDrums }),
-      { ...playSound('guitar', 1, [at(40, 100 * 10 ** -2.4)], { then: inDrums }), source: 'hat' },
-      { ...playDrums(1), ...{ sound: playSound('drum', 1, [at(20, 100), at(40, 200 * 10 ** -2.4), at(45, 50)]).sound } },
+      sources([click_, listed('drum', { groups: ['drums'] }), listed('hat', { groups: ['drums'] })]), mixer('hat'), ...click(1, 2),
+      drum(1, at(20, 100), at(40, quiet), at(30, quiet)), hat(1, at(40, quiet), at(42, 10)), group(1, at(20, 100), at(30, quiet), at(40, 2 * quiet), at(42, 10), at(45, 50)),
+      // At row 30 they take turns, so they are never there together.
+      drum(2), hat(2, at(30, quiet)), group(2, at(30, quiet)),
     ])
-    expect(inside(loop(kit, 1), 'drum')).toEqual(['row 20, place 50'])
-    expect(inside(loop(kit, 1), 'hat')).toEqual(['row 40, place 50'])
-    expect(inside(loop(kit, 1), 'drums')).toEqual(['row 20, place 50', 'row 40, place 50', 'row 45, place 50'])
+    const shown = loop(kit, 1, 2)
+    expect(inside(shown, 'drum')).toEqual(around('row 20, place 50'))
+    expect(inside(shown, 'hat')).toEqual(around('row 42, place 50'))
+    expect(inside(shown, 'drums')).toEqual(around('row 20, place 50', 'row 40, place 50', 'row 42, place 50', 'row 45, place 50'))
   })
   test('of a return is its own', () => {
-    expect(inside(loop(send(set, everything(1)), 1), 'reverb')).toEqual(['row 10, place 50'])
+    expect(inside(loop(send(set, everything(1)), 1), 'reverb')).toEqual(around('row 10, place 50'))
   })
   test('is empty when the track is off, and there is none when it was not heard', () => {
     const heard = send(set, [...click(1, 2), play('guitar', 1, 10)])
@@ -145,7 +139,9 @@ describe('the three loudest at a spot', () => {
   test('are fewer when fewer sound there', () => {
     const shown = loop(send(everyone([100, 30, 0]), [mixer('b', { on: false })]), 1)
     expect(clicked(shown, 30).loudest).toEqual(['a -10.0'])
-    expect(clicked(shown, 30, 51)).toEqual({ spot: { state: 'silent' }, loudest: [] })
+    // A track reaches 4 places to each side.
+    expect(clicked(shown, 30, 54).loudest).toEqual(['a -10.0'])
+    expect(clicked(shown, 30, 55)).toEqual({ spot: { state: 'silent' }, loudest: [] })
     expect(clicked(loop(band, 2), 30)).toEqual({ spot: { state: 'nothing heard yet' }, loudest: 'nothing heard yet' })
   })
   test("a group's own sound can be one of them", () => {
@@ -162,10 +158,10 @@ describe('each sound on its own', () => {
     const added = { ...playDrums(1, { pass: 2 }), sound: playSound('drum', 1, [at(20, 10), at(40, 100)]).sound }
     const shown = loop(send(set, [...everything(1), play('drum', 1, 10, { pass: 2, then: inDrums }), added]), 1)
     expect(ids(shown)).toEqual(['click', 'guitar', 'drum', 'reverb', 'delay', 'drums'])
-    const alone = new Map(shown.sounds.map((sound) => [sound.id, [...lit(sound)].map(([spot, db]) => `${spot}: ${db.toFixed(1)}`)]))
-    expect([...alone.values()]).toEqual([
-      ['row 50, place 50: 0.0'], ['row 30, place 50: -20.0'], ['row 20, place 50: -20.0'], ['row 10, place 50: -20.0'], ['row 5, place 50: -20.0'], ['row 40, place 50: -10.0'],
-    ])
+    const written = (spots: Map<string, number>) => [...spots].map(([spot, db]) => `${spot}: ${db.toFixed(1)}`)
+    expect(shown.sounds.map((sound) => written(lit(sound)))).toEqual(
+      ([[50, 0], [30, -20], [20, -20], [10, -20], [5, -20], [40, -10]] as const).map(([row, db]) => written(nearby(new Map([[`row ${row}, place 50`, db]])))),
+    )
   })
   test('what is off, silent or not heard in the section is left out', () => {
     const heard = send(set, [...everything(1), ...click(2), play('reverb', 1, 0, { pass: 2 })])

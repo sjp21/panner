@@ -1,7 +1,7 @@
 // What Live did, measured from the user's own exports by studies/live_curves.py (the "measured" columns).
 // A tone on the left and one on the right, both equally loud before the mixer.
 import { expect, test } from 'vitest'
-import { lit, picture, type Knobs } from './song'
+import { dryAt, lit, picture, type Knobs } from './song'
 
 const left = 20
 const right = 40
@@ -13,12 +13,13 @@ function sides(now: readonly Knobs[]) {
   const loud = { id: 'reference', bars: { 1: [{ dots: [{ row: reference, step: 16, energy: 1000 }] }] } }
   const shown = lit(picture([tones, loud], 1))
   expect(shown.get(`row ${reference}, place 50`)).toBe(0)
-  const side = (row: number) => {
-    const levels = [...shown].filter(([spot]) => spot.startsWith(`row ${row},`)).map(([, db]) => db + 30)
-    expect(levels.length).toBeLessThan(2)
-    return levels[0] ?? 'silent'
+  // A tone in one channel stays at the edge, where it reaches 4 places inward. Nothing of it may be anywhere else.
+  const side = (row: number, edge: number) => {
+    const level = dryAt(shown, row, edge)
+    expect([...shown.keys()].filter((spot) => spot.startsWith(`row ${row},`))).toHaveLength(level === 'silent' ? 0 : 5)
+    return level === 'silent' ? level : level + 30
   }
-  return [side(left), side(right)]
+  return [side(left, 0), side(right, 100)]
 }
 
 function expectSides(now: readonly Knobs[], want: readonly (number | 'silent')[]) {

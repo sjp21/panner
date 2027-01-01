@@ -1,12 +1,18 @@
 import type { Facts, Part, ZeroFrom } from '../memory'
-import { lander, loudness, mix, together, type Mix } from '../mixer'
-import { songDb, type Bar } from '../units'
+import { loudness, mix, Spots, together, type Mix } from '../mixer'
+import { inDb, openBelow, songDb, type Bar, type SongDb } from '../units'
+import { AddedUp } from './added-up'
 import { Remembered } from './remembered'
 import type { Picture, Sound, Spot, TrackDetails } from './types'
 
 type Heard = Facts['heard'][number]
+/** About the root of how many sounds a big song has, so that there are as many crowds as sounds in one. */
+const crowdSize = 12
+/** What the picture is made of: everything together in each bar, and every sound on its own. */
+type Sounding = { readonly bars: () => readonly Mix[]; readonly all: () => Spots; readonly each: readonly { readonly id: Heard['id']; readonly spots: () => Spots }[] }
 type Range = { readonly from: Bar; readonly to: Bar }
 const barsIn = ({ bars }: Pick<Part, 'bars'>, { from, to }: Range) => [...bars].filter(([bar]) => bar >= from && bar <= to)
+const loudestIn = (mixes: readonly Mix[]) => Math.max(0, ...mixes.map((one) => one.loudest()))
 const add = (numbers: readonly number[]) => numbers.reduce((sum, one) => sum + one, 0)
 
 function once<T>(work: () => T): () => T {
@@ -18,7 +24,10 @@ function once<T>(work: () => T): () => T {
 function onePainter() {
   const averages = new Remembered<Mix>()
   const moments = new Remembered<Mix>()
+  const inBars = new Map<string, AddedUp>()
+  const crowds = new Map<string, number>()
   const totals = new Remembered<Mix>()
+  const spots = new Remembered<Spots>()
   const loudest = new Remembered<number>()
 
   const averageOf = (part: Part, { from, to }: Range): Mix => averages.get(part.name, [...part.madeFrom().inAll, from, to], () => {
@@ -26,34 +35,63 @@ function onePainter() {
     return mix(bars.map(([bar]) => part.play(bar)), 1 / bars.length)
   })
 
-  /** The loudest spot in any single bar of the whole song, so that sections can be compared. */
-  function zeroOf({ choices: { chosen, wholeSong }, heard }: ZeroFrom): number {
-    const parts = heard.map((part) => ({ ...part, madeFrom: part.madeFrom() }))
-    return loudest.get('any bar', [chosen.from, chosen.to, wholeSong.to, ...parts.flatMap(({ madeFrom }) => madeFrom.inAll)], () => {
-      // A bar after the end can no longer be replayed, so it counts only if the section shows it.
-      const numbers = new Set(parts.flatMap(({ bars }) => [...bars.keys()]).filter((bar) => bar <= wholeSong.to || (bar >= chosen.from && bar <= chosen.to)))
-      const land = lander()
-      return Math.max(0, ...[...numbers].map((bar) => {
-        const inBar = parts.filter(({ bars }) => bars.has(bar))
-        return loudest.get(`bar ${bar}`, inBar.flatMap((part) => part.madeFrom.inBar(bar)), () => mix(inBar.map((part) => part.play(bar)), 1, land).loudest())
-      }))
+  /** Sounds are added up in crowds, and then the crowds, so that after a move only one crowd has to be mixed again. */
+  const crowdOf = ({ name }: Part) => {
+    const crowd = crowds.get(name) ?? Math.floor(crowds.size / crowdSize)
+    crowds.set(name, crowd)
+    return crowd
+  }
+  const inCrowds = (parts: readonly Part[]) => {
+    const found = new Map<number, Part[]>()
+    for (const part of parts) found.set(crowdOf(part), [...found.get(crowdOf(part)) ?? [], part])
+    return [...found]
+  }
+  /** Everything in each of these bars, for the bars in which any of it was heard. */
+  function eachBar(heard: readonly Part[], isCounted: (bar: Bar) => boolean) {
+    const parts = heard.map((part) => ({ ...part, madeFrom: once(part.madeFrom) }))
+    const numbers = new Set(parts.flatMap(({ bars }) => [...bars.keys()]).filter(isCounted))
+    return [...numbers].map((bar) => {
+      const inBar = parts.filter(({ bars }) => bars.has(bar))
+      return {
+        bar, inBar, madeFrom: inBar.flatMap((part) => part.madeFrom().inBar(bar)),
+        sound: () => together(inCrowds(inBar).map(([crowd, some]) => {
+          const name = `${crowd} in bar ${bar}`
+          const addedUp = inBars.get(name) ?? new AddedUp()
+          inBars.set(name, addedUp)
+          return addedUp.mixOf(some.map((part) => ({ name: part.name, madeFrom: part.madeFrom().inBar(bar), play: () => part.play(bar) })))
+        })),
+      }
     })
   }
+  const isIn = ({ from, to }: Range) => (bar: Bar) => bar >= from && bar <= to
 
-  function trackOf(facts: Facts, id: Heard['id']): TrackDetails | 'not heard' {
+  /** The loudest spot in any single bar of the whole song, so that sections can be compared. */
+  function zeroOf({ choices: { chosen, wholeSong }, heard }: ZeroFrom): number {
+    // A bar after the end can no longer be replayed, so it counts only if the section shows it.
+    return Math.max(0, ...eachBar(heard, (bar) => bar <= wholeSong.to || isIn(chosen)(bar))
+      .map(({ bar, madeFrom, sound }) => loudest.get(`bar ${bar}`, madeFrom, () => sound().loudest())))
+  }
+
+  function trackOf(facts: Facts, id: Heard['id'], levelOf: (energy: number) => SongDb): TrackDetails | 'not heard' {
     const { chosen } = facts.choices
     const heard = facts.heard.filter((one) => one.isIn(id) && barsIn(one, chosen).length > 0)
     if (heard.length === 0) return 'not heard'
     const on = heard.filter(({ isOn }) => isOn).map((one) => ({ one, alone: averageOf(one, chosen) }))
     const { learned, missing } = facts.reverbOf(id)
-    const all = together([...on.map(({ alone }) => alone), ...learned.map((part) => averageOf(part, chosen))])
+    const parts = [...on.map(({ one }) => one), ...learned]
+    const loudestBars = once(() => spots.get(`outline of ${id}`, [chosen.from, chosen.to, ...parts.flatMap((part) => part.madeFrom().inAll)], () => new Spots(
+      eachBar(parts, isIn(chosen)).map(({ bar, inBar }) => mix(inBar.map((part) => part.play(bar)))))))
+    const outline = (...[place, row]: Parameters<Picture['at']>) => {
+      const energy = loudestBars().at(row, place)
+      return energy > 0 && inDb(levelOf(energy)) >= openBelow ? 'inside' : 'outside'
+    }
     const eachSecond = facts.playing.length > 0
       ? add(facts.playing.filter((one) => one.isIn(id) && one.isOn).map(({ weight }) => weight()))
       : add(on.map(({ one, alone }) => {
         const lasted = barsIn(one, chosen).map(([, { seconds }]) => seconds)
         return (alone.weight() * lasted.length) / add(lasted)
       }))
-    return { outline: { at: all.outline(), reverbMissing: missing }, spread: all.spread(), loudness: loudness(eachSecond) }
+    return { outline: { at: outline, reverbMissing: missing }, spread: together([...on.map(({ alone }) => alone), ...learned.map((part) => averageOf(part, chosen))]).spread(), loudness: loudness(eachSecond) }
   }
 
   /** The energy of zero dB. 0 if nothing was heard in full at all. */
@@ -65,40 +103,55 @@ function onePainter() {
     return 0
   }
 
+  /** What is heard now. The current moment counts as the only bar there is. */
+  function thisMoment(playing: Facts['playing']): Sounding {
+    const each = playing.map(({ id, madeFrom, play }) => ({ id, sound: () => moments.get(id, madeFrom, () => { const { stretch, share } = play(); return mix([[stretch]], share) }) }))
+    const bars = () => { const sounds = each.map(({ sound }) => sound()); return [totals.get('now', sounds, () => together(sounds))] }
+    return {
+      bars, all: () => spots.get('everything now', bars(), () => new Spots(bars())),
+      each: each.map(({ id, sound }) => ({ id, spots: () => spots.get(`only ${id}, now`, [sound()], () => new Spots([sound()])) })),
+    }
+  }
+  const inSection = (heard: Facts['heard'], section: Range): Sounding => {
+    const bars = () => eachBar(heard, isIn(section)).map(({ sound }) => sound())
+    const made = (from: readonly Part[]) => [section.from, section.to, ...from.flatMap((part) => part.madeFrom().inAll)]
+    return {
+      bars, all: () => spots.get('everything', made(heard), () => new Spots(bars())),
+      each: heard.map((one) => ({ id: one.id, spots: () => spots.get(`only ${one.name}`, made([one]), () => new Spots(barsIn(one, section).map(([bar]) => mix([one.play(bar)])))) })),
+    }
+  }
+
   const paint = (facts: Facts, zeroOfMix = () => 0): Picture => {
     const { chosen } = facts.choices
     const { barsHeard, ...lines } = facts.outOfDate
     const isNow = facts.playing.length > 0
-    const heard = isNow
-      ? facts.playing.map((one) => ({ ...one, sound: () => moments.get(one.id, one.madeFrom, () => { const { stretch, share } = one.play(); return mix([[stretch]], share) }) }))
-      : facts.heard.filter((one) => barsIn(one, chosen).length > 0).map((one) => ({ ...one, sound: () => averageOf(one, chosen) }))
-    const shown = heard.filter(({ isPanned }) => !isPanned)
+    const inChosen = facts.heard.filter((one) => barsIn(one, chosen).length > 0)
+    const isHeard = isNow || inChosen.length > 0
+    const isShown = ({ isPanned }: { readonly isPanned: boolean }) => !isPanned
+    const { bars, all: everything, each } = isNow ? thisMoment(facts.playing.filter(isShown)) : inSection(inChosen.filter(isShown), chosen)
 
-    const total = once(() => {
-      const sounds = shown.map(({ sound }) => sound())
-      return totals.get('all', sounds, () => together(sounds))
-    })
+    const all = once(everything)
     // Before anything was heard in full at all, the loudest spot has to do.
-    const zero = once(() => Math.log10(Math.max(zeroIn(facts.zeroFrom()), zeroOfMix()) || total().loudest()))
+    const zero = once(() => Math.log10(Math.max(zeroIn(facts.zeroFrom()), zeroOfMix()) || loudestIn(bars())))
     const levelOf = (energy: number) => songDb(10 * (Math.log10(energy) - zero()))
-    const spotIn = (sound: Mix): Sound['at'] => (place, row) => {
+    const spotIn = (sound: Spots): Sound['at'] => (place, row) => {
       const energy = sound.at(row, place)
       return energy === 0 ? { state: 'silent' } : { state: 'heard', level: levelOf(energy) }
     }
-    const at = (...[place, row]: Parameters<Picture['at']>): Spot => (heard.length === 0 ? { state: 'nothing heard yet' } : spotIn(total())(place, row))
-    const sounds = once(() => shown.filter(({ sound }) => sound().loudest() > 0).map(({ id, sound }) => ({ id, at: spotIn(sound()) })))
+    const at = (...[place, row]: Parameters<Picture['at']>): Spot => (isHeard ? spotIn(all())(place, row) : { state: 'nothing heard yet' })
+    const sounds = once(() => each.filter(({ spots }) => !spots().isSilent()).map(({ id, spots }) => ({ id, at: spotIn(spots()) })))
     return {
       choices: facts.choices, ...lines, at,
-      shows: isNow ? { kind: 'right now' } : { kind: 'average', of: chosen, barsHeard, barsTotal: chosen.to - chosen.from + 1 },
+      shows: isNow ? { kind: 'right now' } : { kind: 'loudest bar', of: chosen, barsHeard, barsTotal: chosen.to - chosen.from + 1 },
       get sounds() { return sounds() },
       details: (place, row) => ({
         spot: at(place, row),
-        loudest: heard.length === 0 ? 'nothing heard yet' : shown.map(({ id, sound }) => ({ id, energy: sound().at(row, place) })).filter(({ energy }) => energy > 0)
+        loudest: !isHeard ? 'nothing heard yet' : each.map(({ id, spots }) => ({ id, energy: spots().at(row, place) })).filter(({ energy }) => energy > 0)
           .sort((one, other) => other.energy - one.energy).slice(0, 3)
           .map(({ id, energy }) => ({ source: id, level: levelOf(energy) })),
       }),
       selected: facts.selected, soloed: facts.soloed, moving: facts.moving, cannotShow: facts.cannotShow,
-      track: (id) => trackOf(facts, id),
+      track: (id) => trackOf(facts, id, levelOf),
       label: (id) => facts.about(id).label,
       color: (id) => facts.about(id).color,
       pan: (id) => facts.about(id).pan,
