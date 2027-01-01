@@ -15,6 +15,13 @@ export const whereOf = ({ at }: Drawn): Numbers => Float32Array.from(rows.flatMa
   return [x, y]
 })))
 
+/** How high each row is where the picture ends, on the left and on the right. */
+export function endsOf({ at }: Drawn, width: number): Numbers {
+  const [middle, beside] = [at(0, 50).x, at(0, 51).x]
+  const reach = width / 2 / (beside - middle)
+  return Float32Array.from(rows.flatMap((r) => [at(r, 50 - reach).y, at(r, 50 + reach).y]))
+}
+
 /** Where any point shows, also between the spots and past the ends, where the land goes on as it was at the end. Below the lowest row it is the floor, because the front of the land shows. `flat` is the land where nothing sounds. */
 export function placesOn(where: Numbers, flat: Numbers) {
   const spot = (r: number, p: number, axis: 0 | 1) => read(where, (r * across + p) * 2 + axis)
@@ -23,6 +30,13 @@ export function placesOn(where: Numbers, flat: Numbers) {
   const flatHeight = (row: number) => read(flat, 1) - row * rowHeight
   return {
     flatHeight,
+    /** How high a row is at both ends of the picture. */
+    endHeights: (ends: Numbers, row: number): readonly [left: number, right: number] => {
+      const inRow = between(row, 0, deep - 1)
+      const r = Math.min(deep - 2, Math.floor(inRow))
+      const height = (side: 0 | 1) => read(ends, r * 2 + side) * (1 - inRow + r) + read(ends, r * 2 + 2 + side) * (inRow - r) - (row - inRow) * rowHeight
+      return [height(0), height(1)]
+    },
     at: (row: number, place: number): Point => {
       const [inRow, inPlace] = [between(row, 0, deep - 1), between(place, 0, across - 1)]
       const [r, p] = [Math.min(deep - 2, Math.floor(inRow)), Math.min(across - 2, Math.floor(inPlace))]

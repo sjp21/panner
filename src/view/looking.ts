@@ -1,5 +1,5 @@
 import { look, parse, places, receive, rows, start } from '../core'
-import { insideOf, whereOf } from './around'
+import { endsOf, insideOf, whereOf } from './around'
 import { between } from './glide'
 import type { Ground } from './ground'
 import { landOf, type Land } from './land'
@@ -20,7 +20,7 @@ const nothing = new Float32Array(spots)
 const silent: Ground = { all: nothing.map(() => -Infinity), wide: nothing, returns: nothing, crest: nothing.map(() => -Infinity), tracks: nothing }
 
 type Target = Pick<Scene, 'file' | 'at' | 'isPlaying' | 'inside' | 'name' | 'words'> & { readonly ground: Ground | undefined }
-type Lands = { readonly quick: Land; readonly sharp: Land; readonly flat: Float32Array }
+type Lands = { readonly quick: Land; readonly sharp: Land; readonly flat: Float32Array; readonly width: number }
 type Around = { readonly tell: (answer: Answer) => void; readonly now: () => number; readonly after: (milliseconds: number, work: () => void) => void }
 
 const inTenths = (levels: ArrayLike<number>) => rows.map((r) => places.map((p) => Math.max(silence, Math.round((levels[r * places.length + p] ?? NaN) * 10))))
@@ -43,7 +43,7 @@ export function lookingFor({ tell, now, after }: Around) {
   let isBeingShown = false
   let isPlanned = false
   let lastDraw = 0
-  let counts = { heard: 0, refused: 0 }
+  let counts = { taken: 0, refused: 0 }
   const looks: number[] = []
   const draws: number[] = []
 
@@ -78,20 +78,20 @@ export function lookingFor({ tell, now, after }: Around) {
     isThere = false
   }
 
-  function draw({ ground, ...about }: Target, { quick, sharp, flat }: Lands): void {
+  function draw({ ground, ...about }: Target, { quick, sharp, flat, width }: Lands): void {
     const began = now()
     const part = from && ground ? Math.min(1, (began + lastDraw - glide.since) / glide.for) : 1
     isThere = part === 1
     onScreen = from && ground ? between(from, ground, eased(0, 1, part)) : ground
     const land = isThere && !about.isPlaying ? sharp : quick
     const drawn = land.draw(onScreen ?? silent)
-    tell({ kind: 'scene', ...about, isHeard: ground !== undefined, isNew, isThere, pixels: drawn.pixels, where: whereOf(drawn), flat })
+    tell({ kind: 'scene', ...about, isHeard: ground !== undefined, isNew, isThere, pixels: drawn.pixels, where: whereOf(drawn), ends: endsOf(drawn, width), flat })
     isNew = false
     isBeingShown = true
     if (land === quick) lastDraw = now() - began
     if (draws.length < mostTimes) draws.push(now() - began)
     if (isThere && ground && !about.isPlaying) tell({ kind: 'still', file: about.file, at: about.at, levels: inTenths(ground.all) })
-    if (isThere) tell({ kind: 'numbers', words: `core took ${counts.heard} messages and refused ${counts.refused}\na look: ${spreadOf(looks)}\na draw: ${spreadOf(draws)}` })
+    if (isThere) tell({ kind: 'numbers', words: `a look: ${spreadOf(looks)}\na draw: ${spreadOf(draws)}` })
   }
 
   function hear(raw: unknown): void {
@@ -101,7 +101,7 @@ export function lookingFor({ tell, now, after }: Around) {
       tell({ kind: 'trouble', words: `The picture left out a message: ${message.refused}` })
       return
     }
-    counts = { ...counts, heard: counts.heard + 1 }
+    counts = { ...counts, taken: counts.taken + 1 }
     model = receive(model, message)
   }
   function isChanged(): void {
@@ -116,19 +116,20 @@ export function lookingFor({ tell, now, after }: Around) {
     switch (told.kind) {
       case 'window': {
         const quick = landOf({ ...told, sharpness: 1 })
-        lands = { quick, sharp: told.sharpness > 1 ? landOf(told) : quick, flat: whereOf(quick.draw(silent)) }
+        lands = { width: told.width, quick, sharp: told.sharpness > 1 ? landOf(told) : quick, flat: whereOf(quick.draw(silent)) }
         isThere = target === undefined
         isChanged()
         return
       }
       case 'begin':
         model = fresh()
-        counts = { heard: 0, refused: 0 }
+        counts = { taken: 0, refused: 0 }
         isBeatWhole = true
         isChanged()
         return
       case 'arrived':
         told.messages.forEach(hear)
+        tell({ kind: 'heard', file: told.file, ...counts })
         newest = { file: told.file, at: told.at }
         isBeatWhole = told.isBeatWhole
         isChanged()

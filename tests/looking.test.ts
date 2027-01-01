@@ -108,6 +108,7 @@ describe('what the window shows', () => {
     say([...song, { kind: 'nonsense' }, bar('2', 1, 10, 24, 0)])
     finish()
     expect(answers.filter(({ kind }) => kind === 'trouble')).toHaveLength(1)
+    expect(answers).toContainEqual({ kind: 'heard', file: 0, taken: 6, refused: 1 })
     expect(newest().isHeard).toBe(true)
   })
 })

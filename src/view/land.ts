@@ -1,4 +1,4 @@
-import { openBelow, rows, type Place, type Row } from '../core'
+import { openBelow, rows } from '../core'
 import { lowest, paint, sky, type Look } from './color'
 import { fieldsOf, fineAcross, highestRow, inFields, valueAt, type Fields, type Ground } from './ground'
 import { between, eased, read, type Numbers } from './numbers'
@@ -11,8 +11,8 @@ type Pixels = { readonly width: number; readonly height: number; readonly data: 
 
 export type Drawn = {
   readonly pixels: Pixels
-  /** Where a spot shows on the screen, in CSS pixels. Sound lifts the ground, so this belongs to one picture. */
-  readonly at: (row: Row, place: Place) => { readonly x: number; readonly y: number }
+  /** Where a spot shows on the screen, in CSS pixels. Sound lifts the ground, so this belongs to one picture. The land goes on past 50L and 50R. */
+  readonly at: (row: number, place: number) => { readonly x: number; readonly y: number }
 }
 export type Land = { readonly draw: (ground: Ground) => Drawn }
 
@@ -67,6 +67,7 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
   const level = numbers()
   const wide = numbers()
   const reverb = numbers()
+  const smooth = numbers()
   const light = numbers()
   const around = numbers()
 
@@ -85,6 +86,7 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
       level[i] = loud + (rough * 2.2 + grain * 2) * eased(openBelow - 6, -30, loud)
       wide[i] = eased(0.25, 0.75, here(fields.wide))
       reverb[i] = eased(0.3, 0.7, here(fields.reverb))
+      smooth[i] = rise
       tall[i] = Math.max(0, rise + rough * crowd * (0.02 + 0.13 * up) + grain * (0.012 + 0.035 * up))
     }
   }
@@ -102,10 +104,13 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
       const before = pinRows[Math.max(0, n - 4)]?.first ?? first
       const after = pinRows[Math.min(pinRows.length - 1, n + 4)]?.first ?? first
       for (let k = 0; k < inRow; k++) {
-        const sideways = read(tall, first + Math.min(inRow - 1, k + 3)) - read(tall, first + Math.max(0, k - 4))
+        const right = first + Math.min(inRow - 1, k + 3)
+        const left = first + Math.max(0, k - 4)
+        // Only the texture is lit from the side. With whole hills, a sound looked brighter and louder on its left half.
+        const sideways = read(tall, right) - read(smooth, right) - read(tall, left) + read(smooth, left)
         const back = read(tall, after + k) - read(tall, before + k)
         const hollow = read(tall, first + k) - (read(around, first + k) * 2 + read(around, before + k) + read(around, after + k)) / 4
-        const s = 3.4 * sideways + 3.06 * back + 5.76 * hollow
+        const s = 3.8 * sideways + 3.06 * back + 5.76 * hollow
         light[first + k] = s / Math.sqrt(1 + s * s)
       }
     })
@@ -134,12 +139,13 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
         paint(look, color)
         const tip = Math.round((y - read(tall, i) * lift) * sharpness)
         const thick = to - from
+        const middle = (from + to) / 2
         for (let x = Math.max(0, from); x < to && x < pixelsWide; x++) {
           const isEdge = x === from || x === to - 1
           const end = Math.max(0, tip + (thick > 3 && isEdge ? 1 : 0))
           const start = read(top, x) - 1
           if (start < end) continue
-          const side = thick < 3 ? (x === from ? 1 : 0.8) : x === to - 1 ? 0.5 : 1.06 - (0.34 * (x - from)) / thick
+          const side = 1.06 - 3 * ((x + 0.5 - middle) / thick) ** 2
           for (let line = start; line >= end; line--) {
             const down = (line - end) / sharpness
             const shine = side * (down < 1.2 ? 1.12 : down < 14 ? 1 - 0.035 * down : 0.5)

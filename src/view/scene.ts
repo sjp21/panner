@@ -16,6 +16,7 @@ export type Scene = {
   readonly isThere: boolean
   readonly pixels: { readonly width: number; readonly height: number; readonly data: Uint8ClampedArray<ArrayBuffer> }
   readonly where: Float32Array
+  readonly ends: Float32Array
   readonly flat: Float32Array
   readonly inside: Uint8Array
   readonly name: string
@@ -27,4 +28,5 @@ export type Answer =
   | Scene
   | { readonly kind: 'trouble'; readonly words: string }
   | { readonly kind: 'still'; readonly file: number; readonly at: number; readonly levels: readonly (readonly number[])[] }
+  | { readonly kind: 'heard'; readonly file: number; readonly taken: number; readonly refused: number }
   | { readonly kind: 'numbers'; readonly words: string }
