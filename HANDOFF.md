@@ -207,7 +207,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Passed in Live on 2027-01-01, in a real song |
 | `src/live/hearing.ts` | From played quarters of a bar to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Passed in Live on 2027-01-01, in a real song |
 | `src/live/lateness.ts` | How late each sound is, from `latency_in_samples` of every device | Right in Live (2027-01-01), in a real song with slow plugins |
-| `src/live/inputs.ts` | What this copy's inputs hear | Passed in Live on 2027-01-01, in a real song |
+| `src/live/inputs.ts`, `src/live/max-inputs.ts` | What this copy's inputs hear, and filling them in. The second is the only file that writes | Passed in Live on 2027-01-01, in a real song |
 | `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Passed in Live on 2027-01-01, in a real song |
 | `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Passed in Live on 2027-01-01, in a real song |
 | `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
@@ -216,8 +216,9 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 
 ## How the copies work together
 - Each copy tells the others every second that it is there, its sample rate, and what each of its inputs hears. Tracks go by their place in the set, because an id means nothing in another copy. The messages go through `[s panner-copies]`.
-- The first input of each copy is what its own track plays, and the tool passes that on. Leave it alone, or that track would play twice. So a copy hears up to 31 sources.
+- The first input of each copy is what its own track plays, and the tool passes that on. Set up leaves it alone, or that track would play twice. So a copy hears up to 31 sources.
 - After 1.5 seconds the copy with the lowest name is in charge. It reads the set, fetches the tables of all copies, and shows the list. When the others have not heard it in three rounds, another takes over. Rounds, not seconds, so that Live standing still changes nothing.
+- Set up only changes inputs that are wrong. The copy in charge makes the plan; each copy writes its own inputs, one at a time, and stops when the song starts to play.
 - An input is matched to a track by name, because Live offers nothing better: first by the whole name, then without the number in front. Tracks with the same name are taken in order. Live does not offer tracks without sound, nor the tool's own (seen in the reports of the listening test: always the tracks and returns plus 4).
 - Live renames tracks when one is added. So the tool reads the list of inputs before and after the names, and starts over a second later when it changed in between.
 - When an input is changed by hand, it counts as hearing nothing until the song has stopped and the tool has looked again, a second later. What was heard goes to the track that the input had while it played. The tool counts on Live to announce such a change, as [its documentation](https://docs.cycling74.com/apiref/lom/deviceio/) says; and as Live did on 2027-01-01 (`LIVE_CHECKLIST.md`, "An input that changes while the song plays"). Without it, the look every 20 seconds while stopped would find it.
@@ -225,6 +226,8 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 - Live sets an input to Post Mixer whenever its track is changed. The tool counts only Post FX, so Post FX has to be chosen again, or Set up pressed.
 - Left open, found by a reviewer in the pretend Live, the last one by an agent in Live:
   - With slow plugins, an input changed about a second before a stop can put the last quarter under the wrong track: in 1 of 40 random runs with 100 ms of delay, in 13 of 40 with a whole second.
+  - Nothing on the screen says that Set up is running.
+  - Pressed within a second of adding a copy of the tool, Set up can say that tracks don't fit although they do. Pressing it again should help.
   - "Full bars heard" counts bars of the song, also when a track went unheard in some of them.
 
 ## What it leaves out on purpose
@@ -292,6 +295,7 @@ Built on 2026-12-31, and ran in Live on 2027-01-01. The group fix (bug 18) needs
 - **`pass` goes up** at each start and jump. The first part after one is taken to start on the grid if it is within 0.1 s of it.
 - **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). How much they agree is the average of left times right, divided by the averages of each, and never below zero. The rest is spread evenly by the script, not for each step of the analysis.
 - **One copy thinks, all copies listen.** Three copies sit in one rack. The first reads the set and fetches the tables of all copies, through named `buffer~` objects. Every copy fills in only its own inputs.
+- **The rule against writing to Live** gets one exception, agreed with the user in the plan: one file, only `routing_type` and `routing_channel`, only on `this_device`. It needs planted mistakes that show it lets nothing else through.
 
 ## Reuse from the listening test
 It is in the git history: `git log --all -- spikes/listening/build.py`. It ran in Live, and is not product code. Worth reading: the Set up routine and `watch()` in `listening-test.js` and `build.py` (an input rests after a second of silence), how `pfft~` and `poly~` are laid out (a window of 4096 at full speed, and one of 2048 at an eighth of it, both with 4 overlaps, now 8 for the slow one; started at different times), and the settings for the floor (-100 dB) and the averages.

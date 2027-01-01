@@ -37,6 +37,12 @@ export function drawing() {
       return id
     },
     /** @param {string} js @param {number} left */
+    setUpButton(js, left) {
+      const setUp = this.box('message', 2, [''], { text: 'setup' })
+      this.wire(this.button('Set up', left), 0, setUp)
+      this.wire(setUp, 0, js)
+    },
+    /** @param {string} js @param {number} left */
     saveButton(js, left) {
       const dialog = this.object('savedialog TEXT', 1, ['', '', 'bang'])
       const save = this.object('prepend savereport', 1, [''])
@@ -78,7 +84,8 @@ export function addList(patch, js) {
   patch.wire(open, 0, control)
   patch.wire(control, 0, list)
 
-  patch.saveButton(js, 120)
+  patch.setUpButton(js, 120)
+  patch.saveButton(js, 230)
 
   const lines = patch.object(`route ${rowsOnTheDevice.join(' ')}`, 1, [...rowsOnTheDevice, 'rest'].map(() => ''))
   patch.wire(js, 0, lines)

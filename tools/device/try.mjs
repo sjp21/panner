@@ -17,7 +17,7 @@ export async function tryOut(code) {
 
   const max = pretendMax()
   const { seen: { saved }, seen, nonsense } = max
-  const { screen, run, leave } = max.start(code, live.door, '1-listening')
+  const { screen, run, leave } = max.start(code, live, '1-listening')
   run('samplerate(48000)')
   run('bang()')
   live.wait(2250)
@@ -48,11 +48,18 @@ export async function tryOut(code) {
   }
   assert.equal(screen.length, rows)
 
-  shows(/^Hears 0 of 93 tracks, groups and returns\. Choose the others as inputs of this device, Post FX\.$/m)
+  shows(/^Hears 0 of 93 tracks, groups and returns\. Stop playback and press Set up\.$/m)
+  run('setup()')
+  live.wait(20_000)
+  shows(/^62 tracks, groups and returns do not fit\. Add another copy/m)
   const second = max.start(code, live.addCopy(), '2-listening')
   second.run('samplerate(48000); bang()')
   live.wait(10_000)
+  run('setup()')
+  live.wait(20_000)
+  shows(/^31 tracks, groups and returns do not fit/m)
   assert.match(second.screen[0] ?? '', /Another copy of Panner is in charge/)
+  assert.equal(live.listensTo().filter((what) => what.endsWith(', Post FX')).length, 62)
   second.leave()
   live.wait(1000)
   assert.doesNotMatch(screen.join('\n'), /Something failed/, 'a copy was deleted')
@@ -88,7 +95,7 @@ export async function tryOut(code) {
   assert.deepEqual(live.watching(), [])
 
   let hasFailed = false
-  const failsAtFirst = max.start(code, live.door, '3-listening', (given) => ({ ...given, outlet: (/** @type {Parameters<typeof given.outlet>} */ ...words) => {
+  const failsAtFirst = max.start(code, live, '3-listening', (given) => ({ ...given, outlet: (/** @type {Parameters<typeof given.outlet>} */ ...words) => {
     if (hasFailed) return given.outlet(...words)
     hasFailed = true
     throw new Error('no screen yet')

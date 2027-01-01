@@ -1,11 +1,13 @@
 import { askingFor } from './asking'
-import type { LiveSet, Of } from './port'
+import type { ChooseForAnInput, LiveSet, Of, RoutingOfAnInput } from './port'
 import { choicesIn, idsIn, isSame, numberIn, textIn, withoutNumber, type Choice } from './values'
 
-const inputPassedOn = 0
+export const inputPassedOn = 0
 const afterTheEffects = 'Post FX'
+const unused = 'No Input'
 const looksAgainAfter = 20_000
 const settlesWithin = 1000
+const [liveKeepsAChoiceWithin, triesForEach] = [20, 100]
 
 type Offered = { readonly choice: Choice; readonly source: Of | undefined }
 type Named = { readonly id: Of; readonly name: string }
@@ -24,16 +26,17 @@ function sourcesBehind(choices: readonly Choice[], sources: readonly Named[]): O
   return offered
 }
 
-export function inputsFor(live: LiveSet, hearsSomethingElse: () => void) {
+export function inputsFor(live: LiveSet, choose: ChooseForAnInput, hearsSomethingElse: () => void) {
   const asking = askingFor(live, () => undefined, () => undefined)
   const { get, later, once, after } = asking
   let hears: readonly (Of | undefined)[] = []
   let latestLook = 0
+  let filling = 0
 
   const inputs = () => idsIn(get('this_device', 'audio_inputs'))
   const places = () => idsIn(get('live_set', 'tracks')).concat(idsIn(get('live_set', 'return_tracks')))
   const isPlaying = () => numberIn(get('live_set', 'is_playing')) === 1
-  const chosen = (input: Of, property: string) => choicesIn(get(input, property))[0]
+  const chosen = (input: Of, property: RoutingOfAnInput) => choicesIn(get(input, property))[0]
 
   function readOffered(done: (offered: readonly Offered[], inputs: readonly Of[]) => void): void {
     later(() => {
@@ -102,7 +105,42 @@ export function inputsFor(live: LiveSet, hearsSomethingElse: () => void) {
     lookWhenStopped(settlesWithin)
   }
 
+  function fill(wanted: readonly (Of | undefined)[]): void {
+    const thisFilling = ++filling
+    readOffered((offered, all) => {
+      const jobs = all.map((input, place) => {
+        const source = wanted[place]
+        return { input, place, isUsed: source !== undefined, type: offered.filter((one) => (source === undefined ? one.choice.display_name === unused : one.source === source))[0]?.choice, triesLeft: triesForEach }
+      }).filter(({ place }) => place !== inputPassedOn)
+      next()
+      function next(): void {
+        const [job] = jobs
+        if (thisFilling !== filling || isPlaying()) return
+        if (!job) {
+          look()
+          return
+        }
+        if (!job.type || job.triesLeft-- === 0 || isRight(job, job.type)) {
+          jobs.shift()
+          later(next)
+        } else after(liveKeepsAChoiceWithin, () => { later(next) })
+      }
+    })
+  }
+  function isRight({ input, place, isUsed }: { readonly input: Of; readonly place: number; readonly isUsed: boolean }, type: Choice): boolean {
+    if (chosen(input, 'routing_type')?.identifier !== type.identifier) {
+      choose(place, 'routing_type', type)
+      return false
+    }
+    if (!isUsed) return true
+    const channel = choicesIn(get(input, 'available_routing_channels')).filter(({ display_name }) => display_name === afterTheEffects)[0]
+    if (!channel) return false
+    if (chosen(input, 'routing_channel')?.identifier === channel.identifier) return true
+    choose(place, 'routing_channel', channel)
+    return false
+  }
+
   later(watch)
   look()
-  return { hears: () => hears, places, stop: asking.stop }
+  return { hears: () => hears, places, fill, stop: asking.stop }
 }

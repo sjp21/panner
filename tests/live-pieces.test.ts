@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { many, openSet, quarters, spans, takesOf, tone } from './listening-set'
-import type { PretendLive, Track } from './pretend-live'
+import { loudest, many, openSet, quarters, spans, takesOf, tone } from './listening-set'
+import type { Manners, PretendLive, Track } from './pretend-live'
 
 describe('what is told, and when', () => {
   test('each piece is told within half a second after it ended', () => {
@@ -122,15 +122,60 @@ describe('a group and everything in it', () => {
   })
 })
 
-describe('what the inputs hear, and several copies', () => {
+describe('Set up and several copies', () => {
   const heardIn = (live: PretendLive) => live.listensTo().filter((what) => what.endsWith(', Post FX'))
 
+  test.each<Manners>([{}, { namesGroups: 'with a number', tool: 'in racks' }])('one press fills the inputs after the effects, and a second press changes nothing', (manners) => {
+    const { live, tracks, setUp, status } = openSet(many(40), { copies: 2, manners })
+    expect(status()).toBe('Hears 0 of 40 tracks, groups and returns. Stop playback and press Set up.')
+    setUp()
+    expect(heardIn(live).sort()).toEqual(tracks.map(({ name }) => `${name}, Post FX`).sort())
+    expect(status()).toBe('Hears all 40 tracks, groups and returns. 0 full bars heard.')
+    const before = live.choices()
+    setUp()
+    expect(live.choices()).toBe(before)
+    expect(live.problems).toEqual([])
+  })
+  test('after a track is added and one is deleted, only the inputs of those two change', () => {
+    const { live, tracks, setUp } = openSet(many(34), { copies: 2 })
+    setUp()
+    const before = live.listensTo()
+    if (tracks[4]) live.remove(tracks[4])
+    live.addTrack({ name: 'New' })
+    live.wait(5000)
+    setUp()
+    const after = live.listensTo()
+    expect(after.filter((what, i) => what !== before[i])).toEqual(['New, Post FX'])
+  })
   test('three copies on a big set ask Live little while nothing happens', () => {
     const { live, setUp } = openSet(many(81), { copies: 3 })
     setUp()
     const before = live.asked()
     live.wait(60_000)
     expect((live.asked() - before) / 60).toBeLessThan(60)
+  })
+  test('says how many do not fit, and asks for another copy', () => {
+    const { setUp, status } = openSet(many(35))
+    setUp()
+    expect(status()).toBe('4 tracks, groups and returns do not fit. Add another copy of Panner next to this one, and press Set up again.')
+  })
+  test('while the song plays, Set up changes nothing and says so', () => {
+    const { live, setUp, status } = openSet(many(3))
+    live.play()
+    live.wait(1000)
+    setUp()
+    expect(live.choices()).toBe(0)
+    expect(status()).toBe('Stop playback first. Then press Set up.')
+  })
+  test('when playback starts in the middle of it, Set up stops', () => {
+    const { live, tools } = openSet(many(20))
+    tools[0]?.setUp()
+    live.wait(300)
+    live.play()
+    live.wait(5000)
+    expect(live.problems).toEqual([])
+    expect(heardIn(live).length).toBeGreaterThan(0)
+    expect(heardIn(live).length).toBeLessThan(20)
   })
   test('tracks with the same name each get an input of their own', () => {
     const { live, tools, setUp, status } = openSet((live) => ({ twins: [live.addTrack({ name: 'Vox' }), live.addTrack({ name: 'Vox' }), live.addTrack({ name: 'Vox' })] }))
@@ -229,6 +274,33 @@ describe('what the inputs hear, and several copies', () => {
       live.listenByHand(2, hat)
       live.wait(21_000)
       expect(status()).toMatch(/^Hears all 2/)
+    })
+    test('Set up empties an input that hears a track for the second time', () => {
+      const { live, hat, setUp } = twoTracks(2)
+      live.listenByHand(5, hat)
+      live.listenByHand(40, hat)
+      live.wait(3000)
+      setUp()
+      expect(heardIn(live)).toEqual(['Bass, Post FX', 'Hat, Post FX'])
+    })
+    test.each([true, false])('playing in the middle of Set up gives no track the sound of another, if Live tells of a change: %s', (tellsWhatInputsHear) => {
+      const { live, tools, tracks, play } = openSet(many(40), { copies: 2, manners: { tellsWhatInputsHear } })
+      tracks.slice(0, 31).forEach((track, i) => {
+        live.listenByHand(i + 1, track)
+        live.listenByHand(i + 33, track)
+      })
+      live.wait(25_000)
+      tools[0]?.setUp()
+      live.wait(300)
+      live.play()
+      live.wait(100)
+      const late = tracks.slice(31).filter(({ name }) => live.listensTo().includes(`${name}, Post FX`))
+      expect(late.length).toBeGreaterThan(0)
+      expect(late.length).toBeLessThan(9)
+      const first = tracks.slice(0, 1)
+      const messages = play([{ from: 0, to: 8 }], new Map([...first.map((track) => [track, tone(1000)] as const), ...late.map((track) => [track, tone(5000)] as const)]))
+      expect(tracks.filter((track) => onlySound(messages, track).length > 0)).toEqual(first)
+      for (const track of first) expect(takesOf(messages, track).map(({ from, sound }) => [from, Math.round(loudest(sound).level)])).toEqual(quarters(0, 8).map(([from]) => [from, -15]))
     })
     test('an input that is not after the effects does not count', () => {
       const { live, bass, status } = twoTracks()

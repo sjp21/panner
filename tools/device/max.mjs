@@ -10,7 +10,7 @@ const removeWhatIsNewerThanMax8 = `
   delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Promise; delete this.Symbol; delete this.Reflect; delete this.Proxy; delete this.globalThis;
 `
 
-/** @typedef {import('../../src/live/port').LiveSet} Copy */
+/** @typedef {Pick<import('../../tests/pretend-live').PretendLive, 'door' | 'choose'>} Copy */
 
 export function pretendMax() {
   /** @type {Record<string, import('./gen.mjs').PretendBuffer>} */
@@ -38,8 +38,8 @@ export function pretendMax() {
     poke(channel, frame, values) { values.forEach((value, i) => buffers[this.name]?.poke(value, frame + i, channel - 1)) }
   }
 
-  /** @param {Copy} door @param {string} name @param {string[]} screen */
-  function maxFor(door, name, screen) {
+  /** @param {Copy} copy @param {string} name @param {string[]} screen */
+  function maxFor({ door, choose }, name, screen) {
     class LiveAPI {
       stop = () => {}
       /** @param {(report: unknown[]) => void} told @param {string} path */
@@ -51,6 +51,12 @@ export function pretendMax() {
       set id(id) { this.of = String(id) }
       /** @param {string} property */
       get(property) { return door.get(this.of, property) }
+      /** @param {'routing_type' | 'routing_channel'} property @param {{ display_name: string, identifier: unknown }} choice */
+      set(property, choice) {
+        const [, place] = /^this_device audio_inputs (\d+)$/.exec(this.of) ?? []
+        assert.ok(place, `the tool wrote to ${this.of}`)
+        choose(Number(place), property, choice)
+      }
       /** @param {string} name @param {number} value */
       call(name, value) {
         assert.equal(name, 'str_for_value')

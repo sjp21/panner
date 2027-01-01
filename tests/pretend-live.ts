@@ -1,4 +1,4 @@
-import type { LiveSet } from '../src/live/without-max'
+import type { ChooseForAnInput, LiveSet } from '../src/live/without-max'
 
 export type Values = ReturnType<LiveSet['get']>
 
@@ -50,6 +50,7 @@ const neverAnnounced = ['current_song_time', 'master_track', 'mixer_device', 'ha
 const madeUp = [0, -80] as const
 const inputsOfTheTool = 32
 const placesToListen = ['Pre FX', 'Post FX', 'Post Mixer']
+const keepsAChoiceAfter = 15
 const choice = (display_name: string, identifier: number) => ({ display_name, identifier })
 const asText = (property: string, found: unknown): Values => [JSON.stringify({ [property]: found })]
 const measuredFader = [[0.4, -18], [0.3024, -24], [0.157, -40], madeUp] as const
@@ -295,13 +296,20 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     input.channel = channel
     if (tellsWhatInputsHear) tell(input, 'routing_type', 'available_routing_channels', 'routing_channel')
   }
-  const chooseInputsByHand = () => {
-    const sources = typesOffered().filter((type) => typeof type !== 'string' && type !== master)
-    const inputs = [...things.values()].filter((thing) => thing.kind === 'input')
-    inputs.forEach((input, i) => {
-      const type = i % 32 === 0 ? undefined : sources.shift()
-      if (type) listenTo(input, type, 'Post FX')
-    })
+  let choices = 0
+  const chooserOf = ({ inputs }: Device): ChooseForAnInput => (place, property, { display_name, identifier }) => {
+    const input = inputs[place]
+    choices += 1
+    if (!input) return complain(`chose for input ${place}, which does not exist`)
+    if (place === 0) complain('changed the sound that the device passes on')
+    if (playing) complain('changed an input while the song plays')
+    if (property === 'routing_channel') {
+      if (!placesToListen.includes(display_name)) return complain(`chose ${display_name}, which was not offered`)
+      return later(keepsAChoiceAfter, () => { listenTo(input, input.type, display_name) })
+    }
+    const type = typesOffered().find((one) => choiceOf(one).identifier === identifier)
+    if (!type) return complain(`chose ${display_name}, which was not offered`)
+    later(keepsAChoiceAfter, () => { listenTo(input, type) })
   }
 
   const lookForLeaks = () => {
@@ -429,8 +437,11 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   }
 
   return {
-    freeze, work, door, chooseInputsByHand,
-    addCopy: (): LiveSet => doorOf(makeCopy(thisDevice.inside)),
+    freeze, work, door, choose: chooserOf(thisDevice), choices: () => choices,
+    addCopy: (): { readonly door: LiveSet; readonly choose: ChooseForAnInput } => {
+      const copy = makeCopy(thisDevice.inside)
+      return { door: doorOf(copy), choose: chooserOf(copy) }
+    },
     listenByHand: (number: number, track: Track, channel = 'Post FX') => {
       const input = [...things.values()].filter((thing) => thing.kind === 'input')[number]
       if (!input) throw new Error(`the tool has no input ${number}`)

@@ -4,25 +4,27 @@ import type { Copy } from './hearing'
 import { inputsFor } from './inputs'
 import { listFor, type List } from './list'
 import { listening, type Listening, type Tables } from './listening/index'
-import type { LiveSet } from './port'
+import type { ChooseForAnInput, LiveSet } from './port'
 
 export const listeningRow = 3
 const checksWhoIsInChargeEvery = 200
 
 type Around = {
   readonly name: string
+  readonly choose: ChooseForAnInput
   readonly tablesOf: (copy: string) => Tables
   readonly say: Parameters<typeof copiesFor>[0]['say']
 }
 
 export type Tool = ReturnType<typeof toolFor>
-export function toolFor(live: LiveSet, { name, tablesOf, say }: Around) {
-  const inputs = inputsFor(live, () => { copies.sayHere() })
+export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) {
+  const inputs = inputsFor(live, choose, () => { copies.sayHere() })
   const { now, after } = live
   let isStopped = false
-  const copies = copiesFor({ name, say, now, after: (milliseconds, work) => { after(milliseconds, () => { if (!isStopped) work() }) }, places: inputs.places, hears: inputs.hears })
+  const copies = copiesFor({ name, say, now, after: (milliseconds, work) => { after(milliseconds, () => { if (!isStopped) work() }) }, places: inputs.places, hears: inputs.hears, fill: inputs.fill })
   let ears: Record<string, { readonly sampleRate: number; readonly listening: ReturnType<typeof listening> } | undefined> = {}
   let list: List | undefined
+  let answer: string | undefined
 
   function earsOf(copy: string, sampleRate: number): Listening | undefined {
     if (sampleRate === 0) return undefined
@@ -56,7 +58,7 @@ export function toolFor(live: LiveSet, { name, tablesOf, say }: Around) {
     if (!list || !sources) return ''
     const heard = sources.filter((id) => all.some(({ hears }) => hears.indexOf(id) >= 0)).length
     const { bars, tooLate, liveWasBusy } = list.heard()
-    if (heard < sources.length) return `Hears ${heard} of ${sources.length} tracks, groups and returns. Choose the others as inputs of this device, Post FX.`
+    if (heard < sources.length) return answer ?? `Hears ${heard} of ${sources.length} tracks, groups and returns. Stop playback and press Set up.`
     return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}${liveWasBusy > 0 ? `, ${liveWasBusy} left out because Live was busy` : ''}.`
   }
 
@@ -70,7 +72,18 @@ export function toolFor(live: LiveSet, { name, tablesOf, say }: Around) {
   checkWhoIsInCharge()
   return {
     here: copies.here,
+    fill: copies.fill,
     setSampleRate: copies.setSampleRate,
+    setUp: () => {
+      const sources = list?.sources()
+      if (!list || !sources) return
+      if (list.isPlaying()) {
+        answer = 'Stop playback first. Then press Set up.'
+        return
+      }
+      const doNotFit = copies.setUp(sources)
+      answer = doNotFit > 0 ? `${doNotFit} tracks, groups and returns do not fit. Add another copy of Panner next to this one, and press Set up again.` : undefined
+    },
     screen: (): readonly string[] => {
       if (!list) return [copies.all().some(({ isInCharge }) => isInCharge) ? 'Another copy of Panner is in charge. This one hears more tracks for it.' : 'Starting.']
       return list.screen().map((line, i) => (i === listeningRow ? listeningText() : line))

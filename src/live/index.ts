@@ -1,4 +1,5 @@
 import { tablesInMax } from './max-buffers'
+import { chooseInMax } from './max-inputs'
 import type { LiveSet, Of, Values } from './port'
 import { listeningRow, toolFor, type Tool } from './tool'
 
@@ -126,9 +127,10 @@ export function bang(): void {
   startedAt = now()
   keepGoing(() => {
     tool = toolFor(live, {
-      name: String(jsarguments[1]), tablesOf: tablesInMax,
+      name: String(jsarguments[1]), choose: chooseInMax, tablesOf: tablesInMax,
       say: {
         here: (...words) => { outlet(1, ['copyhere', ...words]) },
+        fill: (...words) => { outlet(1, ['copyfill', ...words]) },
       },
     })
     tool.setSampleRate(sampleRate)
@@ -141,6 +143,8 @@ export function samplerate(rate: number): void {
   tool?.setSampleRate(rate)
 }
 export function copyhere(...words: Parameters<Tool['here']>): void { keepGoing(() => { tool?.here(...words) }) }
+export function copyfill(...words: Parameters<Tool['fill']>): void { keepGoing(() => { tool?.fill(...words) }) }
+export function setup(): void { keepGoing(() => { tool?.setUp() }) }
 
 export function savereport(...path: readonly string[]): void {
   const file = new File(path.join(' '), 'write', 'TEXT')

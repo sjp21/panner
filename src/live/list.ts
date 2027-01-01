@@ -177,6 +177,7 @@ export function listFor(live: LiveSet, copies?: () => readonly Copy[]) {
   return {
     stop: following.stop,
     firstLook: () => firstLook,
+    isPlaying: () => playing === 'Playing',
     sources: () => (isReady ? following.sources() : undefined),
     heard: following.heard,
     playthrough: playthrough.lines,

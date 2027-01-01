@@ -22,7 +22,7 @@ export type Setting = { readonly copies?: number; readonly manners?: Manners; re
 export function openSet<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false }: Setting = {}) {
   const live = pretendLive(manners)
   const set = build(live)
-  const doors = [live.door, ...Array.from({ length: count - 1 }, live.addCopy)]
+  const doors = [live, ...Array.from({ length: count - 1 }, live.addCopy)]
   const audio = doors.map((_, i) => ({ name: `${i + 1}-listening`, ...pretendTables() }))
   const lastAnswers = new Map<string, readonly number[]>()
   const tablesOf = (copy: string) => {
@@ -44,11 +44,12 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
   const tools: ReturnType<typeof toolFor>[] = []
   const gone = new Set<number>()
   const everyone = () => tools.filter((_, i) => !gone.has(i))
-  doors.forEach((door, i) => {
+  doors.forEach(({ door, choose }, i) => {
     const tool = toolFor(door, {
-      name: `${i + 1}-listening`, tablesOf,
+      name: `${i + 1}-listening`, choose, tablesOf,
       say: {
         here: (...words) => { for (const tool of everyone()) tool.here(...words) },
+        fill: (...words) => { for (const tool of everyone()) tool.fill(...words) },
       },
     })
     tool.setSampleRate(rate)
@@ -66,8 +67,8 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
     status: () => inCharge().screen()[3],
     report: () => inCharge().report(),
     setUp: () => {
-      live.chooseInputsByHand()
-      live.wait(30_000)
+      inCharge().setUp()
+      live.wait(12_000)
     },
     remove: (copy: number) => {
       tools[copy]?.stop()
