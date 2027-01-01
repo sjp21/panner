@@ -51,13 +51,10 @@ async function close(pid) {
   return false
 }
 
-/** @param {string} run */
+/** Each run puts a new version of the device in the same place, and opens the same set again. @param {string} run */
 async function once(run) {
-  const folder = resolve('reports/live-loop', run)
-  const [device, set, reportPath] = [`${folder}/helper.amxd`, `${folder}/empty.als`, `${folder}/report.txt`]
-  await mkdir(folder, { recursive: true })
+  const reportPath = `${folder}/${run}.txt`
   await writeFile(device, helper(run, reportPath))
-  await writeFile(set, gzipSync(setWith(gunzipSync(await readFile(emptySet)).toString(), device)))
 
   if ((await openLive()) !== '') stopBlocked('Live is already open, and this run did not open it.')
   await output('open', ['-a', app, set])
@@ -80,6 +77,11 @@ void output('caffeinate', ['-d', '-w', String(process.pid)])
 
 const began = Date.now()
 const started = new Date(began).toISOString().replace(/\W/g, '')
+const folder = resolve('reports/live-loop', started)
+const [device, set] = [`${folder}/helper.amxd`, `${folder}/empty.als`]
+await mkdir(folder, { recursive: true })
+await writeFile(set, gzipSync(setWith(gunzipSync(await readFile(emptySet)).toString(), device)))
+
 for (let i = 1; i <= times; i++) {
   const from = Date.now()
   const { result, why } = await once(`${started}-${i}`)
