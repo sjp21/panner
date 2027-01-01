@@ -338,6 +338,19 @@ Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, once for each 
 
 The first test failed because of its plan: it didn't know that Live sets a changed input to Post Mixer. The screen said so truthfully and asked for Set up.
 
+### Two real songs, after the changes to the inputs
+Run by an agent on 2027-01-01, same Mac mini, Live and buffer. Each sound within 40 dB of its track's loudest was compared with an older run of the same bars, made before the tool noticed changed inputs. Needed: every one within 0.1 dB. Left out beforehand: whole tracks on which the older runs already differ among themselves.
+
+| | Tracks that count | Result |
+|---|---|---|
+| A song of 83 tracks, groups and returns, 16 bars | 30 of 38 with sound | **Passed on levels:** 252,777 sounds within 0.1 dB. One silent quarter of a bar was missing |
+| The first chorus | 26 of 32 with sound | **Failed as written:** 2 tracks were off |
+| Turning the audio engine off and on between two plays (made-up set) | 3 of 3 | **Passed:** all heard, every bar counted |
+
+- With all tracks both songs fail, and so does an older run that is compared with the others.
+- **First track that was off:** one beat was measured in halves of a bar instead of whole ones, which read low notes differently.
+- **Second track that was off:** 5 of 496 sounds, up to 0.6 dB, all 34 dB or more under its loudest. The same in two runs. The cause is unknown.
+
 ### A drum that is turned off in the first quarter of a bar
 The same set, bar 10 in a loop, the track turned off a third of a beat after the bar line.
 - **Passed.** The quarter with the switch was left out for that track, and from then on it came as off and silent. Its two groups were heard all the time.
