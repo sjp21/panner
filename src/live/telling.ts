@@ -46,11 +46,8 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
     }
   }
   function tellMixer(track: Track): void {
-    const { id, on, pan, fader, level } = track
-    const mixer = {
-      on: on.value === 1, faderDb: level.db, pan: pan.value * 50,
-      onAutomation: on.automation, faderAutomation: fader.automation, panAutomation: pan.automation,
-    }
+    const { id } = track
+    const mixer = tracks.mixerOf(track)
     const text = JSON.stringify(mixer)
     if (mixers.about(track, id) === text) return
     mixers.are(track, id, text)
@@ -77,10 +74,16 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
     if (selected !== before) send({ kind: 'selected', source: selected })
   }
   const soloed = () => tracks.listed().filter(({ id, solo }) => listed[id] && solo === 1).map(({ id }) => id)
+  function tellSoloed(): readonly Of[] {
+    const now = soloed()
+    tellState({ kind: 'solo', soloed: now })
+    return now
+  }
 
   return {
     clock,
     soloed,
+    tellSoloed,
     changes: (song: Song, edits: Edits, selectedNow: Of | undefined) => {
       const [all, before] = [tracks.listed(), listed]
       listed = {}
@@ -100,9 +103,9 @@ export function tellingFor(tracks: Tracks, now: () => number, send: (message: Se
       for (const track of all) tellSends(track, before)
       edits.handOver(all.map(({ id }) => id).filter((id) => before[id]), beatsPerBar, (edit) => { send({ kind: 'edited', ...edit }) })
       tellSelected(selectedNow)
-      tellState({ kind: 'solo', soloed: soloed() })
       tellState({ kind: 'playback', playing: song.isPlaying, at: song.at })
     },
     moves: () => { for (const track of tracks.listed()) if (hasItsSliders(track)) tellMixer(track) },
+    listed: () => tracks.listed().filter((track) => listed[track.id] && hasItsSliders(track)),
   }
 }

@@ -182,7 +182,7 @@ export const breaks = [
     says: ['steps for the moving picture', 'bytes for the moving picture', 'This is 2.00 times as much.', fix.work] },
   { name: '7c a function for Max that the patch never calls', failing: ['device'],
     add: { [live]: `export function spare(): void { return }\n` },
-    says: ['hands out bang, notifydeleted, savereport, spare, and the patch calls bang, notifydeleted, savereport.', fix.device] },
+    says: ['hands out bang, copyhere, notifydeleted, samplerate, savereport, spare, and the patch calls bang, copyhere, notifydeleted, samplerate, savereport.', fix.device] },
   { name: 'a file nobody imports', failing: ['unused code'],
     add: { 'src/view/probe.ts': `export const spare = 2\n` },
     says: ['Unused files (1)', 'src/view/probe.ts', fix.unused] },

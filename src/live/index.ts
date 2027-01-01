@@ -1,20 +1,21 @@
-import { listFor, type List } from './list'
+import { tablesInMax } from './max-buffers'
 import type { LiveSet, Of, Values } from './port'
+import { listeningRow, toolFor, type Tool } from './tool'
 
 const shortestTimeBetweenTwoClicks = 100
 const showEvery = shortestTimeBetweenTwoClicks
 const rows = 26
-const emptyRow = 3
 
 autowatch = 0
 inlets = 1
-outlets = 1
+outlets = 2
 
 const count = { reads: 0, watches: 0, reports: 0, pieces: 0, busy: 0, readers: 0 }
 let problems: string[] = []
 let slowest: { readonly at: number; readonly took: number }[] = []
 let startedAt = 0
-let list: List | undefined
+let tool: Tool | undefined
+let sampleRate = 0
 const shown: string[] = []
 let isGone = false
 
@@ -66,17 +67,17 @@ function doNext(): void {
 const isNumber = (of: Of) => /^\d+$/.test(of)
 const pathTo = (of: Of) => (isNumber(of) ? `id ${of}` : of)
 const asList = (found: unknown): Values => (Array.isArray(found) ? found : found === null || found === undefined ? [] : [found])
-let sharedReader: { of: Of; api: LiveAPI } | undefined
-function readerOf(of: Of): LiveAPI {
-  if (sharedReader?.of === of) return sharedReader.api
-  if (sharedReader && isNumber(of)) {
-    sharedReader.api.id = Number(of)
-    sharedReader.of = of
-    if (String(sharedReader.api.id) === of) return sharedReader.api
-  }
+const readerOfPath: Record<string, LiveAPI | undefined> = {}
+let readerOfNumbers: LiveAPI | undefined
+function newReader(of: Of): LiveAPI {
   count.readers++
-  sharedReader = { of, api: new LiveAPI(() => undefined, pathTo(of)) }
-  return sharedReader.api
+  return new LiveAPI(() => undefined, pathTo(of))
+}
+function readerOf(of: Of): LiveAPI {
+  if (!isNumber(of)) return readerOfPath[of] = readerOfPath[of] ?? newReader(of)
+  if (readerOfNumbers && String(readerOfNumbers.id) !== of) readerOfNumbers.id = Number(of)
+  if (!readerOfNumbers || String(readerOfNumbers.id) !== of) readerOfNumbers = newReader(of)
+  return readerOfNumbers
 }
 
 const live: LiveSet = {
@@ -111,8 +112,8 @@ const live: LiveSet = {
 
 function show(): void {
   after(showEvery, show)
-  const lines = [...list?.screen() ?? []]
-  if (problems.length > 0) lines[emptyRow] = `Something failed. Press Save report and send it. ${String(problems[0])}`
+  const lines = [...tool?.screen() ?? []]
+  if (problems.length > 0) lines[listeningRow] = `Something failed. Press Save report and send it. ${String(problems[0])}`
   for (let i = 0; i < rows; i++) {
     const line = lines[i] ?? ''
     if (shown[i] !== line) outlet(0, i, line === '' ? ' ' : line)
@@ -121,11 +122,25 @@ function show(): void {
 }
 
 export function bang(): void {
-  if (list) return
+  if (tool) return
   startedAt = now()
-  keepGoing(() => { list = listFor(live) })
+  keepGoing(() => {
+    tool = toolFor(live, {
+      name: String(jsarguments[1]), tablesOf: tablesInMax,
+      say: {
+        here: (...words) => { outlet(1, ['copyhere', ...words]) },
+      },
+    })
+    tool.setSampleRate(sampleRate)
+  })
   keepGoing(show)
 }
+
+export function samplerate(rate: number): void {
+  sampleRate = rate
+  tool?.setSampleRate(rate)
+}
+export function copyhere(...words: Parameters<Tool['here']>): void { keepGoing(() => { tool?.here(...words) }) }
 
 export function savereport(...path: readonly string[]): void {
   const file = new File(path.join(' '), 'write', 'TEXT')
@@ -136,17 +151,17 @@ export function savereport(...path: readonly string[]): void {
   file.eof = 0
   const work = [
     `Max ${max.version}, ${max.os}`,
-    `First look: ${list?.firstLook() ?? 0} ms. Watching ${count.watches} things. Read ${count.reads} times, told ${count.reports} times.`,
+    `First look: ${tool?.firstLook() ?? 0} ms. Watching ${count.watches} things. Read ${count.reads} times, told ${count.reports} times.`,
     `Work: ${count.pieces} pieces, ${count.busy} ms in all. Made ${count.readers} readers.`,
     `Slowest pieces: ${slowest.map(({ at, took }) => `${took} ms at ${(at / 1000).toFixed(1)} s`).join(', ')}`,
     ...problems.map((problem) => `PROBLEM ${problem}`), '',
   ]
-  for (const line of work.concat(list?.report() ?? [])) file.writeline(line)
+  for (const line of work.concat(tool?.report() ?? [], 'PLAYTHROUGH', tool?.playthrough() ?? [])) file.writeline(line)
   file.close()
 }
 
 export function notifydeleted(): void {
-  list?.stop()
+  tool?.stop()
   isGone = true
   onlyTask?.cancel()
 }

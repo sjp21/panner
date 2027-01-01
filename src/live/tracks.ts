@@ -1,6 +1,6 @@
 import type { Asking, Hold } from './asking'
 import type { Stretch } from './clips'
-import type { Automation } from './messages'
+import type { Automation, SentMixer } from './messages'
 import type { Of } from './port'
 import { idsIn, isNamed, levelOf, numberIn, outputIn, textIn } from './values'
 
@@ -90,15 +90,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     })
   }
   function findTrackOfTool(): void {
-    once('track of the tool', () => {
-      const master = idsIn(get('live_set', 'master_track'))[0]
-      const up = (id: Of) => {
-        const above = idsIn(get(id, 'canonical_parent'))[0]
-        if (above === undefined || above === master || order.concat(returns).indexOf(above) >= 0) trackOfTool = above
-        else later(() => { up(above) })
-      }
-      up('this_device')
-    })
+    once('track of the tool', () => { asking.findTrackOfTool(() => order.concat(returns), (track) => { trackOfTool = track }) })
   }
   function forget(id: Of): void {
     const track = tracks[id]
@@ -216,8 +208,13 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     return around ? [around, ...groupsAround(around)] : []
   }
 
+  const mixerOf = ({ on, pan, fader, level }: Track): SentMixer => ({
+    on: on.value === 1, faderDb: level.db, pan: pan.value * 50,
+    onAutomation: on.automation, faderAutomation: fader.automation, panAutomation: pan.automation,
+  })
+
   return {
-    watchLists, look, ofSong, groupsAround, isHere,
+    mixerOf, watchLists, look, ofSong, groupsAround, isHere,
     returns: () => returns,
     withId: (id: Of) => tracks[id],
     listed: () => known(order.concat(returns)).filter(({ id, kind, hasOutput }) => (id !== trackOfTool || kind === 'group') && hasOutput),

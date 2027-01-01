@@ -4,6 +4,37 @@ What was tested in Live, and the results. Tests 1 and 2 used no code of ours; th
 
 **Always work in a copy of your set** (File > Save Live Set As).
 
+## Next in Live
+Not run yet, or only in part. What is below passed outside Live, against a pretend one.
+
+### Can the tool sit on the Master?
+On a track of its own, the returns and the Master come in one audio buffer late. On the Master, the returns are on time (Results, "Keeping time on the Master"). But there every sound of the song goes through the device. Before that is proposed, an agent has to show in a **copy** of a big set, with a buffer of 512:
+1. **The sound stays the same.** Record the Master on a track (Resampling) for eight bars: without the device, with it, and with it switched off. Turn one over and add it to another: nothing may be left above -100 dB. This only counts in a stretch without random effects, so first compare two recordings without the device.
+2. **Nothing clicks,** also while you press Set up, save a report, switch the device off and on, and delete it while the song plays.
+3. **The song isn't held up.** Live shows a latency of 0 for the device, and the CPU meter shows no more than with the device on a track.
+4. **All copies work there.** Three devices on the Master, and Set up ends at "Hears all" with every track, group and return.
+5. **The Master itself.** With the Master test device on the Master (in the git history up to ca26854, `tools/master-test`): can it hear the Master after its effects, at the right level, and how late? It already couldn't hear its own track, so this may fail. Then the Master's effects need the tool on a track.
+
+### The listening on a real set
+About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
+1. Make one audio track with nothing on it. Drag `Panner list.amxd` onto it three times. Wait until the first one shows the number of tracks.
+2. Press **Set up** on the first one, while stopped. It takes about half a second for each track. The line about hearing should end at "Hears all".
+3. Play the exported chorus once, from a bar before it. Stop. A report holds about 45 bars of a set with 110 tracks, so don't play the whole song first.
+4. Press **Save report** on the first one and send it.
+5. Look at Live's CPU meter (set to Average) while the busiest part plays: once with the three devices switched on, once with them off (their yellow dots). Write both numbers down.
+6. Turn one track off by hand and play four bars. Then turn it on, put a Track Delay of 100 ms on another one, and play four bars. Save a second report.
+7. Stop. Record a few seconds on a new track. Click a clip, delete it, and undo. Then click a clip and drag its track up one place. Save a third report. The recording and the deleted clip should show up as edits, the drag should not.
+8. Loop one bar and play. Turn a drum in a group off by hand, **in the first quarter of the bar**, and let the loop go round four more times. Turn it on again, solo it, let the loop go round twice, and un-solo it. Stop after another round, and save a fourth report.
+
+The mute has to come in the first quarter. Then the piece with the mute is left out, nothing says that the drum was on, and its group has heard it. In a loop, a mistake there heals one round later, so look at the picture after each message, not at the end.
+
+Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late. In the fourth report, the track that is off is still there for every quarter of the later rounds, as silence, with `on` false. The messages of that report, sent through `core` on the newest `main`, must give a picture without the drum after every later round, and `Picture.changed` must stop naming the group after the first full round. That is the "Changed" line, which this device doesn't show yet. If it keeps naming the group, the tool isn't sending silence for the drum. The report also has a `solo` line with that track before the first sound measured in the solo, and an empty one after the un-solo.
+
+The report also says two things about speed, for `HANDOFF.md`, "Reporting within the bar":
+- **"Work on what was heard":** time divided by sounds should be 2 ms or less. When it is too much, the tool goes over to halves of a bar or whole bars, and its status line says so.
+- **"Sent after its piece of the bar ended":** should stay under 800 ms on average, and not grow while the song plays on.
+- **The status line** should say nothing of halves, whole bars or pieces left out.
+
 ## First, note
 - Mac or Windows, and which model
 - Live version (from About Live)
@@ -131,7 +162,7 @@ Run by the user on 2026-12-31, by ear and with Live's **Spectrum** as the last d
 | 3 | Solo the group, and also one track in it (hold Cmd for the second) | Do you hear the whole group, or only that track? | **The whole group** |
 | 4 | Un-solo both. Solo the reverb return and play | Do you hear the reverb, and nothing dry? | **Yes,** only the reverb |
 | 5 | Turn up the reverb return's own send to the delay return (if it is gray, right-click it and choose Enable Send). Keep only the reverb return soloed, and play | Do you hear the delay of the reverb too? | **No,** not with only the reverb soloed. The tool counted on yes, and was corrected |
-| 6 | Leave that send up. Un-solo the reverb. Solo a track that feeds the reverb but not the delay, and play | Do you hear the delay of its reverb? | Not run yet. The tool counts on yes, because Live's manual ("Soloing and Cueing") says that a soloed track leaves the returns audible |
+| 6 | Leave that send up. Un-solo the reverb. Solo a track that feeds the reverb but not the delay, and play | Do you hear the delay of its reverb? | **Yes,** as the tool counts on. Run twice by an agent on 2027-01-01 |
 
 ## Spike: listening to every track at once
 Run by the user on 2026-12-28 to 30 in Live 11.3.43 on a Mac, 48 kHz, in copies of a real set with 81 or 82 tracks and returns. Device: `spikes/listening/`, since deleted; it is in the git history (`git log --all -- spikes/listening/build.py`). It filled in only its own inputs. What was expected was written down before each run.
@@ -145,7 +176,7 @@ Run by the user on 2026-12-28 to 30 in Live 11.3.43 on a Mac, 48 kHz, in copies 
 | What does comparing left and right over a quarter of a second add? | 0.4 points, about as much as two rounds differ |
 | Is what it hears right? | **Yes,** see below |
 | Does Live announce automated on/off and sends? | **Yes.** 4 of 4 changes of on/off, and 112 of a send. How quickly was not measured |
-| Does sound arrive late? | **Yes,** by the slowest plugin chain in the set, on every track: 49.1 ms on three clicks on a track without plugins, and the same on one with 48.9 ms of them. [Ableton describes it](https://help.ableton.com/hc/en-us/articles/209072409) |
+| Does sound arrive late? | 49.1 ms on three clicks on a track without plugins, and the same on one with 48.9 ms of them. **Contradicted** by every later run, and not explained: "How late each sound is" below |
 | Is a track that is off silent? | **No.** 12 of them were heard. Test G above said otherwise |
 
 ### Is it right?
@@ -175,6 +206,135 @@ Run by the user on 2026-12-30 in a new set at 48 kHz, on one track that played `
 | Reading one input for one bar | 17 ms at most |
 
 Not tested: several inputs at once, returns and groups, plugins that delay the sound, real music.
+
+### Hearing the Master after its effects
+Run by an agent on 2026-12-31 in real Live 11.3.43 on a Mac mini, 48 kHz, with `known sounds.wav` and a test device of its own (in the git history up to ca26854, `tools/master-test`). A helper script in the same device pressed the buttons. **Passed: the tool can hear the Master after its effects.**
+
+| Listening to | Expected | Off by | Late |
+|---|---|---|---|
+| Master, Pre FX | 0 dB | 0.00 dB | one audio buffer |
+| Master, Post FX, behind Utility at -12 dB | -12 dB | 0.00 dB | one audio buffer |
+| Master, Post Mixer, volume at -6 dB | -18 dB | 0.00 dB | one audio buffer |
+
+- All 26 tones were in the right place, and with a solo too. With Utility at 0 dB, the check failed by 12 dB, as it should.
+- **The tool cannot hear its own track in the Master.** With device and sound on the same track, the Master's inputs were accepted but silent. The sound has to be on another track. The real tool sits on an empty track, so it misses nothing there.
+- **Resampling is not offered** to a device.
+- **Late by exactly one audio buffer.** The check read 4.4 ms with a buffer of 256 samples, 8.9 ms with 512 and 18.1 ms with 1024 (2026-12-31 and 2027-01-01). It reads a delay about a sixth too short: sent through the pretend Max, delays of 256, 512 and 1024 samples give the same three numbers. So the real delays are 5.3, 10.7 and 21.3 ms. The levels were right at all three.
+- **A return comes in late too, a group does not.** In a small set with buffers of 512 and 1024, the group matched its track exactly. The return had the same level, but a bit of each sound was booked to the next quarter, about twice as much with the bigger buffer. Over the whole four bars that is 0.01 dB in all, and 0.4 and 0.7 dB in the row that was most off. So probably one audio buffer as well. The likely reason is a **guess**: the tool's own track feeds the Master and the returns, so Live can only give it those from one buffer ago.
+
+### How late each sound is
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, 48 kHz, buffer 512, in a made-up set with devices whose delay is known. Each was deleted in turn, the slowest first. Every number below is exact to the sample, in all 165 readings of a run.
+
+| Sound | Late by |
+|---|---|
+| A track | Its own devices, and nothing else. A slow device on another track changes nothing |
+| A group | The slowest path inside it, plus its own devices |
+| A return | The slowest path in the whole set, plus its own devices, plus one audio buffer |
+
+- Devices and tracks that are **off count too.** A rack counts by what is in it. Devices on the Master change nothing.
+- The tool in a rack gives the same numbers.
+- `LatencyCompensation` in the set file: 2 and 1 give these numbers. With 0, Live stops lining the sounds up: those in a group reach it one after the other, and a device that is off doesn't count.
+- **Track Delay** doesn't show on the track itself. It moves the track in its group and in the returns.
+
+With everything deleted, all of it was 0 late except the returns, which kept the one buffer. That is the check on the test itself.
+
+**In a real song:** a part with up to 93 ms of plugin delay, against its export, before and after the tool followed this rule.
+
+| | Before | After, 2027-01-01 |
+|---|---|---|
+| A typical quarter of a bar, middle of 25 tracks | 1.07 dB off | 0.15 dB |
+| Every quarter measured, nothing left out, off tracks silent | Passed | Passed |
+
+That comparison was rough about time: it put one track 7 ms off, over the limit of 6. Sent through the tool's own audio code in the pretend Max, the exported sound gives the same split between two quarters as Live did. Measured that way:
+
+- 13 of the 15 tracks with single hits are at most 1 ms off. The other two, 3 and 15 ms off, have a Delay or an Echo on them. Of their sound, 0.5 and 1.6% is in the wrong quarter.
+- The same tracks in the two runs from before the fix fit the rule too, most within 1 ms.
+- What is left differs from run to run. **A guess:** those tracks have effects that never play the same twice.
+
+**Not explained:** the 49.1 ms of 2026-12-30 on a track without plugins, in the user's own set. The old device reads delays right: in the made-up set it gave 100.0 and 154.2 ms, as it should. So that set was different. Its `LatencyCompensation` and its buffer were not noted.
+
+### What is off, and a solo
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, without the tool. Three tracks with a steady tone of their own: Lead, in a group Inner, which is in a group Outer with Beside; and Outside. The tones in the Master were measured.
+
+| Off | Soloed | Heard in the Master |
+|---|---|---|
+| Lead | Nothing | Beside, Outside |
+| Inner | Nothing | Beside, Outside |
+| Outer | Nothing | Outside |
+| Nothing | Lead | Lead |
+| Nothing | Inner | Lead |
+| Nothing | Outer | Lead, Beside |
+| Nothing | Outside | Outside |
+| Lead | Lead | **Lead** |
+| Inner | Inner | **Lead** |
+| Outer | Outer | **Lead, Beside** |
+| Inner | Lead | Nothing |
+| Outer | Lead | Nothing |
+| Outer | Inner | Nothing |
+| Lead | Inner | Nothing |
+| Lead | Outer | Beside |
+| Inner | Outer | Beside |
+| Lead, Inner | Lead | Nothing |
+| Lead, Inner | Lead, Inner | **Lead** |
+| The return | The return | **Only the reverb** |
+
+- **Off doesn't count for what is soloed itself.** The first three rows in bold were not expected, the last two were counted on. The return there was fed by Outside. A group around it that is off and not soloed still silences it.
+- **Lead's Post FX carried its tone at full level in every row,** also in a group that is off, and while a solo silenced it. So the tool has to go by the switches.
+
+### Keeping time on the Master
+Run by an agent on 2027-01-01 in real Live, at 48 kHz: a track in a group, a return that it feeds, and the tool on the Master. Sixteen quarters of a bar, each row of each quarter compared with the track.
+
+| The tool is on | Buffer | The group, furthest off | The return, furthest off |
+|---|---|---|---|
+| A track of its own | 1024 | 0.1 dB | 8.0 dB |
+| The Master | 512 | 0.1 dB | 0.1 dB |
+| The Master | 1024 | 0.1 dB | 0.1 dB |
+
+- **Passed: on the Master, the returns come in on time.** A report has levels in steps of 0.1 dB, so 0.1 is one step.
+- Set up offered every track, group and return there.
+- **Not measured:** whether the Master sounds the same with the device on and off. See "Next in Live".
+
+### A real song against its export
+The same set. What the tool heard, against the exported tracks, 74 quarters of a bar.
+- **Over the whole part, 8 of the 8 tracks and groups that count are within 0.01 dB,** once the sound below 20 Hz is taken out of the export. The tool doesn't show that. In the first run, without some of the plugins, it was 12 of 12 within 0.05 dB.
+- **What was off was silent,** and stayed out of the picture.
+- **In single quarters, 9 in 10 are within 1.3 dB. That is hits on the beat.** A hit that starts on the line between two quarters is shared by both. In the six single tracks, all the sound that was booked to the neighbor lies close to the line: within 65 ms in 9 of 10. Nothing gets lost, and whole bars add up.
+- **One track looked 29 dB off in the first run. The tool was right.** The track's bass is close to 20 Hz, and a sharp filter that takes out everything below 20 Hz smears it into the silence, 35 to 50 dB under the track. Most likely the comparison counted that as sound the tool had missed.
+
+### The first chorus, with the real listening
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, 48 kHz, buffer 512, in the set the chorus was exported from, bars 39 to 44. Same limits as the spike above, written down before the run. Left out beforehand: one track whose plugin the mini doesn't have.
+
+**Failed as written.** An agent that had not built the listening judged it.
+
+| | Needed | As written | Without the three tracks in a group that is off |
+|---|---|---|---|
+| Level within 1 dB | 90% | 33 of 39, **failed** | 33 of 36 |
+| Middle within one position | 90% | 33 of 37, **failed** | 33 of 34 |
+| Typical row | 0.5 dB | 0.03 dB, passed | 0.03 dB |
+
+- **Three misses are tracks that are on, in a group that is off.** Live doesn't play them, and the tool reports silence. An export of single tracks has them anyway. The plan of the test forgot that, so the right column is a second result and doesn't replace the first.
+- **Three are one track and the two groups around it.** The tool has it 2 dB louder than the export from December. Live recorded the track in the same playback: 0.04 dB from the tool, 2.07 dB from the export. So its level is right. Why Live now plays it differently is not known.
+- **Not settled:** the middle of the outer group is 4.8 pan units off. Only the track's level was recorded.
+
+### An input that changes while the song plays
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, once for each test, in a made-up set: Lead, Bass and Hat, each with a steady tone of its own, and two copies of the tool. A script swapped the inputs of Bass and Hat in the fourth bar. By hand, in the menu, it was not tried.
+
+| | Needed | First test | Second test, Post FX chosen again |
+|---|---|---|---|
+| No track gets the sound of another, no hole in Lead | None | Passed | Passed |
+| The screen says that two are not heard | Within 2 seconds | Passed, 0.03 s | Passed, 0.06 s |
+| After the stop, all three are heard again by themselves | Within 3 seconds | **Failed** | Passed, 0.9 s |
+| A track on two inputs is sent once for each quarter | Always | Blocked by the one before | Passed |
+| Set up repairs an input that is only half changed | | Not in the test | Passed, 1 s |
+
+The first test failed because of its plan: it didn't know that Live sets a changed input to Post Mixer. The screen said so truthfully and asked for Set up.
+
+### A drum that is turned off in the first quarter of a bar
+The same set, bar 10 in a loop, the track turned off a third of a beat after the bar line.
+- **Passed.** The quarter with the switch was left out for that track, and from then on it came as off and silent. Its two groups were heard all the time.
+- **`core` from before pull request 37 does get this wrong, but only for one round.** It takes the group's bar with the rest of the drum in it as final. That put up to 0.9 dB too much on other tracks in the group, from the end of that round to the end of the next one. The next round has no drum in it and puts everything right, so a look at the end of the loop shows nothing.
+- **While `core` waits for that next round,** it shows the group's effects as they were with the drum: up to 2.8 dB off, for that one round.
+- **Where the old mistake stays,** shown in the pretend Live (`tests/live-heard.test.ts`): the bar is played only once, and nothing else in the group plays at the drum's pitch. To see it in Live: put a drum and a synth at another pitch in a group, don't loop, turn the drum off right after the line of bar 3, and stop at bar 5. The old `core` still shows the drum in bar 3. Today's doesn't.
 
 ### Good to know
 - Reading the tables took 3 to 11 ms on average, but one read took 123 ms and one 309. The cause is unknown.

@@ -14,7 +14,7 @@ const tableSize = 2 * rows * positions
 const partsPerBar = 8
 const partsPerQuarter = 2
 
-const tableSizes = {
+export const tableSizes = {
   tNow: { frames: 4, channels: 1 },
   tPast: { frames: samplesKept, channels: 3 },
   tHeard: { frames: inputs, channels: 2 },

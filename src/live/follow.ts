@@ -1,5 +1,6 @@
 import { askingFor } from './asking'
 import { editsFor } from './edits'
+import { hearingFor, nothingHeard, type Copy, type Hearing } from './hearing'
 import type { Sent } from './messages'
 import type { LiveSet, Of } from './port'
 import { tellingFor } from './telling'
@@ -8,13 +9,15 @@ import { idsIn, numberIn } from './values'
 
 export type Following = {
   readonly soloed: () => readonly string[]
+  readonly sources: () => readonly string[]
+  readonly heard: () => Readonly<typeof nothingHeard>
   readonly stop: () => void
 }
 
 const millisecondsUntilSending = 50
 const millisecondsBetweenClocks = 500
 
-export function follow(live: LiveSet, send: (message: Sent) => void): Following {
+export function follow(live: LiveSet, send: (message: Sent) => void, copies: () => readonly Copy[] = () => []): Following {
   const asking = askingFor(live, sendSoon, noJobIsLeft)
   const { get, later, once, after, now } = asking
   const tracks = tracksFor(asking, sendSoon, () => edits)
@@ -22,6 +25,7 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
   const edits = editsFor(asking, tracks, song, sendSoon)
   const telling = tellingFor(tracks, now, send)
   let selected: Of | undefined
+  let hearing: Hearing | undefined
 
   function look(): void {
     const { keep, keepNumber } = asking.hold()
@@ -74,7 +78,10 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
     mustSendAtTheNextPause = false
     if (!isStarted) telling.clock()
     telling.changes(song, edits, selected)
-    if (!isStarted) keepClock()
+    if (!isStarted) {
+      keepClock()
+      hearing = hearingFor(live, copies, { tracks, song, listed: telling.listed, soloed: telling.tellSoloed, editOf: edits.numberOf, samplesLate: () => ({}), send })
+    }
     isStarted = true
   }
   function keepClock(): void {
@@ -85,5 +92,13 @@ export function follow(live: LiveSet, send: (message: Sent) => void): Following 
   }
 
   look()
-  return { soloed: telling.soloed, stop: asking.stop }
+  return {
+    soloed: telling.soloed,
+    sources: () => telling.listed().map(({ id }) => id),
+    heard: () => hearing?.count ?? nothingHeard,
+    stop: () => {
+      hearing?.stop()
+      asking.stop()
+    },
+  }
 }

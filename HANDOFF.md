@@ -4,7 +4,7 @@ What was learned on the way, and how `live` works. What is built and what is nex
 
 ## Where things stand
 - **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed").
-- **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one.** Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
+- **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one.** It passed in Live on a real song on 2027-01-01. Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
 - **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. The changes to `core` that go with it are in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet".
 - Since then the land of that look was built, standing still, in `src/view/land.ts`. Nothing shows it yet.
 
@@ -172,20 +172,28 @@ Run in the real Live 11.3.43 four times on 2026-12-30, on 64 tracks, 14 groups a
 - Every message goes through `parse` and is accepted.
 
 # Step 2 of `live`: listening
-Approved by the user on 2026-12-30, after step 1 passed in Live. This is the design. Only the audio code is built.
+Approved by the user on 2026-12-30, after step 1 passed in Live. Written so that someone who has seen nothing of the earlier work can carry on. Read `CLAUDE.md` first, then "Step 1 of `live`" above, then `INTERFACE.md`, "Messages for now" and "What `core` expects of `live`".
+
+## How the user wants it built
+- **No comments in code,** one way in to each part, and no copied code (2026-12-30). A quirk of Live or Max becomes a named value with a test.
+- **The design principle, in their words:** "Agents cannot use comments to have workarounds for bad code. Remember the design principle, deep modules, elegant hierarchies constructed for maximum code reuse and extensibility." So: few modules, each with a small outside that hides one hard thing. If code needs explaining, change the code.
+- **Small.** They found 5,000 added lines for step 1 crazy. Hold every part against the question whether it is needed, and split the work into more than one pull request if it grows.
+- One agent designs and builds, because the parts depend on each other. A fresh one writes the tests from this page, and a fresh one reviews.
+- For a new check: someone else writes the mistakes it has to catch first, and they are seen to get through. Then the check is built until it catches them.
 
 ## What it has to do
-1. **Set up:** one press fills in the inputs of every copy of the tool at Post FX, and skips those that are right.
-2. **`measured` and `group measured`** for every source and group: `INTERFACE.md`, "Messages for now" and "What `core` expects of `live`".
+1. **Set up:** one press fills in the inputs of every copy of the tool at Post FX, and skips those that are right. This is the only thing the tool ever changes.
+2. **`measured` and `group measured`** for every source and group.
 3. **Save** writes the messages of one playthrough to a file, with "track 5" for a name, so that `core` can work on them outside Live. There is no window yet, so this is how the step is checked.
 
 ## How it passes, in the user's Live
 - Play the known chorus once. What `core` makes of the messages matches the export: 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB and in the right place. Same limits as the test device: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
-- A click on a bar line lands in that bar, on a track with slow plugins and on one without, and on one with Track Delay (`GAPS.md`: not known yet).
+- A click on a bar line lands in that bar, on a track with slow plugins and on one without.
 - A track that is off adds nothing. Nothing clicks.
+- In the same run: drag a track up one place, and see whether its clips count as edited.
 
 ## What exists
-One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(tables, sampleRate)` says which quarters of a bar were played and what each input played in them. Nothing in the device uses it yet.
+One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(tables, sampleRate)` says which quarters of a bar were played and what each input played in them. The rest of the code, the tests too, uses only that.
 
 | File | What it does | State |
 |---|---|---|
@@ -193,9 +201,66 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `audio/place.genexpr` | Runs for every step of the analysis. Adds the energy to the table of that number, by row and position, and wipes the table when its turn comes | The same |
 | `audio/awake.genexpr` | Lets an input rest after a second of silence | Ran in Live. Whether an input really rests there was not looked at |
 | `steps.ts`, `sound.ts` | Which rows a step belongs to. From a table to the 1980 numbers of a message | Passed in Live on 2026-12-30, and with the cut at 20 kHz on 2027-01-01 |
+| `src/live/max-buffers.ts` | The door to Max's `buffer~` objects | Passed in Live on 2026-12-30 |
+| `tools/device/listener.mjs` | The patch around the audio code: 32 inputs | Passed in Live, with 72 inputs on 2027-01-01 |
 | `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
+| `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Passed in Live on 2027-01-01, in a real song |
+| `src/live/hearing.ts` | From played quarters of a bar to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Passed in Live on 2027-01-01, in a real song |
+| `src/live/inputs.ts` | What this copy's inputs hear | Passed in Live on 2027-01-01, in a real song |
+| `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Passed in Live on 2027-01-01, in a real song |
+| `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Passed in Live on 2027-01-01, in a real song |
+| `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
 
-`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`).
+`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and `tests/live-heard.test.ts` gives `core` what comes out. `tests/live-keeping-up.test.ts` is about looks that come late and copies that join, and `tests/live-pieces.test.ts` about what is told when. All but `live-heard` leave `core` out, because GitHub repeats every test that loads `core` for each planted mistake.
+
+## How the copies work together
+- Each copy tells the others every second that it is there, its sample rate, and what each of its inputs hears. Tracks go by their place in the set, because an id means nothing in another copy. The messages go through `[s panner-copies]`.
+- The first input of each copy is what its own track plays, and the tool passes that on. Leave it alone, or that track would play twice. So a copy hears up to 31 sources.
+- After 1.5 seconds the copy with the lowest name is in charge. It reads the set, fetches the tables of all copies, and shows the list. When the others have not heard it in three rounds, another takes over. Rounds, not seconds, so that Live standing still changes nothing.
+- An input is matched to a track by name, because Live offers nothing better: first by the whole name, then without the number in front. Tracks with the same name are taken in order. Live does not offer tracks without sound, nor the tool's own (seen in the reports of the listening test: always the tracks and returns plus 4).
+- Live renames tracks when one is added. So the tool reads the list of inputs before and after the names, and starts over a second later when it changed in between.
+- When an input is changed by hand, it counts as hearing nothing until the song has stopped and the tool has looked again, a second later. What was heard goes to the track that the input had while it played. The tool counts on Live to announce such a change, as [its documentation](https://docs.cycling74.com/apiref/lom/deviceio/) says; and as Live did on 2027-01-01 (`LIVE_CHECKLIST.md`, "An input that changes while the song plays"). Without it, the look every 20 seconds while stopped would find it.
+- A track on two inputs is sent once, from the first of them.
+- Live sets an input to Post Mixer whenever its track is changed. The tool counts only Post FX, so Post FX has to be chosen again, or Set up pressed.
+- Left open, found by a reviewer in the pretend Live, the last one by an agent in Live:
+  - With slow plugins, an input changed about a second before a stop can put the last quarter under the wrong track: in 1 of 40 random runs with 100 ms of delay, in 13 of 40 with a whole second.
+  - "Full bars heard" counts bars of the song, also when a track went unheard in some of them.
+
+## What it leaves out on purpose
+Everything is sent in quarters of a bar. A piece is left out when:
+- the tempo, the time signature or what is soloed changed in it. So while the tempo is automated, nothing counts as heard;
+- there was a gap of more than a quarter of a second between two looks at the sliders, because Live was busy;
+- for one track: a switch was used by hand, or the track moved to another group.
+
+The rest of that bar is still sent, for the moving picture. `core` does not count the bar as heard, because it has a hole.
+
+## Known limits of step 2
+- Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
+- What is soloed is told in the same look that notes it for the measurements (`tellSoloed` in `src/live/telling.ts`), so `core` always hears of a solo before anything measured in it. Soloing only what the tool leaves out, such as a MIDI track without an instrument, counts as no solo, though Live then plays nothing.
+- After a change to a longer bar while playing, such as 3/4 to 4/4, nothing is heard until the count of bar parts passes the old one: a third of the beats already played. The screen doesn't say why. A stop or a jump ends it.
+- During a solo, a piece reaches `core` a few tenths of a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from that much later.
+- **A group and everything in it end each quarter of a bar on the same beat, in the same pass,** silent and off ones too. `tests/live-pieces.test.ts` checks it ("a group and everything in it"). An automated one may be cut once more in between, on an eighth.
+- A track misses a quarter when it is switched by hand, moved to another group, new, or read too late. Its group's effects then stay as they were for that quarter and the next one. A track without an input (Set up not pressed, or no room) never reports, and then its group's effects are never worked out.
+
+## Reporting within the bar
+Built on 2026-12-31, and ran in Live on 2027-01-01. The group fix (bug 18) needs a group and everything in it cut at the same moments, more often than once a bar. On three real songs, whole bars left 10 to 41% of a group's spots off by 1.5 dB or more when a piece had just come in, and quarters none (`bugs/doubling-test/README.md` in the project files).
+
+- With the core of `22ab768`, the messages of `live` gave the effects of a group right within 0.3 dB at every quarter, also with a group in it that has effects of its own, and with a fader in it that jumps by 10 dB. Tried once in a copy, with the analysis windows of all inputs in step. No test holds it, because that core is not in this branch.
+- **In the device the windows are not in step.** They start at different times on purpose, to spread the work, and probably shift again when an input wakes up; those of another copy start whenever it was loaded. With hard borders between pieces, a hit on the beat came out up to 9 dB apart in a group and its only track (found by a review on 2026-12-31). So pieces now fade into each other, and the start of a window hardly matters: 0.1 dB in the tests, which start the windows apart like the device. The price: a sound that ends exactly on the line puts about 2% of its energy in the next piece, and the low rows up to twice that. A hit exactly on the line is shared by both pieces, now equally for every input, and the first hit after a start loses about half, as before.
+- While a slider stays within 1 dB, or 2 units of pan, every piece of a bar is sent with the same values, so `core` joins them and keeps no more than before.
+
+**What it costs,** for 100 tracks and 10 groups that all sound, in 4/4 at 120 BPM. A faster song costs more in proportion.
+
+| Pieces per bar | Messages a second | As text | Work in the window, per second of music |
+|---|---|---|---|
+| 1 | 55 | 1.2 MB/s | 26 ms |
+| **4, as it is** | 220 | 4.7 MB/s | 89 ms |
+| 8 | 440 | 9.5 MB/s | 180 ms |
+
+- The work in the window was measured in Node with the core of `22ab768` and made-up sounds: reading the text, checking it and `receive`. Drawing is not in it.
+- **In Max:** 2.3 ms for each sound that isn't silent, in quarters, in a real song (2027-01-01). In the pretend Live, with every table taking the same time, 110 sources in quarters keep up at 3 ms for each table at 120 BPM and at 2 ms at 170. Above that the picture would fall further and further behind.
+- A piece is sent 0.3 seconds after it ended at the earliest, because the window for the low rows and the fade need that. With 100 tracks at 2 ms each, the last one follows about 0.3 seconds later. The report says it: "Sent after its piece of the bar ended".
+- The audio wipes a table 4 times a bar instead of once, writes to two tables during a fade, and takes twice as many low windows. **A guess:** one or two points more on the CPU meter.
 
 ## The tables
 - **`tNow`** (4): the newest number, where `tPast` was written last, the piece every input has heard by now, and the part it stopped after. The last two are below 0 while nothing plays.
@@ -210,20 +275,34 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 - A table goes by its number modulo 32. With parts of an eighth of a bar, the script has about three bars to fetch one.
 
 ## Design
-- **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. Together they give the exact position as a signal. It is delayed by as much as the sound is late, and by half an analysis window, so that each step of the analysis knows which part of the song it heard.
-- **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. The energies go to a ring of tables, one for each number, so the script has several seconds to fetch them. A table is wiped bit by bit before its turn comes, because wiping 30 at once could click.
-- **Most sources use one table for a whole bar.** Only those whose own or whose groups' sliders are moved by automation use one for each part. The script then joins parts with the same sliders again.
-- **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
+- **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. Each input's position is looked up as far back as its sound is late, plus the 1024 samples the sound waits so that waking an input up does not cost its start, plus half an analysis window.
+- **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. Two parts make a piece, a quarter of the bar, and it goes by the number of its first part. When the computer can't keep up, 4 or 8 parts do.
+- **Pieces fade into each other** over 85 ms for the high rows and 171 ms for the low ones, or one part if that is shorter. What fades out of one goes into the other, so nothing is lost or counted twice.
+- **Most sources use one table for each piece.** Only those whose own or whose groups' sliders are moved by automation use one for each part. The script then joins the two parts of a piece again if the sliders are the same.
+- **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. Treat very low faders alike. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
 - **Sliders are matched by song position,** never by when a message arrives. Every announced value is kept with the position at that moment.
-- **How late the sound is:** each device has `latency_in_samples`. Add them up along each path from a track to the Master, also inside racks, and take the longest. **A guess:** one set gave 49.1 ms, with 48.9 ms of plugins on one track.
-- **Off means zeros,** for a track that is off itself. Live lets it be heard all the same: `GAPS.md`.
-- **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). The test device has that already, behind a switch. Where they do not agree, the sound is spread evenly around its spot, and 50L and 50R get two thirds. The script does that when it fetches a table, with running sums, not for each step of the analysis.
-- **One copy thinks, all copies listen.** The first copy in the rack reads the set and fetches the tables of all copies, through named `buffer~` objects. Every copy fills in only its own inputs.
-- **The rule against writing to Live** gets one exception: one file, only `routing_type` and `routing_channel`, only on `this_device`.
+- **The tool cannot hear its own track** in the Master, seen in Live on 2026-12-31, and Live does not offer it as an input. So the tool needs an audio track of its own, with nothing on it and not a group. Nothing else relies on hearing that track.
+- **What the tool's own track feeds comes late** by one audio buffer: the Master exactly (5.3, 10.7 and 21.3 ms with 256, 512 and 1024 samples), and the returns too, as far as we can tell. Groups don't. `LIVE_CHECKLIST.md`, "Hearing the Master after its effects". A device can't ask Live for its buffer, as far as [people](https://cycling74.com/forums/how-to-get-lives-audio-buffer-size) [have](https://cycling74.com/forums/can-i-get-the-audio-buffer-size-of-live) found. The error is small in a picture of several bars, so nothing is done about it yet. Next: see whether the tool hears everything on time from the Master (`LIVE_CHECKLIST.md`, "Next in Live").
+- **Off means zeros,** for what is off itself and for everything in a group that is off (`INVARIANTS.md`, rule 27), except what is soloed itself. Live lets it be heard all the same: `GAPS.md`. Off by its automation counts as silence; off by hand never counts as heard.
+- **`pass` goes up** at each start and jump. The first part after one is taken to start on the grid if it is within 0.1 s of it.
+- **Left and right are compared over a quarter of a second** (`DESIGN.md`, decision 24). How much they agree is the average of left times right, divided by the averages of each, and never below zero. The rest is spread evenly by the script, not for each step of the analysis.
+- **One copy thinks, all copies listen.** Three copies sit in one rack. The first reads the set and fetches the tables of all copies, through named `buffer~` objects. Every copy fills in only its own inputs.
+
+## Reuse from the listening test
+It is in the git history: `git log --all -- spikes/listening/build.py`. It ran in Live, and is not product code. Worth reading: the Set up routine and `watch()` in `listening-test.js` and `build.py` (an input rests after a second of silence), how `pfft~` and `poly~` are laid out (a window of 4096 at full speed, and one of 2048 at an eighth of it, both with 4 overlaps, now 8 for the slow one; started at different times), and the settings for the floor (-100 dB) and the averages.
 
 ## Traps
+- **GenExpr:** the documentation does not say what a `History` reads after it was written, so read each one once, first, and write it once, last. A variable is only known inside the braces where it was first set. Words of C++ such as `short` cannot be names.
+- `plugsync~` tells the beat in a message. Until a jump is told, the sound goes to a bar past the old end, which is never a whole one. So a loop could lose that much of its first bar. In the first run in Live, every bar after a jump was complete.
 - An edit, a solo, a switch or a new tempo by hand in the middle of a bar: that bar does not count anyway. Throw the stretch away or send it with its old edit number, as `INTERFACE.md` says.
-- The low rows use a window of 341 ms. A bar's tables are complete only about half a second after its end.
-- Live loops without the position signal stopping. A jump has to be seen from the position itself, and raises `pass`.
-- `DESIGN.md`, `INTERFACE.md` and `LIVE_CHECKLIST.md` still say that an off track is silent at Post FX. Correct them in this step.
-- Dragging a track up or down may count as an edit of its clips. Look at that in the same run.
+- The low rows use a window of 341 ms. A piece's tables are complete 0.28 seconds after its end, plus as much as the sound is late. Of a low tone that ends on a bar line, up to 6% of a bar's energy is booked to the next bar.
+- `listening` answers `'sample rate too high'` above 48 kHz. The device says so.
+- The pretend `poly~` in `tests/pretend-audio.ts` has no filter, so there a high tone also shows up at a low pitch. Real Max filters it out.
+- Live loops without the position signal stopping. A jump has to be seen from the position itself.
+- Two old single reads of the tables took 123 and 309 ms, cause unknown. The ring of tables is there for that.
+
+## Next steps
+1. **Done:** the audio code, the script side, Set up and Save, and a run on a real song of 72 tracks in Live (`LIVE_CHECKLIST.md`, "A real song against its export").
+2. **Not tried in Live yet:** a recording and a deleted clip while it listens, and what the device costs on the CPU meter. They are in `LIVE_CHECKLIST.md`, "The listening on a real set", steps 5 to 7.
+3. The tool on the Master, where nothing comes in late: what has to be shown first is in `LIVE_CHECKLIST.md`, "Next in Live".
+4. The Master's effects. Live lets the tool hear them, one audio buffer late. `core` needs a design for it first.

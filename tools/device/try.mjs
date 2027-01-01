@@ -1,28 +1,12 @@
 import assert from 'node:assert/strict'
-import { runInNewContext } from 'node:vm'
-import { build } from 'esbuild'
+import { loadTypeScript } from './load.mjs'
+import { pretendMax } from './max.mjs'
 import { rows } from './patch.mjs'
-
-const removeWhatIsNewerThanMax8 = `
-  delete Object.assign; delete Object.values; delete Object.entries; delete Object.fromEntries; delete Object.hasOwn; delete Array.from; delete Array.of;
-  delete Number.isNaN; delete Number.isInteger; delete Math.sign; delete Math.log2; delete Math.fround;
-  ['includes', 'find', 'findIndex', 'findLast', 'flat', 'flatMap', 'fill', 'at', 'toSorted'].forEach(function (name) { delete Array.prototype[name]; });
-  ['includes', 'startsWith', 'endsWith', 'padStart', 'padEnd', 'repeat', 'at', 'replaceAll'].forEach(function (name) { delete String.prototype[name]; });
-  delete this.Map; delete this.Set; delete this.WeakMap; delete this.WeakSet; delete this.Promise; delete this.Symbol; delete this.Reflect; delete this.Proxy; delete this.globalThis;
-`
-
-async function pretend() {
-  const { outputFiles: [file] } = await build({ entryPoints: ['tests/pretend-live.ts'], bundle: true, write: false, format: 'esm' })
-  /** @type {unknown} */
-  const loaded = await import(`data:text/javascript;base64,${Buffer.from(file?.contents ?? '').toString('base64')}`)
-  return /** @type {typeof import('../../tests/pretend-live')} */ (loaded)
-}
 
 /** @param {string} code */
 export async function tryOut(code) {
-  const { pretendLive } = await pretend()
+  const { pretendLive } = /** @type {typeof import('../../tests/pretend-live')} */ (await loadTypeScript('tests/pretend-live.ts'))
   const live = pretendLive({ first: 'later', tool: 'in racks' })
-  const { door } = live
   const [vocal, kick] = [live.addTrack({ name: 'Lead vox' }), live.addTrack({ name: 'Kick 808' })]
   live.makeGroup('Drum bus', [kick])
   live.addReturn('Big hall')
@@ -31,70 +15,12 @@ export async function tryOut(code) {
   live.select(vocal)
   live.wait(1000)
 
-  let isTalkingNonsense = false
-  let isReportingNonsense = false
-  const nonsense = { valueOf() { throw new Error('a strange report') } }
-  class LiveAPI {
-    stop = () => {}
-    /** @param {(report: unknown[]) => void} told @param {string} path */
-    constructor(told, path) {
-      this.told = told
-      this.of = path.replace(/^id /, '')
-    }
-    get id() { return Number(this.of) }
-    set id(id) { this.of = String(id) }
-    /** @param {string} property */
-    get(property) { return door.get(this.of, property) }
-    /** @param {string} name @param {number} value */
-    call(name, value) {
-      assert.equal(name, 'str_for_value')
-      return isTalkingNonsense ? 'very quiet' : door.words(this.of, value)
-    }
-    /** @param {string} property */
-    set property(property) {
-      this.stop()
-      if (property !== '') this.stop = door.watch(this.of, property, (values) => { this.told([property, ...isReportingNonsense ? [nonsense] : values]) })
-    }
-  }
-  let tasks = 0
-  let timesATaskWoke = 0
-  class Task {
-    planned = 0
-    /** @param {() => void} work */
-    constructor(work) {
-      this.work = work
-      tasks++
-    }
-    cancel() { this.planned++ }
-    /** @param {number} milliseconds */
-    schedule(milliseconds) {
-      const plan = ++this.planned
-      door.after(milliseconds, () => {
-        if (plan !== this.planned) return
-        timesATaskWoke++
-        this.work()
-      })
-    }
-  }
-  /** @type {string[]} */
-  const screen = []
-  /** @type {string[]} */
-  const saved = []
-  const max = {
-    LiveAPI, Task, max: { version: '8.5.8', os: 'pretend' }, Date: class { getTime() { return live.now() } },
-    outlet: (/** @type {number} */ _, /** @type {number} */ row, /** @type {string} */ text) => { screen[row] = text },
-    File: class {
-      isopen = true
-      /** @param {string} text */
-      writeline(text) { saved.push(text) }
-      close() {}
-    },
-  }
-  runInNewContext(removeWhatIsNewerThanMax8, max)
-  const run = (/** @type {string} */ words) => { runInNewContext(words, max) }
-  run(code)
+  const max = pretendMax()
+  const { seen: { saved }, seen, nonsense } = max
+  const { screen, run, leave } = max.start(code, live.door, '1-listening')
+  run('samplerate(48000)')
   run('bang()')
-  live.wait(100)
+  live.wait(2250)
   assert.match(screen[0] ?? '', /Looking at your set/)
   live.wait(20_000)
   const shows = (/** @type {RegExp} */ what) => { assert.match(screen.join('\n'), what) }
@@ -122,14 +48,23 @@ export async function tryOut(code) {
   }
   assert.equal(screen.length, rows)
 
+  shows(/^Hears 0 of 93 tracks, groups and returns\. Choose the others as inputs of this device, Post FX\.$/m)
+  const second = max.start(code, live.addCopy(), '2-listening')
+  second.run('samplerate(48000); bang()')
+  live.wait(10_000)
+  assert.match(second.screen[0] ?? '', /Another copy of Panner is in charge/)
+  second.leave()
+  live.wait(1000)
+  assert.doesNotMatch(screen.join('\n'), /Something failed/, 'a copy was deleted')
+
   run('savereport("Macintosh HD:/report.txt")')
   const report = saved.join('\n')
   assert.match(report, /track 1: pan 35R/)
-  assert.doesNotMatch(report, /vox|kick|808|drum|hall|layer/i, 'the report leaves the computer of the user')
+  assert.deepEqual(report.match(/.{0,20}(?:vox|kick|\b808\b|drum|hall|layer).{0,20}/gi), null, 'the report leaves the computer of the user')
   assert.doesNotMatch(report, /problem/i)
   assert.match(report, /Made [1-9] readers/, 'thousands of readers slow Max down')
 
-  isTalkingNonsense = true
+  nonsense.words = 'very quiet'
   live.turn(vocal.fader, 0.2)
   live.wait(1500)
   assert.match(screen[3] ?? '', /Something failed.*very quiet/)
@@ -137,32 +72,29 @@ export async function tryOut(code) {
   live.wait(1500)
   assert.match(screen[9] ?? '', /Lead vox: pan 25R$/, 'one failure stops nothing else')
 
-  isReportingNonsense = true
+  nonsense.report = [{ valueOf() { throw new Error('a strange report') } }]
   live.turn(vocal.pan, 0.2)
-  isReportingNonsense = false
+  nonsense.report = undefined
   run('savereport("Macintosh HD:/report.txt")')
   assert.match(saved.join('\n'), /PROBLEM Error: a strange report/, 'Max stops the script without a word')
 
-  assert.equal(tasks, 1, 'Max never clears a Task away')
+  assert.equal(seen.tasks, 2, 'Max never clears a Task away')
   assert.deepEqual(live.problems, [])
   assert.ok(live.busiest() <= 20, `one piece of work asked Live ${live.busiest()} things`)
-  run('notifydeleted()')
-  const timesBefore = timesATaskWoke
+  leave()
+  const timesBefore = seen.wokeTasks
   live.wait(2000)
-  assert.equal(timesATaskWoke, timesBefore, 'nothing runs in a device that is gone')
+  assert.equal(seen.wokeTasks, timesBefore, 'nothing runs in a device that is gone')
   assert.deepEqual(live.watching(), [])
 
   let hasFailed = false
-  const failsAtFirst = { ...max, outlet: (/** @type {Parameters<typeof max.outlet>} */ ...given) => {
-    if (hasFailed) max.outlet(...given)
+  const failsAtFirst = max.start(code, live.door, '3-listening', (given) => ({ ...given, outlet: (/** @type {Parameters<typeof given.outlet>} */ ...words) => {
+    if (hasFailed) return given.outlet(...words)
     hasFailed = true
-    if (screen.length === 0) throw new Error('no screen yet')
-  } }
-  screen.length = 0
-  runInNewContext(removeWhatIsNewerThanMax8, failsAtFirst)
-  runInNewContext(code, failsAtFirst)
-  runInNewContext('bang()', failsAtFirst)
+    throw new Error('no screen yet')
+  } }))
+  failsAtFirst.run('bang()')
   live.wait(1000)
-  assert.match(screen[3] ?? '', /Something failed.*no screen yet/)
-  runInNewContext('notifydeleted()', failsAtFirst)
+  assert.match(failsAtFirst.screen[3] ?? '', /Something failed.*no screen yet/)
+  failsAtFirst.leave()
 }

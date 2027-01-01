@@ -3,6 +3,7 @@ export type SentMixer = {
   readonly on: boolean; readonly faderDb: number | '-inf'; readonly pan: number
   readonly onAutomation: Automation; readonly faderAutomation: Automation; readonly panAutomation: Automation
 }
+export type SentMixers = { readonly own: SentMixer; readonly groups: readonly { readonly id: string; readonly mixer: SentMixer }[] }
 type SentGroup = { readonly id: string; readonly label: string; readonly color: number }
 export type SentSource = SentGroup & {
   readonly kind: 'track' | 'return'; readonly groups: readonly string[]; readonly feeds: readonly string[]
@@ -14,7 +15,13 @@ export type SentState =
   | { readonly kind: 'sources'; readonly list: readonly SentSource[]; readonly groups: readonly SentGroup[] }
   | { readonly kind: 'solo'; readonly soloed: readonly string[] }
   | { readonly kind: 'playback'; readonly playing: boolean; readonly at: number }
+type Heard = {
+  readonly edit: number; readonly pass: number; readonly bar: number; readonly from: number; readonly to: number
+  readonly sound: readonly number[]; readonly mixers: SentMixers; readonly soloed: readonly string[]
+}
+export type SentMeasured = (Heard & { readonly kind: 'measured'; readonly source: string }) | (Heard & { readonly kind: 'group measured'; readonly group: string })
 export type Sent =
+  | SentMeasured
   | SentState
   | { readonly kind: 'clock'; readonly now: number }
   | { readonly kind: 'selected'; readonly source: string }

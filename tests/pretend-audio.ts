@@ -136,9 +136,9 @@ function spectraOfBoth(left: Float64Array, right: Float64Array): readonly [lr: F
 }
 
 export type Sound = (beat: number) => readonly [left: number, right: number]
-const silence: Sound = () => [0, 0]
+export const silence: Sound = () => [0, 0]
 export type Heard = { readonly buffers: Buffers; readonly input: number; readonly sound: Sound; readonly late?: number }
-function playInto(all: readonly Heard[], played: readonly Played[], how: How, everyTenthOfASecond: (beat: number | undefined) => void) {
+export function playInto(all: readonly Heard[], played: readonly Played[], how: How, everyTenthOfASecond: (beat: number | undefined) => void) {
   const { rate = 48_000, soundIsLate = 0 } = how
   const latest = all.reduce((most, { late = 0 }) => Math.max(most, late), soundIsLate)
   const lines = all.map(({ late = soundIsLate }): { readonly late: number; readonly left: number[]; readonly right: number[]; lastLoud: number } => ({ late, left: [], right: [], lastLoud: -Infinity }))
