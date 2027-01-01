@@ -197,6 +197,63 @@ describe('Set up and several copies', () => {
     const withSound = tracks.filter((track) => takesOf(messages, track).some(({ sound }) => sound.flat().some((energy) => energy > 0)))
     expect(withSound.map(({ name }) => name)).toEqual(['5-Audio'])
   })
+  describe('inputs chosen by hand', () => {
+    const twoTracks = (copies = 1) => {
+      const set = openSet((live) => ({ bass: live.addTrack({ name: 'Bass' }), hat: live.addTrack({ name: 'Hat' }) }), { copies })
+      set.setUp()
+      return set
+    }
+    const onlySound = (messages: readonly unknown[], track: Track) => takesOf(messages, track).filter(({ sound }) => sound.flat().some((energy) => energy > 0))
+    const swap = ({ live, bass, hat }: Pick<ReturnType<typeof twoTracks>, 'live' | 'bass' | 'hat'>, at = 1) => {
+      live.listenByHand(at, hat)
+      live.listenByHand(at + 1, bass)
+    }
+
+    test('two seconds after two inputs are swapped, each track still has its own sound', () => {
+      const { live, bass, hat, play } = twoTracks()
+      live.wait(5000)
+      swap({ live, bass, hat })
+      live.wait(1500)
+      const messages = play([{ from: 0, to: 8 }], new Map([[hat, tone(5000)]]))
+      expect(onlySound(messages, bass)).toEqual([])
+      expect(onlySound(messages, hat)).toHaveLength(8)
+    })
+    test.each([['the copy in charge', 2], ['another copy', 33]])('swapped while the song plays on %s, neither is heard until it stops, and the status says so', (_, first) => {
+      const { live, lead, bass, hat, play, status } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }), bass: live.addTrack({ name: 'Bass' }), hat: live.addTrack({ name: 'Hat' }) }), { copies: 2 })
+      live.listenByHand(1, lead)
+      live.listenByHand(first, bass)
+      live.listenByHand(first + 1, hat)
+      live.wait(25_000)
+      expect(status()).toMatch(/^Hears all 3/)
+      let isDone = false
+      const messages = play([{ from: 0, to: 12 }], new Map([[lead, tone(1000)], [hat, tone(5000)]]), { meanwhile: (beat) => {
+        if (beat > 11) expect(status()).toMatch(/^Hears 1 of 3/)
+        if (isDone || beat < 5.5) return
+        isDone = true
+        swap({ live, bass, hat }, first)
+      } })
+      expect(onlySound(messages, bass)).toEqual([])
+      expect(spans(onlySound(messages, hat))).toEqual(quarters(0, 5))
+      expect(spans(onlySound(messages, lead))).toEqual(quarters(0, 12))
+      expect(status()).toMatch(/^Hears all 3/)
+    })
+    test('a track on two inputs counts once', () => {
+      const { live, bass, hat, play } = twoTracks(2)
+      live.listenByHand(5, hat)
+      live.listenByHand(40, hat)
+      live.wait(3000)
+      const messages = play([{ from: 0, to: 8 }], new Map([[bass, tone(1000)]]))
+      expect(live.listensTo().filter((what) => what === 'Hat, Post FX')).toHaveLength(3)
+      expect(spans(takesOf(messages, hat))).toEqual(quarters(0, 8))
+      expect(spans(takesOf(messages, bass))).toEqual(quarters(0, 8))
+    })
+    test('an input that is not after the effects does not count', () => {
+      const { live, bass, status } = twoTracks()
+      live.listenByHand(1, bass, 'Post Mixer')
+      live.wait(2000)
+      expect(status()).toMatch(/^Hears 1 of 2/)
+    })
+  })
   test('a track without sound is not offered by Live, and does not shift the others with that name', () => {
     const { live, bass, setUp, status } = openSet((live) => {
       live.addTrack({ name: '1-MIDI', midi: true })

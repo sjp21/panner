@@ -13,6 +13,7 @@ type Around = {
   readonly send: (message: SentMeasured) => void
 }
 type State = { readonly mixers: SentMixers; readonly edit: number }
+type PieceOfACopy = { readonly copy: Copy; readonly piece: PlayedPiece }
 type Cut = { readonly from: number; readonly to: number; readonly sound: readonly number[]; readonly state: State }
 
 const quartersPerBar = 4
@@ -57,7 +58,7 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
   const position = positionOverTime()
   const songs = timelineOf<{ readonly bar: string; readonly soloed: readonly Of[] }>((one) => JSON.stringify(one))
   const states: Record<Of, Timeline<State> | undefined> = {}
-  const waiting: Record<string, { readonly piece: PlayedPiece; readonly since: number }[] | undefined> = {}
+  const waiting: Record<string, (PieceOfACopy & { readonly since: number })[] | undefined> = {}
   const lastTold: Record<Of, { readonly bar: string; readonly state: State } | undefined> = {}
   const told: Record<string, { readonly ears: Listening; readonly text: string } | undefined> = {}
   const count = { ...nothingHeard }
@@ -91,7 +92,8 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
     }
     const late = samplesLate()
     const latestOfAll = Math.max(0, ...listed().map(({ id }) => late[id] ?? 0))
-    for (const { name, ears, inputs } of copies()) {
+    for (const copy of copies()) {
+      const { name, ears, inputs } = copy
       const ofEachInput = inputs.map((id) => (id === undefined ? 0 : late[id] ?? 0))
       const wanted = { song: { tempo: song.tempo, beatsPerBar: beatsPerBar(), quartersPerPiece, samplesLate: { ofEachInput, latestOfAll } }, inParts: inputs.map((id) => id !== undefined && isWantedInParts[id] === true) }
       const text = JSON.stringify(wanted)
@@ -100,7 +102,7 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
         wanted.inParts.forEach((isWanted, input) => { ears.hearInPartsFromNextPiece(input, isWanted) })
       }
       told[name] = { ears, text }
-      waiting[name] = (waiting[name] ?? []).concat(ears.finishedSinceLastAsked().map((piece) => ({ piece, since: now })))
+      waiting[name] = (waiting[name] ?? []).concat(ears.finishedSinceLastAsked().map((piece) => ({ copy, piece, since: now })))
     }
     matchPieces(now)
     if (!isWorking) work()
@@ -122,17 +124,17 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
       })
       if (found.some(({ at }) => at < 0) && now - since < patienceWithOtherCopies) return
       waiting[first.name]?.shift()
-      const heardBy = [{ copy: first, piece }]
+      const heardBy: PieceOfACopy[] = [next]
       for (const { copy, at } of found) {
         const own = at < 0 ? undefined : waiting[copy.name]?.splice(0, at + 1).pop()
-        if (own) heardBy.push({ copy, piece: own.piece })
+        if (own) heardBy.push(own)
       }
       if (piece.startsWithJump) pass++
       book(piece, heardBy, { quarter, tolerance, now })
     }
   }
 
-  function book(piece: PlayedPiece, heardBy: readonly { readonly copy: Copy; readonly piece: PlayedPiece }[], { quarter, tolerance, now }: { readonly quarter: number; readonly tolerance: number; readonly now: number }): void {
+  function book(piece: PlayedPiece, heardBy: readonly PieceOfACopy[], { quarter, tolerance, now }: { readonly quarter: number; readonly tolerance: number; readonly now: number }): void {
     const [first, end] = [Math.round(piece.fromBeat / quarter), Math.round(piece.toBeat / quarter)]
     const quarters = end - first
     const [from, to] = [first * quarter, end * quarter]
@@ -156,9 +158,12 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
     count.longestPieceInQuarters = Math.max(count.longestPieceInQuarters, quarters)
     const whenAt = (beat: number) => started + (beat - from) * millisecondsPerBeat
     const when = { bar: Math.floor(first / quartersPerBar) + 1, from, to, whenAt, pass, soloed: only.soloed }
-    for (const { copy, piece } of heardBy) {
-      copy.inputs.forEach((id, input) => { if (id !== undefined) jobs.push({ since: now, work: () => { tell(copy, input, piece, id, when) } }) })
-    }
+    const isHeard: Record<Of, boolean> = {}
+    for (const { copy, piece } of heardBy) copy.inputs.forEach((id, input) => {
+      if (id === undefined || isHeard[id]) return
+      isHeard[id] = true
+      jobs.push({ since: now, work: () => { tell(copy, input, piece, id, when) } })
+    })
   }
 
   function countBars(first: number, quarters: number, quartersHeard: number, wasBusy: boolean): void {

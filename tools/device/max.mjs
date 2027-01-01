@@ -85,21 +85,11 @@ export function pretendMax() {
           this.work()
         })
       }
-      interval = 0
-      repeat() {
-        const plan = ++this.planned
-        const again = () => {
-          if (plan !== this.planned) return
-          this.work()
-          door.after(this.interval, again)
-        }
-        door.after(this.interval, again)
-      }
     }
     return {
       LiveAPI, Task, Buffer, jsarguments: ['script', name], max: { version: '8.5.8', os: 'pretend' }, Date: class { getTime() { return door.now() } },
       outlet: (/** @type {number} */ outlet, /** @type {number | string | (string | number)[]} */ first, /** @type {string} */ text) => {
-        if (outlet === 0) screen[first === 'show' ? 0 : Number(first)] = text
+        if (outlet === 0) screen[Number(first)] = text
         if (!Array.isArray(first)) return
         const [call, ...words] = first
         for (const run of copies) run(`${call}(${words.map((word) => JSON.stringify(word)).join()})`)

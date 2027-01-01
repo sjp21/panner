@@ -54,19 +54,22 @@ export function copiesFor({ name, now, after, places, hears, fill, say }: Around
     const [first] = (inCharge.length > 0 ? inCharge : seen.map((one) => one.name)).sort()
     isInCharge = first === name && (isInCharge || now() - startedAt >= everyoneHasSpokenAfter)
   }
-  function sayHere(): void {
-    after(saysItIsHereEvery, sayHere)
+  const sayHere = () => { say.here(name, sampleRate, isInCharge ? 1 : 0, ...placesOf(hears())) }
+  function keepSayingHere(): void {
+    after(saysItIsHereEvery, keepSayingHere)
     decideWhoIsInCharge()
-    say.here(name, sampleRate, isInCharge ? 1 : 0, ...placesOf(hears()))
+    sayHere()
   }
-  sayHere()
+  keepSayingHere()
 
   return {
+    sayHere,
     isInCharge: () => isInCharge,
     all: (): readonly Seen[] => seen,
     setSampleRate: (rate: number) => { sampleRate = rate },
     here: (from: string, rate: number, charge: number, ...numbers: readonly number[]) => {
-      seen = seen.filter((one) => one.name !== from).concat({ name: from, sampleRate: rate, isInCharge: charge === 1, hears: isInCharge ? idsAt(numbers) : [], roundsSilent: 0 })
+      const itsInputs = () => (from === name ? hears() : idsAt(numbers))
+      seen = seen.filter((one) => one.name !== from).concat({ name: from, sampleRate: rate, isInCharge: charge === 1, hears: isInCharge ? itsInputs() : [], roundsSilent: 0 })
       seen.sort((one, other) => (one.name < other.name ? -1 : 1))
     },
     fill: (to: string, ...numbers: readonly number[]) => { if (to === name) fill(idsAt(numbers)) },

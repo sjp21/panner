@@ -6,6 +6,7 @@ export const inputPassedOn = 0
 const afterTheEffects = 'Post FX'
 const unused = 'No Input'
 const looksAgainAfter = 20_000
+const settlesWithin = 1000
 const [liveKeepsAChoiceWithin, triesForEach] = [20, 100]
 
 type Offered = { readonly choice: Choice; readonly source: Of | undefined }
@@ -25,10 +26,11 @@ function sourcesBehind(choices: readonly Choice[], sources: readonly Named[]): O
   return offered
 }
 
-export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
+export function inputsFor(live: LiveSet, choose: ChooseForAnInput, hearsSomethingElse: () => void) {
   const asking = askingFor(live, () => undefined, () => undefined)
-  const { get, later, after } = asking
+  const { get, later, once, after } = asking
   let hears: readonly (Of | undefined)[] = []
+  let latestLook = 0
   let filling = 0
 
   const inputs = () => idsIn(get('this_device', 'audio_inputs'))
@@ -54,7 +56,8 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
       })
     })
   }
-  function look(done: () => void): void {
+  function look(): void {
+    const thisLook = ++latestLook
     readOffered((offered, all) => {
       const found: (Of | undefined)[] = all.map(() => undefined)
       all.forEach((input, i) => {
@@ -64,16 +67,42 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
         })
       })
       later(() => {
+        if (thisLook !== latestLook) return
         hears = found
-        done()
+        lookWhenStopped(looksAgainAfter)
       })
     })
   }
-  function lookAgain(): void {
-    after(looksAgainAfter, () => {
-      if (isPlaying()) lookAgain()
-      else look(lookAgain)
+  function lookWhenStopped(wait: number): void {
+    const last = latestLook
+    after(wait, () => {
+      if (last !== latestLook) return
+      if (isPlaying()) lookWhenStopped(wait)
+      else look()
     })
+  }
+  function watch(): void {
+    const { listen } = asking.hold()
+    inputs().forEach((input, i) => {
+      if (i === inputPassedOn) return
+      for (const property of ['routing_type', 'routing_channel'] as const) later(() => {
+        const identifier = () => chosen(input, property)?.identifier
+        let last = identifier()
+        listen(input, property, () => {
+          later(() => {
+            const now = identifier()
+            if (now !== last) forget(i)
+            last = now
+          })
+        })
+      })
+    })
+  }
+  function forget(changed: number): void {
+    latestLook++
+    hears = hears.map((id, i) => (i === changed ? undefined : id))
+    once('say what it hears', hearsSomethingElse)
+    lookWhenStopped(settlesWithin)
   }
 
   function fill(wanted: readonly (Of | undefined)[]): void {
@@ -88,7 +117,7 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
         const [job] = jobs
         if (thisFilling !== filling || isPlaying()) return
         if (!job) {
-          look(() => undefined)
+          look()
           return
         }
         if (!job.type || job.triesLeft-- === 0 || isRight(job, job.type)) {
@@ -111,6 +140,7 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput) {
     return false
   }
 
-  look(lookAgain)
+  later(watch)
+  look()
   return { hears: () => hears, places, fill, stop: asking.stop }
 }

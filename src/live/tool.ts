@@ -18,7 +18,7 @@ type Around = {
 
 export type Tool = ReturnType<typeof toolFor>
 export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) {
-  const inputs = inputsFor(live, choose)
+  const inputs = inputsFor(live, choose, () => { copies.sayHere() })
   const { now, after } = live
   let isStopped = false
   const copies = copiesFor({ name, say, now, after: (milliseconds, work) => { after(milliseconds, () => { if (!isStopped) work() }) }, places: inputs.places, hears: inputs.hears, fill: inputs.fill })

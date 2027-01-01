@@ -304,6 +304,11 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     }
   }
   const door = doorOf(thisDevice)
+  const listenTo = (input: Input, type: Input['type'], channel = typeof type === 'string' ? '' : 'Post Mixer') => {
+    input.type = type
+    input.channel = channel
+    tell(input, 'routing_type', 'available_routing_channels', 'routing_channel')
+  }
   let choices = 0
   const chooserOf = ({ inputs }: Device): ChooseForAnInput => (place, property, { display_name, identifier }) => {
     const input = inputs[place]
@@ -313,14 +318,11 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     if (playing) complain('changed an input while the song plays')
     if (property === 'routing_channel') {
       if (!placesToListen.includes(display_name)) return complain(`chose ${display_name}, which was not offered`)
-      return later(keepsAChoiceAfter, () => { input.channel = display_name })
+      return later(keepsAChoiceAfter, () => { listenTo(input, input.type, display_name) })
     }
     const type = typesOffered().find((one) => choiceOf(one).identifier === identifier)
     if (!type) return complain(`chose ${display_name}, which was not offered`)
-    later(keepsAChoiceAfter, () => {
-      input.type = type
-      input.channel = typeof type === 'string' ? '' : 'Post Mixer'
-    })
+    later(keepsAChoiceAfter, () => { listenTo(input, type) })
   }
 
   const lookForLeaks = () => {
@@ -451,6 +453,11 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
     addCopy: (): { readonly door: LiveSet; readonly choose: ChooseForAnInput } => {
       const copy = makeCopy(thisDevice.inside)
       return { door: doorOf(copy), choose: chooserOf(copy) }
+    },
+    listenByHand: (number: number, track: Track, channel = 'Post FX') => {
+      const input = [...things.values()].filter((thing) => thing.kind === 'input')[number]
+      if (!input) throw new Error(`the tool has no input ${number}`)
+      listenTo(input, track, channel)
     },
     listensTo: () => [...things.values()].filter((thing) => thing.kind === 'input').map(({ type, channel }) => (typeof type === 'string' ? type : `${type.name}, ${channel}`)),
     addChain: makeChain,
