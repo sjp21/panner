@@ -1,6 +1,6 @@
 // What the tests in a file are, without the real Vitest. For tools/mutate.mjs, which needs them thousands of times.
 import * as fastCheck from 'fast-check'
-import * as fs from 'node:fs'
+import { readFileSync } from 'node:fs'
 import * as vm from 'node:vm'
 import ts from 'typescript'
 import { expect } from 'vitest'
@@ -65,7 +65,8 @@ const packages = new Map(Object.entries({
     vi: { setConfig: () => undefined },
   },
   'fast-check': fastCheck,
-  'node:fs': fs,
+  // Only reading. Several workers try breaks at the same time, and would write over each other's files.
+  'node:fs': { readFileSync },
   'node:vm': vm,
 }))
 
@@ -78,11 +79,17 @@ export function neededBy(file, prepared, texts) {
     /** @type {readonly string[]} */
     let from = []
     if (one.endsWith('.ts')) from = prepared(one).from
-    else if (one.endsWith('.mjs')) from = ts.preProcessFile(texts.get(one) ?? fs.readFileSync(one, 'utf8')).importedFiles.map(({ fileName }) => fileName)
+    else if (one.endsWith('.mjs')) from = ts.preProcessFile(texts.get(one) ?? readFileSync(one, 'utf8')).importedFiles.map(({ fileName }) => fileName)
     for (const other of from) needed.add(pathOf(other, one))
   }
   return needed
 }
+
+/**
+ * One that never touches core cannot notice a break in it. One that draws is slow, and a break in core is not its to notice.
+ * @param {ReadonlySet<string>} needed what a file of tests needs @param {readonly string[]} core
+ */
+export const canNotice = (needed, core) => core.some((path) => needed.has(path)) && ![...needed].some((path) => path.startsWith(`${process.cwd()}/src/view/`))
 
 /** The tests in a file, on fresh copies of everything. @param {string} file @param {Parameters<typeof load>[1]} partOf */
 export function testsIn(file, partOf) {

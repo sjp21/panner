@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { sourceId } from '../src/core/make'
+import { sourceId } from '../src/core/units'
 import { entry, listIn, listOf, mixerIn, only, open } from './following'
 import type { PretendLive, Slider, Track } from './pretend-live'
 
@@ -127,13 +127,7 @@ test('whatever the user does, the last thing sent about everything is how it is 
     const listed = [...live.tracks(), ...live.returns()].filter((track) => track !== live.toolTrack && (track.kind === 'group' || makesSound(track)))
     const lastSolo = only(sent, 'solo').at(-1)?.message
     expect(lastSolo?.kind === 'solo' ? [...lastSolo.soloed].sort() : []).toEqual(listed.filter(({ solo }) => solo).map(({ id }) => id).sort())
-    for (const track of listed) live.setSolo(track, false)
-    live.wait(1000)
-    const picture = world.picture()
-    for (const track of listed) {
-      expect(mixerIn(sent, track)).toEqual(mixerNow(live, track))
-      expect(picture.pan(sourceId(track.id)), 'what came back came with its sliders').toBeCloseTo(track.pan.value * 50, 6)
-    }
+    for (const track of listed) expect(mixerIn(sent, track)).toEqual(mixerNow(live, track))
 
     const { tempo, numerator, denominator, loopStart, loopLength } = live.song()
     const end = Math.max(0, ...live.tracks().flatMap(({ clips }) => clips.map((clip) => clip.end)))
@@ -150,6 +144,11 @@ test('whatever the user does, the last thing sent about everything is how it is 
         else expect(automation, 'a send that is held by hand was said to be').not.toBe('overridden')
       })
     }
+
+    for (const track of listed) live.setSolo(track, false)
+    live.wait(1000)
+    const picture = world.picture()
+    for (const track of listed) expect(picture.pan(sourceId(track.id)), 'what came back came with its sliders').toBeCloseTo(track.pan.value * 50, 6)
     world.close()
   }))
 })

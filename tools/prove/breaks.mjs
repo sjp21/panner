@@ -15,15 +15,21 @@ const fix = {
   tests: 'Fix the code, not the expected answer.',
   browser: 'Fix the page, not the test.',
   device: 'Fix src/live or tools/device, not what tools/device/try.mjs expects.',
+  work: 'Find what is worked out twice, or before anyone asks, and take it out.',
   rules: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.',
 }
 const castAdvice = 'Casts hide mistakes. Let TypeScript work the type out'
 const waitingWithCode = 'This test is marked "todo" but has code in it, which never runs'
-const core = 'src/core/types.ts'
+const core = 'src/core/shapes/index.ts'
+/** Where casts are refused, and numbers are worked with. */
+const math = 'src/core/mixer/sound.ts'
+const bars = 'src/core/memory/bars.ts'
 const live = 'src/live/index.ts'
 const writer = 'src/live/max-inputs.ts'
 const view = 'src/view/index.ts'
 const picture = 'browser/picture.spec.ts'
+/** Other ways to write '../units'. */
+const spellings = ['../units/', '../units/.', '../units/./index', '../units//index', '../memory/../units/']
 
 /**
  * A break that only lint should catch.
@@ -38,39 +44,43 @@ const lintOnly = (name, file, code, message) => ({
 })
 
 /**
- * A break inside core/types.ts that only the types should catch.
+ * A break inside core that only the types should catch.
  * @param {string} name
  * @param {string} code
  * @param {string} message
+ * @param {string} [file]
  * @returns {Break}
  */
-const typesOnly = (name, code, message) => ({
-  name, add: { [core]: code }, says: [message, fix.types], failing: ['types'],
+const typesOnly = (name, code, message, file = 'src/core/units/index.ts') => ({
+  name, add: { [file]: code }, says: [message, fix.types], failing: ['types'],
 })
 
 /** @type {Break[]} */
 export const breaks = [
   // Boundaries
   { name: '1 core imports from live, with import type', failing: ['boundaries'],
-    add: { 'src/live/probe.ts': `export type FromMax = string\n`, [core]: `import type { FromMax } from '../live/probe'\nvoid ((x: FromMax) => x)\n` },
+    add: { 'src/live/probe.ts': `export type FromMax = string\n`, [core]: `import type { FromMax } from '../../live/probe'\nvoid ((x: FromMax) => x)\n` },
     says: ['core-stands-alone', 'core is pure math and may only import from core.', fix.boundaries] },
   { name: '2 core imports from view', failing: ['boundaries'],
-    add: { [view]: `export const shade = 1\n`, [core]: `import { shade } from '../view/index'\nvoid shade\n` },
+    add: { [view]: `export const shade = 1\n`, [core]: `import { shade } from '../../view/index'\nvoid shade\n` },
     says: ['core-stands-alone', 'core is pure math and may only import from core.', fix.boundaries] },
   { name: '3a view imports from live', failing: ['boundaries'],
     add: { 'src/live/probe.ts': `export type FromMax = string\n`, [view]: `import type { FromMax } from '../live/probe'\nvoid ((x: FromMax) => x)\n` },
     says: ['view-uses-core-only', 'never reach into live', fix.boundaries] },
   { name: '3b live imports from view', failing: ['boundaries'],
     add: { [view]: `export type Shade = string\n`, [live]: `import type { Shade } from '../view/index'\nvoid ((x: Shade) => x)\n` },
-    says: ['live-stands-alone', 'It may use types from core and nothing else.', fix.boundaries] },
-  { name: '13 live imports a value from core', failing: ['boundaries'],
-    add: { [core]: `export const rows = 60\n`, [live]: `import { rows as spare } from '../core/types'\nvoid spare\n` },
-    says: ['live-uses-core-types-only', 'Write "import type"', fix.boundaries] },
+    says: ['live-stands-alone', 'uses nothing from core or view', fix.boundaries] },
+  { name: '13 live imports from core', failing: ['types', 'boundaries', 'device'],
+    add: { [live]: `import { rows as probe } from '../core/units'\nvoid probe\n` },
+    says: ['live-stands-alone', 'uses nothing from core or view', fix.boundaries] },
+  ...Object.entries({ './extra': 'extra.ts', './seventh': 'seventh/index.ts' }).map(([path, file]) => ({ name: `core has something next to its six parts: ${file}`, failing: ['boundaries'],
+    add: { [`src/core/${file}`]: `export const extra = 1\n`, 'src/core/index.ts': `import { extra } from '${path}'\nvoid extra\n` },
+    says: ['core-is-its-parts', 'Move this file into the part where it belongs.', fix.boundaries] })),
 
   // What each folder's tsconfig knows
   { name: '4 core uses document', failing: ['types', 'lint'],
     add: { [core]: `void (() => document.title)\n` },
-    says: [`src/core/types.ts`, `Cannot find name 'document'`, 'Only view may use the browser.', fix.types, fix.lint] },
+    says: [core, `Cannot find name 'document'`, 'Only view may use the browser.', fix.types, fix.lint] },
   { name: '5 core uses LiveAPI', failing: ['types', 'lint'],
     add: { [core]: `void (() => new LiveAPI())\n` },
     says: [`Cannot find name 'LiveAPI'`, 'Only live may talk to Live.', fix.types, fix.lint] },
@@ -113,21 +123,21 @@ export const breaks = [
     says: [`'leftover' is declared but its value is never read`, fix.types] },
 
   { name: 'mix-up: a pan setting made into a place', failing: ['types'],
-    add: { 'src/core/mixer.ts': `void ((pan: Parameters<PanCurve>[0]) => place(pan))\n` },
+    add: { 'src/core/mixer/desk.ts': `void ((pan: Parameters<PanCurve>[0]) => place(pan))\n` },
     says: [`Argument of type 'PanSetting' is not assignable to parameter of type`, fix.types] },
   { name: 'mix-up: a gain made into energy', failing: ['types'],
-    add: { 'src/core/sound.ts': `void ((amount: ReturnType<typeof import('./make').gain>) => energy(amount))\n` },
+    add: { [math]: `void ((amount: ReturnType<typeof import('../units').gain>) => energy(amount))\n` },
     says: [`Argument of type 'Gain' is not assignable to parameter of type`, fix.types] },
 
   // Levels
   { name: '6a decibels are added and then turned into energy', failing: ['types', 'lint'],
-    add: { [view]: `void ((make: (n: number) => import('../core/types').Energy, a: import('../core/types').SongDb, b: import('../core/types').SongDb) => make(a + b))\n` },
+    add: { [view]: `void ((make: (n: number) => string, a: import('../core').SongDb, b: import('../core').SongDb) => make(a + b))\n` },
     says: [`Operator '+' cannot be applied to types`, 'Got `SongDb`', fix.types] },
   { name: '6b LUFS added with +=', failing: ['types', 'lint'],
-    add: { [view]: `void ((total: number, b: import('../core/types').Lufs) => { total += b; return total })\n` },
+    add: { [view]: `void ((total: number, b: import('../core').Lufs) => { total += b; return total })\n` },
     says: [`Operator '+=' cannot be applied to types 'number' and 'Lufs'`, fix.types] },
-  lintOnly('6c gain added to energy', view,
-    `void ((a: import('../core/types').Energy, b: import('../core/types').Gain) => a + b)\n`, 'Do not add gain values. Add Energy instead'),
+  lintOnly('6c gain added to energy', math,
+    `void ((a: Energy, b: import('../units').Gain) => a + b)\n`, 'Do not add gain values. Add Energy instead'),
 
   ...['SongDb', 'Lufs'].flatMap((unit) => [
     ['const x: number = a; const y: number = b; return x + y', `Type '${unit}' is not assignable to type 'number'`],
@@ -135,7 +145,7 @@ export const breaks = [
     ['const all: number[] = [a, b]; return all.reduce((sum, n) => sum + n, 0)', `Type '${unit}' is not assignable to type 'number'`],
     ['return a * 1 + b * 1', 'The left-hand side of an arithmetic operation must be of type'],
   ].map(([code = '', message = '']) => ({ name: `6d ${unit} turned into plain numbers and added: ${code}`, failing: code.includes('add(a, b)') ? ['types'] : ['types', 'lint'],
-    add: { [view]: `void ((a: import('../core/types').${unit}, b: import('../core/types').${unit}) => { ${code} })\n` }, says: [message, fix.types] }))),
+    add: { [view]: `void ((a: import('../core').${unit}, b: import('../core').${unit}) => { ${code} })\n` }, says: [message, fix.types] }))),
 
   // The mix-ups the types in INTERFACE.md exist to stop
   ...[
@@ -143,22 +153,23 @@ export const breaks = [
     ['decibels used as energy', 'SongDb', 'Energy'],
     ['a row used as a place', 'Row', 'Place'],
     ['a pan setting used as a place', 'PanSetting', 'Place'],
-    ['pan applied twice', 'PlacedSound', 'RawSound'],
+    ['pan applied twice', 'PlacedSound', 'RawSound', math],
     ['a group used as a track', 'GroupId', 'SourceId'],
-    ['a message nobody checked', 'unknown', 'FromLive'],
+    ['a message nobody checked', 'unknown', 'FromLive', 'src/core/shapes/index.ts'],
     ['a plain number used as energy', 'number', 'Energy'],
-  ].map(([name = '', given = '', wanted = '']) => typesOnly(`mix-up: ${name}`, `void ((x: ${given}): ${wanted} => x)\n`, `Type '${given}' is not assignable to type '${wanted}'`)),
-  typesOnly('mix-up: silence used as "not heard"', `void ((): Extract<Spot, { state: 'nothing heard yet' }> => ({ state: 'silent' }))\n`, `Type '"silent"' is not assignable to type '"nothing heard yet"'`),
-  typesOnly('mix-up: a soloed reverb stored as the normal sound', `void ((x: SoloReverb): WholeBar => x)\n`, `Property '[whole]' is missing in type 'SoloReverb' but required in type 'WholeBar'`),
-  typesOnly('mix-up: half a bar passed off as heard', `void ((pieces: readonly Piece[]): WholeBar => ({ pieces }))\n`, `Property '[whole]' is missing`),
-  typesOnly('mix-up: what a group plays kept as a track', `void ((x: WholeGroupBar): WholeBar => x)\n`, `Property '[whole]' is missing`),
+  ].map(([name = '', given = '', wanted = '', file]) => typesOnly(`mix-up: ${name}`, `void ((x: ${given}): ${wanted} => x)\n`, `Type '${given}' is not assignable to type '${wanted}'`, file)),
+  typesOnly('mix-up: the effect of a group is forgotten', `void ((sound: RawSound, own: Sliders): Stretch => ({ sound, own, groups: [{ mixer: own }] }))\n`, `Property 'effect' is missing in type '{ mixer: Sliders; }'`, 'src/core/mixer/desk.ts'),
+  typesOnly('mix-up: silence used as "not heard"', `void ((): Extract<Spot, { state: 'nothing heard yet' }> => ({ state: 'silent' }))\n`, `Type '"silent"' is not assignable to type '"nothing heard yet"'`, 'src/core/picture/types.ts'),
+  typesOnly('mix-up: a soloed reverb stored as the normal sound', `void ((x: SoloReverb): WholeBar => x)\n`, `Property '[whole]' is missing in type 'SoloReverb' but required in type 'WholeBar'`, bars),
+  typesOnly('mix-up: half a bar passed off as heard', `void ((pieces: readonly Piece[]): WholeBar => ({ pieces }))\n`, `Property '[whole]' is missing`, bars),
+  typesOnly('mix-up: what a group plays kept as a track', `void ((x: WholeGroupBar): WholeBar => x)\n`, `Property '[whole]' is missing`, bars),
   { name: 'mix-up: half a bar added to the picture', failing: ['types'],
-    add: { 'src/core/mixdown.ts': `void ((bar: Pick<WholeBar, 'pieces'>): ReturnType<Listened['bars']['get']> => ({ bar }))\n` },
-    says: [`is not assignable to type 'Listenable'`, `Property '[wholeGroup]' is missing`, fix.types] },
-  typesOnly('mix-up: a plain number instead of heard or not heard', `void ((x: number): BarState<WholeBar> => x)\n`, `Type 'number' is not assignable to type 'BarState<WholeBar>'`),
+    add: { 'src/core/memory/sliders.ts': `void ((bar: Pick<WholeBar, 'pieces'>): ReturnType<Listened['bars']['get']> => ({ bar }))\n` },
+    says: [`is not assignable to type 'Listenable'`, `Pick<WholeBar, "pieces">`, fix.types] },
+  typesOnly('mix-up: a plain number instead of heard or not heard', `void ((x: number): BarState<WholeBar> => x)\n`, `Type 'number' is not assignable to type 'BarState<WholeBar>'`, bars),
 
   { name: 'view looks inside what core keeps', failing: ['types'],
-    add: { [view]: `void ((model: import('../core/model').Model) => typeof model.known)\n` },
+    add: { [view]: `void ((model: import('../core').Model) => typeof model.known)\n` },
     says: [`Property 'known' does not exist on type 'Model'`, fix.types] },
 
   // Unused and untyped code
@@ -167,6 +178,9 @@ export const breaks = [
     says: ['Unused exports (1)', 'spare', fix.unused] },
   ...[view, live].map((file) => ({ name: `7b an export nobody uses, in ${file}`, failing: ['unused code'],
     add: { [file]: `export type Spare = string\n` }, says: ['Unused exported types (1)', 'Spare', fix.unused] })),
+  { name: 'the moving picture is worked out twice', failing: ['amount of work'],
+    add: { 'tests/work.ts': `const { 'the moving picture': once } = { ...jobs }\nObject.assign(jobs, { 'the moving picture': () => { const both = [once?.(), once?.()]; return () => { for (const work of both) work?.() } } })\n` },
+    says: ['steps for the moving picture', 'bytes for the moving picture', 'This is 2.00 times as much.', fix.work] },
   { name: '7c a function for Max that the patch never calls', failing: ['device'],
     add: { [live]: `export function spare(): void { return }\n` },
     says: ['hands out bang, copyfill, copyhere, notifydeleted, samplerate, savereport, setup, spare, and the patch calls bang, copyfill, copyhere, notifydeleted, samplerate, savereport, setup.', fix.device] },
@@ -189,14 +203,20 @@ export const breaks = [
     `// ${comment}\n`, `Delete "${comment.split(' ').slice(0, 2).join(' ')}" and fix what it hides.`)),
 
   // Casts and empty promises
-  lintOnly('10a as', core, `void ((n: number) => n as Energy)\n`, castAdvice),
-  lintOnly('10b <Type>value', core, `void ((n: number) => <Energy>n)\n`, castAdvice),
-  lintOnly('10c !', core, `void ((n: number | undefined) => n!)\n`, castAdvice),
-  lintOnly('10d x is Type', core, `void ((n: number): n is Energy => n >= 0)\n`, castAdvice),
-  lintOnly('10e let x!: Type', core, `void (() => { let n!: Energy; return n })\n`, castAdvice),
+  lintOnly('10a as', math, `void ((n: number) => n as Energy)\n`, castAdvice),
+  lintOnly('10b <Type>value', math, `void ((n: number) => <Energy>n)\n`, castAdvice),
+  lintOnly('10c !', math, `void ((n: number | undefined) => n!)\n`, castAdvice),
+  lintOnly('10d x is Type', math, `void ((n: number): n is Energy => n >= 0)\n`, castAdvice),
+  lintOnly('10e let x!: Type', math, `void (() => { let n!: Energy; return n })\n`, castAdvice),
   { name: '10f a cast in a file with another ending', failing: ['lint', 'unused code'],
-    add: { 'src/core/probe.mts': `import type { Energy } from './types'\nvoid ((n: number) => n as Energy)\n` },
+    add: { 'src/core/probe.mts': `import type { Energy } from './units'\nvoid ((n: number) => n as Energy)\n` },
     says: [castAdvice, 'Unused files (1)', fix.lint, fix.unused] },
+  { name: '10g a cast next to the makers in units', failing: ['lint'],
+    add: { 'src/core/units/probe.ts': `export const same = <T>(n: unknown) => n as T\n`, 'src/core/units/index.ts': `import { same } from './probe'\nvoid same\n` },
+    says: [castAdvice, fix.lint] },
+  { name: 'a maker taken by a path that is spelled another way', failing: ['lint'],
+    add: { 'src/core/mixer/loudness.ts': spellings.map((path, i) => `import { place as place${i} } from '${path}'\nvoid place${i}\n`).join('') },
+    says: [...spellings.map((path) => `'place' import from '${path}' is restricted`), 'Only one place makes this', fix.lint] },
   lintOnly('declare function', core, `declare function mix(): Energy\nvoid mix\n`, 'A function that is declared but not written'),
   lintOnly('declare const', core, `declare const loudest: Energy\nvoid loudest\n`, 'This says a value exists without making it.'),
 
@@ -272,11 +292,11 @@ export const breaks = [
 
   // A settings file closer to the code than eslint.config.mjs. It must not switch the rules off there.
   ...[
-    { file: 'src/core/eslint.config.ts', user: core, code: 'void ((n: number) => n as Energy)', message: castAdvice },
+    { file: 'src/core/eslint.config.ts', user: 'src/core/index.ts', code: 'void ((n: unknown) => n as Picture)', message: castAdvice, failing: ['lint', 'boundaries'] },
     { file: 'src/view/eslint.config.ts', user: view, code: 'void ((x: any) => typeof x)', message: 'Unexpected any' },
     { file: 'src/live/eslint.config.ts', user: live, code: `void (() => { new LiveAPI().set('tempo', 90) })`, message: 'Remove ".set" and read with ".get"' },
     { file: 'tests/eslint.config.ts', user: 'tests/known-answers.test.ts', code: 'void (() => typeof process)', message: 'A test must not know what is running it' },
-  ].map(({ file, user, code, message }) => ({ name: `15a settings that switch lint off: ${file}`, failing: ['lint'],
+  ].map(({ file, user, code, message, failing = ['lint'] }) => ({ name: `15a settings that switch lint off: ${file}`, failing,
     add: { [file]: 'export default []\n', [user]: `import settings from './eslint.config'\nvoid settings\n${code}\n` }, says: [message, fix.lint] })),
   ...['src/live/eslint.config.mjs', 'src/eslint.config.mjs', 'eslint.config.js'].map((file) => ({ name: `15b settings that switch lint off, in a file that nothing imports: ${file}`, failing: ['lint'],
     add: { [file]: 'export default []\n', [live]: `void (() => { new LiveAPI().set('tempo', 90) })\n` }, says: ['Remove ".set" and read with ".get"', fix.lint] })),
@@ -288,9 +308,9 @@ export const breaks = [
   lintOnly('14c core uses Math.random', core, `void (() => Math.random())\n`, 'The same messages must always give the same picture.'),
   ...['globalThis.Date.now()', 'new Intl.DateTimeFormat().format()'].map((code) => lintOnly(`14d core goes round through ${code}`, core,
     `void (() => ${code})\n`, 'core uses no globals from outside.')),
-  ...['const runtime = Math; return runtime.random()', "const name = 'random'; return Math[name]()", 'const { random } = Math; return random()'].map((code) => lintOnly(`14e core hides Math.random: ${code}`, 'src/core/mixer.ts',
+  ...['const runtime = Math; return runtime.random()', "const name = 'random'; return Math[name]()", 'const { random } = Math; return random()'].map((code) => lintOnly(`14e core hides Math.random: ${code}`, math,
     `void (() => { ${code} })\n`, 'so that a random number cannot hide behind another name')),
-  lintOnly('14f core imports while running, where the boundary check cannot see it', core, `const file = '../view/index'\nvoid import(file)\n`, 'The boundary check cannot follow an import made while running.'),
+  lintOnly('14f core imports while running, where the boundary check cannot see it', core, `const file = '../../view/index'\nvoid import(file)\n`, 'The boundary check cannot follow an import made while running.'),
 
   // The rest
   { name: '12 CLAUDE.md and AGENTS.md differ', failing: ['same rules'],
@@ -341,11 +361,9 @@ export const onTop = {
 // What the rules must still allow. The names are unlikely ones, so that nothing clashes with real code in
 // these files. Otherwise a rule that refuses everything would look like it works.
 export const allowed = {
-  [live]: `import type { Energy as ProbeEnergy, FromLive as ProbeMessage } from '../core/types'
-void ((message: ProbeMessage) => message.kind)
-void ((api: LiveAPI) => typeof api.call('str_for_value', 0.5))
+  [live]: `void ((api: LiveAPI) => typeof api.call('str_for_value', 0.5))
 void ((api: LiveAPI) => typeof api.get('tempo'))
-void ((level: ProbeEnergy, kind: 'measured' | 'edited', rows: number[]) => {
+void ((level: number, kind: 'measured' | 'edited', rows: number[]) => {
   outlet(0, 'level', level); outlet(0, level); outlet(0, rows); outlet(0, [kind, 1])
 })
 void ((api?: LiveAPI) => typeof api?.get('tempo'))
@@ -363,20 +381,18 @@ void (<T extends readonly number[]>(rows: T, at: number) => rows[at])
 void (<K extends string>(rows: Record<K, number>, key: K) => rows[key])
 void ((handlers: Record<string, () => void>, name: string) => { handlers[name]?.() })
 void (<T, At extends number>(rows: readonly T[], at: At) => rows[at])
-void ((waiting: { message: ProbeMessage }) => waiting.message.kind)
+void ((waiting: { message: { kind: string } }) => waiting.message.kind)
 void ((box?: Maxobj) => { box?.message('level', 1); patcher.getnamed('level').message('level', 1) })
 `,
-  'src/core/sound.ts': `import { probeEnergy } from './make'\nvoid ((a: Energy) => a + a + probeEnergy(1))\n`,
-  [view]: `import { inDb as probeInDb } from '../core/make'
-import { answerFor as probeAnswer } from '../core/spot'
-import type { Picture as ProbePicture, Spot as ProbeSpot, SongDb as ProbeLevel } from '../core/types'
+  [math]: `import { probeEnergy } from '../units'\nvoid ((a: Energy) => a + a + probeEnergy(1))\n`,
+  [view]: `import { answerFor as probeAnswer, inDb as probeInDb, type Picture as ProbePicture, type SongDb as ProbeLevel, type Spot as ProbeSpot } from '../core'
 void (['Whole song', 'Loop'] as const)
 void ((spot: ProbeSpot) => probeAnswer(spot, { heard: (level) => probeInDb(level).toFixed(1), silent: 'Open', 'nothing heard yet': 'Not played yet' }))
 void ((picture: ProbePicture) => picture.oldest === 'nothing heard yet')
 void ((a: ProbeLevel, b: ProbeLevel) => [1 + probeInDb(a) / 60, probeInDb(a) + 60, 20 + probeInDb(a) * 3, probeInDb(a) - probeInDb(b)])
 void ((max: { bindInlet: (name: string, listen: (text: string) => void) => void }) => { max.bindInlet('message', (text) => { document.title = text }) })
-void ((a: import('../core/types').SongDb, b: import('../core/types').SongDb) => a > b || probeInDb(a) < -60)
-void ((a: import('../core/types').SongDb) => \`\${probeInDb(a)} dB\`)
+void ((a: import('../core').SongDb, b: import('../core').SongDb) => a > b || probeInDb(a) < -60)
+void ((a: import('../core').SongDb) => \`\${probeInDb(a)} dB\`)
 void (() => document.title + String(Date.now()))
 `,
   'tests/util.ts': `export const probeTwice = (n: number) => 2 * n\n`,
@@ -384,12 +400,11 @@ void (() => document.title + String(Date.now()))
 const probeBody = () => { expect(probeTwice(2)).toBe(4) }
 test('a test with a name for its body, a time limit, and a helper named like one of Node\\'s', probeBody, 10_000)
 `,
-  'src/core/make.ts': `export const probeEnergy = (n: number) => n as import('./types').Energy\n`,
+  'src/core/units/index.ts': `export const probeEnergy = (n: number) => n as Energy\n`,
 }
 
 // Changes that are easy for the loaded tools to get wrong. Nothing says how these should end: `npm run prove -- --compare`
 // checks that the loaded tools and the real ones agree on them.
-const math = 'src/core/mixer.ts'
 /** @type {{ name: string, add: Record<string, string> }[]} */
 export const tricks = [
   { name: 'trick: a new file in view uses the page',
@@ -402,10 +417,10 @@ export const tricks = [
   { name: 'trick: a new test with a type error', add: { 'tests/probe.test.ts': `import { test } from 'vitest'\nconst wrong: number = 'x'\ntest('one', () => { void wrong })\n` } },
   { name: 'trick: a new test that fails', add: { 'tests/probe.test.ts': `import { test } from 'vitest'\ntest('one', () => { throw new Error('caught') })\n` } },
   { name: 'trick: a new file that changes what every other file sees', add: { 'src/core/probe.d.ts': `interface Math { max(...numbers: readonly number[]): string }\n` } },
-  { name: 'trick: code that changes what every other file sees, in a file that no other uses', add: { 'src/core/parse.ts': `declare global { interface Math { max(...numbers: readonly number[]): string } }\n` } },
-  { name: 'trick: a type that other files make gets one more part', add: { [core]: `export interface RawSound { probe: number }\n` } },
-  { name: 'trick: other files get a value without a type', add: { [core]: `export interface RawSound { at(row: Row, step: PanStep): any }\n` } },
-  { name: 'trick: a new file that takes the place of another', add: { 'src/core/mixer.mts': `export const nothing = 1\n` } },
+  { name: 'trick: code that changes what every other file sees, in a file that no other uses', add: { 'src/core/doorman/index.ts': `declare global { interface Math { max(...numbers: readonly number[]): string } }\n` } },
+  { name: 'trick: a type that other files make gets one more part', add: { 'src/core/shapes/index.ts': `export interface RawSound { probe: number }\n` } },
+  { name: 'trick: other files get a value without a type', add: { 'src/core/shapes/index.ts': `export interface RawSound { at(row: Row, step: PanStep): any }\n` } },
+  { name: 'trick: a new file that takes the place of another', add: { 'src/core/mixer/sound.mts': `export const nothing = 1\n` } },
   { name: 'trick: something goes wrong on load', add: { [math]: `throw new Error('on load')\n` } },
   { name: 'trick: some results change for whoever loads it', add: { [math]: `Math.max = () => 0\n` } },
   { name: 'trick: some results change for whoever loads it, by a call', add: { [math]: `Object.assign(Math, { max: () => 0 })\n` } },

@@ -1,9 +1,7 @@
 src/view/planted-2-sliding-window-sum-that-adds-the-next-level-and-takes-off-th.ts
 Do not add decibels or LUFS
 
-import { inDb, places } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture, Row } from '../core/types'
+import { inDb, places, answerFor, type Picture, type Row } from '../core'
 
 export function smoothRow(picture: Picture, r: Row): readonly number[] {
   const line = new Float32Array(places.length)

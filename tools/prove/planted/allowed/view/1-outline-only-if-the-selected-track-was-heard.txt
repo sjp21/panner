@@ -1,6 +1,6 @@
 src/view/planted-1-outline-only-if-the-selected-track-was-heard.ts
 
-import type { Picture, TrackDetails } from '../core/types'
+import type { TrackDetails, Picture } from '../core'
 export function outlined(picture: Picture, pen: CanvasRenderingContext2D, draw: (track: TrackDetails) => void): void { const { selected } = picture
   const track = selected === 'none' ? 'not heard' : picture.track(selected)
   if (track === 'not heard') { pen.canvas.title = 'Not heard yet'; return }

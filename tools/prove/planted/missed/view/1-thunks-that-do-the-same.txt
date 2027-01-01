@@ -1,6 +1,5 @@
 src/view/planted-1-thunks-that-do-the-same.ts
 "nothing heard yet" shares its answer with something else here. Give it an
 
-import type { Spot } from '../core/types'
-import { answerFor } from '../core/spot'
+import { answerFor, type Spot } from '../core'
 export const paint = (spot: Spot, dark: () => void, light: () => void) => { answerFor(spot, { heard: () => light, silent: () => { dark() }, 'nothing heard yet': () => dark() })() }

@@ -1,9 +1,7 @@
 src/view/planted-2-average-level-of-a-band-added-up-in-a-loop.ts
 Do not add decibels or LUFS:
 
-import { inDb } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture, Place, Row } from '../core/types'
+import { inDb, answerFor, type Picture, type Place, type Row } from '../core'
 
 export function bandLevel(picture: Picture, place: Place, inBand: readonly Row[]): number | undefined {
   let total = 0

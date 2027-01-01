@@ -1,7 +1,6 @@
 src/view/planted-1-tracks-with-data-are-listed-and-the-ones-not-played-are-coun.ts
 
-import { inLufs } from '../core/make'
-import type { GroupId, Picture, SourceId } from '../core/types'
+import { inLufs, type GroupId, type Picture, type SourceId } from '../core'
 
 export function trackList(picture: Picture, ids: readonly (SourceId | GroupId)[]): readonly string[] {
   const lines = ids.flatMap((id) => {

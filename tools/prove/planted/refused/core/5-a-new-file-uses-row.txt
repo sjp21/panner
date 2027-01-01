@@ -1,5 +1,5 @@
-src/core/planted-5-a-new-file-uses-row.ts
+src/core/mixer/planted-5-a-new-file-uses-row.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { row } from './make'
+import { row } from '../units'
 export const made = row(1)

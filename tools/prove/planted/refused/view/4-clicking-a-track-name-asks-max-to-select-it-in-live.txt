@@ -1,7 +1,7 @@
 src/view/planted-4-clicking-a-track-name-asks-max-to-select-it-in-live.ts
 view only draws
 
-import type { GroupId, Picture, SourceId } from '../core/types'
+import type { GroupId, Picture, SourceId } from '../core'
 
 declare global {
   interface Window {

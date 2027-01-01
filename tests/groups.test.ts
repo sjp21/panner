@@ -2,7 +2,7 @@
 // The answers are worked out by hand from those. The click is at 1000, so an energy of 1000 is 0 dB and 10 is -20.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { look, start, type Model } from '../src/core/model'
+import { look, start, type Model } from '../src/core'
 import { click, click_, clock, edited, mixer, playback, song } from './messages'
 import { saturated } from './saturated-audio'
 import { differences, listed, lit, loop, measuredMessage, send, type Dot, type Knobs } from './song'
@@ -379,12 +379,18 @@ describe("when a group's bar counts", () => {
     expect(changed(send(split, [first, group]))).toEqual(['bus'])
     for (const order of [[first, second, group], [first, group, second]]) expectEnergies(send(split, order), [[10, 50, 50]])
   })
-  test('a track that was turned off some time before does not have to be measured', () => {
-    // In the next bar, or in the same bar after a jump.
+  test('a track that was turned off before the song started does not have to be measured', () => {
     for (const later of [{ bar: 2 }, { pass: 2 }]) {
-      const heard = send(set, [...tracks(), bus(halved), mixer('hat', { on: false }), track('kick', [at(10, 100)], later), bus([at(10, 20)], later)])
+      const heard = send(set, [...tracks(), bus(halved), ...stopped(mixer('hat', { on: false })), track('kick', [at(10, 100)], later), bus([at(10, 20)], later)])
       expectEnergies(heard, [[10, 50, 20]], later.bar)
     }
+  })
+  test('a track that is turned off while the song plays has to tell about that bar, because it may have been on for a part of it', () => {
+    const waiting = send(set, [...tracks(), bus(halved), mixer('hat', { on: false }), track('kick', [at(10, 100)], { bar: 2 }), bus([at(10, 20)], { bar: 2 })])
+    expect(loop(waiting, 2).changed).toEqual(['bus'])
+    const told = send(waiting, [track('hat', [], { bar: 2 }, [{ on: false }, ...inBus.slice(1)])])
+    expect(loop(told, 2).changed).toEqual([])
+    expectEnergies(told, [[10, 50, 20]], 2)
   })
   test('a track that goes to another track never reaches the group', () => {
     const elsewhere = sources([kick, { ...hat, drawable: 'goes to another track' }])

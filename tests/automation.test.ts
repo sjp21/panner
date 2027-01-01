@@ -2,8 +2,7 @@
 // Automated sends are in heard.test.ts and solo.test.ts, with the other sends.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { place, row } from '../src/core/make'
-import { look, type Model } from '../src/core/model'
+import { look, place, row, type Model } from '../src/core'
 import { click, click_, clock, drums, everything, everythingWith, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, sources } from './messages'
 import { listed, lit, loop, send, type Knobs } from './song'
 
@@ -185,12 +184,12 @@ test('in any order of playing and soloing, what its automation turns off is the 
   const step = fc.record({ bar: fc.integer({ min: 1, max: 3 }), on: fc.boolean(), soloed: fc.constantFrom('', '', 'guitar', 'drum'), energy: fc.integer({ min: 1, max: 100 }), stops: fc.boolean() })
   const inIt: Readonly<Record<string, readonly string[]>> = { guitar: ['guitar'], drum: ['drum', 'drums'], drums: ['drum', 'drums'], reverb: ['reverb'] }
   await fc.assert(fc.property(fc.constantFrom('guitar', 'drum', 'drums', 'reverb'), fc.array(step, { minLength: 1, maxLength: 12 }), (who, steps) => {
-    /** The same song. `off` says how it goes quiet: its automation turns it off, or it rests. */
+    /** The same song. `off` says how it goes quiet: its automation turns it off, or it rests. Soloed itself, what is off sounds all the same, also on the returns: LIVE_CHECKLIST.md, "What is off, and a solo". */
     const played = (off: Knobs) => send(set, [mixer(who, { onAutomation: 'active' }), ...click(1, 2, 3), ...steps.flatMap(({ bar, on, soloed, energy, stops }, i) => {
       const knobs = { onAutomation: 'active', ...(!on && off) } as const
       const messages = everythingWith(bar, { [who]: knobs }, { pass: i + 1, soloed: soloed === '' ? [] : [soloed] }).map((message) => {
         const id = 'group' in message ? 'drums' : message.source
-        const isQuiet = !on && inIt[who]?.includes(id)
+        const isQuiet = !on && (soloed === who ? off.on !== false && id !== 'click' : inIt[who]?.includes(id))
         return { ...message, sound: message.sound.map((one) => (isQuiet ? 0 : id === 'click' ? one : one * energy)) }
       })
       return [playback(true), mixer(who, knobs), ...messages, ...stops ? [playback(false)] : []]

@@ -5,39 +5,16 @@ Status: **run on 2026-12-25, follow-up included.** Results are at the bottom. Te
 **Always work in a copy of your set** (File > Save Live Set As).
 
 ## Next in Live
-Not run yet. Both devices only passed outside Live, against a pretend one.
+Not run yet, or only in part. What is below passed outside Live, against a pretend one.
 
-### Is a sound that Live sends round late by one audio buffer?
-About 10 minutes, for an agent. The Master came in late (Results, "Hearing the Master after its effects"), and returns may do the same, because the tool's own track feeds them too. In a new empty set at 48 kHz and 120 BPM:
-1. Put `known sounds.wav` on track 1 and on track 2, from bar 1, Warp off, both at 0 dB. Loop bars 1 to 4. `npm run master-test` builds the sound and the device.
-2. Put `Panner Master test.amxd` on track 1. On the Master: Utility with its Gain at -12 dB, and the volume at -6.
-3. In Live's Audio settings, set the buffer to 256 samples. Press **Set up**, play until the device says "Heard 9 bars", stop, and press **Save report**. Do the same again with a fresh copy of the device and a buffer of 1024.
-4. In another empty set: track 1 holds `known sounds.wav` once, inside a group, with its send to return A at 0 dB. Return A has no effects. Group and return at 0 dB. Track 2 is empty and holds `Panner list.amxd` once. Press **Set up**, play bars 1 to 4 once, and save a report. Once with a buffer of 512, once with 1024.
-
-What we expect from step 3: `npm run master-test -- <report>` says 4.4 ms at 256 samples and 18.1 ms at 1024. The second then fails on time alone, because its limit is 10 ms. Step 4 shows whether the group and the return come in as late, compared with the track.
-
-### What is off, and a solo
-Not run yet. In a new set, without the tool. Make three tracks, each with a steady tone of its own: **Lead** 200 Hz, **Beside** 1000 Hz, **Outside** 5000 Hz. Put Lead in a group called **Inner**, and Inner and Beside in a group called **Outer**. Look at the Master with Live's **Spectrum**, and write down which tones are there. After each row, turn everything on again and un-solo.
-
-"Counted on" is what the tests expect (`tests/off-and-solo.ts`). **Rows 2 to 11 are guesses.**
+### What is off, and a solo: three cases left
+In the set of "What is off, and a solo" (Results, below), without the tool. These are **guesses**; the tests count on them (`tests/off-and-solo.ts`).
 
 | # | Off | Soloed | Counted on in the Master |
 |---|---|---|---|
-| 1 | Lead | Nothing | Beside, Outside. Seen on 2026-12-25 |
-| 2 | Inner | Nothing | Beside, Outside |
-| 3 | Outer | Nothing | Outside |
-| 4 | Nothing | Lead | Lead |
-| 5 | Nothing | Inner | Lead |
-| 6 | Nothing | Outer | Lead, Beside |
-| 7 | Lead | Lead | Nothing |
-| 8 | Inner | Lead | Nothing |
-| 9 | Outer | Lead | Nothing |
-| 10 | Inner | Outer | Beside |
-| 11 | Outer | Inner | Nothing |
-
-Then, with Outer off and nothing soloed, take the sound of Lead **Post FX** into another track. Does it still come in? That is why `live` goes by the switches (`INVARIANTS.md`, rule 26). Counted on: yes, as for a track that is off itself. That is a guess too.
-
-If a row comes out differently, correct `isOff` or `isPlayed` in `tests/off-and-solo.ts` first. The tests then fail where the tool is wrong.
+| 1 | Lead, Inner | Lead | Nothing |
+| 2 | Lead, Inner | Lead, Inner | Lead |
+| 3 | A reverb return that Lead feeds | That return | Only the reverb |
 
 ### The listening on a real set
 About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
@@ -234,18 +211,17 @@ With the group at Post FX, the meter kept moving with the group's fader at -inf.
 
 **New trap:** when stopped, clicking somewhere else in the song changes the reported pan and volume of an automated track. That is not a drag. Only treat a change as a drag if the slider is not automated, or its automation is overridden.
 
-## To run: what is heard in a solo
-Not run yet. About five minutes, in a copy of a real set, without the tool. The picture of a solo counts on the first two answers (`DESIGN.md`, decision 33).
+## What is heard in a solo
+Run by the user on 2026-12-31, by ear and with Live's **Spectrum** as the last device on a group, without the tool. The picture of a solo counts on these answers (`DESIGN.md`, decision 33).
 
-Pick a group with at least two tracks that play at the same time, such as drums. Put Live's **Spectrum** as the last device on the **group**.
-
-| # | Do this | Look or listen | Counted on |
+| # | Do this | Look or listen | Result |
 |---|---|---|---|
-| 1 | Solo one track in the group and play | Does the group's Spectrum show only that track? | Yes |
-| 2 | Un-solo it. Solo a track outside the group and play | Does the group's Spectrum go quiet? | Yes |
-| 3 | Solo the group, and also one track in it (hold Cmd for the second) | Do you hear the whole group, or only that track? | The whole group |
-| 4 | Un-solo both. Solo the reverb return and play | Do you hear the reverb, and nothing dry? | Yes |
-| 5 | Turn up the reverb return's own send to the delay return (if it is gray, right-click it and choose Enable Send). Keep only the reverb return soloed, and play | Do you hear the delay of the reverb too? | Yes. Live's manual ("Soloing and Cueing") suggests no, because it says that all other tracks are muted |
+| 1 | Solo one track in the group and play | Does the group's Spectrum show only that track? | **Yes** |
+| 2 | Un-solo it. Solo a track outside the group and play | Does the group's Spectrum go quiet? | **Yes** |
+| 3 | Solo the group, and also one track in it (hold Cmd for the second) | Do you hear the whole group, or only that track? | **The whole group** |
+| 4 | Un-solo both. Solo the reverb return and play | Do you hear the reverb, and nothing dry? | **Yes,** only the reverb |
+| 5 | Turn up the reverb return's own send to the delay return (if it is gray, right-click it and choose Enable Send). Keep only the reverb return soloed, and play | Do you hear the delay of the reverb too? | **No,** not with only the reverb soloed. The tool counted on yes, and was corrected |
+| 6 | Leave that send up. Un-solo the reverb. Solo a track that feeds the reverb but not the delay, and play | Do you hear the delay of its reverb? | Not run yet. The tool counts on yes, because Live's manual ("Soloing and Cueing") says that a soloed track leaves the returns audible |
 
 ## Spike: listening to every track at once
 Run by the user on 2026-12-28 to 30 in Live 11.3.43 on a Mac, 48 kHz, in copies of a real set with 81 or 82 tracks and returns. Device: `spikes/listening/`, since deleted; it is in the git history (`git log --all -- spikes/listening/build.py`). It filled in only its own inputs. What was expected was written down before each run.
@@ -302,7 +278,33 @@ Run by an agent on 2026-12-31 in real Live 11.3.43 on a Mac mini, 48 kHz, with `
 - All 26 tones were in the right place, and with a solo too. With Utility at 0 dB, the check failed by 12 dB, as it should.
 - **The tool cannot hear its own track in the Master.** With device and sound on the same track, the Master's inputs were accepted but silent. The sound has to be on another track. The real tool sits on an empty track, so it misses nothing there.
 - **Resampling is not offered** to a device.
-- **Late by 512 samples, 10.7 ms.** The report says 8.9 ms, because the check reads a delay about a sixth too short. Sent through the pretend Max, a delay of exactly 512 samples gives the same 8.9 ms, and 480 or 576 samples do not. 512 is a common buffer size, so it is probably one audio buffer: the tool's own track feeds the Master, so Live can only give it the Master from one buffer ago. **A guess** until it has run with other buffers.
+- **Late by exactly one audio buffer.** The check read 4.4 ms with a buffer of 256 samples, 8.9 ms with 512 and 18.1 ms with 1024 (2026-12-31 and 2027-01-01). It reads a delay about a sixth too short: sent through the pretend Max, delays of 256, 512 and 1024 samples give the same three numbers. So the real delays are 5.3, 10.7 and 21.3 ms. The levels were right at all three.
+- **A return comes in late too, a group does not.** In a small set with buffers of 512 and 1024, the group matched its track exactly. The return had the same level, but a bit of each sound was booked to the next quarter, about twice as much with the bigger buffer. So probably one audio buffer as well. The likely reason is a **guess**: the tool's own track feeds the Master and the returns, so Live can only give it those from one buffer ago.
+
+### What is off, and a solo
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, without the tool. Three tracks with a steady tone of their own: Lead, in a group Inner, which is in a group Outer with Beside; and Outside. The tones in the Master were measured.
+
+| Off | Soloed | Heard in the Master |
+|---|---|---|
+| Lead | Nothing | Beside, Outside |
+| Inner | Nothing | Beside, Outside |
+| Outer | Nothing | Outside |
+| Nothing | Lead | Lead |
+| Nothing | Inner | Lead |
+| Nothing | Outer | Lead, Beside |
+| Nothing | Outside | Outside |
+| Lead | Lead | **Lead** |
+| Inner | Inner | **Lead** |
+| Outer | Outer | **Lead, Beside** |
+| Inner | Lead | Nothing |
+| Outer | Lead | Nothing |
+| Outer | Inner | Nothing |
+| Lead | Inner | Nothing |
+| Lead | Outer | Beside |
+| Inner | Outer | Beside |
+
+- **Off doesn't count for what is soloed itself.** The three rows in bold were not expected. A group around it that is off and not soloed still silences it.
+- **Lead's Post FX carried its tone at full level in every row,** also in a group that is off, and while a solo silenced it. So the tool has to go by the switches.
 
 ### Good to know
 - Reading the tables took 3 to 11 ms on average, but one read took 123 ms and one 309. The cause is unknown.

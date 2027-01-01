@@ -1,9 +1,7 @@
 // A track's reverb, learned by solo: WALKTHROUGHS.md 5, and the second table in DESIGN.md, "What counts as heard".
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { inLufs, places, rows } from '../src/core/make'
-import type { Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { inLufs, places, rows, type Model, type Picture } from '../src/core'
 import {
   click_, delay, drum, drums, edited, everything, everythingWith, guitar, inDrums, level, mixer, named, play, playback, playSound, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part,
 } from './messages'
@@ -92,8 +90,11 @@ describe('what the outline does with it', () => {
     const model = soloed(play('drum', 1, 10, { ...drumSolo, then: inDrums }), play('reverb', 1, 5, drumSolo), play('delay', 1, 3, drumSolo))
     expect(outline(loop(model, 1), 'drums')).toEqual({ inside: [inDelay, inReverb, `row ${rowOf.drum}, place 50`], missing: [] })
     expect(outline(loop(model, 1))).toEqual(bothMissing)
-    // With a second track in the group, its reverb is still missing.
-    const two = send(model, [sources([click_, guitar, drum, listed('hat', { groups: ['drums'], feeds: ['reverb'] }), reverb, delay]), mixer('hat'), { ...play('drum', 1, 10, { then: inDrums }), source: 'hat' }])
+    // With a second track in the group, its reverb is still missing, but only where that track was heard.
+    const hat = { ...play('drum', 1, 10, { then: inDrums }), source: 'hat' }
+    const quiet = send(model, [sources([click_, guitar, drum, listed('hat', { groups: ['drums'], feeds: ['reverb'] }), reverb, delay]), mixer('hat'), { ...hat, bar: 2, from: 4, to: 8 }])
+    expect(outline(loop(quiet, 1), 'drums').missing).toEqual([])
+    const two = send(quiet, [hat])
     expect(outline(loop(two, 1), 'drums')).toEqual({ inside: [inDelay, inReverb, `row ${rowOf.drum}, place 50`], missing: ['reverb', 'delay'] })
   })
   test('a return has its own on the return after it', () => {
@@ -209,9 +210,9 @@ describe('automated switches during the solo', () => {
   const isOff = { onAutomation: 'active', on: false } as const
   const held = { onAutomation: 'overridden' } as const
   type Who = 'guitar' | 'reverb' | 'drums'
-  /** One bar in which this has these sliders: played, and with only one track soloed. What is off sends nothing, and the delay only hears the reverb. */
+  /** One bar in which this has these sliders: played, and with only one track soloed. What is off sends nothing, and the delay only hears the reverb. The guitar is soloed itself, so it sounds all the same: LIVE_CHECKLIST.md, "What is off, and a solo". */
   const inBar = (who: Who, bar: number, knobs: Knobs, pass: number, track = who === 'drums' ? 'drum' : 'guitar') => {
-    const isSilent = knobs.on === false
+    const isSilent = knobs.on === false && who !== 'guitar'
     const [, ...returns] = solo(bar, track, { pass, ...(isSilent && { reverb: 0, delay: 0 }) })
     const switched = returns.map((message) => (message.source === who ? { ...message, mixers: play('reverb', bar, 0, { then: [knobs] }).mixers } : message))
     return { played: [mixer(who, knobs), ...everythingWith(bar, { [who]: knobs }, { pass })], soloed: [mixer(who, knobs), ...switched] }

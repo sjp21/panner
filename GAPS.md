@@ -116,7 +116,7 @@ Found by reviews on 2026-12-25 and 26. The user agreed to these on 2026-12-26, a
 | Automation turns something off | Silent there, and that counts as heard, also in a solo (2026-12-28) |
 | A track's fader moves after its reverb was learned by solo | The reverb moves by as many dB. A group's fader is a known limit, and so is a compressor on the return, which would not react evenly. It holds for post-fader sends: a Pre send does not follow the fader (2026-12-28) |
 
-**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`.
+**A group counts only with its tracks.** If one track is edited while its group plays, the track's take is thrown away but the group's is not, and comparing them would give the group the wrong effects. So a group's bar counts only when every track in it that is on was heard in the same pass. Built in step 3 of `core`. Since 2026-12-31 a track that was turned off while the song plays has to tell about that bar too, because it may have been on for a part of it. `live` has to send silence for it, as `INTERFACE.md` asks. If it sent nothing, the group's bars would not count until the song is stopped and started. A track that was off by hand before the song started holds up nothing.
 
 **Still open:** turning on a track that was never heard makes the line say "Changed since you played it", though nothing changed. The wording can wait for `view`.
 
@@ -162,7 +162,7 @@ On 2026-12-26. All of it is easy to change.
 - **Only the last solo is remembered.** It is there again when the same thing is soloed again.
 - **Selecting a track that is not soloed** shows no outline until the solo ends.
 
-**To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`moment.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
+**To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`now.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 
 **How long it takes,** on a cloud computer, with 100 tracks and 100 bars full of sound, which is more than any real song (`tests/speed.ts`):
 
@@ -263,7 +263,8 @@ Ask the user; do not guess.
 - **Automated tempo.** Each new tempo counts as an edit to everything, so a song whose tempo moves would always ask for a replay. None of the user's sets has one.
 - **Plugins that delay the sound.** Measured in Live on 2026-12-30: the sound of every track arrives late by the slowest plugin chain in the set (49.1 ms, with plugins of 48.9 ms on one track). Without a shift, that much of each bar is booked to the next one. Live gives each device's delay as `latency_in_samples`. Finding the slowest chain from that is not tried yet. Details: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
 - **Track Delay, the ms box on each track.** The tool cannot read it: Max's list of what a device can see does not have it ([Max 8](https://docs.cycling74.com/legacy/max8/vignettes/live_object_model), looked at on 2026-12-30). It moves left and right together, so it changes no place and no loudness. If the sound the tool gets is already delayed, that much of each bar is booked to the next one. Whether it is, is not known: measure it in the listening step, with a click on a track set to 100 ms.
-- **A track that is off can still be heard at Post FX.** Seen on 12 tracks on 2026-12-29. On 2026-12-25 a meter stopped when a track was turned off, which is what `DESIGN.md` and `INTERFACE.md` say. We do not know what makes the difference, so `live` must go by the on/off switch and send zeros.
+- **A track that is off can still be heard at Post FX.** Seen on 12 tracks on 2026-12-29. On 2026-12-25 a meter stopped when a track was turned off, which is what `DESIGN.md` and `INTERFACE.md` say. The Post FX of a track carries its sound whatever the switches say (2027-01-01), so `live` goes by the on/off switch and sends zeros.
+- **The end of a reverb, learned by solo,** is left out where automation turns the track off. In a solo Live plays the track there all the same, so what the return plays then isn't the track's reverb in the full mix.
 - **Sets above 48 kHz.** The lowest rows would come out wrong: up to 2 dB off at 88.2 and 96 kHz, and two rows empty at 192 (outside Max, 2026-12-30). The user never works there, so listening refuses such a set, and the tool has to say so instead of showing wrong lows.
 - **A quiet wide tail after a loud sound in the middle** is drawn too narrow at first, because the average over a quarter of a second goes by loudness (`DESIGN.md`, decision 24). After a sound in the middle, one 40 dB quieter with a side flipped partly counted as the same on both sides for 2.2 seconds. Made-up sounds only.
 - CPU in a big set, plugins from other makers, and 32 inputs per device wait until `core` exists.

@@ -1,4 +1,4 @@
 src/view/planted-1-asks-by-name-and-still-gives-silence-and-not-heard-the-same.ts
 "not heard" shares its answer with something else here
 
-export const drawn = (pen: CanvasRenderingContext2D, track: import('../core/types').TrackDetails | 'not heard') => { if (track !== 'not heard' && track.loudness !== 'silent') pen.fillRect(0, 0, 1, 1); else pen.fillText('Silent', 0, 0) }
+export const drawn = (pen: CanvasRenderingContext2D, track: import('../core').TrackDetails | 'not heard') => { if (track !== 'not heard' && track.loudness !== 'silent') pen.fillRect(0, 0, 1, 1); else pen.fillText('Silent', 0, 0) }

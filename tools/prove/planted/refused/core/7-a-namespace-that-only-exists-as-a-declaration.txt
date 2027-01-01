@@ -1,7 +1,7 @@
-src/core/planted-7-a-namespace-that-only-exists-as-a-declaration.ts
+src/core/mixer/planted-7-a-namespace-that-only-exists-as-a-declaration.ts
 A function that is declared but not written passes the checks and then crashes
 
-import type { Energy, SongDb } from './types'
+import type { Energy, SongDb } from '../units'
 
 declare namespace Convert {
   function toEnergy(level: SongDb): Energy

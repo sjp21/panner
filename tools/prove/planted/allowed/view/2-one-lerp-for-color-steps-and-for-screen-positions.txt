@@ -1,7 +1,6 @@
 src/view/planted-2-one-lerp-for-color-steps-and-for-screen-positions.ts
 
-import { inDb } from '../core/make'
-import type { SongDb } from '../core/types'
+import { inDb, type SongDb } from '../core'
 
 const lerp = (from: number, to: number, far: number) => from + (to - from) * far
 

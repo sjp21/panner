@@ -1,9 +1,7 @@
 // Random orders of everything the state table in DESIGN.md lists, against a record of what the table says.
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { place, row } from '../src/core/make'
-import { choose, look, type Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { choose, look, place, row, type Model, type Picture } from '../src/core'
 import {
   click, click_, clock, delay, drum, edited, everything, guitar, inDrums, level, mixer, named, newSet, play, playDrums, playback, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part,
 } from './messages'

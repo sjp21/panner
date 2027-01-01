@@ -1,8 +1,6 @@
 src/view/planted-1-brightness-table-by-number-for-a-pixel-buffer.ts
 
-import type { Picture } from '../core/types'
-import { answerFor } from '../core/spot'
-import { inDb, places, rows } from '../core/make'
+import { answerFor, inDb, places, rows, type Picture } from '../core'
 export function paint(pen: CanvasRenderingContext2D, picture: Picture) { const image = pen.createImageData(places.length, rows.length)
   for (const row of rows) for (const place of places) { const at = ((rows.length - 1 - row) * places.length + place) * 4
     const [red, green, blue] = answerFor<readonly [number, number, number]>(picture.at(place, row), { heard: (level) => { const light = Math.round(255 * Math.max(0, 1 + inDb(level) / 45)); return [light, light, light] }, silent: [3, 3, 11], 'nothing heard yet': [40, 40, 60] })

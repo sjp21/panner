@@ -1,6 +1,6 @@
 src/live/planted-9-an-import-for-its-effect-only.ts
-live-uses-core-types-only
+live-stands-alone
 
-import '../core/model'
+import '../core/memory'
 
 export const version = 1

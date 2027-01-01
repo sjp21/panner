@@ -1,6 +1,5 @@
 src/view/planted-3-clock-message-through-parse.ts
 
-import { parse } from '../core/parse'
-import { receive, type Model } from '../core/model'
+import { parse, receive, type Model } from '../core'
 export const tick = (model: Model) => { const now = parse({ kind: 'clock', now: Date.now() })
   return 'refused' in now ? model : receive(model, now) }

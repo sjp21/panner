@@ -2,7 +2,7 @@
 import { relative } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import { prepare, read, watch } from './load.mjs'
-import { neededBy, testsIn } from './tests.mjs'
+import { canNotice, neededBy, testsIn } from './tests.mjs'
 import { refusedByUsers, refusedInside } from './types.mjs'
 
 /** @typedef {import('./types.mjs').Break} Break */
@@ -52,8 +52,7 @@ async function measure(core, files, share, of) {
   let turn = 0
   for (const file of files) {
     const needed = neededBy(file, prepared, texts)
-    // One that never touches core cannot notice a break in it.
-    if (!core.some((path) => needed.has(path))) continue
+    if (!canNotice(needed, core)) continue
     const count = testsIn(file, whole).length
     counts[file] = count
     for (let index = 0; index < count; index++) {

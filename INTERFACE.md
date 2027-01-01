@@ -46,9 +46,9 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 | You edit while it is listening? | Each track has an edit number. A measurement that started before the edit is thrown away | State table in `DESIGN.md`, then property-based tests |
 | You move a pan slider? | The track updates at once by math. Its return cannot | See "Reverb on returns" |
 | Pan, volume or on/off is automated? | Listening notes where they were at the time, and math uses that. Live announces them 35 to 40 times a second, so a report can cover a short enough stretch to follow the movement. A bar is then kept in pieces | Announcements of pan and volume shown in Live; on/off and sends not tested yet |
-| A track is off? | By hand: it leaves the picture. Its input can still hear it, so `live` goes by the on/off switch and sends zeros. That silence must never count as "heard". By its automation: it is silent in those bars, and that does count, like a part that rests (2026-12-28) | Seen in Live on 2026-12-29: 12 tracks that were off were heard. The zeros are tested outside Live only |
+| A track is off? | By hand: it leaves the picture. Its input can still hear it, so `live` goes by the on/off switch and sends zeros, unless the track is soloed itself: Live then plays it. That silence must never count as "heard". By its automation: it is silent in those bars, and that does count, like a part that rests (2026-12-28) | Seen in Live on 2026-12-29 and 2027-01-01. The zeros are tested outside Live only |
 | Which device listens to what? | Set once when the tool is set up, and never switched during playback, because switching clicks and adds undo steps. About 80 tracks, groups and returns need 3 copies: each hears 31, because its first input is its own track | Shown in Live with 32 inputs |
-| A track is soloed? | The picture shows only what is soloed, with its groups' effects and its reverb on returns, as it was heard in the solo. The full mix is kept apart and comes back at once. (2026-12-31; the picture used to ignore solo.) What can be heard: the soloed tracks, everything in a soloed group, and every return that hears any of it | Decided. That a group plays only its soloed tracks is a **guess**: `LIVE_CHECKLIST.md`, "To run: what is heard in a solo" |
+| A track is soloed? | The picture shows only what is soloed, with its groups' effects and its reverb on returns, as it was heard in the solo. The full mix is kept apart and comes back at once. (2026-12-31; the picture used to ignore solo.) What can be heard: the soloed tracks, everything in a soloed group, and every return that hears any of those tracks. A soloed return is heard alone, without the returns it feeds | Decided. Shown in Live, except that a soloed track is also heard through a second return that only its reverb feeds, which is a **guess**: `LIVE_CHECKLIST.md`, "What is heard in a solo" |
 | Split Stereo Pan? | Not supported at first. The tool names the track instead of drawing it wrong | Known limit |
 | How exact is position? | 33 steps saved per track, evenly spaced and including exact 50L, C and 50R; 101 places drawn (one per whole pan number). Live's slider has finer steps than it shows, so the math uses the exact value. Dry mono should stay exact; a wide sound came within about 0.2 pan units (`studies/repan_by_math.py`) | One simulated sound only |
 | The tempo or time signature changes? | Everything counts as edited in every bar until it is replayed (2026-12-26). `'song'` carries both | Not tested in Live |
@@ -62,7 +62,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 ```ts
 declare const unit: unique symbol
 type Unit<T, Name extends string> = T & { readonly [unit]: Name }
-// Not a number, so that decibels cannot be added at all. inDb in make.ts gives the number, for showing.
+// Not a number, so that decibels cannot be added at all. inDb gives the number, for showing.
 type Level<Name extends string> = { readonly [unit]: Name }
 // Not one of the special types yet. The makers take only these, so that one kind cannot be passed off as another.
 export type Plain<T> = T & { readonly [unit]?: never }
@@ -261,7 +261,7 @@ export interface Picture {
 
 // What core offers. Every function is pure: the same calls always give the same picture.
 declare const inside: unique symbol                   // not exported, so nothing else can look inside
-export type Model = { readonly [inside]: unknown }     // all that is known so far, and what was worked out from it: src/core/known.ts
+export type Model = { readonly [inside]: unknown }     // all that is known so far, and what was worked out from it: src/core/index.ts
 export type Refused = { readonly refused: string }   // says what was wrong with the message
 export declare function start(): Model
 export declare function parse(raw: unknown): FromLive | Refused
@@ -292,7 +292,7 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 - **A new stretch starts** at every bar line, edit, solo, on/off switch and tempo change, whenever an automated slider has moved far enough, and whenever a slider or switch is taken over from its automation or that automation is turned back on. Within a bar, each stretch starts at exactly the beat where the last one ended.
 - **A group is measured in the same bars as its tracks,** with the same `pass`. That includes tracks with Split Stereo Pan. A group's bar counts only once everything in it that was on was heard in full. When something in it moves by hand, is edited or leaves while the bar plays, that bar of the group does not count. While the song plays, `core` works out what the group's effects do each time that everything in it has been heard as far as the group: the same `pass`, and the same `to`. What was turned off by hand while the song plays is waited for until the next bar, and what was off before that not at all. So the moving picture follows a compressor as closely as the longest stretch of anything in the group allows.
 - **Everything about a bar comes before anything about the next one.** Within a bar the order of the stretches does not matter, but each is sent as soon as it ends.
-- **What is off is measured too,** with `on` as false, and so is what sits in a group that is off. Its sound must be all zeros. If it was turned off by hand, `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars. If its automation turned it off (`onAutomation` is `active`), the stretch counts, as silence.
+- **What is off is measured too,** with `on` as false, and so is what sits in a group that is off. Its sound must be all zeros, unless it is soloed itself: then it sounds in Live, and `core` counts it as on for the picture of that solo only. If it was turned off by hand, `core` never counts such a stretch as heard, but it shows when a switch came exactly between two bars. If its automation turned it off (`onAutomation` is `active`), the stretch counts, as silence.
 - **Each stretch has the sliders of that moment,** also the sliders of the groups. `core` uses them to work out what went into a group.
 - **`edited` comes before** anything measured after that edit. A measurement with an older number is thrown away.
 - **A tempo or time signature change** has no edit number, so throw away the stretch that was being measured. `core` cannot tell that such a stretch is an old one. Check this when `live` is built.

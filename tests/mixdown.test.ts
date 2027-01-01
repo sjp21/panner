@@ -1,6 +1,6 @@
 // What the documents say about averages, zero dB, automation, tracks that are off, and unheard bars.
 import { describe, expect, test } from 'vitest'
-import { place, row } from '../src/core/make'
+import { place, row } from '../src/core'
 import { differences, lit, picture, type Knobs, type Take } from './song'
 
 const center = (energy: number, row = 30) => ({ row, step: 16, energy })

@@ -1,14 +1,11 @@
 // What is heard right now, for the moving picture: DESIGN.md, decision 9.
-import { changeBetween, noEffect, type Change } from './effects'
+import { blend, changeBetween, noEffect, rowsPast, weighed, type GroupEffect } from '../mixer'
+import type { Mixers, RawSound } from '../shapes'
+import { beat, gain, rows, type Beat, type GroupId, type Row } from '../units'
 import {
   groupsAround, insideOf, isShown, mixersOf, withEntry, type GroupMeasured, type Id, type Inside, type Known, type LoudFor, type Measured, type OnTheWayOut, type Recent,
 } from './known'
-import { weighed } from './loudness'
-import { beat, gain, rows } from './make'
-import { applyMixers, lander, livePan, rowsPast, type AtOnePan } from './mixer'
 import type { Song } from './sections'
-import { addList, mixed, turned } from './sound'
-import type { Beat, GroupId, Mixers, RawSound, Row } from './types'
 
 /** What was heard this many seconds ago counts 1/e as much as what is heard now. Tried in studies/moving_picture.py. To be judged on real songs. */
 const smoothedOver = 1
@@ -18,17 +15,15 @@ const loudnessOver = 3
 const filledBy = (seconds: number) => -Math.expm1(-seconds / smoothedOver)
 
 const silence = (): Float64Array => new Float64Array(rows.length)
-function wayOut(sound: RawSound, { own, groups }: Mixers): OnTheWayOut {
-  const land = lander(livePan)
-  const mixers = [own, ...groups.map(({ mixer }) => mixer)]
+function wayOut(sound: RawSound, { own, groups }: Mixers): OnTheWayOut & { readonly out: Float64Array } {
+  const { heard, past } = rowsPast(sound, [own, ...groups.map(({ mixer }) => mixer)])
   return {
-    heard: rowsPast(sound, [], land),
     // A group that is off lets nothing out, so what goes in then says nothing about its effects.
-    into: groups.map(({ mixer }, i) => (mixer.on ? rowsPast(sound, mixers.slice(0, i + 1), land) : silence())),
+    heard, into: groups.map(({ mixer }, i) => (mixer.on && past[i]) || silence()), out: past[groups.length] ?? silence(),
   }
 }
 function added(one: OnTheWayOut, other: OnTheWayOut): OnTheWayOut {
-  const add = (rows: Float64Array, more = silence()) => { const sum = rows.slice(); addList(sum, more); return sum }
+  const add = (inRows: Float64Array, more = silence()) => inRows.map((energy, row) => energy + (more[row] ?? 0))
   return { heard: add(one.heard, other.heard), into: one.into.map((into, i) => add(into, other.into[i])) }
 }
 
@@ -55,7 +50,7 @@ export function settled(m: Known, id: Id, { waiting, ...recent }: Recent): Recen
   const left = leftOf(m, id, groupsAround(m, id) ?? [])
   const fresh = filledBy(seconds)
   return {
-    ...recent, sound: mixed(recent.sound, 1 - fresh, turned(sound, left), 1), filled: recent.filled * (1 - fresh) + fresh,
+    ...recent, sound: blend([{ sound: recent.sound, level: 1 - fresh }, { sound, level: left }]), filled: recent.filled * (1 - fresh) + fresh,
     stretches: newest([...stretches.map(({ seconds, inRows }) => ({ seconds, inRows: Float64Array.from(rows, (row) => (inRows[row] ?? 0) * left(row)) })), ...recent.stretches]),
   }
 }
@@ -63,7 +58,7 @@ export function settled(m: Known, id: Id, { waiting, ...recent }: Recent): Recen
 export const allSettled = (m: Known, these?: readonly { readonly id: Id }[]) =>
   new Map([...m.recent].map(([id, recent]) => [id, !these || these.some((one) => one.id === id) ? settled(m, id, recent) : recent]))
 /** Compares what came out of a group with what went in, since that was last done. The groups in it have to be done first. */
-function compared(m: Known, group: GroupId): Change {
+function compared(m: Known, group: GroupId): GroupEffect {
   const wentIn = (inside: readonly Inside[]) => {
     const total = silence()
     for (const { id, between } of inside) {
@@ -113,9 +108,8 @@ export function hear(m: Known, message: Measured | GroupMeasured, song: Song): K
   const groups = mixers.groups.map((group) => group.id)
   const seconds = ((to - from) * 60) / song.tempo
   const fresh = filledBy(seconds)
-  const way = wayOut(sound, mixers)
-  const past = rowsPast(sound, [mixers.own, ...mixers.groups.map(({ mixer }) => mixer)], lander(livePan))
-  const stretch = { seconds, inRows: past.map((energy) => energy / seconds) }
+  const { out, ...way } = wayOut(sound, mixers)
+  const stretch = { seconds, inRows: out.map((energy) => energy / seconds) }
 
   const last = m.recent.get(id)
   // After a jump it is not one piece with what was waiting.
@@ -123,18 +117,13 @@ export function hear(m: Known, message: Measured | GroupMeasured, song: Song): K
   const before = last && (goesOn ? last : settled(m, id, last))
   const waiting = before?.waiting
   const now: Recent = {
-    sound: before?.sound ?? turned(sound, () => 0), filled: before?.filled ?? 0, stretches: before?.stretches ?? [], pass, to, since: last && goesOn ? last.since : from, bar: beat((message.bar - 1) * song.beatsPerBar),
+    sound: before?.sound ?? blend([]), filled: before?.filled ?? 0, stretches: before?.stretches ?? [], pass, to, since: last && goesOn ? last.since : from, bar: beat((message.bar - 1) * song.beatsPerBar),
     waiting: waiting
-      ? { ...waiting, seconds: waiting.seconds + seconds, sound: mixed(waiting.sound, 1 - fresh, sound, fresh / seconds), rows: added(waiting.rows, way), stretches: newest([stretch, ...waiting.stretches]) }
-      : { from, seconds, sound: turned(sound, () => fresh / seconds), rows: way, stretches: [stretch] },
+      ? { ...waiting, seconds: waiting.seconds + seconds, sound: blend([{ sound: waiting.sound, level: 1 - fresh }, { sound, level: fresh / seconds }]), rows: added(waiting.rows, way), stretches: newest([stretch, ...waiting.stretches]) }
+      : { from, seconds, sound: blend([{ sound, level: fresh / seconds }]), rows: way, stretches: [stretch] },
   }
   const outermost = groups[groups.length - 1] ?? (message.kind === 'group measured' ? message.group : undefined)
   return outermost ? settle({ ...m, recent: withEntry(m.recent, id, now) }, outermost) : { ...m, recent: withEntry(m.recent, id, settled(m, id, now)) }
-}
-
-/** What is heard right now, with the sliders where they are now. */
-export function throughMixers(sound: RawSound, { own, groups }: Mixers): readonly AtOnePan[] {
-  return [...applyMixers([{ sound, own, groups: groups.map(({ mixer }) => ({ effect: noEffect, mixer })) }], lander(livePan)).values()]
 }
 
 /** The energy of each of the last seconds, on average, as the ear weighs it. */

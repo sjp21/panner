@@ -12,6 +12,7 @@
     "browser": "node tools/browser/old-browsers.mjs && playwright test --config playwright.config.mjs",
     "device": "node tools/device.mjs",
     "master-test": "node tools/master-test.mjs",
+    "work": "node tools/work.mjs",
     "prove": "node tools/prove.mjs",
     "mutate": "node tools/mutate.mjs",
     "loads": "node tools/loads.mjs"

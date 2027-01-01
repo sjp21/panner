@@ -1,7 +1,7 @@
 import { afterEach, expect } from 'vitest'
-import { choose, look, receive, start } from '../src/core/model'
-import { parse } from '../src/core/parse'
-import type { FromLive, Section } from '../src/core/types'
+import { choose, look, parse, receive, start } from '../src/core'
+import type { Section } from '../src/core/memory'
+import type { FromLive } from '../src/core/shapes'
 import { follow } from '../src/live/without-max'
 import { pretendLive, type Manners, type PretendLive, type Slider, type Track } from './pretend-live'
 

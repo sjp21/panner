@@ -1,6 +1,6 @@
 // Runs core and its tests straight from their text, with one piece of the text changed. Each file becomes a function
 // that is given its imports and returns its exports, so a changed copy of core can start in a few milliseconds.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { compileFunction } from 'node:vm'
 import ts from 'typescript'
@@ -133,8 +133,21 @@ export function prepare(source) {
   }
 }
 
+/** @type {Map<string, string>} */
+const fileOf = new Map()
+/** The file that a path without an ending stands for: itself, or the front door of a folder. @param {string} path */
+function fileFor(path) {
+  const file = fileOf.get(path) ?? (existsSync(`${path}/index.ts`) ? `${path}/index.ts` : `${path}.ts`)
+  fileOf.set(path, file)
+  return file
+}
+
 /** The path of an imported file, or the name of a package as it is. @param {string} from @param {string} by */
-export const pathOf = (from, by) => (from.startsWith('.') ? resolve(dirname(by), from.endsWith('.mjs') ? from : `${from}.ts`) : from)
+export function pathOf(from, by) {
+  if (!from.startsWith('.')) return from
+  const path = resolve(dirname(by), from)
+  return path.endsWith('.mjs') ? path : fileFor(path)
+}
 
 /** Loads a file with everything it imports, all of it fresh. @param {string} file @param {(file: string) => Part['run']} partOf @param {ReadonlyMap<string, Exports>} packages */
 export function load(file, partOf, packages) {

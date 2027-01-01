@@ -1,8 +1,7 @@
 src/view/planted-2-the-big-readout-glides-from-one-level-to-the-next-which-aver.ts
 Do not add decibels or LUFS:
 
-import { inDb } from '../core/make'
-import type { SongDb } from '../core/types'
+import { inDb, type SongDb } from '../core'
 
 let shownDb = -60
 export function glide(level: SongDb): string {

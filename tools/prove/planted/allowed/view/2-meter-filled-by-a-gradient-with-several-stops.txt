@@ -1,7 +1,6 @@
 src/view/planted-2-meter-filled-by-a-gradient-with-several-stops.ts
 
-import { inLufs } from '../core/make'
-import type { Lufs } from '../core/types'
+import { inLufs, type Lufs } from '../core'
 
 const share = (lufs: number) => Math.min(1, Math.max(0, (lufs + 60) / 60))
 

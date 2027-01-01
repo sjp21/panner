@@ -1,8 +1,7 @@
 // How long the picture takes to work out for a big song: 100 tracks, 100 bars.
 // Run with: npx rolldown tests/speed.ts --platform node --file /tmp/speed.mjs && node /tmp/speed.mjs
-import { places, rows, sourceId } from '../src/core/make'
-import { look, type Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { look, places, rows, type Model, type Picture } from '../src/core'
+import { sourceId } from '../src/core/units'
 import { hear, listed, measuredMessage, mixerMessage, send } from './song'
 
 // Every row and position holds sound, which is the slowest a song can be.

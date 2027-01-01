@@ -1,7 +1,7 @@
-src/core/planted-7-a-class-is-declared-and-used-but-never-written.ts
+src/core/mixer/planted-7-a-class-is-declared-and-used-but-never-written.ts
 This says that something exists without making it
 
-import type { Energy, SongDb } from './types'
+import type { Energy, SongDb } from '../units'
 
 declare class Scale {
   constructor(zero: Energy)

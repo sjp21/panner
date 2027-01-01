@@ -1,7 +1,6 @@
 src/live/planted-9-takes-a-type-and-a-function-in-the-same-import.ts
-live-uses-core-types-only
+live-stands-alone
 
-import { fromDb } from '../core/mixer'
-import type { Gain } from '../core/types'
+import { fromDb, type Gain } from '../core/units'
 
 export const faderGain = (position: number): Gain => fromDb(40 * (position - 0.85))

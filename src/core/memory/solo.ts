@@ -1,7 +1,9 @@
 // A track's reverb on the returns, learned by solo: the second table in DESIGN.md, "What counts as heard".
 import { andBeyond, isIn, withEntry, type ByReturn, type Id, type Known, type Measured } from './known'
-import { finishSoloBar } from './make'
-import type { Bar, BarSpan, OnTheWay, Source, SourceId } from './types'
+import { finishSoloBar } from './bars'
+import type { BarSpan, OnTheWay } from './bars'
+import type { Source } from '../shapes'
+import type { Bar, SourceId } from '../units'
 
 const covers = (bars: readonly Bar[] | 'all', bar: Bar) => bars === 'all' || bars.includes(bar)
 

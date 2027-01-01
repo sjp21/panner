@@ -1,9 +1,7 @@
 src/view/planted-1-two-kinds-of-empty-that-both-read-as-open.ts
 "nothing heard yet" shares its answer with something else here
 
-import type { Spot } from '../core/types'
-import { inDb } from '../core/make'
-import { answerFor } from '../core/spot'
+import { inDb, answerFor, type Spot } from '../core'
 export function word(spot: Spot): string {
   const db = answerFor<string | false>(spot, { heard: (level) => inDb(level).toFixed(1), silent: false, 'nothing heard yet': '' })
   return db || 'Open'

@@ -1,8 +1,7 @@
 src/view/planted-2-adding-function-passed-by-name-to-a-fold.ts
 This takes the list as plain numbers
 
-import { inDb } from '../core/make'
-import type { Details } from '../core/types'
+import { inDb, type Details } from '../core'
 
 const plus = (a: number, b: number) => a + b
 const fold = <T>(list: readonly T[], start: T, join: (a: T, b: T) => T): T => {

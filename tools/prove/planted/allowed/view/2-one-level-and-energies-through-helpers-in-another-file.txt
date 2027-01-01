@@ -1,7 +1,6 @@
 src/view/planted-2-one-level-and-energies-through-helpers-in-another-file.ts
 
-import type { SongDb } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type SongDb } from '../core'
 import { averageOf, clamp, mix } from './planted-2-helpers-for-any-number'
 export const top = (level: SongDb, floor: number) => mix(floor, floor - 40, (clamp(inDb(level), -45, 0) + 45) / 45)
 export const together = (levels: readonly SongDb[]) => 10 * Math.log10(averageOf(levels.map((level) => 10 ** (inDb(level) / 10))))

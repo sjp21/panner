@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { place, row } from '../src/core/make'
-import { start } from '../src/core/model'
+import { place, row, start } from '../src/core'
 import { everyWayToBeOff, isPlayed, isSilenced, wayOut } from './off-and-solo'
 import { listed, loop, measuredMessage, mixerMessage, send, type Dot } from './song'
 

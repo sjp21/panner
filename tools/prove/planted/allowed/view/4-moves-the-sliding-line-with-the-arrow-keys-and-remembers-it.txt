@@ -1,7 +1,6 @@
 src/view/planted-4-moves-the-sliding-line-with-the-arrow-keys-and-remembers-it.ts
 
-import { place } from '../core/make'
-import type { Place } from '../core/types'
+import { place, type Place } from '../core'
 
 export function slider(handle: HTMLElement, moved: (to: Place) => void) {
   let saved: Place = place(50)

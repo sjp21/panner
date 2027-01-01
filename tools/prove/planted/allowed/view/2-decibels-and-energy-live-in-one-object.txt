@@ -1,7 +1,6 @@
 src/view/planted-2-decibels-and-energy-live-in-one-object.ts
 
-import { inDb } from '../core/make'
-import type { Details, SongDb, SourceId, GroupId } from '../core/types'
+import { inDb, type Details, type SongDb, type SourceId, type GroupId } from '../core'
 
 type Reading = { readonly id: SourceId | GroupId; readonly db: number; readonly energy: number }
 

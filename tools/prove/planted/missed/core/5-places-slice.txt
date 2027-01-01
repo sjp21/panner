@@ -1,6 +1,5 @@
-src/core/planted-5-places-slice.ts
+src/core/mixer/planted-5-places-slice.ts
 This makes a position out of a plain number, past the one place that may.
 
-import type { Place, PanSetting } from './types'
-import { places } from './make'
+import { places, type Place, type PanSetting } from '../units'
 export const upTo = (pan: PanSetting): readonly Place[] => places.slice(0, Math.round(pan) + 51)
