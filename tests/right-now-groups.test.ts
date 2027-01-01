@@ -176,9 +176,9 @@ describe('a group is as loud as it was heard', () => {
   })
   test('and the fader of a track that automation moves is no effect', () => {
     // The group halves everything all along. The kick is turned down for two seconds, and then it is not.
-    const quiet = { faderDb: -20 }
-    const model = send(kit, [...clicks(3), ...halves(3).flatMap((at, i) => [
-      mixer('kick', i < 2 ? quiet : {}), track('kick', at, { [low]: 50 }, drums, i < 2 ? quiet : {}), track('hat', at, {}, drums), group('drums', at, { [low]: i < 2 ? 0.25 : 25 }),
+    const [loud, quiet] = [{ faderAutomation: 'active' }, { faderAutomation: 'active', faderDb: -20 }] as const
+    const model = send(kit, [playback(false), mixer('kick', loud), playback(true), ...clicks(3), ...halves(3).flatMap((at, i) => [
+      mixer('kick', i < 2 ? quiet : loud), track('kick', at, { [low]: 50 }, drums, i < 2 ? quiet : loud), track('hat', at, {}, drums), group('drums', at, { [low]: i < 2 ? 0.25 : 25 }),
     ])])
     expect(inRow(model, low)).toBeCloseTo(dbOf(50), 2)
   })
