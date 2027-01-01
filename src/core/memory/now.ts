@@ -15,12 +15,6 @@ const loudnessOver = 3
 const filledBy = (seconds: number) => -Math.expm1(-seconds / smoothedOver)
 
 const silence = (): Float64Array => new Float64Array(rows.length)
-/** What is between two places of a slider lets through no more and no less than both, so only the outermost ones matter. */
-function outermost(places: readonly Mixer[], own: Mixer): readonly Mixer[] {
-  const ends = (all: readonly Mixer[]) => all.filter((_, i) => i === 0 || i === all.length - 1)
-  const pans = ends([...places].sort((one, other) => one.pan - other.pan))
-  return ends([...places].sort((one, other) => one.fader - other.fader)).flatMap(({ fader }) => pans.map(({ pan }) => ({ ...own, fader, pan })))
-}
 /** What gets past its sliders. `places` is where its own were meanwhile, if they were moved. */
 function wayOut({ sound, mixers: { own, groups } }: Measured | GroupMeasured, places: readonly Mixer[]): OnTheWayOut & { readonly out: Float64Array } {
   const pastAll = (own: Mixer) => {
@@ -30,9 +24,12 @@ function wayOut({ sound, mixers: { own, groups } }: Measured | GroupMeasured, pl
   }
   const saved = pastAll(own)
   if (places.length === 0) return saved
-  const all = outermost([own, ...places], own).map((place) => pastAll(place).into)
-  const among = (pick: (...energies: readonly number[]) => number) => saved.into.map((into, i) => into.map((_, row) => pick(...all.map((one) => one[i]?.[row] ?? 0))))
-  return { ...saved, moved: { least: among(Math.min), most: among(Math.max) } }
+  // What is between two places of a slider lets through no more and no less than both, so only the outermost ones matter.
+  const ends = (of: 'fader' | 'pan') => [...places, own].sort((one, other) => one[of] - other[of]).filter((_, i, all) => i === 0 || i === all.length - 1)
+  const [down, up] = ends('fader').map(({ fader }) => fader)
+  const atZero = ends('pan').filter(({ pan }, i, all) => i === 0 || pan !== all[0]?.pan).map(({ pan }) => pastAll({ ...own, fader: gain(1), pan }).into)
+  const among = (pick: (...energies: readonly number[]) => number, fader = 0) => saved.into.map((into, i) => into.map((_, row) => fader * pick(...atZero.map((one) => one[i]?.[row] ?? 0))))
+  return { ...saved, moved: { least: among(Math.min, down), most: among(Math.max, up) } }
 }
 function added(one: OnTheWayOut, other: OnTheWayOut): OnTheWayOut {
   const add = (inRows: Float64Array, more = silence()) => inRows.map((energy, row) => energy + (more[row] ?? 0))
@@ -80,17 +77,20 @@ function isMovedIn(m: Known, group: GroupId): boolean {
 }
 /** Compares what came out of a group with what went in, since that was last done. The groups in it have to be done first. */
 function compared(m: Known, group: GroupId): GroupEffect {
-  const into = (id: Id, by: By, i: number, row: Row) => { const way = m.recent.get(id)?.waiting?.rows; return (way && wentInto(way, by)[i]?.[row]) ?? 0 }
+  const into = (id: Id, by: By, i: number) => { const way = m.recent.get(id)?.waiting?.rows; return way && wentInto(way, by)[i] }
   const wentIn = (inside: readonly Inside[], by: By) => {
     const total = silence()
     for (const { id, between } of inside) {
+      const from = into(id, by, between.length)
+      if (!from) continue
       const left = leftOf(m, id, between)
       // A group on the way can have been moved as well.
-      const moved = by === 'saved' ? [] : between.filter((group) => m.recent.get(group)?.waiting?.rows.moved)
-      for (const row of rows) total[row] = (total[row] ?? 0) + moved.reduce((energy, group) => {
-        const times = into(group, by, 0, row) / into(group, 'saved', 0, row)
-        return times === Infinity ? times : energy * (times || 0)
-      }, into(id, by, between.length, row) * left(row))
+      const moved = by === 'saved' ? [] : between.flatMap((group) => { const [as, saved] = [into(group, by, 0), into(group, 'saved', 0)]; return as && saved && as !== saved ? [{ as, saved }] : [] })
+      for (const row of rows) {
+        let energy = (from[row] ?? 0) * left(row)
+        for (const { as, saved } of moved) { const times = (as[row] ?? 0) / (saved[row] ?? 0); energy = times === Infinity ? times : energy * (times || 0) }
+        total[row] = (total[row] ?? 0) + energy
+      }
     }
     return total
   }
