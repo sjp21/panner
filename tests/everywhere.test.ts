@@ -96,6 +96,24 @@ describe('where a sound sits', () => {
     expect([left && at(left, 'wide', 2), right && at(right, 'wide', 98), middle && at(middle, 'wide', 48)]).toEqual([1, 1, 0])
   })
 
+  test('at an end, 9 places are enough to be even, if they start at the very end', () => {
+    /** The places that are filled, and how much of it is wide, for these positions at 32L. Mirrored it has to be the same. */
+    const atTheEnd = (from: number, to: number) => {
+      const sides = [-1, 1].map((side) => everywhere(picture([loud, take('synth', [block(from, to).map((dot) => ({ row: 20, step: side < 0 ? dot.step : 32 - dot.step, energy: 3e-3 }))], { now: [{ pan: 32 * side }] })], 1)))
+      const [left = [], right = []] = sides.map(({ all, wide }, i) => {
+        const row = places.map((place) => 20 * 101 + (i === 0 ? place : 100 - place))
+        return [row.filter((spot) => all[spot] !== -Infinity).length - 4, wide[row[1] ?? NaN]]
+      })
+      expect(right).toEqual(left)
+      return left
+    }
+    // What is drawn reaches 4 places further in than what is filled.
+    expect(atTheEnd(0, 8)).toEqual([9, 1])
+    expect(atTheEnd(0, 7)).toEqual([8, 0])
+    // From 49L to 40L, with nothing at 50L.
+    expect(atTheEnd(1, 10)).toEqual([11, 0])
+  })
+
   test.each([[5, [15]], [8, [14, 15, 16]], [15, [13, 14, 15, 16, 17]], [40, [12, 13, 14, 15, 16, 17, 18]], [1e5, [12, 13, 14, 15, 16, 17, 18]]])('the three rows above and below count for less and less: %i times as much in row 15', (more, want) => {
     // Every row is even, and row 15 has more at C. An even row has 1/97 of its energy at C, because 31 positions have 3 and two have 2.
     // Row 15 has (1 + 3 * more) / (97 + 3 * more) there. Weighed by 1, 3/4, 1/2 or 1/4, next to all the other rows with their
@@ -331,6 +349,16 @@ describe('what is in it', () => {
     expect([at(shown, 'crest', 50, 40), at(shown, 'tracks', 50, 40), at(shown, 'wide', 50, 40)]).toEqual([close(-10), 1, 0])
     expect([at(shown, 'crest', 50, 45), at(shown, 'tracks', 50, 45), at(shown, 'wide', 50, 45)]).toEqual([-Infinity, 0, 1])
     expect(shown.sounds.map(({ id, isReturn }) => [id, isReturn])).toEqual([['click', false], ['drum', false], ['drums', false]])
+  })
+
+  test('a track is as loud as the last that was heard of the effects of its group', () => {
+    const heard = (bus: number, pass: number) => [play('click', 1, 1000, { pass }), play('drum', 1, 100, { pass, then: [{}, { group: 'drums' }] }), playDrums(1, { pass }, bus)]
+    let model = atRest(set)
+    const levels = [...heard(100, 1), ...heard(10, 2)].map((message) => {
+      model = send(model, [message])
+      return at(loop(model, 1), 'crest', 50, rowOf.drum)
+    })
+    expect(levels.slice(2)).toEqual([-10, -10, -10, -20].map(close))
   })
 
   test('a solo shows only what is soloed, on the scale of the full mix, and judges it by what was heard in the solo', () => {

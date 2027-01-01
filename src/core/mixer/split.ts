@@ -8,7 +8,7 @@ import { addNearby } from './sound'
 const side = 8
 /** 6 dB. */
 const sticksOut = 10 ** 0.6
-/** How much a row counts, by how many rows away it is. */
+/** How much a row counts, by how many rows away it is: half an octave each way. */
 const weights = [1, 3 / 4, 1 / 2, 1 / 4]
 
 const across = places.length
@@ -16,6 +16,7 @@ const size = rows.length * across
 
 /** The spots where a sound sits at one place. Each is a number in the list of all spots, lowest first. */
 export type Seats = readonly number[]
+
 /** What a row has at a place. The 17 places may go up to 8 past an end, where nothing holds them back, and no further. */
 function amountAt(list: ArrayLike<number>, start: number, place: number): number {
   if (place >= 0 && place < across) return list[start + place] ?? 0
@@ -57,9 +58,9 @@ export function seatsOf(whole: Mix): Seats {
   const seats: number[] = []
   for (const row of rows) {
     const around = new Float64Array(across)
-    for (const other of rows) {
+    for (const other of rows.slice(Math.max(0, row - weights.length + 1), row + weights.length)) {
       const weight = weights[Math.abs(other - row)] ?? 0
-      if (weight > 0) for (let place = 0; place < across; place++) around[place] = (around[place] ?? 0) + (shares[other * across + place] ?? 0) * weight
+      for (let place = 0; place < across; place++) around[place] = (around[place] ?? 0) + (shares[other * across + place] ?? 0) * weight
     }
     for (let place = 0; place < across; place++) if ((around[place] ?? 0) > evenAt(around, 0, place) * sticksOut) seats.push(row * across + place)
   }

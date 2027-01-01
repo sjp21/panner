@@ -188,7 +188,7 @@ Each sound now has to be placed in every bar, and not once for the whole section
 
 | What | Seconds |
 |---|---|
-| The first look | 3.6 to 3.8, once. 1.0 of it is the picture itself |
+| The first look | 3.3 to 3.8, once. 1.0 of it is the picture itself |
 | A pan or fader starts to move | 0.1 to 0.2 |
 | The same pan moves on | 0.03 |
 | Letting go | 0.06 to 0.15, once |

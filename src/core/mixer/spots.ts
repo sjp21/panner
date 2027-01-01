@@ -10,5 +10,4 @@ export class Spots {
     for (const bar of bars) this.#loudest.raiseTo(bar.nearby())
   }
   at(row: Row, place: Place): Energy { return this.#loudest.at(row, place) }
-  isSilent(): boolean { return this.#loudest.loudest() === 0 }
 }
