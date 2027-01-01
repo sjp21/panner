@@ -134,7 +134,7 @@ export async function tryOut(code, page) {
   live.wait(1500)
   run("list('hello')")
   live.wait(200)
-  assert.deepEqual(seen.toWindow[0], ['st_begin', 0])
+  assert.deepEqual(seen.toWindow[0], ['begin', 0])
   for (let i = 0; i < 20; i++) {
     window.answer()
     live.wait(200)

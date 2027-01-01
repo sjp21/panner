@@ -35,7 +35,7 @@ export function windowInMax(name: string, page: readonly string[]): PictureWindo
       outlet(2, 'nonstandardoutletcalls', 1)
       outlet(2, 'url', `file://${folder}panner-${name}.html`)
     },
-    begin: (firstFile) => { outlet(2, 'st_begin', firstFile) },
+    begin: (firstFile) => { outlet(2, 'begin', firstFile) },
     fileIs: (file, name) => { outlet(2, 'st_file', file, name) },
   }
 }
