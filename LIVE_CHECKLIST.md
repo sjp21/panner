@@ -310,6 +310,21 @@ The same set. What the tool heard, against the exported tracks, 74 quarters of a
 - **In single quarters, 9 in 10 are within 1.3 dB. That is hits on the beat.** A hit that starts on the line between two quarters is shared by both. In the six single tracks, all the sound that was booked to the neighbor lies close to the line: within 65 ms in 9 of 10. Nothing gets lost, and whole bars add up.
 - **One track looked 29 dB off in the first run. The tool was right.** The track's bass is close to 20 Hz, and a sharp filter that takes out everything below 20 Hz smears it into the silence, 35 to 50 dB under the track. Most likely the comparison counted that as sound the tool had missed.
 
+### The first chorus, with the real listening
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, 48 kHz, buffer 512, in the set the chorus was exported from, bars 39 to 44. Same limits as the spike above, written down before the run. Left out beforehand: one track whose plugin the mini doesn't have.
+
+**Failed as written.** An agent that had not built the listening judged it.
+
+| | Needed | As written | Without the three tracks in a group that is off |
+|---|---|---|---|
+| Level within 1 dB | 90% | 33 of 39, **failed** | 33 of 36 |
+| Middle within one position | 90% | 33 of 37, **failed** | 33 of 34 |
+| Typical row | 0.5 dB | 0.03 dB, passed | 0.03 dB |
+
+- **Three misses are tracks that are on, in a group that is off.** Live doesn't play them, and the tool reports silence. An export of single tracks has them anyway. The plan of the test forgot that, so the right column is a second result and doesn't replace the first.
+- **Three are one track and the two groups around it.** The tool has it 2 dB louder than the export from December. Live recorded the track in the same playback: 0.04 dB from the tool, 2.07 dB from the export. So its level is right. Why Live now plays it differently is not known.
+- **Not settled:** the middle of the outer group is 4.8 pan units off. Only the track's level was recorded.
+
 ### A drum that is turned off in the first quarter of a bar
 The same set, bar 10 in a loop, the track turned off a third of a beat after the bar line.
 - **Passed.** The quarter with the switch was left out for that track, and from then on it came as off and silent. Its two groups were heard all the time.
