@@ -47,7 +47,7 @@ Set by the user on 2026-12-29: "a mistake must not occur again and must be preve
 1. **For a simple mistake that has really happened, a separate agent writes the mistakes first,** from the rule in plain words. It never sees the check. It writes that mistake, a few likely ones like it, and correct code that must still pass. No clever disguises, and not for every new check (the user, 2026-12-31).
 2. **See them get through.** A mistake that something stops already needs no new check.
 3. **Build the check at the earliest point that can stop the whole kind:** a type, then lint, then a test, then a reviewer. Prefer one way in that cannot be used wrongly over a list of wrong ways.
-4. **See each one fail,** with its own message, and see the correct code pass. Keep both in `tools/prove/planted/`. Whoever built the check may not drop or soften a mistake. One that still gets through does not go there, because everything there has to be caught. Name it in the pull request instead, and say what it does, so the user can see what is still open.
+4. **See each one fail,** with its own message, and see the correct code pass. Keep both in `tools/prove/planted/`. Whoever built the check may not drop or soften a mistake. One that still gets through does not go there, because every mistake there has to be caught. Name it in the pull request instead, and say what it does, so the user can see what is still open.
 5. **Then delete the written rule** that the check replaces. `CLAUDE.md` keeps only what no check can do.
 
 ## How the checks are set up

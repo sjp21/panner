@@ -90,9 +90,11 @@ function report(name, problems, good, output) {
   console.log(`WRONG  ${name}\n       ${problems.join('\n       ')}\n${output}`)
 }
 
-const stopIfWrong = () => {
+const stopIfWrong = async () => {
   if (wrong === 0) return
-  console.log('\nStopped: nothing below would mean anything.')
+  // Leaving at once would cut off a long report, and with it the name of the test that failed:
+  // https://nodejs.org/api/process.html#processexitcode
+  await new Promise((done) => { process.stdout.write('\nStopped: nothing below would mean anything.\n', done) })
   process.exit(1)
 }
 
@@ -102,14 +104,14 @@ const listening = makeListening(work)
 const { copy: clean } = makeCopy({}, undefined, listening.folder)
 const untouched = await check(clean)
 report('the untouched copy', untouched.status === 0 ? [] : ['It should pass.'], 'passes', untouched.output)
-stopIfWrong()
+await stopIfWrong()
 const reads = listening.read(clean, untouched.output)
 const readAsText = reads.byTests.filter((file) => /^src\/.+\.ts$|^tests\/.+\.test\.ts$/.test(file))
 report('no test reads our code as text', readAsText.length === 0 ? [] : [
   `Read by a test: ${readAsText.join(', ')}`,
   'Any mistake in these repeats every test that reads a file, which can take GitHub longer than it has. Import the code, or check this outside the tests.',
 ], 'so a mistake repeats only the tests that use that code', '')
-stopIfWrong()
+await stopIfWrong()
 const tools = loadTools(work, clean, reads)
 const inTurn = limit(availableParallelism())
 // The real tools keep three to four processors busy, so more at once is no faster, and tests with a time limit run out of it.
@@ -154,7 +156,7 @@ for (const item of tried.filter((item) => !results.has(item))) results.set(item,
 
 const { status, output } = await permitted
 report('what the rules must allow', status === 0 ? [] : ['It should pass.'], 'passes', output)
-stopIfWrong()
+await stopIfWrong()
 
 const bare = await check(makeCopy({}).copy)
 report('the tools are not installed', [

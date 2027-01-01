@@ -19,7 +19,7 @@ jobs:
             -f created=">=$(date -u -d '60 hours ago' +%FT%TZ)" \
             -q '[.workflow_runs[] | select(.head_repository.full_name == env.GH_REPO)] | length') || passed=0
           open=$(gh api -X GET "repos/$GH_REPO/issues" -f state=open -f creator='github-actions[bot]' \
-            -q 'map(select(.title | startswith("The nightly checks"))) | length')
+            -q 'map(select(.title | startswith("The nightly"))) | length')
           echo "Passed in the last two days: $passed. Open issues about it: $open."
           if [ "$passed" = 0 ] && [ "$open" = 0 ]
           then gh issue create --title "The nightly checks have not passed for two days" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$BODY"

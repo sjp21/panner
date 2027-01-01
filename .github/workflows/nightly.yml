@@ -28,7 +28,7 @@ jobs:
 
   mutation:
     runs-on: ubuntu-latest
-    # It takes about 15 minutes, and twice that when the list below is old. A break that makes core very slow, without an
+    # It takes 15 to 30 minutes. A break that makes core very slow, without an
     # endless loop, would keep it here for hours.
     timeout-minutes: 60
     steps:
@@ -49,7 +49,7 @@ jobs:
   # cancelled, not as failed, so this looks for anything but success.
   tell:
     needs: [compare, mutation]
-    if: always() && (needs.compare.result != 'success' || needs.mutation.result != 'success')
+    if: always() && github.ref == 'refs/heads/main' && (needs.compare.result != 'success' || needs.mutation.result != 'success')
     runs-on: ubuntu-latest
     permissions:
       issues: write
