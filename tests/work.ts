@@ -41,7 +41,7 @@ const heardNow = (from: number, to: number) => {
   const ofGroup = (id: string, around: readonly string[]) => ({ ...heard(id, around), kind: 'group measured', group: id })
   return [...ids.map((id) => heard(id, ['inner', 'outer'])), ofGroup('inner', ['outer']), ofGroup('outer', [])]
 }
-const playing = () => send(song(), [
+const playing = (before = song()) => send(before, [
   { kind: 'sources', list: ids.map((id) => listed(id, { groups: ['inner', 'outer'] })), groups: ['inner', 'outer'].map((id) => ({ id, label: id, color: 0 })) },
   ...['inner', 'outer'].map((of) => ({ kind: 'mixer moved', of, mixer: mixerMessage() })), { kind: 'playback', playing: true, at: 0 },
   ...[0, 1, 2, 3, 4].flatMap((beat) => heardNow(beat, beat + 1)),
@@ -80,4 +80,5 @@ export const jobs: Readonly<Record<string, () => () => void>> = {
   'taking in what plays': () => { const [model, heard] = [drawn(playing()), heardNow(5, 6)]; return () => send(model, heard) },
   'taking in the end of a bar': () => { const [model, heard] = [drawn(playing()), heardNow(5, 8)]; return () => send(model, heard) },
   'the moving picture': () => { const model = send(drawn(playing()), heardNow(5, 6)); return () => drawn(model) },
+  'what is everywhere in the moving picture': () => { const model = send(everywhere(playing(seated())), heardNow(5, 6)); return () => everywhere(model) },
 }
