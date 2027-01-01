@@ -37,7 +37,7 @@ A blank picture would pass rules 5, 8 to 13, 16, 20, 21, 22, 24 and 25. One that
 
 ## What types cannot do
 - They vanish when the code runs. Everything arriving from Live or Max is checked once, where it enters, and rejected if it is out of range or malformed.
-- A cast (`as`) defeats them. Lint allows casts only in the one file that creates these values.
+- A cast (`as`) defeats them. Lint allows casts only in the two files that create these values.
 - They cannot prove math or Live's behavior. That is what the tests and the Live checklist are for.
 
 ## What this settles about the data
