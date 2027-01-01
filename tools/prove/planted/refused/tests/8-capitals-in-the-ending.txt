@@ -2,7 +2,7 @@ tests/Edges.Test.ts
 Unused files
 
 import { expect, test } from 'vitest'
-import { places } from '../src/core/make'
+import { places } from '../src/core'
 
 test('the last place is 100', () => {
   expect(places[places.length - 1]).toBe(100)

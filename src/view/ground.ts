@@ -1,5 +1,4 @@
-import type { ShownLevel } from '../core/types'
-import { places, rows } from '../core/make'
+import { places, rows, type ShownLevel } from '../core'
 import { lowest, openBelow } from './color'
 import { between, read, type Numbers } from './numbers'
 

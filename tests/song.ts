@@ -1,8 +1,6 @@
 // Builds what core is given, by sending it messages the way Live will. The tests never make core's types themselves.
-import { inDb, places, rows } from '../src/core/make'
-import { choose, look, receive, start, type Model } from '../src/core/model'
-import { parse } from '../src/core/parse'
-import type { Picture, Source } from '../src/core/types'
+import { choose, inDb, look, parse, places, receive, rows, start, type Model, type Picture } from '../src/core'
+import type { Source } from '../src/core/shapes'
 
 /** Energy at one of the 60 rows and one of the 33 positions, before pan. Position 0 is 50L, 16 is C, 32 is 50R. */
 export type Dot = { readonly row: number; readonly step: number; readonly energy: number }

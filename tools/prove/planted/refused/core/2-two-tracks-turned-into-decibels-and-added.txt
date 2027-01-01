@@ -1,6 +1,6 @@
-src/core/planted-2-two-tracks-turned-into-decibels-and-added.ts
+src/core/mixer/planted-2-two-tracks-turned-into-decibels-and-added.ts
 Do not add decibels or LUFS
 
-import type { Energy } from './types'
+import type { Energy } from '../units'
 
 export const together = (first: Energy, second: Energy) => 10 * Math.log10(first) + 10 * Math.log10(second)

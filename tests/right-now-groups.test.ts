@@ -2,8 +2,8 @@
 // The answer never comes from core. A group is heard after its effects, so what was sent for it is how loud everything in it has to be.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { groupId, inLufs } from '../src/core/make'
-import { look, type Model } from '../src/core/model'
+import { inLufs, look, type Model } from '../src/core'
+import { groupId } from '../src/core/units'
 import { click_, clock, mixer, named, play, playback, set, song, sources } from './messages'
 import { seconds as lasts, steady } from './steady-sounds'
 import { listed, lit, measuredMessage, send, type Dot, type Knobs } from './song'

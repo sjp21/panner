@@ -1,9 +1,7 @@
 // Following a pan or fader while the user moves it in Live: WALKTHROUGHS.md 9 and "While you move a pan", DESIGN.md decision 20, INVARIANTS.md rule 21.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { places, rows } from '../src/core/make'
-import { look, type Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { look, places, rows, type Model, type Picture } from '../src/core'
 import { click, click_, clock, delay, drum, drums, everything, guitar, inDrums, level, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, set, sources } from './messages'
 import { differences, listed, lit, looping, send, type Dot } from './song'
 

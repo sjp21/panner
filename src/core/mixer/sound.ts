@@ -1,5 +1,7 @@
-import { energy, places, rows, steps } from './make'
-import type { Energy, PanStep, Place, PlacedSound, RawSound, Row } from './types'
+import { energy, places, rows, steps } from '../units'
+import type { RawSound } from '../shapes'
+import type { PlacedSound } from './types'
+import type { Energy, PanStep, Place, Row } from '../units'
 
 /** Sound as Live sends it: the 33 positions of the lowest row, then the next row up. */
 class Kept implements RawSound {
@@ -19,26 +21,17 @@ export const rawSound = (values: readonly Energy[]): RawSound => new Kept(Float3
 export const amountsIn = (sound: RawSound): ArrayLike<number> =>
   sound instanceof Kept ? sound.amounts : rows.flatMap((row) => steps.map((step) => sound.at(row, step)))
 
-/** Some of one sound and some of another. */
-export function mixed(one: RawSound, ofOne: number, other: RawSound, ofOther: number): RawSound {
-  const [from, more] = [amountsIn(one), amountsIn(other)]
-  const total = new Float32Array(from.length)
-  // A plain loop, as in addList: every stretch of every track goes through it.
-  for (let spot = 0; spot < total.length; spot++) total[spot] = (from[spot] ?? 0) * ofOne + (more[spot] ?? 0) * ofOther
-  return new Kept(total)
-}
-
-/** Two stretches of the same sound, one after the other. */
-export const joined = (one: RawSound, next: RawSound): RawSound => mixed(one, 1, next, 1)
-
-/** The same sound, with each row turned up or down. */
-export const turned = (sound: RawSound, level: (row: Row) => number): RawSound => {
-  const from = amountsIn(sound)
-  const total = new Float32Array(from.length)
-  let spot = 0
-  for (const row of rows) {
-    const inRow = level(row)
-    for (let step = 0; step < steps.length; step++, spot++) total[spot] = (from[spot] ?? 0) * inRow
+/** These sounds added up, each turned up or down, or row by row. */
+export function blend(parts: readonly { readonly sound: RawSound; readonly level: number | ((row: Row) => number) }[]): RawSound {
+  const total = new Float32Array(rows.length * steps.length)
+  // Plain loops, as in addList: every stretch of every track goes through them.
+  for (const { sound, level } of parts) {
+    const from = amountsIn(sound)
+    let spot = 0
+    for (const row of rows) {
+      const inRow = typeof level === 'number' ? level : level(row)
+      for (let step = 0; step < steps.length; step++, spot++) total[spot] = (total[spot] ?? 0) + (from[spot] ?? 0) * inRow
+    }
   }
   return new Kept(total)
 }

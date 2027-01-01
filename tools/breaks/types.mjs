@@ -2,8 +2,9 @@
 // about all at once: every broken statement goes into its own { } at the end of the file, where it hides the good one.
 // TypeScript reports some errors only the first time it meets a type, so one break can hide the error of another. That
 // is why the refused ones are taken out and the rest are asked about again, until a round has no errors at all.
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import ts from 'typescript'
+import { pathOf } from './load.mjs'
 
 /** @import { CompilerOptions, Node, Program, SourceFile, Statement, TypeChecker } from 'typescript' */
 /** @import { Change } from './load.mjs' */
@@ -55,8 +56,10 @@ function compile(texts) {
     },
     // From inside a copy, the copies next to it are used where they exist, and the good files where they do not.
     resolveModuleNameLiterals: (names, by) => names.map(({ text }) => {
-      const near = `${join(dirname(by), text)}.ts`
-      return { resolvedModule: { resolvedFileName: texts.has(near) ? near : withoutCopy(near), extension: ts.Extension.Ts, isExternalLibraryImport: false } }
+      const user = withoutCopy(by)
+      const good = pathOf(text, user)
+      const near = by.slice(0, by.length - user.length) + good
+      return { resolvedModule: { resolvedFileName: texts.has(near) ? near : good, extension: ts.Extension.Ts, isExternalLibraryImport: false } }
     }),
   })
 }
@@ -128,7 +131,7 @@ function filesRound(sources, breaks) {
   const copies = breaks.map((one) => {
     const users = new Set([one.file])
     for (const used of users) {
-      for (const [file, { text }] of sources) if (ts.preProcessFile(text).importedFiles.some(({ fileName }) => `${join(dirname(file), fileName)}.ts` === used)) users.add(file)
+      for (const [file, { text }] of sources) if (ts.preProcessFile(text).importedFiles.some(({ fileName }) => pathOf(fileName, file) === used)) users.add(file)
     }
     return { one, files: [...users].map((file) => ({ name: copyFor(one.id, file), file })) }
   })

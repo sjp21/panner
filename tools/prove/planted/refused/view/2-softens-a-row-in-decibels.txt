@@ -1,9 +1,7 @@
 src/view/planted-2-softens-a-row-in-decibels.ts
 Do not add decibels or LUFS
 
-import type { Picture, Row } from '../core/types'
-import { inDb, places } from '../core/make'
-import { answerFor } from '../core/spot'
+import { inDb, places, answerFor, type Picture, type Row } from '../core'
 const reach = 4
 export function softened(picture: Picture, row: Row): readonly number[] {
   const levels = places.map((place) => answerFor(picture.at(place, row), { heard: (level) => inDb(level), silent: -60, 'nothing heard yet': -61 }))

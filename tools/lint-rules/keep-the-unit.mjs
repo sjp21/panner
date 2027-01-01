@@ -13,7 +13,7 @@ export const keepTheUnit = ESLintUtils.RuleCreator.withoutDocs({
     messages: {
       list: 'This takes the list as plain numbers, so levels in it could be added. Give it the type that the list has, such as readonly ShownLevel[].',
       number: 'This gives back a level as any number, so nothing knows any more that it must not be added. Leave "number" out, and TypeScript works it out, or write ShownLevel or Gain.',
-      copy: 'A copy with other contents still counts as the real thing, such as a whole bar with a piece left out. Make it again in src/core/make.ts.',
+      copy: 'A copy with other contents still counts as the real thing, such as a whole bar with a piece left out. Make it again in src/core/memory/bars.ts.',
     },
   },
   defaultOptions: [],

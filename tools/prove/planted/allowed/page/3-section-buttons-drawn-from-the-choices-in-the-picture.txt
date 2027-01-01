@@ -1,7 +1,6 @@
 src/view/planted-3-section-buttons-drawn-from-the-choices-in-the-picture.ts
 
-import { choose, type Model } from '../core/model'
-import type { Choice, Picture } from '../core/types'
+import { choose, type Model, type Choice, type Picture } from '../core'
 
 export function buttonsFor({ choices }: Picture, current: () => Model, use: (model: Model) => void): readonly HTMLElement[] {
   return [choices.wholeSong, choices.loop].map((choice: Choice) => {

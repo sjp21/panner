@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest'
-import { gain, place, row } from '../src/core/make'
-import { applyMixers, lander, livePan } from '../src/core/mixer'
-import { parse } from '../src/core/parse'
-import { Total } from '../src/core/sound'
+import { parse, place, row } from '../src/core'
+import { mix } from '../src/core/mixer'
+import { gain } from '../src/core/units'
 import { measuredMessage } from './song'
 
 // Working out what a group's effects do is tested in groups.test.ts.
@@ -13,8 +12,7 @@ test("a group's effect turns each row up or down, on top of the group's own fade
   const { sound, mixers: { own, groups: [group] } } = heard
   if (!group) throw new Error('nothing to test')
   const effect = { boost: (at: number) => gain(at === 8 ? 4 : at === 40 ? 0.5 : 0) }
-  const placed = new Total()
-  for (const atPan of applyMixers([{ sound, own, groups: [{ effect, mixer: group.mixer }] }], lander(livePan)).values()) atPan.addTo(placed, 1)
+  const placed = mix([[{ sound, own, groups: [{ effect, mixer: group.mixer }] }]])
   // A tenth for the fader, then the effect.
   for (const [at, want] of [[8, 2], [40, 0.25], [50, 0]] as const) {
     expect(placed.at(row(at), place(50))).toBeCloseTo(want, 6)

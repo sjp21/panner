@@ -1,5 +1,5 @@
-src/core/planted-5-a-new-file-uses-groupid.ts
+src/core/mixer/planted-5-a-new-file-uses-groupid.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { groupId } from './make'
+import { groupId } from '../units'
 export const made = groupId('Drums')

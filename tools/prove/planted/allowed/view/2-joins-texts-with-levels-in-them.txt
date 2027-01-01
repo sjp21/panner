@@ -1,7 +1,6 @@
 src/view/planted-2-joins-texts-with-levels-in-them.ts
 
-import { inDb, inLufs } from '../core/make'
-import type { Lufs, SongDb } from '../core/types'
+import { inDb, inLufs, type Lufs, type SongDb } from '../core'
 
 const levelText = (level: SongDb) => inDb(level).toFixed(1) + ' dB'
 export const cardLine = (name: string, level: SongDb, loudness: Lufs) =>

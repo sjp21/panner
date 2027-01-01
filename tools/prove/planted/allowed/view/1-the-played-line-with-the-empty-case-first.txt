@@ -1,6 +1,6 @@
 src/view/planted-1-the-played-line-with-the-empty-case-first.ts
 
-import type { Picture } from '../core/types'
+import type { Picture } from '../core'
 
 const minute = 60_000
 export function playedLine({ oldest, shows }: Picture, now: number): string {

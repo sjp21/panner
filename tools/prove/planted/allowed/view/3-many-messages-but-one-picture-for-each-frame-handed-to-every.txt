@@ -1,7 +1,6 @@
 src/view/planted-3-many-messages-but-one-picture-for-each-frame-handed-to-every.ts
 
-import { look, receive, start, type Model } from '../core/model'
-import type { FromLive, Picture } from '../core/types'
+import { look, receive, start, type FromLive, type Model, type Picture } from '../core'
 
 export function page(parts: readonly ((picture: Picture) => void)[]) {
   let model: Model = start()

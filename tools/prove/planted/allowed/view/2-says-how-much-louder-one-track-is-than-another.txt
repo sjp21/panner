@@ -1,7 +1,6 @@
 src/view/planted-2-says-how-much-louder-one-track-is-than-another.ts
 
-import { inDb } from '../core/make'
-import type { Details } from '../core/types'
+import { inDb, type Details } from '../core'
 
 export function lead(loudest: Exclude<Details['loudest'], string>): string {
   const [first, second] = [...loudest].sort((a, b) => inDb(b.level) - inDb(a.level))

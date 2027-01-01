@@ -1,5 +1,5 @@
-src/core/planted-5-a-new-file-uses-finishgroupbar.ts
+src/core/memory/planted-5-a-new-file-uses-finishgroupbar.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { finishGroupBar } from './make'
+import { finishGroupBar } from './bars'
 export const made = finishGroupBar

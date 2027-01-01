@@ -1,6 +1,6 @@
-src/core/planted-5-joins-two-identities-into-a-text-that-is-only-a-key.ts
+src/core/mixer/planted-5-joins-two-identities-into-a-text-that-is-only-a-key.ts
 
-import type { GroupId, SourceId } from './types'
+import type { GroupId, SourceId } from '../units'
 
 export function counter() {
   const seen = new Map<string, number>()

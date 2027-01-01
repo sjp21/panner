@@ -1,6 +1,6 @@
-src/core/planted-2-energy-times-gain-in-a-growing-total.ts
+src/core/mixer/planted-2-energy-times-gain-in-a-growing-total.ts
 
-import type { Energy, Gain } from './types'
+import type { Energy, Gain } from '../units'
 export function total(rows: readonly Energy[], fader: Gain): number { let sum = 0
   for (const one of rows) sum += one * fader
   return sum }

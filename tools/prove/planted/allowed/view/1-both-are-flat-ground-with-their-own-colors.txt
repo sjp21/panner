@@ -1,8 +1,6 @@
 src/view/planted-1-both-are-flat-ground-with-their-own-colors.ts
 
-import { inDb } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Spot } from '../core/types'
+import { inDb, answerFor, type Spot } from '../core'
 
 export function drawPin(pen: CanvasRenderingContext2D, spot: Spot, x: number, ground: number, tallest: number): void {
   const height = answerFor(spot, { heard: (level) => Math.max(0, (inDb(level) + 62) / 62) * tallest, silent: 0, 'nothing heard yet': 0 })

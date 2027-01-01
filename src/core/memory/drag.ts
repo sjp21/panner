@@ -1,6 +1,7 @@
 import { isIn, type Drag, type Id, type Known } from './known'
-import { isSwitchedByHand } from './make'
-import type { Mixer, Moment } from './types'
+import { isSwitchedByHand } from './bars'
+import type { Mixer } from '../shapes'
+import type { Moment } from '../units'
 
 /** A slider that has been still for this long has been let go, in milliseconds. Live does not say so itself. */
 const stillFor = 1000

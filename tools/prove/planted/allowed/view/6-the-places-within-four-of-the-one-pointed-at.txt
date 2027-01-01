@@ -1,8 +1,7 @@
 src/view/planted-6-the-places-within-four-of-the-one-pointed-at.ts
 
-import { places } from '../core/make'
-import type { Outline, Place, Row } from '../core/types'
+import { places, type TrackDetails, type Place, type Row } from '../core'
 
 export const nearby = (p: Place): readonly Place[] => places.slice(Math.max(0, p - 4), p + 5)
 
-export const touches = (outline: Outline, p: Place, r: Row): boolean => nearby(p).some((near) => outline.at(near, r) === 'inside')
+export const touches = ({ outline }: TrackDetails, p: Place, r: Row): boolean => nearby(p).some((near) => outline.at(near, r) === 'inside')

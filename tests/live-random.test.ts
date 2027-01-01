@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { sourceId } from '../src/core/make'
+import { sourceId } from '../src/core/units'
 import { entry, listIn, listOf, mixerIn, only, open } from './following'
 import type { PretendLive, Slider, Track } from './pretend-live'
 

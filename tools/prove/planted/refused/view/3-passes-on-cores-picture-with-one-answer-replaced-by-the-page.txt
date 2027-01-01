@@ -1,8 +1,8 @@
 src/view/planted-3-passes-on-cores-picture-with-one-answer-replaced-by-the-page.ts
-view only shows what core worked out
+view-uses-the-front-door
 
-import { inDb, songDb } from '../core/make'
-import type { Picture } from '../core/types'
+import { songDb } from '../core/units'
+import { inDb, type Picture } from '../core'
 
 export const lifted = (picture: Picture): Picture => ({
   ...picture,

@@ -1,9 +1,9 @@
 src/view/planted-3-the-page-works-out-its-own-outline-with-its-own-limit-from-t.ts
-view-asks-the-picture
+view-uses-the-front-door
 
-import { places, rows } from '../core/make'
-import { outlineOf } from '../core/outline'
-import type { Total } from '../core/sound'
+import { outlineOf } from '../core/mixer/outline'
+import type { Total } from '../core/mixer/sound'
+import { places, rows } from '../core'
 
 export function drawOutline(pen: CanvasRenderingContext2D, track: Total) {
   const isInside = outlineOf(track)

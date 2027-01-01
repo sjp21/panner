@@ -1,5 +1,4 @@
-src/core/planted-5-middle-place-from-places-list-at-center.ts
+src/core/mixer/planted-5-middle-place-from-places-list-at-center.ts
 
-import type { Place } from './types'
-import { places } from './make'
+import { places, type Place } from '../units'
 export const center: Place | undefined = places[50]

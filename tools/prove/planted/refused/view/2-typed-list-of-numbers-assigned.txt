@@ -1,7 +1,6 @@
 src/view/planted-2-typed-list-of-numbers-assigned.ts
 This takes the list as plain numbers
 
-import type { Details } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type Details } from '../core'
 export function mean(loudest: Exclude<Details['loudest'], string>): number { const levels: number[] = loudest.map(({ level }) => inDb(level))
   return levels.reduce((sum, one) => sum + one, 0) / levels.length }

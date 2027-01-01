@@ -1,8 +1,7 @@
 src/view/planted-2-tagged-store-eases-toward-the-new-level.ts
 Do not add decibels or LUFS
 
-import { inDb } from '../core/make'
-import type { Place, SongDb } from '../core/types'
+import { inDb, type Place, type SongDb } from '../core'
 
 type Pointing =
   | { readonly kind: 'away' }

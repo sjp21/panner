@@ -1,7 +1,6 @@
 src/view/planted-1-one-sound-on-its-own-is-never-nothing-heard-yet-so-two-cases.ts
 
-import { inDb } from '../core/make'
-import type { Place, Row, Sound } from '../core/types'
+import { inDb, type Sound, type Place, type Row } from '../core'
 
 export function soundLevel(sound: Sound, place: Place, row: Row): string {
   const spot = sound.at(place, row)

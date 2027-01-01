@@ -1,8 +1,7 @@
 src/view/planted-1-drawing-skips-every-spot-without-a-level-on-the-same-black-g.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core
 
-import { inDb, places, rows } from '../core/make'
-import type { Picture } from '../core/types'
+import { inDb, places, rows, type Picture } from '../core'
 
 export function drawSpots(pen: CanvasRenderingContext2D, picture: Picture) {
   pen.fillStyle = '#03030b'

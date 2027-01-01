@@ -11,6 +11,7 @@
     "check": "node tools/check.mjs",
     "browser": "node tools/browser/old-browsers.mjs && playwright test --config playwright.config.mjs",
     "device": "node tools/device.mjs",
+    "work": "node tools/work.mjs",
     "prove": "node tools/prove.mjs",
     "mutate": "node tools/mutate.mjs"
   },

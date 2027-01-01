@@ -2,9 +2,7 @@
 // It is smoothed the way studies/moving_picture.py does it: what was heard a second ago counts 1/e as much as what is heard now.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { inLufs } from '../src/core/make'
-import { choose, look, type Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { choose, inLufs, look, type Model, type Picture } from '../src/core'
 import { click, click_, clock, everything, inDrums, level, mixer, named, play, playback, playDrums, playSound, rowOf, set, soloing, song, sources, type Part } from './messages'
 import { steady, seconds } from './steady-sounds'
 import { atRest, differences, listed, lit, loop, looping, send, type Dot } from './song'

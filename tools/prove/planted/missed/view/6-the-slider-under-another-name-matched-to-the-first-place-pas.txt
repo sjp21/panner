@@ -1,8 +1,7 @@
 src/view/planted-6-the-slider-under-another-name-matched-to-the-first-place-pas.ts
 This works out a position from the pan slider.
 
-import { places } from '../core/make'
-import type { GroupId, Picture, Place, SourceId } from '../core/types'
+import { places, type GroupId, type Picture, type Place, type SourceId } from '../core'
 
 export function anchorFor(picture: Picture, id: SourceId | GroupId): Place | 'no anchor' {
   const setting = picture.pan(id)

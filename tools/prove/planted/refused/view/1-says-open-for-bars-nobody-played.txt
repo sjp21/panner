@@ -1,8 +1,6 @@
 src/view/planted-1-says-open-for-bars-nobody-played.ts
 "nothing heard yet" and "silent" get the same answer here
 
-import { inDb } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Spot } from '../core/types'
+import { inDb, answerFor, type Spot } from '../core'
 
 export const cardText = (spot: Spot): string => answerFor(spot, { heard: (level) => `${inDb(level).toFixed(1)} dB`, silent: 'Open', 'nothing heard yet': 'Open' })

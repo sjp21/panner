@@ -1,7 +1,7 @@
-src/core/planted-7-a-field-that-the-class-only-declares-and-never-fills.ts
+src/core/mixer/planted-7-a-field-that-the-class-only-declares-and-never-fills.ts
 This says that something exists without making it
 
-import type { Energy } from './types'
+import type { Energy } from '../units'
 
 export class BarInfo {
   readonly name: string

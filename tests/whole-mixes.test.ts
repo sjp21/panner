@@ -1,9 +1,7 @@
 // Rules from INVARIANTS.md on a whole mix: a track, a return, and two tracks in a group that was heard itself, so that its effects count.
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { inDb, places, row, rows } from '../src/core/make'
-import { look, start } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { inDb, look, places, row, rows, start, type Picture } from '../src/core'
 import { click, click_, clock, delay, drums, guitar, level, mixer, named, play, reverb, sendChanged, set, song, sources } from './messages'
 import { atRest, differences, hear, listed, lit, loop, measuredMessage, send, type Dot, type Take } from './song'
 

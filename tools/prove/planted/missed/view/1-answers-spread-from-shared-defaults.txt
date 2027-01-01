@@ -1,7 +1,6 @@
 src/view/planted-1-answers-spread-from-shared-defaults.ts
 Write the three answers out here, so that this can see that "nothing heard
 
-import type { Spot } from '../core/types'
-import { answerFor } from '../core/spot'
+import { answerFor, type Spot } from '../core'
 const base = { heard: () => '#fff', silent: '#000' }
 export const shade = (spot: Spot) => answerFor(spot, { ...base, 'nothing heard yet': base.silent })
