@@ -1,6 +1,7 @@
 // Takes a sound apart into what sits at one place and the rest of it, which is wide: DESIGN.md, "The look".
-import { places, rows, type Place, type Row } from '../units'
-import type { Mix } from './mixdown'
+import { places, rows, type Bar, type Place, type Row } from '../units'
+import { beforePans, lander, type Stretch } from './desk'
+import { mixApart, mixAt, together, type AtPan, type Mix } from './mixdown'
 import { addList, addNearby } from './sound'
 
 // These three are guesses, tried on three songs: GAPS.md, "What a second song showed".
@@ -81,6 +82,34 @@ export function seatsOf(heard: readonly Mix[]): Seats {
   return seats
 }
 
+/** Some bars of one sound, each put through its sliders once. */
+export class Bars {
+  readonly #play: (bar: Bar) => readonly Stretch[]
+  readonly #apart: ReadonlyMap<Bar, readonly AtPan[]>
+
+  constructor(play: (bar: Bar) => readonly Stretch[], bars: ReadonlySet<Bar>) {
+    const land = lander()
+    this.#play = play
+    this.#apart = new Map([...bars].map((bar) => [bar, mixApart(play(bar), land)]))
+  }
+
+  /** What was heard in a bar, with each of its pans apart. */
+  heardIn(bar: Bar): readonly Mix[] { return this.#apartIn(bar).map(({ mix }) => mix) }
+  #apartIn(bar: Bar): readonly AtPan[] { return this.#apart.get(bar) ?? [] }
+
+  /**
+   * Where the sound sits in a bar, for each of its pans. Each is judged by these bars as if the sliders had been there in all
+   * of them, so that a pan that moves does not make a sound wide: DESIGN.md, "The look".
+   */
+  seatsIn(bar: Bar, judgedBy: readonly Bar[]): readonly Seats[] {
+    const asHeard = judgedBy.flatMap((one) => this.#apartIn(one))
+    // Most sounds stay at one pan, and are there already.
+    if (new Set(asHeard.map(({ landing }) => landing)).size === 1) return this.heardIn(bar).map(() => seatsOf(asHeard.map(({ mix }) => mix)))
+    const unpanned = judgedBy.map((one) => beforePans(this.#play(one)))
+    return this.#apartIn(bar).map(({ landing }) => seatsOf([mixAt(unpanned, landing)]))
+  }
+}
+
 /** What one sound has within reach of each spot, and how much of that sits at one place. The lists are energy, spot by spot. */
 export class Split {
   /** In the bar where it is most, and the first of those. */
@@ -92,16 +121,18 @@ export class Split {
   /** The narrow part at exactly that spot, in the bar where that is most. */
   readonly crest = new Float64Array(size)
 
-  /** Give it the bars in the order of the song, each with where it sits in that bar. */
-  constructor(bars: Iterable<{ readonly heard: Mix; readonly seats: Seats }>) {
+  /** Give it the bars in the order of the song, each with what was heard at different pans apart, and where that sits. */
+  constructor(bars: Iterable<readonly { readonly heard: Mix; readonly seats: Seats }[]>) {
     const [alone, near, narrowNear] = [new Float64Array(size), new Float64Array(size), new Float64Array(size)]
-    for (const { heard, seats } of bars) {
-      const amounts = heard.amounts()
+    for (const bar of bars) {
       alone.fill(0)
-      for (const seat of seats) alone[seat] = (amounts[seat] ?? 0) - evenAt(amounts, seat - (seat % across), seat % across)
+      for (const { heard, seats } of bar) {
+        const amounts = heard.amounts()
+        for (const seat of seats) alone[seat] = (alone[seat] ?? 0) + (amounts[seat] ?? 0) - evenAt(amounts, seat - (seat % across), seat % across)
+      }
       near.fill(0)
       narrowNear.fill(0)
-      addNearby(near, amounts)
+      addNearby(near, together(bar.map(({ heard }) => heard)).amounts())
       addNearby(narrowNear, alone)
       this.#raiseTo({ all: near, narrow: narrowNear, mostNarrow: narrowNear, crest: alone })
     }

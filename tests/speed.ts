@@ -48,6 +48,26 @@ apart = time('everywhere, when only the loop is shown', looping(apart, 1, 8), dr
 apart = time('everywhere, in the whole song again', choose(apart, { kind: 'whole song' }), drawEverywhere)
 time('every sound drawn on its own, after that', apart, drawEach)
 
+// 20 of the tracks are swept by automation, from 20L to 20R and back, in 16 stretches in every bar. The others stay where they are.
+const dotsIn16 = dots.map((dot) => ({ ...dot, energy: (dot.step === 16 ? 100 : dot.energy) / 16 }))
+const auto = (pan: number) => [{ pan, panAutomation: 'active' as const }, { pan: -10 }]
+const sweptAt = (bar: number, i: number) => auto(20 - Math.abs(((bar * 16 + i) % 80) - 40))
+const inStretches = (bar: number) => Array.from({ length: 16 }, (_, i) => ({ dots: dotsIn16, then: sweptAt(bar, i + 0.37) }))
+let sweeping = send(hear(ids.map((id, i) => (i >= 20 ? { id, now: [{ pan: i / 2 }, { pan: -10 }], bars: both }
+  : { id, now: auto(0), bars: Object.fromEntries(Object.keys(bars).map((bar) => [bar, inStretches(Number(bar))])) }))), [{ kind: 'clock', now: 1e6 }])
+sweeping = time('20 tracks are swept: all of it', sweeping)
+sweeping = time('20 tracks are swept: what is everywhere, for the first time', sweeping, drawEverywhere)
+time('20 tracks are swept: everywhere, when only the loop is shown', looping(sweeping, 1, 8), drawEverywhere)
+sweeping = send(sweeping, [{ kind: 'playback', playing: true, at: 0 }])
+for (const i of [0, 1, 2, 3, 4, 5]) {
+  sweeping = send(sweeping, ids.flatMap((id, n) => {
+    const then = n >= 20 ? [{ pan: n / 2 }, { pan: -10 }] : sweptAt(1, i + 0.37)
+    const heard = { ...measuredMessage(id, 1, { dots: dotsIn16, then: then.map((knobs, k) => (k === 0 ? knobs : { ...knobs, group: `${id}: group 1` })) }), pass: 2, from: i / 4, to: (i + 1) / 4 }
+    return n >= 20 ? [heard] : [{ kind: 'mixer moved', of: id, mixer: mixerMessage(then[0]) }, heard]
+  }))
+  sweeping = time('20 tracks are swept: everywhere in the moving picture', sweeping, drawEverywhere)
+}
+
 // Everything is heard in pieces of the same length, tracks first. A group is heard too, and that is what costs the most.
 const stretch = (id: string, groups: readonly string[], from: number, to: number) =>
   ({ ...measuredMessage(id, 1 + Math.floor(from / 4), { dots, then: [{}, ...groups.map((group) => ({ group }))] }), pass: 2, from, to })
