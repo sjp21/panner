@@ -26,14 +26,14 @@ About 30 minutes, in a **copy** of the set that the chorus was exported from, at
 7. Stop. Record a few seconds on a new track. Click a clip, delete it, and undo. Then click a clip and drag its track up one place. Save a third report. The recording and the deleted clip should show up as edits, the drag should not.
 8. Loop one bar and play. Turn a drum in a group off by hand, **in the first quarter of the bar**, and let the loop go round four more times. Turn it on again, solo it, let the loop go round twice, and un-solo it. Stop after another round, and save a fourth report.
 
-The mute has to come in the first quarter: then the piece with the mute is left out, nothing says that the drum was on, and its group has heard it. That is the case `core` has to get right. Halfway through the bar, `core` from before pull request 37 gets it right too, so that proves nothing (`tests/live-heard.test.ts`).
+The mute has to come in the first quarter. Then the piece with the mute is left out, nothing says that the drum was on, and its group has heard it. In a loop, a mistake there heals one round later, so look at the picture after each message, not at the end.
 
 Passed when 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB of the export and in the right place, nothing clicks, and the report says nothing was read too late. In the fourth report, the track that is off is still there for every quarter of the later rounds, as silence, with `on` false. The messages of that report, sent through `core` on the newest `main`, must give a picture without the drum after every later round, and `Picture.changed` must stop naming the group after the first full round. That is the "Changed" line, which this device doesn't show yet. If it keeps naming the group, the tool isn't sending silence for the drum. The report also has a `solo` line with that track before the first sound measured in the solo, and an empty one after the un-solo.
 
 The report also says two things about speed, for `HANDOFF.md`, "Reporting within the bar":
 - **"Work on what was heard":** time divided by sounds should be 2 ms or less. When it is too much, the tool goes over to halves of a bar or whole bars, and its status line says so.
 - **"Sent after its piece of the bar ended":** should stay under 800 ms on average, and not grow while the song plays on.
-- **The status line** should say nothing of halves, whole bars or pieces left out. The first device that played this set did (Results, "Keeping up with a real song").
+- **The status line** should say nothing of halves, whole bars or pieces left out.
 
 ## First, note
 - Mac or Windows, and which model
@@ -329,17 +329,23 @@ Run by an agent on 2027-01-01 on a Mac mini, in a copy of a real set: 72 tracks,
 - **It didn't keep up.** It went over to halves of a bar, and in a loop of one bar to whole bars. Four pieces were left out. Sounds were sent 0.8 s after their piece ended on average, and 2.5 s at most.
 - **The work itself was small:** 4.7 ms for each sound, and the silent ones cost almost nothing. 3.5 s in all, in a playthrough of about 33 s.
 - **The waiting was the problem.** Live let the tool go on only about every 10 ms, and it did one job each time. So each sound took about 12 ms, loud or silent: 72 of them took 0.86 s, and a quarter of a bar lasts 0.45 s.
-- **Changed since:** the tool does all waiting jobs in one go, for up to 8 ms, and then rests half as long as it worked (`src/live/planner.ts`). In the pretend Live, which now waits 10 ms as well, a set of that size stays in quarters (`tests/live-keeping-up.test.ts`). **That has not run in Live yet.**
-- The first look at the set took 7.9 s, probably for the same reason.
+- **Changed since:** the tool does all waiting jobs in one go, for up to 8 ms, and then rests half as long as it worked (`src/live/planner.ts`). In the pretend Live, which now waits 10 ms as well, a set of that size stays in quarters (`tests/live-keeping-up.test.ts`). **Passed in Live the same day,** in the same set: 18 bars, every one in quarters for all 72, and nothing left out. Sent 0.39 s after a piece ended on average, 0.47 s at most.
+- The first look at the set went from 7.9 s to 5.0 s.
 - The slowest single jobs, 0.12 s each, were Set up choosing an input. That was before the song played.
 
 ### A real song against its export
-The same set and runs. What the tool heard, against the exported tracks, 37 stretches of half a bar each or shorter.
-- **Over the whole part, 12 of the 12 tracks that count are within 0.05 dB,** once the sound below 20 Hz is taken out of the export. The tool doesn't show that.
-- **In single stretches: within 0.2 dB in 9 of 10,** for 12 of the 12, when the export is cut into pieces the way the tool does it. In three tracks, single beats of the first bar are 1 to 4 dB off. There, a hit lands exactly on the beat, and the two pieces beside it share it. That bar as a whole is within 0.2 dB in all three.
-- **One track looked 29 dB off. The tool was right: where the track plays, it is at most 0.13 dB off.** It only plays in 9 of the 37 stretches, and its bass is close to 20 Hz. Repeated here, a sharp filter that takes out everything below 20 Hz smears that bass into the silence, 35 to 50 dB under the track. Most likely the comparison counted that as sound the tool had missed.
-- Seven of the twelve are in a group that is off. That was the first device, which still heard them. The next one sent them as silence. The newest one has only played one bar of this song.
-- **The drum that was turned off stayed away.** But it was turned off in the middle of the bar, where `core` was never wrong. See step 8 of "The listening on a real set".
+The same set. What the tool heard, against the exported tracks, 74 quarters of a bar.
+- **Over the whole part, 8 of the 8 tracks and groups that count are within 0.01 dB,** once the sound below 20 Hz is taken out of the export. The tool doesn't show that. In the first run, without some of the plugins, it was 12 of 12 within 0.05 dB.
+- **What was off was silent,** and stayed out of the picture.
+- **In single quarters, 9 in 10 are within 1.3 dB. That is hits on the beat.** A hit that starts on the line between two quarters is shared by both. In the six single tracks, all the sound that was booked to the neighbor lies close to the line: within 65 ms in 9 of 10. Nothing gets lost, and whole bars add up.
+- **One track looked 29 dB off in the first run. The tool was right.** The track's bass is close to 20 Hz, and a sharp filter that takes out everything below 20 Hz smears it into the silence, 35 to 50 dB under the track. Most likely the comparison counted that as sound the tool had missed.
+
+### A drum that is turned off in the first quarter of a bar
+The same set, bar 10 in a loop, the track turned off a third of a beat after the bar line.
+- **Passed.** The quarter with the switch was left out for that track, and from then on it came as off and silent. Its two groups were heard all the time.
+- **`core` from before pull request 37 does get this wrong, but only for one round.** It takes the group's bar with the rest of the drum in it as final. That put up to 0.9 dB too much on other tracks in the group, from the end of that round to the end of the next one. The next round has no drum in it and puts everything right, so a look at the end of the loop shows nothing.
+- **While `core` waits for that next round,** it shows the group's effects as they were with the drum: up to 2.8 dB off, for that one round.
+- **Where the old mistake stays,** shown in the pretend Live (`tests/live-heard.test.ts`): the bar is played only once, and nothing else in the group plays at the drum's pitch. To see it in Live: put a drum and a synth at another pitch in a group, don't loop, turn the drum off right after the line of bar 3, and stop at bar 5. The old `core` still shows the drum in bar 3. Today's doesn't.
 
 ### Good to know
 - Reading the tables took 3 to 11 ms on average, but one read took 123 ms and one 309. The cause is unknown.
