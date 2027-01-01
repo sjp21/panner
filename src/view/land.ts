@@ -25,7 +25,7 @@ const fadeBehind = 26
 type PinRow = { readonly y: number; readonly left: number; readonly first: number; readonly count: number }
 
 export const landOf = ({ width, height, sharpness }: Size): Land => {
-  const lift = between(height * 0.2, 44, 140) * 0.47
+  const lift = between(height * 0.2, 44, 140) * 0.3
   const front = height - 5
   const far = lift * 0.52 + 8
   const unit = (width - 2 * Math.max(16, width * 0.022)) / 101
@@ -73,7 +73,7 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
 
   const stand = (fields: Fields) => {
     for (let i = 0; i < count; i++) {
-      const at = read(cell, i)
+      const at = cell[i] ?? 0
       const a = read(partX, i)
       const b = read(partY, i)
       const here = (f: Numbers) => valueAt(f, at, a, b)
@@ -119,12 +119,16 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
   const pixelsWide = Math.round(width * sharpness)
   const pixelsHigh = Math.round(height * sharpness)
 
+  const skyPixel = new Uint32Array(Uint8ClampedArray.from([...sky, 255]).buffer)[0] ?? 0
+  const top = new Int32Array(pixelsWide)
+  const color = new Float32Array(3)
+  const look: Look = { level: lowest, wide: 0, reverb: 0, light: 0 }
+  const [skyRed, skyGreen, skyBlue] = sky
+
   const paintFrontToBack = (): Pixels => {
     const data = new Uint8ClampedArray(pixelsWide * pixelsHigh * 4)
-    for (let i = 0; i < data.length; i++) data[i] = i % 4 === 3 ? 255 : read(sky, i % 4)
-    const top = new Int32Array(pixelsWide).fill(pixelsHigh)
-    const color = new Float32Array(3)
-    const look: Look = { level: lowest, wide: 0, reverb: 0, light: 0 }
+    new Uint32Array(data.buffer).fill(skyPixel)
+    top.fill(pixelsHigh)
     for (const { y, left, first, count: inRow } of pinRows) {
       const fading = eased(far - fadeBehind, far + 4, y)
       for (let k = 0; k < inRow; k++) {
@@ -132,27 +136,36 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
         const to = Math.round((left + (k + 1) * step) * sharpness)
         if (to <= 0 || from >= pixelsWide) continue
         const i = first + k
-        look.level = read(level, i)
-        look.wide = read(wide, i)
-        look.reverb = read(reverb, i)
-        look.light = read(light, i)
-        paint(look, color)
         const tip = Math.round((y - read(tall, i) * lift) * sharpness)
         const thick = to - from
         const middle = (from + to) / 2
+        let isPainted = false
         for (let x = Math.max(0, from); x < to && x < pixelsWide; x++) {
           const isEdge = x === from || x === to - 1
           const end = Math.max(0, tip + (thick > 3 && isEdge ? 1 : 0))
-          const start = read(top, x) - 1
+          const start = (top[x] ?? 0) - 1
           if (start < end) continue
+          top[x] = end
+          if (!isPainted) {
+            isPainted = true
+            look.level = read(level, i)
+            look.wide = read(wide, i)
+            look.reverb = read(reverb, i)
+            look.light = read(light, i)
+            paint(look, color)
+          }
+          const red = skyRed + (read(color, 0) - skyRed) * fading
+          const green = skyGreen + (read(color, 1) - skyGreen) * fading
+          const blue = skyBlue + (read(color, 2) - skyBlue) * fading
           const side = 1.06 - 3 * ((x + 0.5 - middle) / thick) ** 2
           for (let line = start; line >= end; line--) {
             const down = (line - end) / sharpness
             const shine = side * (down < 1.2 ? 1.12 : down < 14 ? 1 - 0.035 * down : 0.5)
             const at = (line * pixelsWide + x) * 4
-            for (let c = 0; c < 3; c++) data[at + c] = (read(sky, c) + (read(color, c) - read(sky, c)) * fading) * shine
+            data[at] = red * shine
+            data[at + 1] = green * shine
+            data[at + 2] = blue * shine
           }
-          top[x] = end
         }
       }
     }

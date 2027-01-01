@@ -1,5 +1,5 @@
 import { openBelow } from '../core'
-import { between, eased, read, type Numbers } from './numbers'
+import { between, eased, read, readAny, type Numbers } from './numbers'
 
 export const lowest = -62
 
@@ -38,9 +38,9 @@ export const sky = onScreen(0.1, 0.025, 275)
 const atLevel = (values: readonly number[], level: number) => {
   const found = steps.findIndex((step) => level <= step)
   const next = found < 0 ? steps.length - 1 : Math.max(1, found)
-  const from = read(steps, next - 1)
-  const part = between((level - from) / (read(steps, next) - from), 0, 1)
-  return read(values, next - 1) + (read(values, next) - read(values, next - 1)) * part
+  const from = readAny(steps, next - 1)
+  const part = between((level - from) / (readAny(steps, next) - from), 0, 1)
+  return readAny(values, next - 1) + (readAny(values, next) - readAny(values, next - 1)) * part
 }
 
 const levels = 160

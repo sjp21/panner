@@ -1,5 +1,5 @@
 import { places, rows, type Picture } from '../core'
-import { between, read, type Numbers } from './numbers'
+import { between, read, readAny, type Numbers } from './numbers'
 import type { Drawn } from './land'
 
 export type Point = { readonly x: number; readonly y: number }
@@ -59,7 +59,7 @@ const rounder = (ring: readonly Corner[]): readonly Corner[] => ring.flatMap(([r
 
 /** The edge around the spots that are inside, halfway to the spots that are not, as closed rings of rows and places. */
 export function ringsAround(inside: ArrayLike<number>): readonly (readonly Corner[])[] {
-  const isIn = (row: number, place: number) => row >= 0 && place >= 0 && row < deep && place < across && read(inside, row * across + place) === 1
+  const isIn = (row: number, place: number) => row >= 0 && place >= 0 && row < deep && place < across && readAny(inside, row * across + place) === 1
   const next = new Map<string, readonly [Corner, Corner]>()
   const nameOf = ([row, place]: Corner) => `${row} ${place}`
   for (let row = -1; row < deep; row++) {
