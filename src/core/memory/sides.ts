@@ -2,8 +2,8 @@ import type { FromLive } from '../shapes'
 import { factsOf, type Facts } from './facts'
 import { nothingYet, update } from './follow'
 import { soloedNow, type Id, type Known } from './known'
-import type { Section } from './sections'
 import { isSameSolo, isSendInSolo, startSolo, withMix } from './soloed'
+import type { Section } from './types'
 
 /** The last solo. It is kept apart, so that nothing heard in it gets into the full mix. */
 type Solo = { readonly of: readonly Id[]; readonly known: Known }

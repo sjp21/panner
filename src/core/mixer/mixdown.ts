@@ -24,26 +24,32 @@ export class Mix {
 export const together = (mixes: readonly Mix[]): Mix => Mix.together(mixes)
 
 /** Everything in these bars through its sliders, added up. `share` is how much each bar counts. With the same `land` for several mixes, each pan is worked out once. */
-export function mix(bars: Iterable<readonly Stretch[]>, share = 1, land = lander()): Mix {
+export function mix(bars: readonly (readonly Stretch[])[], share = 1, land = lander()): Mix {
   const total = new Total()
   const several = new Map<string, AtOnePan>()
   // Bars at the same pan are added up before they are placed, because placing takes longest.
-  let [row, spare] = [new AtOnePan(land([])), new AtOnePan(land([]))]
+  let row: AtOnePan | undefined
+  let spare: AtOnePan | undefined
   let rowPans = ''
   for (const bar of bars) {
-    for (const [pans, sound] of applyMixers(bar, land, spare)) {
-      const before = several.get(pans)
-      if (sound !== spare) {
-        if (before) before.addBar(sound)
-        else several.set(pans, sound)
-      } else if (pans === rowPans) row.addBar(sound)
-      else {
-        row.addTo(total, share);
-        [row, spare, rowPans] = [spare, row, pans]
+    const [first, ...others] = applyMixers(bar, land, spare)
+    if (first) {
+      const [pans, sound] = first
+      if (row && pans === rowPans) {
+        row.addBar(sound)
+        spare = sound
+      } else {
+        row?.addTo(total, share);
+        [row, spare, rowPans] = [sound, row, pans]
       }
     }
+    for (const [pans, sound] of others) {
+      const before = several.get(pans)
+      if (before) before.addBar(sound)
+      else several.set(pans, sound)
+    }
   }
-  row.addTo(total, share)
+  row?.addTo(total, share)
   for (const sound of several.values()) sound.addTo(total, share)
   return new Mix(total)
 }

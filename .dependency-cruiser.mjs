@@ -27,6 +27,13 @@ export default {
       from: {},
       to: { circular: true },
     },
+    {
+      name: 'core-is-its-parts',
+      comment: `Inside core there is only the front door and ${Object.keys(parts).join(', ')}. Move this file into the part where it belongs. A new part is a decision for the user.`,
+      severity: 'error',
+      from: {},
+      to: { path: '^src/core/', pathNot: `^src/core/(index\\.ts$|(${Object.keys(parts).join('|')})/)` },
+    },
     ...Object.entries(parts).flatMap(([part, below]) => [
       {
         name: `${part}-uses-the-parts-below`,

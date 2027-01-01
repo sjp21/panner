@@ -1,8 +1,7 @@
 import { energy, places, rows, steps } from '../units'
 import type { RawSound } from '../shapes'
+import type { PlacedSound } from './types'
 import type { Energy, PanStep, Place, Row } from '../units'
-
-interface PlacedSound { readonly stage: 'after mixer'; readonly at: (row: Row, place: Place) => Energy }
 
 /** Sound as Live sends it: the 33 positions of the lowest row, then the next row up. */
 class Kept implements RawSound {
@@ -24,7 +23,7 @@ export const amountsIn = (sound: RawSound): ArrayLike<number> =>
 
 /** These sounds added up, each turned up or down, or row by row. */
 export function blend(parts: readonly { readonly sound: RawSound; readonly level: number | ((row: Row) => number) }[]): RawSound {
-  const total = new Float64Array(rows.length * steps.length)
+  const total = new Float32Array(rows.length * steps.length)
   // Plain loops, as in addList: every stretch of every track goes through them.
   for (const { sound, level } of parts) {
     const from = amountsIn(sound)
@@ -34,7 +33,7 @@ export function blend(parts: readonly { readonly sound: RawSound; readonly level
       for (let step = 0; step < steps.length; step++, spot++) total[spot] = (total[spot] ?? 0) + (from[spot] ?? 0) * inRow
     }
   }
-  return new Kept(Float32Array.from(total))
+  return new Kept(total)
 }
 
 /** Adds each number in one list to the same one in another. */

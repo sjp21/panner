@@ -3,7 +3,8 @@ import type { GroupEffect } from '../mixer'
 import type { FromLive, Group, Mixer, Mixers, RawSound, Source } from '../shapes'
 import type { Bar, Beat, Edit, GroupId, Moment, Pass, SourceId } from '../units'
 import { isOffByHand, type BarSpan, type BarState, type GroupBar, type OnTheWay, type SoloReverb, type WholeBar } from './bars'
-import { choices, type Section, type Song } from './sections'
+import { choices, type Song } from './sections'
+import type { Section } from './types'
 
 export type Id = SourceId | GroupId
 export type Message<Kind> = Extract<FromLive, { kind: Kind }>

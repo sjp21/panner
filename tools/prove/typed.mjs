@@ -21,6 +21,8 @@ const system = {
   getCurrentDirectory: () => base,
   /** @param {string} path */
   fileExists: (path) => changed.has(path) || ts.sys.fileExists(path),
+  /** A mistake can bring a new folder. @param {string} path */
+  directoryExists: (path) => ts.sys.directoryExists(path) || [...changed.keys()].some((file) => file.startsWith(`${path}/`)),
   /** @param {string} path */
   readFile: (path) => changed.get(path) ?? ts.sys.readFile(path),
   /** @type {typeof ts.sys.readDirectory} */
@@ -42,6 +44,7 @@ function setUp(folder) {
   Object.assign(host, {
     getCurrentDirectory: system.getCurrentDirectory,
     fileExists: system.fileExists,
+    directoryExists: system.directoryExists,
     readFile: system.readFile,
     /** @type {CompilerHost['getSourceFile']} */
     getSourceFile: (path, version) => {

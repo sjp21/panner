@@ -16,10 +16,6 @@ export const harmless = [
     why: 'Then what is too old stays in the list, for 0 seconds, so the picture is the same. But the list would grow for as long as the song plays, and no test notices that.',
   })),
   {
-    file: 'src/core/mixer/mixdown.ts', line: '} else if (pans === rowPans) row.addBar(sound)', code: 'pans === rowPans', became: 'false',
-    why: 'Then each bar is placed by itself, with the same answer. Adding them up first only saves time.',
-  },
-  {
     file: 'src/core/mixer/mixdown.ts', line: "let rowPans = ''", code: "''", became: '"Stryker was here!"',
     why: 'It only has to be something that no pan is called.',
   },
