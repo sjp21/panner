@@ -119,6 +119,38 @@ describe('a dry track whose pan is swept', () => {
     }
   })
 
+  const out = { faderDb: '-inf', faderAutomation: 'active' } as const
+  const off = { on: false, onAutomation: 'active' } as const
+  test.each<[string, Knobs, Knobs]>([
+    ['its own fader', out, {}], ['its own switch', off, {}], ["its group's fader", {}, out], ["its group's switch", {}, off],
+  ])('a loud pad right after it, kept out of the mix by %s, does not make it wide', (_, own, group) => {
+    const swept = sweep([dry(0.1)], -20, 20, 3, 16, (pan) => [pan, 0])
+    const verse = moved(swept)
+    const automated = { ...auto, faderAutomation: 'active', onAutomation: 'active' } as const
+    const pad = (own: Knobs, group: Knobs) => ({ ...verse, now: [automated, automated], bars: { ...verse.bars, 4: [{ dots: even(100), then: [{ pan: 20, ...auto, ...own }, { ...auto, ...group }] }] } })
+    expectPath(picture([loud, pad(own, group)], 1, 3), 30, 70)
+    // With the pad in the mix, the bar beside it is wide.
+    expect(Math.max(...rowIn(picture([loud, pad({}, {})], 1, 3), 'wide'))).toBeGreaterThan(-20)
+  })
+
+  test("a loud pad right after it that its group's effects take out does not make it wide", () => {
+    const played = (bar: number, i: number, dots: readonly Dot[], pan: number, past: readonly Dot[]) => {
+      const part = { from: i / 4, to: (i + 1) / 4 }
+      return [
+        playSound('drum', bar, dots, { ...part, then: [{ pan, ...auto }, { group: 'drums' }] }),
+        { ...playDrums(bar, part), sound: playSound('drum', bar, past).sound },
+      ]
+    }
+    const pans = Array.from({ length: 48 }, (_, i) => -20 + (40 * i) / 47)
+    const shown = (past: readonly Dot[]) => loop(send(set, [
+      ...[1, 2, 3, 4].map((bar) => play('click', bar, 1000)), mixer('drum', { ...auto }),
+      ...pans.flatMap((pan, i) => played(1 + Math.floor(i / 16), i % 16, [dry(10)], pan, [dry(10)])),
+      ...Array.from({ length: 16 }, (_, i) => played(4, i, even(100), 0, past)).flat(),
+    ]), 1, 3)
+    expectPath(shown([]), 30, 70)
+    expect(Math.max(...rowIn(shown(even(100)), 'wide'))).toBeGreaterThan(-20)
+  })
+
   test('another track on its path makes two, and only within reach of it', () => {
     const shown = picture([loud, moved(sweep([dry(0.1)], -20, 19, 8, 5)), { id: 'parked', now: [{ pan: 10 }], bars: { 1: [{ dots: [dry(0.1)] }] } }], 1, 8)
     expectRow(shown, 'tracks', (place) => (Math.abs(place - 60) <= 4 ? 2 : place >= 26 && place <= 73 ? 1 : 0))
