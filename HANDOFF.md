@@ -9,7 +9,7 @@ A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right)
 - **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
 - **Live has been tested** by the user, in several runs. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. A throwaway listening device then passed on a real song: known sounds in the right place and level, and 38 of 39 parts of a chorus within 1 dB (`LIVE_CHECKLIST.md`, "Spike: listening to every track at once").
 - **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed").
-- **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one,** and its audio part is written. Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
+- **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one.** It passed in Live on a real song on 2027-01-01. Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
 - **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. The changes to `core` that go with it are in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet".
 - `index.html` is an old clickable mockup with made-up tracks. The user likes none of its three looks. Leave the file alone until the real view replaces it.
 
@@ -217,19 +217,19 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 
 | File | What it does | State |
 |---|---|---|
-| `audio/song.genexpr` | Runs for every sample. Numbers every part of a bar and every jump, and says which number the sound belongs to now, for each of the two windows | Passed in Live on 2026-12-30. Since then it hands out quarters of a bar and not whole bars: not run in Live |
+| `audio/song.genexpr` | Runs for every sample. Numbers every part of a bar and every jump, and says which number the sound belongs to now, for each of the two windows | Passed in Live on 2026-12-30. In quarters of a bar on 2027-01-01, in a real song |
 | `audio/place.genexpr` | Runs for every step of the analysis. Adds the energy to the table of that number, by row and position, and wipes the table when its turn comes | The same |
 | `audio/awake.genexpr` | Lets an input rest after a second of silence | Ran in Live. Whether an input really rests there was not looked at |
-| `steps.ts`, `sound.ts` | Which rows a step belongs to. From a table to the 1980 numbers of a message | Passed in Live on 2026-12-30, before the cut at 20 kHz |
+| `steps.ts`, `sound.ts` | Which rows a step belongs to. From a table to the 1980 numbers of a message | Passed in Live on 2026-12-30, and with the cut at 20 kHz on 2027-01-01 |
 | `src/live/max-buffers.ts` | The door to Max's `buffer~` objects | Passed in Live on 2026-12-30 |
-| `tools/device/listener.mjs` | The patch around the audio code: 32 inputs | Passed in Live on 2026-12-30, with sound on one input |
+| `tools/device/listener.mjs` | The patch around the audio code: 32 inputs | Passed in Live, with 72 inputs on 2027-01-01 |
 | `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
-| `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Tested outside Live |
-| `src/live/hearing.ts` | From played quarters of a bar to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Tested outside Live |
-| `src/live/lateness.ts` | How late the sound is, from `latency_in_samples` of every device | Tested outside Live. The rule is a **guess** |
-| `src/live/inputs.ts`, `src/live/max-inputs.ts` | What this copy's inputs hear, and filling them in. The second is the only file that writes | Tested outside Live |
-| `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Tested outside Live |
-| `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Tested outside Live |
+| `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Passed in Live on 2027-01-01, in a real song |
+| `src/live/hearing.ts` | From played quarters of a bar to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Passed in Live on 2027-01-01, in a real song |
+| `src/live/lateness.ts` | How late the sound is, from `latency_in_samples` of every device | Right in one real song with its plugins (2027-01-01). Track Delay was not tried |
+| `src/live/inputs.ts`, `src/live/max-inputs.ts` | What this copy's inputs hear, and filling them in. The second is the only file that writes | Passed in Live on 2027-01-01, in a real song |
+| `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Passed in Live on 2027-01-01, in a real song |
+| `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Passed in Live on 2027-01-01, in a real song |
 | `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
 
 `tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and `tests/live-heard.test.ts` gives `core` what comes out. `tests/live-keeping-up.test.ts` is about too much work, looks that come late and copies that join, and `tests/live-pieces.test.ts` about what is told when. All but `live-heard` leave `core` out, because GitHub repeats every test that loads `core` for each planted mistake.
@@ -260,7 +260,7 @@ The rest of that bar is still sent, for the moving picture. `core` does not coun
 - A track misses a quarter when it is switched by hand, moved to another group, new, or read too late. Its group's effects then stay as they were for that quarter and the next one. A track without an input (Set up not pressed, or no room) never reports, and then its group's effects are never worked out.
 
 ## Reporting within the bar
-Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a group and everything in it cut at the same moments, more often than once a bar. On three real songs, whole bars left 10 to 41% of a group's spots off by 1.5 dB or more when a piece had just come in, and quarters none (`bugs/doubling-test/README.md` in the project files).
+Built on 2026-12-31, and ran in Live on 2027-01-01. The group fix (bug 18) needs a group and everything in it cut at the same moments, more often than once a bar. On three real songs, whole bars left 10 to 41% of a group's spots off by 1.5 dB or more when a piece had just come in, and quarters none (`bugs/doubling-test/README.md` in the project files).
 
 - With the core of `22ab768`, the messages of `live` gave the effects of a group right within 0.3 dB at every quarter, also with a group in it that has effects of its own, and with a fader in it that jumps by 10 dB. Tried once in a copy, with the analysis windows of all inputs in step. No test holds it, because that core is not in this branch.
 - **In the device the windows are not in step.** They start at different times on purpose, to spread the work, and probably shift again when an input wakes up; those of another copy start whenever it was loaded. With hard borders between pieces, a hit on the beat came out up to 9 dB apart in a group and its only track (found by a review on 2026-12-31). So pieces now fade into each other, and the start of a window hardly matters: 0.1 dB in the tests, which start the windows apart like the device. The price: a sound that ends exactly on the line puts about 2% of its energy in the next piece, and the low rows up to twice that. A hit exactly on the line is shared by both pieces, now equally for every input, and the first hit after a start loses about half, as before.
@@ -275,12 +275,12 @@ Built on 2026-12-31, tested outside Live only. The group fix (bug 18) needs a gr
 | 8 | 440 | 9.5 MB/s | 180 ms |
 
 - The work in the window was measured in Node with the core of `22ab768` and made-up sounds: reading the text, checking it and `receive`. Drawing is not in it.
-- **In Max: not measured.** In the pretend Live, with every table taking the same time, 110 sources in quarters keep up at 3 ms for each table at 120 BPM and at 2 ms at 170. Above that the pieces get longer, see "Staying current". In Live, reading a table took 0.1 to 0.4 ms on average, and the first run gives at most about 2 ms with turning it into a message. The text of the message is not in that. The report now says what it takes: "Work on what was heard".
+- **In Max:** 2.3 ms for each sound that isn't silent, in quarters, in a real song (2027-01-01). In the pretend Live, with every table taking the same time, 110 sources in quarters keep up at 3 ms for each table at 120 BPM and at 2 ms at 170. Above that the pieces get longer, see "Staying current".
 - A piece is sent 0.3 seconds after it ended at the earliest, because the window for the low rows and the fade need that. With 100 tracks at 2 ms each, the last one follows about 0.3 seconds later. The report says it: "Sent after its piece of the bar ended".
 - The audio wipes a table 4 times a bar instead of once, writes to two tables during a fade, and takes twice as many low windows. **A guess:** one or two points more on the CPU meter.
 
 ### Staying current
-Built on 2026-12-31, tested outside Live only. A big, fast set must not end up with a picture that lags further and further.
+Built on 2026-12-31. In Live, a set of 72 tracks fell back to longer pieces until everything that waits was done in one go. Since then it stays in quarters (2027-01-01). A big, fast set must not end up with a picture that lags further and further.
 - **Everything that waits is done in one go** (`src/live/planner.ts`): for up to 8 ms, then a rest of half as long as it took. Live lets the tool go on only about every 10 ms, so one job at a time was too slow for a real set of 72 tracks (`LIVE_CHECKLIST.md`, "Keeping up with a real song"). No other file waits or rests on its own.
 - When a piece comes in while work has been waiting for a second (or for a bar, if that is shorter), it is left out, for every sound alike.
 - Then the pieces get twice as long, from the next bar on: half a bar, then a whole one. That halves the work, because a table costs the same however long its piece is.
@@ -332,7 +332,7 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 - Two old single reads of the tables took 123 and 309 ms, cause unknown. The ring of tables is there for that.
 
 ## Next steps
-1. **Done:** the audio code, its first run in Live, the script side, Set up and Save. All but the first are tested outside Live only.
-2. **Now, by an agent with Live:** the run on a real set in `LIVE_CHECKLIST.md`, "Next in Live", with the newest device. The run on the Master is for later.
-3. Compare the saved messages with the exported chorus. `listening-test/compare.py` in the project files reads the old report, so it needs a small change first.
+1. **Done:** the audio code, the script side, Set up and Save, and a run on a real song of 72 tracks in Live (`LIVE_CHECKLIST.md`, "A real song against its export").
+2. **Not tried in Live yet:** a Track Delay, slow plugins at a known delay, a recording and a deleted clip while it listens, and what the device costs on the CPU meter. They are in `LIVE_CHECKLIST.md`, "The listening on a real set", steps 5 to 7.
+3. The tool on the Master, where nothing comes in late: what has to be shown first is in `LIVE_CHECKLIST.md`, "Next in Live".
 4. The Master's effects. Live lets the tool hear them, one audio buffer late. `core` needs a design for it first.
