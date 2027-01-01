@@ -121,6 +121,7 @@ function onePainter() {
    */
   function splitIn(part: Part & Pick<Heard, 'isReturn'>, { chosen, wholeSong }: Facts['choices']): Split {
     return splits.get(part.name, [...part.madeFrom().inAll, chosen.from, chosen.to, wholeSong.to], () => {
+      const land = lander()
       const madeFrom = part.madeFrom()
       const heard = [...part.bars.keys()].filter(isCounted({ chosen, wholeSong })).sort((bar, other) => bar - other)
       const shown = heard.filter(isIn(chosen)).map((bar) => {
@@ -130,11 +131,10 @@ function onePainter() {
       return Split.together([...new Set(shown.map(({ bar }) => partOf(bar)))].map((number) => {
         const inPart = shown.filter(({ bar }) => partOf(bar) === number)
         return splitParts.get(`${part.name}, part ${number}`, inPart.flatMap(({ bar, madeFrom }) => [bar, ...madeFrom]), () => {
-          const land = lander()
           const mixes = new Remembered<Mix>()
           const mixOf = (bar: Bar) => mixes.get(`bar ${bar}`, [], () => mix([part.play(bar)], 1, land))
           return new Split(inPart.map(({ bar, judgedBy, madeFrom }) => ({
-            heard: mixOf(bar), seats: part.isReturn ? nowhere : seats.get(`${part.name}, bar ${bar}`, madeFrom, () => seatsOf(together(judgedBy.map(mixOf)))),
+            heard: mixOf(bar), seats: part.isReturn ? nowhere : seats.get(`${part.name}, bar ${bar}`, madeFrom, () => seatsOf(judgedBy.map(mixOf))),
           })))
         })
       }))
@@ -143,7 +143,7 @@ function onePainter() {
 
   /** What is heard now. The current moment counts as the only bar there is, and it alone says where a sound sits. */
   function thisMoment(playing: Facts['playing']): Sounding {
-    const splitNow = (id: Heard['id'], isReturn: boolean, heard: Mix) => splits.get(`${id}, now`, [heard], () => new Split([{ heard, seats: isReturn ? nowhere : seatsOf(heard) }]))
+    const splitNow = (id: Heard['id'], isReturn: boolean, heard: Mix) => splits.get(`${id}, now`, [heard], () => new Split([{ heard, seats: isReturn ? nowhere : seatsOf([heard]) }]))
     const each = playing.map(({ id, isReturn, madeFrom, play }) => ({ id, isReturn, sound: () => moments.get(id, madeFrom, () => { const { stretch, share } = play(); return mix([[stretch]], share) }) }))
     const bars = () => { const sounds = each.map(({ sound }) => sound()); return [totals.get('now', sounds, () => together(sounds))] }
     return {

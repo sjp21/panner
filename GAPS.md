@@ -202,20 +202,21 @@ Each sound now has to be placed in every bar, and not once for the whole section
 
 | What | Seconds |
 |---|---|
-| The first look | 8.5 to 10, once. 1.0 of it is the picture itself |
+| The first look | 5 to 6, once. 1.0 of it is the picture itself |
 | A pan or fader starts to move | 0.2 |
 | The same pan moves on | 0.02 |
 | Letting go | 0.05 to 0.2, once |
+| Letting go of the pan of a group with 40 tracks | 2.1 to 2.2, once |
 | Another section of 8 bars | 0.25, once |
 | The whole song again after that | 0.4, once |
 | The picture after a stop, when every track was heard anew in one bar | 0.5, once |
-| The moving picture, for each frame | 0.15 to 0.2 |
+| The moving picture, for each frame | 0.1 to 0.15 |
 
-The cause is the same: 10,000 bars are placed once for the total and once for each sound by itself, and each of them is then added up over its neighbors and compared with the loudest bar so far. Judging where a sound sits takes more than half of the first look, because it is done for every bar. Once this is known, the sounds one by one cost nothing more.
+The cause is the same: 10,000 bars are placed once for the total and once for each sound by itself, and each of them is then added up over its neighbors and compared with the loudest bar so far. Judging where a sound sits takes about a third of the first look, because it is done for every bar. Once this is known, the sounds one by one cost nothing more.
 
 Each sound is kept in parts of 10 bars. When one bar of a track is heard, 3 bars are judged again and 10 are taken apart again, or 20 at the edge of a part. Before, it was all 100. That takes 155 MB more in this song: 356 MB in all, and it was 201.
 
-So the moving picture can be redrawn about 5 or 6 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
+So the moving picture can be redrawn about 7 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 
 ## What a real chorus showed
 Six bars from one of the user's songs on 2026-12-26, exported as single tracks, and only their average. Only numbers are kept here.

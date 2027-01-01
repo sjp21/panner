@@ -1,7 +1,7 @@
 // Takes a sound apart into what sits at one place and the rest of it, which is wide: DESIGN.md, "The look".
 import { places, rows, type Place, type Row } from '../units'
 import type { Mix } from './mixdown'
-import { addNearby } from './sound'
+import { addList, addNearby } from './sound'
 
 // These three are guesses, tried on three songs: GAPS.md, "What a second song showed".
 /** How many places on either side a sound has to go on for, to be even there. */
@@ -13,6 +13,13 @@ const weights = [1, 3 / 4, 1 / 2, 1 / 4]
 
 const across = places.length
 const size = rows.length * across
+/** For each row, where it and the rows around it start in the list of all spots, and how much each of them counts. */
+const rowsAround = rows.map((row) => rows.flatMap((other) => {
+  const weight = weights[Math.abs(other - row)]
+  return weight === undefined ? [] : [{ start: other * across, weight }]
+}))
+/** Which group of 17 places each place of a row is in. */
+const group = Uint8Array.from(places, (place) => Math.floor(place / (2 * side + 1)))
 
 /** The spots where a sound sits at one place. Each is a number in the list of all spots. */
 export type Seats = readonly number[]
@@ -41,30 +48,35 @@ function evenAt(list: ArrayLike<number>, start: number, place: number): number {
   return lowest
 }
 
-/** How much of its row each spot has, so that a quiet row says as much as a loud one. */
-function sharesOf(amounts: ArrayLike<number>): Float64Array {
+/** How much of its row each spot has with all of these added up, so that a quiet row says as much as a loud one. */
+function sharesOf(mixes: readonly Mix[]): Float64Array {
   const shares = new Float64Array(size)
+  for (const one of mixes) addList(shares, one.amounts())
   for (let start = 0; start < size; start += across) {
     let total = 0
-    for (let spot = start; spot < start + across; spot++) total += amounts[spot] ?? 0
-    if (total > 0) for (let spot = start; spot < start + across; spot++) shares[spot] = (amounts[spot] ?? 0) / total
+    for (let spot = start; spot < start + across; spot++) total += shares[spot] ?? 0
+    if (total > 0) for (let spot = start; spot < start + across; spot++) shares[spot] = (shares[spot] ?? 0) / total
   }
   return shares
 }
 
-/** Where one sound sits, judged by this much of it. */
-export function seatsOf(heard: Mix): Seats {
-  const shares = sharesOf(heard.amounts())
+/** Where one sound sits, judged by all of this, added up. */
+export function seatsOf(heard: readonly Mix[]): Seats {
+  const shares = sharesOf(heard)
   const seats: number[] = []
   /** What each place has of its row, added up over the rows around it. */
   const around = new Float64Array(across)
-  for (const row of rows) {
+  const lowest = new Float64Array(across)
+  for (const [row, nearby] of rowsAround.entries()) {
     around.fill(0)
-    for (const other of rows.slice(Math.max(0, row - weights.length + 1), row + weights.length)) {
-      const weight = weights[Math.abs(other - row)] ?? 0
-      for (let place = 0; place < across; place++) around[place] = (around[place] ?? 0) + (shares[other * across + place] ?? 0) * weight
+    for (const { start, weight } of nearby) for (let place = 0; place < across; place++) around[place] = (around[place] ?? 0) + (shares[start + place] ?? 0) * weight
+    lowest.fill(Infinity)
+    for (let place = 0; place < across; place++) lowest[group[place] ?? 0] = Math.min(lowest[group[place] ?? 0] ?? 0, around[place] ?? 0)
+    for (let place = 0; place < across; place++) {
+      const there = around[place] ?? 0
+      // What is even is never less than the lowest of any 17 places together. Most places do not even stick out from that, and it is quick to see.
+      if (there > (lowest[group[place] ?? 0] ?? 0) * sticksOut && there > evenAt(around, 0, place) * sticksOut) seats.push(row * across + place)
     }
-    for (let place = 0; place < across; place++) if ((around[place] ?? 0) > evenAt(around, 0, place) * sticksOut) seats.push(row * across + place)
   }
   return seats
 }
