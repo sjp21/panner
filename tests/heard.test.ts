@@ -479,7 +479,8 @@ describe('core does no more work than it has to', () => {
     shown.at(place(50), row(0))
     for (const sound of shown.sounds) {
       sound.at(place(50), row(0))
-      shown.track(sound.id)
+      const track = shown.track(sound.id)
+      if (track !== 'not heard') track.outline.at(place(50), row(0))
     }
   }
   test('looking again reads nothing, whatever is asked', () => {
