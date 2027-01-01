@@ -88,6 +88,9 @@ test.describe('7. Hover and click', () => {
     expect((await tool.point(25, guitarRow)).says).toContain('25L')
     expect((await tool.point(50, bassRow)).says).toMatch(/\bC\b/)
     for (const [place, row] of [[10, 5], [90, 55], [50, bassRow + 8]] as const) expect((await tool.point(place, row)).level).toBe('no level')
+    // A track counts as far as it is drawn, 4 units to each side.
+    for (const place of [71, 79]) expect((await tool.point(place, guitarRow)).level).toBeCloseTo(-9.6, 0)
+    for (const place of [70, 80]) expect((await tool.point(place, guitarRow)).level).toBe('no level')
   })
 
   test('click adds the three loudest at the spot, loudest first, and the spread and LUFS of the selected track', async ({ tool }) => {
