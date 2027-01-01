@@ -5,7 +5,7 @@ export const rows = 26
 const [counts, whatFailed, lastChanges] = [0, 3, [9, 10, 11, 12]]
 const rowsOnTheDevice = [counts, whatFailed, ...lastChanges]
 
-function drawing() {
+export function drawing() {
   /** @type {Drawing} */
   const { boxes, lines } = { boxes: [], lines: [] }
   return {
@@ -50,10 +50,25 @@ function windowOnTopOfLive() {
 }
 
 /** @param {ReturnType<typeof drawing>} patch */
-function passSoundThrough(patch) {
+export function passSoundThrough(patch) {
   const [sound, out] = [patch.object('plugin~', 2, ['signal', 'signal']), patch.object('plugout~', 2, ['signal', 'signal'])]
   patch.wire(sound, 0, out, 0)
   patch.wire(sound, 1, out, 1)
+}
+
+/** @param {ReturnType<typeof drawing>} patch @param {string} script @param {number} width @param {Record<string, unknown>} [parameters] */
+export function asDevice(patch, script, width, parameters = {}) {
+  return {
+    patcher: {
+      ...settings([60, 100, 720, 500]), devicewidth: width, latency: 0, autosave: 0, boxes: patch.boxes, lines: patch.lines,
+      parameters: { ...parameters, parameterbanks: {} }, dependency_cache: [{ name: script, bootpath: '.', type: 'TEXT', implicit: 1 }],
+      project: {
+        version: 1, amxdtype: 1633771873, autoorganize: 1, hideprojectwindow: 1, showdependencies: 1, autolocalize: 0,
+        contents: { patchers: {}, code: { [script]: { kind: 'javascript', local: 1 } } }, layout: {}, searchpath: {}, detailsvisible: 0,
+        readonly: 0, devpathtype: 0, devpath: '.', sortmode: 0, viewmode: 0,
+      },
+    },
+  }
 }
 
 /** @param {string} script */
@@ -96,15 +111,5 @@ export function patchFor(script) {
 
   passSoundThrough(patch)
 
-  return {
-    patcher: {
-      ...settings([60, 100, 720, 500]), devicewidth: 480, latency: 0, autosave: 0, boxes: patch.boxes, lines: patch.lines,
-      parameters: { ...parameters, parameterbanks: {} }, dependency_cache: [{ name: script, bootpath: '.', type: 'TEXT', implicit: 1 }],
-      project: {
-        version: 1, amxdtype: 1633771873, autoorganize: 1, hideprojectwindow: 1, showdependencies: 1, autolocalize: 0,
-        contents: { patchers: {}, code: { [script]: { kind: 'javascript', local: 1 } } }, layout: {}, searchpath: {}, detailsvisible: 0,
-        readonly: 0, devpathtype: 0, devpath: '.', sortmode: 0, viewmode: 0,
-      },
-    },
-  }
+  return asDevice(patch, script, 480, parameters)
 }
