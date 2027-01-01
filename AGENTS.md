@@ -3,24 +3,25 @@
 A tool for Ableton Live 11 that shows a mix as pan by frequency. The design is agreed. What is built and what is next: `GUARDRAILS.md`, "Order". `CLAUDE.md` and `AGENTS.md` hold the same text; change both together.
 
 ## The freeze
-Agreed by the user on 2027-01-01. Until the user has tried the tool on a real song: **no new checks, test tools, bug scans or math refinements.** Work goes to one path: listening merged, connected to the math, and the real page drawn in Live. The rules below still hold for that work. If it seems to need a new check, ask the user first.
+Agreed by the user on 2027-01-01. Until the user has tried the real page, in Live, on a real song: **no new checks, test tools, bug scans or math refinements.** Work goes to one path: listening merged, connected to the math, and the real page drawn in Live. Tests for what you build and for bugs you fix are still required. A new check, also one that "Shift left" or a repeated correction would call for, waits for the user's OK.
 
 ## Read first
 1. `WALKTHROUGHS.md`: what the tool does. Signed off by the user.
 2. `GUARDRAILS.md`, all but "How the checks are set up": how to prove your work, and what to build now.
 
-Then only what your task needs:
+Then only what your task needs, and the rest when you have to look something up:
 
 | Task | Read |
 |---|---|
-| `core` | `DESIGN.md`: "Decided by the user", "What counts as heard", "Scaling". `INTERFACE.md`: "The rest, in plain words", "What `core` expects of `live`", "Small print". `INVARIANTS.md` |
+| `core` | `DESIGN.md`: "Decided by the user", "What counts as heard", "Scaling", "The look". `INTERFACE.md`: "The rest, in plain words", "What `core` expects of `live`", "Small print". `INVARIANTS.md` |
 | `live` | `HANDOFF.md`, from "Step 1 of `live`" on. `INTERFACE.md`: "The rest, in plain words", "Messages for now", "What `core` expects of `live`", "Small print". `DESIGN.md`: "Getting audio out of Live 11", "Where each part runs" |
-| `view` | `DESIGN.md`: "Decided by the user", and from "Scaling" to "Popover". `INTERFACE.md`: "Keeping the look replaceable", "Small print". `GUARDRAILS.md`: "What `view` may do". `GAPS.md`: "Open for `view`" |
+| `view` | `DESIGN.md`: "Decided by the user", from "Scaling" to "Popover", "Where each part runs". `INTERFACE.md`: "Messages for now", "Keeping the look replaceable", "Small print". `GUARDRAILS.md`: "What `view` may do". `GAPS.md`: "Open for `view`" |
+| Connecting the three | `DESIGN.md`: "Where each part runs". `INTERFACE.md`: "Messages for now", "What `core` expects of `live`", "Small print". `HANDOFF.md`: "What it sends". `GUARDRAILS.md`: "What `view` may do" |
 | Checks | `GUARDRAILS.md`, all of it. `INVARIANTS.md` |
 | A test in Live | `LIVE_CHECKLIST.md` |
 
-The types are in the code, in `src/core/units`, `src/core/shapes` and the `types.ts` of each part of `core`. Whoever changes one changes `INTERFACE.md`, "Types", too.
-Look up the rest when you need it: `GAPS.md` has what was measured, the known limits and what is unknown, `HANDOFF.md` what did not work. Before you change a decision, a number or a rule, read where it comes from.
+The types are in the code: `src/core/units`, `src/core/shapes` and each part's `types.ts`. If you change one, change `INTERFACE.md`, "Types", too.
+`GAPS.md` has the measurements, known limits and unknowns.
 If two files disagree, `WALKTHROUGHS.md` wins, then `DESIGN.md`. Tell the user about it.
 
 ## Boundaries

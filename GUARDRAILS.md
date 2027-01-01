@@ -34,7 +34,7 @@ Some of these depend on turning sound into energy, which happens inside Max and 
 An agent cannot run Live. CPU, clicks and undo need a short checklist the user runs in a copy of a real set, with results saved in the repo.
 
 ## 4. Thin instructions
-- `CLAUDE.md` and `AGENTS.md` are the same file under two names, so every agent gets the same rules. Under a page. Change both together.
+- `CLAUDE.md` and `AGENTS.md` are the same file under two names, so every agent gets the same rules. Every agent reads all of it, so keep it as short as the rules allow. Change both together.
 - `WALKTHROUGHS.md` is what the user signed off. Agents test against it, not against existing code.
 - Turn a workflow into a skill only after it has worked several times.
 
@@ -119,8 +119,10 @@ At least these breaks:
 - **The land, standing still** (`src/view/land.ts`), with its own tests. Nothing shows it yet: `src/view/index.ts` is empty.
 - **Three real songs were tried** outside Live: `GAPS.md`, "What a real chorus showed", and the two after it. What still goes wrong is in "Does it hold for any mix?".
 
-**Next, in this order.** Until the user has done step 4, the freeze in `CLAUDE.md` holds, and all work goes here.
-1. **`live`, listening** (`HANDOFF.md`, "Step 2 of `live`"). Built on the branch `claude/project-thread-9lzvfh`, not in `main` yet. The user checks it by playing one chorus. It has to pass in the user's own Live before the next step starts.
+**Next, in this order.** Until the user has tried the real page, in Live, on a real song, the freeze in `CLAUDE.md` holds, and all work goes here.
+1. **`live`, listening** (`HANDOFF.md`, "Step 2 of `live`"). Built on the branch `claude/project-thread-9lzvfh`. An agent ran it in Live on 2027-01-01 on a real song of 72 tracks, and it passed. What is left is merging it, and the user's own check below.
+   - Not tried in Live yet: each sound shifted by its own delay with slow plugins, a recording and a deleted clip while it listens, and what it costs on the CPU meter.
+   - The user checks it by playing one chorus. It has to pass in the user's own Live before the next step starts.
 2. **Listening connected to the math:** the messages of `live` reach `core` in the page.
 3. **The real page, drawn in Live,** built to the look the user picked (`DESIGN.md`, "The look").
    - It takes the place of the stand-in page and has to pass the browser tests. Those were written before the look was picked. What `WALKTHROUGHS.md`, part 7, gained since then still needs tests, and the check does not notice that: names without a click, the three colors, the sliding line, and the outline around every color.

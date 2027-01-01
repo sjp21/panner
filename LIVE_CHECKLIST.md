@@ -79,7 +79,7 @@ Run by the user on 2026-12-25 in Live 11.3.43 with Max 8.5.8, on a small test se
 
 ### Not tested
 - Soloing a return that feeds another return: whether the second one then plays only what comes from the first
-- Whether Live says that the automation of an on/off switch or a send is taken over by hand, or turned back on. `core` counts on it. That Live announces their moves was shown later: "Spike: listening to every track at once"
+- On/off and send automation. `core` counts on Live saying that the switch or send has automation (none, active or overridden), also when it is taken over or turned back on. That Live announces their moves was shown later: "Spike: listening to every track at once"
 - Whether what a return plays follows the track's fader by as many dB, with a post-fader send
 - Plugins from other makers
 - Whether a track that is turned off by hand while the song plays still sends its sound. `core` works either way: `tests/right-now-groups.test.ts`, "without waiting for a track that is off"
