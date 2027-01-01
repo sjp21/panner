@@ -103,7 +103,14 @@ const { copy: clean } = makeCopy({}, undefined, listening.folder)
 const untouched = await check(clean)
 report('the untouched copy', untouched.status === 0 ? [] : ['It should pass.'], 'passes', untouched.output)
 stopIfWrong()
-const tools = loadTools(work, clean, listening.read(clean, untouched.output))
+const reads = listening.read(clean, untouched.output)
+const readAsText = reads.byTests.filter((file) => /^src\/.+\.ts$|^tests\/.+\.test\.ts$/.test(file))
+report('no test reads our code as text', readAsText.length === 0 ? [] : [
+  `Read by a test: ${readAsText.join(', ')}`,
+  'Any mistake in these repeats every test that reads a file, which can take GitHub longer than it has. Import the code, or check this outside the tests.',
+], 'so a mistake repeats only the tests that use that code', '')
+stopIfWrong()
+const tools = loadTools(work, clean, reads)
 const inTurn = limit(availableParallelism())
 // The real tools keep three to four processors busy, so more at once is no faster, and tests with a time limit run out of it.
 const inTurnForReal = limit(Math.ceil(availableParallelism() / 4))
