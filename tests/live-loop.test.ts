@@ -60,6 +60,13 @@ test('what Live would recover of our set goes into its Crash folder', async () =
   expect(await putAwayRecovery(preferences, '/tmp/ours', 'later')).toBe('nothing there')
 })
 
+test('our set is known by any length of its name, also the one that Live saves as the code of a slash', async () => {
+  for (let letters = 1; letters <= 60; letters++) {
+    const { preferences } = await afterACrashWith(`/tmp/ours/${'a'.repeat(letters)}.als`)
+    expect(await putAwayRecovery(preferences, '/tmp/ours', 'now'), `${letters} letters`).toBe('put away')
+  }
+})
+
 test.each([
   ['a set of someone else', ['/Users/someone/Música/song.als']],
   ['one of ours and one of someone else', ['/tmp/ours/empty.als', '/Users/someone/song.als']],

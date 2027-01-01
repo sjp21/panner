@@ -22,7 +22,7 @@ function pathsIn(saved) {
 export async function putAwayRecovery(preferences, ours, now) {
   const saved = await readFile(`${preferences}/${info}`).catch(() => undefined)
   if (!saved) return 'nothing there'
-  const sets = pathsIn(saved).filter((path) => !path.startsWith(`${preferences}/`))
+  const sets = pathsIn(saved).filter((path) => path.endsWith('.als') && !path.startsWith(`${preferences}/`))
   if (sets.length === 0 || !sets.every((path) => path.startsWith(`${ours}/`))) return 'not ours'
   await mkdir(`${preferences}/Crash`, { recursive: true })
   for (const name of leftByACrash) await rename(`${preferences}/${name}`, `${preferences}/Crash/${now}_${name}`).catch(() => undefined)

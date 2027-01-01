@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 
 /**
@@ -40,7 +40,10 @@ export async function afterACrashWith(...sets) {
   await mkdir(`${preferences}/Undo`)
   await mkdir(`${preferences}/BaseFiles`)
   const betweenTexts = Buffer.from([0, 7, 0])
-  const texts = ['CrashRecoveryInfo', ...sets, `${preferences}/BaseFiles/a.als`]
-  await writeFile(`${preferences}/CrashRecoveryInfo.cfg`, Buffer.concat(texts.flatMap((text) => [betweenTexts, asLiveSavesText(text)])))
+  const numberOne = Buffer.from([0, 0, 0, 0, 1, 0, 0, 0])
+  const copy = `BaseFiles/${basename(sets[0] ?? 'a.als')}`
+  const texts = ['CrashRecoveryInfo', ...sets].flatMap((text) => [betweenTexts, asLiveSavesText(text)])
+  const ofTheCopy = [numberOne, asLiveSavesText(copy), asLiveSavesText(`${preferences}/${copy}`)]
+  await writeFile(`${preferences}/CrashRecoveryInfo.cfg`, Buffer.concat([...texts, ...ofTheCopy]))
   return { preferences, holds: async (folder = '') => (await readdir(join(preferences, folder))).sort() }
 }
