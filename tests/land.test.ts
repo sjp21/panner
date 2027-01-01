@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { inDb, place, places, row, rows } from '../src/core'
-import { songDb } from '../src/core/units'
-import { landOf, type Drawn, type Ground, type Land, type Size } from '../src/view/land'
+import { inDb, place, places, row, rows, type Everywhere } from '../src/core'
+import { silence as noSound, songDb } from '../src/core/units'
+import { landOf, type Drawn, type Land, type Size } from '../src/view/land'
 
 type Kind = 'track' | 'wide' | 'reverb'
 type MadeUp = { readonly kind: Kind; readonly level: number; readonly from: number; readonly to: number; readonly lowest?: number; readonly highest?: number }
@@ -12,7 +12,7 @@ const silence = -200
 const window: Size = { width: 1060, height: 648, sharpness: 1 }
 
 /** Made-up sounds that never share a spot, so that nothing has to be added up. A track sits in the middle of the 8 units it is drawn on. */
-const groundOf = (...sounds: readonly MadeUp[]): Ground => {
+const groundOf = (...sounds: readonly MadeUp[]): Everywhere => {
   const list = (numberOf: (sound: MadeUp, at: number) => number, otherwise: number) => rows.flatMap((r) => places.map((p) => {
     const sound = sounds.find(({ from, to, lowest = 0, highest = 59 }) => p >= from && p <= to && r >= lowest && r <= highest)
     return sound ? numberOf(sound, p) : otherwise
@@ -55,7 +55,7 @@ const landAt = (size: Size) => {
   lands.set(name, land)
   return land
 }
-const look = (ground: Ground, size = window) => {
+const look = (ground: Everywhere, size = window) => {
   const { pixels, at } = landAt(size).draw(ground)
   const where = (r: number, p: number) => at(row(r), place(p))
   return {
@@ -164,7 +164,7 @@ describe('place', () => {
   })
 
   test('a sound lifts the ground by about a tenth of the picture at most', () => {
-    const highest = (ground: Ground) => {
+    const highest = (ground: Everywhere) => {
       const { pixels: { width, height, data } } = look(ground)
       const isLit = (line: number) => Array.from({ length: width }, (_, x) => data[(line * width + x) * 4 + 1] ?? 0).some((green) => green > 90)
       return Array.from({ length: height }, (_, line) => line).findIndex(isLit)
@@ -195,6 +195,19 @@ describe('the shape of the ground', () => {
 test.each(['all', 'wide', 'returns', 'crest', 'tracks'] as const)('a list of %s that misses spots is refused, not drawn as loud', (name) => {
   const ground = groundOf(track(-20, 50))
   expect(() => landAt(window).draw({ ...ground, [name]: ground[name].slice(1) })).toThrow('spots')
+})
+
+test('silence, which is -Infinity, is drawn like a level far below everything', () => {
+  const ground = groundOf(track(-12, 20), { kind: 'wide', level: -20, from: 40, to: 60 }, { kind: 'reverb', level: -50, from: 70, to: 100, lowest: 50 })
+  const silent = (levels: Everywhere['all']) => levels.map((level) => (level === silence ? noSound : level))
+  const truth = { ...ground, all: silent(ground.all), crest: silent(ground.crest) }
+  expect(truth.all).toContain(-Infinity)
+  const [drawn, wanted] = [look(truth), look(ground)]
+  expect(isSame(drawn.pixels.data, wanted.pixels.data)).toBe(true)
+  // A number that is not one would be black, and would move the ground away.
+  expect(drawn.at(30, 20).bright).toBeGreaterThan(0.5)
+  expect(rows.flatMap((r) => middles.map((p) => drawn.where(r, p)))).toEqual(rows.flatMap((r) => middles.map((p) => wanted.where(r, p))))
+  expect(isSame(look({ ...truth, all: ground.all.map(() => noSound), crest: truth.crest.map(() => noSound), wide: ground.wide.map(() => 0) }).pixels.data, look(groundOf()).pixels.data)).toBe(true)
 })
 
 describe('the ground stands still', () => {

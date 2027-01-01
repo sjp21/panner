@@ -221,7 +221,18 @@ export type Spot =
 // One sound on its own, on the same scale as the whole picture. A group here means its own sound.
 export type Sound = {
   readonly id: SourceId | GroupId
+  readonly isReturn: boolean
   readonly at: (place: Place, row: Row) => Exclude<Spot, { readonly state: 'nothing heard yet' }>
+}
+// Every spot at once, and what kind of sound is there. Each list has one number for each spot: row by row, the lowest first,
+// and in a row from 50L to 50R. A track is narrow where it sits at one place, and the rest of it is wide. All of a return is a
+// return. A group's own sound counts as a track. In the two lists of levels, silence is -Infinity.
+export type Everywhere = {
+  readonly all: readonly ShownLevel[]                // the level of at()
+  readonly wide: readonly number[]                   // how much of the energy is wide or from returns, 0 to 1, with each sound in its own loudest bar there
+  readonly returns: readonly number[]                // how much of it is from returns alone, 0 to 1
+  readonly crest: readonly ShownLevel[]              // the loudest narrow part of any one track at exactly that place, without its neighbors
+  readonly tracks: readonly number[]                 // how many tracks have a narrow part there: down to openBelow, and to 10 dB below the loudest of them
 }
 export type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
@@ -246,6 +257,7 @@ export interface Picture {
     | { readonly kind: 'loudest bar'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
+  readonly everywhere: Everywhere | 'nothing heard yet' // what sounds in at(), at every spot at once
   readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: SourceId | GroupId | 'none'
   readonly soloed: readonly (SourceId | GroupId)[]   // not empty: all of this picture is of what was heard while exactly these were soloed
@@ -310,8 +322,7 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 ## Agreed on 2026-12-28 and 29, not built yet
 The types above and `src/core` do not have these yet. Whoever builds one updates the types here in the same change, and takes it off this list.
 2. **Quiet boosts.** Where what is heard from a group is at most 12 dB above what its tracks alone put in, `groupEffect` gives the whole boost to the tracks, however quiet they are at that frequency. The own sound of a group inside it does not count as tracks, as before. Anywhere else nothing changes. `DESIGN.md`, decision 22. The test for 40 dB in `tests/groups.test.ts` expects the old rule, so its answers have to be worked out again by hand. The test with a saturated bass must still pass as it is.
-3. **Which sound is a return.** `core` knows it (`Source.kind`), but `Picture` does not say it, and the look needs it for its gray.
-4. **Nothing else for the card.** `details` gives three sounds of any kind, but the card needs the loudest tracks, the wide ones and the returns apart. `sounds` has what it takes, so `view` can work it out.
+4. **Nothing else for the card.** `details` gives three sounds of any kind, but the card needs the loudest tracks, the wide ones and the returns apart. `sounds` has what it takes, and says which ones are returns, so `view` can work it out.
 6. **Nothing changes here for how left and right are compared** (2026-12-29, `DESIGN.md`, decision 24). That happens while listening, before a message is sent.
 
 ## Where each decision lives
@@ -320,7 +331,7 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 | Decision | Home |
 |---|---|
 | 1, 4 No categories or verdicts | Nothing in the types can carry one |
-| 2, 3, 12, 31, 32 The view and its look | `Picture` gives facts: the total (`at`), each sound on its own (`sounds`), and names, Live colors and pans. How to draw them is up to `view` |
+| 2, 3, 12, 31, 32 The view and its look | `Picture` gives facts: the total (`at`), each sound on its own (`sounds`), what kind of sound is where (`everywhere`), and names, Live colors and pans. How to draw them is up to `view` |
 | 5, 11 Hover, then click | `at`, then `details` |
 | 6 One track at a time | `track` takes one track |
 | 7, 10, 14 Width, outline, reverb by solo | `TrackDetails`, `SoloReverb`, `reverbMissing` |
@@ -343,10 +354,10 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 ## Keeping the look replaceable
 A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new look must need no change in `core` or `live`.
 - `core` hands over facts and never says how to draw them. `LiveColor` is allowed because it is the user's own choice in Live. No other color, size, font or pixel belongs in `core`.
-- While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, because each goes by its own loudest bar. So take brightness from `at`, and only the color from `sounds`.
+- While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, because each goes by its own loudest bar. So take brightness from `at`, and only the color from the sounds one by one. `everywhere` does both, and its brightness is that of `at`.
 - **What this does not free up:** 60 rows, 33 positions, one average for each bar, and a second of smoothing during playback. A look that needs finer detail changes `core`.
 - `view` may draw the outline a little further out, as far as it paints the track, and never further in (`INVARIANTS.md`, rule 24).
-- Asking about each of 100 sounds at every spot takes about 1.3 seconds in the biggest set the first time, and then only for what changed: `GAPS.md`, "How long it takes".
+- Working out `everywhere`, or asking about each of 100 sounds at every spot, takes 5 to 6 seconds in the biggest set the first time, and then only for what changed: `GAPS.md`, "How long it takes".
 
 ## Small print
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`, and starts when the first sound arrives. Send `playback` when playing starts, or it never does. Levels above 0 are possible; `view` gives them the top color.

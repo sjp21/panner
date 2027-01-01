@@ -2,8 +2,8 @@ tests/outline.spec.ts
 Unused files
 
 import { expect, test } from 'vitest'
-import { Spots } from '../src/core/mixer/spots'
+import { look, start } from '../src/core'
 
-test('silence has no outline', () => {
-  expect(new Spots([]).isSilent()).toBe(true)
+test('without tracks, no track is selected', () => {
+  expect(look(start()).selected).toBe('none')
 })

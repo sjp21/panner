@@ -1,5 +1,5 @@
 import type { Choice, Choices } from '../memory'
-import type { GroupId, LiveColor, Lufs, Moment, PanSetting, Place, Row, SongDb, SourceId } from '../units'
+import type { GroupId, LiveColor, Lufs, Moment, PanSetting, Place, Row, ShownLevel, SongDb, SourceId } from '../units'
 
 type Id = SourceId | GroupId
 // Handoff 2: math to picture. Drawing and hover both call at().
@@ -10,7 +10,18 @@ export type Spot =
 // One sound on its own, on the same scale as the whole picture. A group here means its own sound.
 export type Sound = {
   readonly id: Id
+  readonly isReturn: boolean
   readonly at: (place: Place, row: Row) => Exclude<Spot, { readonly state: 'nothing heard yet' }>
+}
+// Every spot at once, and what kind of sound is there. Each list has one number for each spot: row by row, the lowest first,
+// and in a row from 50L to 50R. A track is narrow where it sits at one place, and the rest of it is wide. All of a return is a
+// return. A group's own sound counts as a track. In the two lists of levels, silence is -Infinity.
+export type Everywhere = {
+  readonly all: readonly ShownLevel[]                // the level of at()
+  readonly wide: readonly number[]                   // how much of the energy is wide or from returns, 0 to 1, with each sound in its own loudest bar there
+  readonly returns: readonly number[]                // how much of it is from returns alone, 0 to 1
+  readonly crest: readonly ShownLevel[]              // the loudest narrow part of any one track at exactly that place, without its neighbors
+  readonly tracks: readonly number[]                 // how many tracks have a narrow part there: down to openBelow, and to 10 dB below the loudest of them
 }
 type Outline = {
   readonly at: (place: Place, row: Row) => 'inside' | 'outside'
@@ -35,6 +46,7 @@ export interface Picture {
     | { readonly kind: 'loudest bar'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, each going by its own loudest bar
+  readonly everywhere: Everywhere | 'nothing heard yet' // what sounds in at(), at every spot at once
   readonly details: (place: Place, row: Row) => Details           // on click
   readonly selected: Id | 'none'
   readonly soloed: readonly Id[]                     // not empty: all of this picture is of what was heard while exactly these were soloed
