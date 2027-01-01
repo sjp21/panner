@@ -9,7 +9,7 @@ type Song = { readonly tempo: number; readonly numerator: number; readonly denom
 type Around = {
   readonly tracks: Tracks; readonly song: Song
   readonly listed: () => readonly Track[]; readonly soloed: () => readonly Of[]
-  readonly editOf: (id: Of) => number; readonly samplesTheSoundIsLate: () => number
+  readonly editOf: (id: Of) => number; readonly samplesLate: () => Readonly<Record<Of, number>>
   readonly send: (message: SentMeasured) => void
 }
 type State = { readonly mixers: SentMixers; readonly edit: number }
@@ -53,7 +53,7 @@ function joined(cuts: readonly Cut[]): Cut[] {
 
 export const nothingHeard = { bars: 0, tooLate: 0, liveWasBusy: 0, leftOutToKeepUp: 0, longestPieceInQuarters: 1, soundsNotSilent: 0, workOnThem: 0, longestWork: 0, sent: 0, waitedToBeSent: 0, longestWait: 0 }
 export type Hearing = ReturnType<typeof hearingFor>
-export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { tracks, song, listed, soloed, editOf, samplesTheSoundIsLate, send }: Around) {
+export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { tracks, song, listed, soloed, editOf, samplesLate, send }: Around) {
   const position = positionOverTime()
   const songs = timelineOf<{ readonly bar: string; readonly soloed: readonly Of[] }>((one) => JSON.stringify(one))
   const states: Record<Of, Timeline<State> | undefined> = {}
@@ -89,8 +89,11 @@ export function hearingFor(live: LiveSet, copies: () => readonly Copy[], { track
       timeline.note(now, state)
       isWantedInParts[track.id] = slidersIn(state.mixers).some(quartersPerPiece === 1 ? isAutomated : isSwitchedByAutomation)
     }
+    const late = samplesLate()
+    const latestOfAll = Math.max(0, ...listed().map(({ id }) => late[id] ?? 0))
     for (const { name, ears, inputs } of copies()) {
-      const wanted = { song: { tempo: song.tempo, beatsPerBar: beatsPerBar(), samplesTheSoundIsLate: samplesTheSoundIsLate(), quartersPerPiece }, inParts: inputs.map((id) => id !== undefined && isWantedInParts[id] === true) }
+      const ofEachInput = inputs.map((id) => (id === undefined ? 0 : late[id] ?? 0))
+      const wanted = { song: { tempo: song.tempo, beatsPerBar: beatsPerBar(), quartersPerPiece, samplesLate: { ofEachInput, latestOfAll } }, inParts: inputs.map((id) => id !== undefined && isWantedInParts[id] === true) }
       const text = JSON.stringify(wanted)
       if (told[name]?.ears !== ears || told[name]?.text !== text) {
         ears.follow(wanted.song)

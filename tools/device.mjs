@@ -10,8 +10,8 @@ const [folder, name, scriptName] = ['reports/device', 'Panner list.amxd', 'panne
 
 const code = await script()
 await tryOut(code)
-const { tableSizes, windows } = /** @type {typeof import('../src/live/listening/index')} */ (await loadTypeScript('src/live/listening/index.ts'))
-const [patch, parts] = [drawing(), abstractions(windows)]
+const { tableSizes, windows, waitsToWake } = /** @type {typeof import('../src/live/listening/index')} */ (await loadTypeScript('src/live/listening/index.ts'))
+const [patch, parts] = [drawing(), abstractions(windows, waitsToWake)]
 addList(patch, addScript(patch, scriptName))
 addListener(patch, tableSizes)
 const { patcher } = deviceAround(patch, 480, scriptName, parts.map((part) => part.name))

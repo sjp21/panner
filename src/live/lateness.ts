@@ -39,18 +39,25 @@ export function latenessFor(asking: Asking, tracks: Tracks) {
   }
 
   return {
-    samples: (): number => {
+    samples: (): Readonly<Record<Of, number>> => {
       const all = tracks.listed()
+      const isListed: Record<Of, boolean> = {}
+      for (const { id } of all) isListed[id] = true
       for (const id of Object.keys(known)) {
-        if (tracks.withId(id)) continue
+        if (isListed[id]) continue
         known[id]?.hold.release()
         delete known[id]
       }
-      const own: Record<Of, number> = {}
-      for (const track of all) own[track.id] = samplesOn(track)
-      const throughGroups = (track: Track) => [track, ...tracks.groupsAround(track)].reduce((sum, { id }) => sum + (own[id] ?? 0), 0)
-      const slowest = (some: readonly Track[]) => some.reduce((most, track) => Math.max(most, throughGroups(track)), 0)
-      return slowest(all.filter(({ kind }) => kind !== 'return')) + slowest(all.filter(({ kind }) => kind === 'return'))
+      const late: Record<Of, number> = {}
+      const latestInside: Record<Of, number> = {}
+      let latest = 0
+      for (const track of all.filter(({ kind }) => kind !== 'return').reverse()) {
+        const now = late[track.id] = samplesOn(track) + (latestInside[track.id] ?? 0)
+        if (track.group !== undefined) latestInside[track.group] = Math.max(latestInside[track.group] ?? 0, now)
+        latest = Math.max(latest, now)
+      }
+      for (const track of all) if (track.kind === 'return') late[track.id] = latest + samplesOn(track)
+      return late
     },
   }
 }

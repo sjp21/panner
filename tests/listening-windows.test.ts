@@ -3,7 +3,6 @@ import { pretendGen } from '../tools/device/gen.mjs'
 import { earsAt, pretendTables } from './pretend-audio'
 
 const step = 85
-const sameBeforeAndAfter = (number: number) => [number, number, 1, number, number]
 const windows = [
   { name: 'short', which: 0, samples: 4096, row: 33, secondsApart: 1024 / 48_000 },
   { name: 'long', which: 1, samples: 2048, row: 21, secondsApart: 256 / 6000 },
@@ -12,7 +11,8 @@ const windows = [
 function analysis() {
   const { buffers, tables } = pretendTables()
   earsAt(tables)
-  const isNow = (number: number) => { tables.write('tNow', 0, 0, [number, ...sameBeforeAndAfter(number), ...sameBeforeAndAfter(number)]) }
+  const longAgo = 1e6
+  const isNow = (number: number) => { [number, number, longAgo].forEach((value, channel) => { tables.write('tPast', channel, 0, Array.from({ length: buffers.tPast?.frames ?? 0 }, () => value)) }) }
   isNow(1)
   const total = (input: number, from: number) => tables.read('tEnergy', input, 3960 + from, 33).reduce((sum, energy) => sum + energy, 0)
   return {

@@ -226,7 +226,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `tools/device/gen.mjs` | Runs the GenExpr files outside Max, stricter than Max where its documentation says nothing | Used by the tests |
 | `src/live/timeline.ts` | What a slider, the edit number or the solo was at a given time, and when the song passed a given beat | Passed in Live on 2027-01-01, in a real song |
 | `src/live/hearing.ts` | From played quarters of a bar to `measured` and `group measured`: which sliders belong to which part, `pass`, zeros for what is off, and what to leave out | Passed in Live on 2027-01-01, in a real song |
-| `src/live/lateness.ts` | How late the sound is, from `latency_in_samples` of every device | Right in one real song with its plugins (2027-01-01). Track Delay was not tried |
+| `src/live/lateness.ts` | How late each sound is, from `latency_in_samples` of every device | The rule is measured in Live (2027-01-01). This code has not run there yet |
 | `src/live/inputs.ts`, `src/live/max-inputs.ts` | What this copy's inputs hear, and filling them in. The second is the only file that writes | Passed in Live on 2027-01-01, in a real song |
 | `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Passed in Live on 2027-01-01, in a real song |
 | `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Passed in Live on 2027-01-01, in a real song |
@@ -251,7 +251,7 @@ Everything is sent in quarters of a bar, or in longer pieces when the computer c
 The rest of that bar is still sent, for the moving picture. `core` does not count the bar as heard, because it has a hole.
 
 ## Known limits of step 2
-- The latency test adds up the latencies by the same rule as the code, so only a run in Live can show that the rule is right.
+- The test of how late sounds are uses the numbers Live gave in a made-up set. What the tool can't know about it is in `GAPS.md`, "Plugins that delay the sound".
 - Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
 - What is soloed is told in the same look that notes it for the measurements (`tellSoloed` in `src/live/telling.ts`), so `core` always hears of a solo before anything measured in it. Soloing only what the tool leaves out, such as a MIDI track without an instrument, counts as no solo, though Live then plays nothing.
 - During a solo, a piece reaches `core` a few tenths of a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from that much later.
@@ -292,9 +292,11 @@ Built on 2026-12-31. In Live, a set of 72 tracks fell back to longer pieces unti
 - **Known limit:** the script tells one copy after another that pieces get longer. If a bar line falls just in between, two copies cut that one bar differently, and the second one's sounds are left out for it.
 
 ## The tables
-- **`tNow`** (11): the newest number, then five for the short window and five for the long one: the piece and the part (an eighth of a bar) that fade in, how far they have (0 to 1), and the piece and the part that fade out. Below 0 it has stopped, after that number.
+- **`tNow`** (4): the newest number, where `tPast` was written last, the piece every input has heard by now, and the part it stopped after. The last two are below 0 while nothing plays.
+- **`tPast`** (400,000 x 3, about 8 seconds): for each sample, the piece, the part, and how many samples ago that part began. It goes round.
+- **`tHeard`** (32 inputs x 2 windows) is written by the script: how many samples ago what an input hears now has faded in.
 - **`tLog`** (64 rows by number: the number, start and end in beats, whether playback jumped there, and the number of its piece).
-- **`tSong`** (4) is written by the script: beats in a bar, by how many samples the sound is late, parts in a piece (counts from the next bar or jump), and samples in a part.
+- **`tSong`** (6) is written by the script: beats in a bar, parts in a piece (counts from the next bar or jump), samples until every input has heard a moment, the length of `tPast`, and the two fades in samples.
 - **`tWanted`** (1 x 32 inputs) is written by the script: hear this input in parts. It counts from the next piece on, and `tKind` (32 tables x 32 inputs) keeps what counted for each.
 - **`tEnergy`** (32 tables of 3960, x 32 inputs): 60 rows of 33 positions where left and right agree, then the same again where they do not. The short window fills rows 22 to 59, the long one rows 0 to 21.
 - **`tStamp`** (table x 2 windows, x 32 inputs): the number that is really in a table. **No stamp means silence,** not an old table.
@@ -302,13 +304,13 @@ Built on 2026-12-31. In Live, a set of 72 tracks fell back to longer pieces unti
 - A table goes by its number modulo 32. With parts of an eighth of a bar, the script has about three bars to fetch one.
 
 ## Design
-- **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. The position is delayed by as much as the sound is late, by the 1024 samples the sound waits so that waking an input up does not cost its start, and by half an analysis window.
+- **The sound is cut in the audio, not in the script.** The script can be late by 100 ms and more, seen in both spikes. `plugsync~` gives the song position in beats as messages (7th outlet), and `plugphasor~` where in the beat it is, exact to the sample. Each input's position is looked up as far back as its sound is late, plus the 1024 samples the sound waits so that waking an input up does not cost its start, plus half an analysis window.
 - **A bar is cut on a fixed grid** of 8 equal parts. Each new part, and each jump, gets the next number. Two parts make a piece, a quarter of the bar, and it goes by the number of its first part. When the computer can't keep up, 4 or 8 parts do.
 - **Pieces fade into each other** over 85 ms for the high rows and 171 ms for the low ones, or one part if that is shorter. What fades out of one goes into the other, so nothing is lost or counted twice.
 - **Most sources use one table for each piece.** Only those whose own or whose groups' sliders are moved by automation use one for each part. The script then joins the two parts of a piece again if the sliders are the same.
 - **Far enough to matter** (the user's demand about memory): parts are joined while the fader stays within 1 dB and the pan within 2 units of where the stretch began, and on/off is the same. Treat very low faders alike. **A guess,** to be measured: a group of 20 tracks over 100 bars, its volume automated throughout, took about 380 MB in `core` at 10 reports a second and 1.5 GB at 40.
 - **Sliders are matched by song position,** never by when a message arrives. Every announced value is kept with the position at that moment.
-- **How late the sound is:** each device has `latency_in_samples`. Add them up along each path from a track to the Master, also inside racks, and take the longest. **A guess:** one set gave 49.1 ms, with 48.9 ms of plugins on one track.
+- **How late each sound is:** each device has `latency_in_samples`. A track is late by its own, also inside racks. A group by the slowest path in it plus its own, a return by the slowest path in the set plus its own. So each input looks up its own moment in `tPast`. Measured: `LIVE_CHECKLIST.md`, "How late each sound is".
 - **The tool cannot hear its own track** in the Master, seen in Live on 2026-12-31, and Live does not offer it as an input. So the tool needs an audio track of its own, with nothing on it and not a group. Nothing else relies on hearing that track.
 - **What the tool's own track feeds comes late** by one audio buffer: the Master exactly (5.3, 10.7 and 21.3 ms with 256, 512 and 1024 samples), and the returns too, as far as we can tell. Groups don't. `LIVE_CHECKLIST.md`, "Hearing the Master after its effects". A device can't ask Live for its buffer, as far as [people](https://cycling74.com/forums/how-to-get-lives-audio-buffer-size) [have](https://cycling74.com/forums/can-i-get-the-audio-buffer-size-of-live) found. The error is small in a picture of several bars, so nothing is done about it yet. Next: see whether the tool hears everything on time from the Master (`LIVE_CHECKLIST.md`, "Next in Live").
 - **Off means zeros,** for what is off itself and for everything in a group that is off (`INVARIANTS.md`, rule 26), except what is soloed itself. Live lets it be heard all the same: `GAPS.md`. Off by its automation counts as silence; off by hand never counts as heard.
@@ -333,6 +335,6 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 
 ## Next steps
 1. **Done:** the audio code, the script side, Set up and Save, and a run on a real song of 72 tracks in Live (`LIVE_CHECKLIST.md`, "A real song against its export").
-2. **Not tried in Live yet:** a Track Delay, slow plugins at a known delay, a recording and a deleted clip while it listens, and what the device costs on the CPU meter. They are in `LIVE_CHECKLIST.md`, "The listening on a real set", steps 5 to 7.
+2. **Not tried in Live yet:** each sound on its own time with slow plugins, a recording and a deleted clip while it listens, and what the device costs on the CPU meter. They are in `LIVE_CHECKLIST.md`, "The listening on a real set", steps 5 to 7.
 3. The tool on the Master, where nothing comes in late: what has to be shown first is in `LIVE_CHECKLIST.md`, "Next in Live".
 4. The Master's effects. Live lets the tool hear them, one audio buffer late. `core` needs a design for it first.

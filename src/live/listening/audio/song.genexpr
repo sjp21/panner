@@ -3,11 +3,9 @@ Buffer tLog;
 Buffer tWanted;
 Buffer tKind;
 Buffer tSong;
+Buffer tPast;
 Param pBeatsToldLate(0);
 Param pPlaying(0);
-Delay parts(400000);
-Delay pieces(400000);
-Delay ages(400000);
 History lastNumber(0);
 History lastPiece(0);
 History lastPart(0);
@@ -15,6 +13,7 @@ History lastPartsPerPiece(0);
 History lastAge(0);
 History lastAt(0);
 History wasPlaying(0);
+History lastHead(0);
 
 number = lastNumber;
 piece = lastPiece;
@@ -24,9 +23,9 @@ at = lastAt;
 was = wasPlaying;
 
 beatsPerBar = peek(tSong, 0, 0);
-soundIsLate = peek(tSong, 1, 0);
-partsPerPieceFromNextBar = peek(tSong, 2, 0);
-samplesInAPart = peek(tSong, 3, 0);
+partsPerPieceFromNextBar = peek(tSong, 1, 0);
+samplesUntilAllIsHeard = peek(tSong, 2, 0);
+samplesKept = max(1, peek(tSong, 3, 0));
 rounding = 0.000001;
 exactPhase = in1;
 playing = pPlaying > 0 && beatsPerBar > 0 && partsPerPieceFromNextBar > 0;
@@ -64,25 +63,15 @@ if (isNew) {
 	poke(tLog, number, number % 64, 0);
 }
 
-parts.write(playing ? number : -number);
-pieces.write(playing ? piece : -piece);
-ages.write(age);
-waitsToWake = 1024;
+head = (lastHead + 1) % samplesKept;
+poke(tPast, playing ? piece : -piece, head, 0);
+poke(tPast, playing ? number : -number, head, 1);
+poke(tPast, age, head, 2);
+allIsHeard = (head - samplesUntilAllIsHeard + samplesKept) % samplesKept;
 poke(tNow, number, 0, 0);
-for (window = 0; window < 2; window += 1) {
-	halfAWindow = window > 0 ? 8192 : 2048;
-	fade = min(samplesInAPart, window > 0 ? 8192 : 4096);
-	middle = soundIsLate + waitsToWake + halfAWindow;
-	after = middle - floor(fade / 2);
-	before = after + fade;
-	faded = min(1, ages.read(after) / max(1, fade));
-	place = window * 5;
-	poke(tNow, pieces.read(after), place + 1, 0);
-	poke(tNow, parts.read(after), place + 2, 0);
-	poke(tNow, faded * faded * (3 - 2 * faded), place + 3, 0);
-	poke(tNow, pieces.read(before), place + 4, 0);
-	poke(tNow, parts.read(before), place + 5, 0);
-}
+poke(tNow, head, 1, 0);
+poke(tNow, peek(tPast, allIsHeard, 0), 2, 0);
+poke(tNow, peek(tPast, allIsHeard, 1), 3, 0);
 out1 = number;
 
 lastNumber = number;
@@ -92,3 +81,4 @@ lastPartsPerPiece = partsPerPiece;
 lastAge = age;
 lastAt = at;
 wasPlaying = playing;
+lastHead = head;

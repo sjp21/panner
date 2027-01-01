@@ -75,18 +75,18 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
       tools[copy]?.stop()
       gone.add(copy)
     },
-    play: (played: readonly Played[], sounds: ReadonlyMap<Track, Sound>, { soundIsLate = 0, meanwhile = () => undefined }: { readonly soundIsLate?: number; readonly meanwhile?: (beat: number) => void } = {}) => {
+    play: (played: readonly Played[], sounds: ReadonlyMap<Track, Sound>, { late, meanwhile = () => undefined }: { readonly late?: ReadonlyMap<Track, number>; readonly meanwhile?: (beat: number) => void } = {}) => {
       const listens = live.listensTo()
-      const heard = [...sounds].flatMap(([{ name }, sound]) => listens.flatMap((what, i) => {
+      const heard = [...sounds].flatMap(([track, sound]) => listens.flatMap((what, i) => {
         const buffers = audio[Math.floor(i / inputsPerCopy)]?.buffers
-        return what === `${name}, Post FX` && buffers ? [{ buffers, input: i % inputsPerCopy, sound }] : []
+        return what === `${track.name}, Post FX` && buffers ? [{ buffers, input: i % inputsPerCopy, sound, late: late?.get(track) ?? 0 }] : []
       }))
       expect(heard.length, 'inputs with sound').toBe(sounds.size)
       live.wait(500)
       live.clickAt(played[0]?.from ?? 0)
       live.play()
       let next = live.door.now()
-      playInto(heard, played, { soundIsLate }, (beat) => {
+      playInto(heard, played, {}, (beat) => {
         live.wait(Math.max(0, next - live.door.now()))
         const beatsLate = ((live.door.now() - next) * live.song().tempo) / 60_000
         next += 100

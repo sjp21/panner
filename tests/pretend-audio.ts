@@ -1,5 +1,4 @@
-import { listening, type Listening, type QuartersPerPiece, type PlayedPiece, type TableName, type Tables, windows as kinds } from '../src/live/listening/index'
-import { waitsToWake } from '../tools/device/listener.mjs'
+import { listening, type Listening, type QuartersPerPiece, type PlayedPiece, type TableName, type Tables, waitsToWake, windows as kinds } from '../src/live/listening/index'
 import { pretendBuffer, pretendGen, type PretendBuffer } from '../tools/device/gen.mjs'
 
 const audio = 'src/live/listening/audio'
@@ -24,7 +23,7 @@ export function pretendTables() {
 export function earsAt(tables: Tables, { rate = 48_000, perBar = 4, soundIsLate = 0, quartersPerPiece = 1, tempo = 120 }: How = {}): Listening {
   const ears = listening(tables, rate)
   if (typeof ears === 'string') throw new Error(ears)
-  ears.follow({ tempo, beatsPerBar: perBar, samplesTheSoundIsLate: soundIsLate, quartersPerPiece })
+  ears.follow({ tempo, beatsPerBar: perBar, quartersPerPiece, samplesLate: { ofEachInput: Array.from({ length: 32 }, () => soundIsLate), latestOfAll: soundIsLate } })
   return ears
 }
 export type Played = { readonly from: number; readonly to: number; readonly tempo?: number; readonly thenStopsFor?: number }
@@ -138,10 +137,11 @@ function spectraOfBoth(left: Float64Array, right: Float64Array): readonly [lr: F
 
 export type Sound = (beat: number) => readonly [left: number, right: number]
 export const silence: Sound = () => [0, 0]
-export type Heard = { readonly buffers: Buffers; readonly input: number; readonly sound: Sound }
+export type Heard = { readonly buffers: Buffers; readonly input: number; readonly sound: Sound; readonly late?: number }
 export function playInto(all: readonly Heard[], played: readonly Played[], how: How, everyTenthOfASecond: (beat: number | undefined) => void) {
   const { rate = 48_000, soundIsLate = 0 } = how
-  const lines = all.map((): { readonly left: number[]; readonly right: number[]; lastLoud: number } => ({ left: [], right: [], lastLoud: -Infinity }))
+  const latest = all.reduce((most, { late = 0 }) => Math.max(most, late), soundIsLate)
+  const lines = all.map(({ late = soundIsLate }): { readonly late: number; readonly left: number[]; readonly right: number[]; lastLoud: number } => ({ late, left: [], right: [], lastLoud: -Infinity }))
   const heard = all.flatMap(({ sound }, i) => { const line = lines[i]; return line && sound !== silence ? [{ sound, line }] : [] })
   const windows = all.flatMap(({ buffers, input }, i) => [kinds.short, kinds.long].map(({ samples, slower, overlap }, which) => ({
     line: lines[i],
@@ -149,10 +149,10 @@ export function playInto(all: readonly Heard[], played: readonly Played[], how: 
     place: pretendGen(`${audio}/place.genexpr`, buffers, { pSource: input, pWindow: which }),
     hann: hannOf(samples),
   })))
-  songThrough([...new Set(all.map(({ buffers }) => buffers))], how)(played, (_, sample, beat) => {
+  songThrough([...new Set(all.map(({ buffers }) => buffers))], { ...how, soundIsLate: latest })(played, (_, sample, beat) => {
     if (beat !== undefined) {
-      const arrives = sample + soundIsLate + waitsToWake
       for (const { sound, line } of heard) {
+        const arrives = sample + line.late + waitsToWake
         const [left, right] = sound(beat)
         line.left[arrives] = left
         line.right[arrives] = right

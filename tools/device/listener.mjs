@@ -16,7 +16,6 @@ const asPatcher = (patch) => ({ ...settings([60, 100, 900, 600]), openinpresenta
 
 /** @param {string} name */
 const audioCode = (name) => readFileSync(`src/live/listening/audio/${name}.genexpr`, 'utf8')
-export const waitsToWake = Number(/^waitsToWake = (\d+);$/m.exec(audioCode('song'))?.[1])
 /** @param {string} name */
 const tablesOf = (name) => [...audioCode(name).matchAll(/^Buffer (\w+);/gm)].map(([, table = '']) => table)
 
@@ -55,8 +54,8 @@ function slowWindowPatch({ long }) {
   return asPatcher(patch)
 }
 
-/** @param {Windows} windows */
-function inputPatch({ short, long }) {
+/** @param {Windows} windows @param {number} waitsToWake */
+function inputPatch({ short, long }, waitsToWake) {
   const patch = drawing()
   const awake = patch.object('gen~', 2, signals(1), gen('awake', 2))
   const window = patch.object(`pfft~ ${files.window} ${short.samples} ${short.overlap} #3 0 args #1 #2 0`, 2, signals(1))
@@ -81,9 +80,9 @@ function inputPatch({ short, long }) {
   return asPatcher(patch)
 }
 
-/** @param {Windows} windows @returns {Abstraction[]} */
-export const abstractions = (windows) => [
-  { name: files.input, patch: inputPatch(windows) },
+/** @param {Windows} windows @param {number} waitsToWake @returns {Abstraction[]} */
+export const abstractions = (windows, waitsToWake) => [
+  { name: files.input, patch: inputPatch(windows, waitsToWake) },
   { name: files.window, patch: windowPatch() },
   { name: files.slowWindow, patch: slowWindowPatch(windows) },
 ]

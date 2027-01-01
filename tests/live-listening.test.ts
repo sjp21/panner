@@ -81,22 +81,37 @@ describe('from the inputs to messages', () => {
     expect(takesOf(messages, lead).map(({ pass, from }) => [pass, from])).toEqual([1, 2, 3, 4].flatMap((pass) => [[pass, 0], [pass, 1]]))
     expect(fullBarsOf(messages, lead)).toEqual([])
   })
-  test('sound that comes late because of slow devices still lands in its bar', () => {
-    const soundIsLate = 2355
-    const { lead, setUp, play } = openSet((live) => {
-      const [lead, slow] = [live.addTrack({ name: 'Lead' }), live.addTrack({ name: 'Slow' })]
-      const group = live.makeGroup('Group', [slow])
-      const rack = live.addDevice(slow)
-      for (const latency of [300, 2000]) live.addDeviceTo(live.addChain(rack), latency)
-      live.setLatency(live.addDevice(group), 300)
-      live.setLatency(live.addDevice(live.addReturn('Hall')), 55)
-      return { lead }
+  const oneAudioBuffer = 512
+  /** How late each sound came in, in samples: LIVE_CHECKLIST.md, "How late each sound is". */
+  test.each<Readonly<Record<'slow' | 'late', Readonly<Record<string, number>>>>>([
+    { slow: { Slow: 2600, 'Device off': 9000, Off: 7000, 'Group slow': 5100, 'Inner slow': 3700 }, late: { Plain: 0, Slow: 2600, Rack: 1900, 'Device off': 9000, Group: 8300, 'Group plain': 0, 'Group slow': 5100, Inner: 4070, 'Inner plain': 0, 'Inner slow': 3700, Reverb: 10_312 - oneAudioBuffer, Echo: 9512 - oneAudioBuffer } },
+    { slow: { Slow: 2600, 'Inner slow': 3700 }, late: { Plain: 0, Slow: 2600, Rack: 1900, 'Device off': 0, Group: 5370, 'Group plain': 0, 'Group slow': 0, Inner: 4070, 'Inner plain': 0, 'Inner slow': 3700, Reverb: 6682 - oneAudioBuffer, Echo: 5882 - oneAudioBuffer } },
+  ])('every sound lands in its own quarter of a bar, as late as Live hands it over with slow devices on $slow', ({ slow, late }) => {
+    const { tracks, setUp, play } = openSet((live) => {
+      const [, , , , off, ...inGroup] = ['Plain', 'Slow', 'Rack', 'Device off', 'Off', 'Group plain', 'Group slow', 'Inner plain', 'Inner slow'].map((name) => live.addTrack({ name }))
+      if (!off) throw new Error('there are nine tracks')
+      live.turn(off.switch, 0)
+      const inner = live.makeGroup('Inner', inGroup.slice(2))
+      live.makeGroup('Group', [inner, ...inGroup.slice(0, 2), off])
+      for (const name of ['Reverb', 'Echo']) live.addReturn(name)
+      const tracks = [...live.tracks(), ...live.returns()]
+      const named = (name: string) => {
+        const found = tracks.find((track) => track.name === name)
+        if (!found) throw new Error(`there is no ${name}`)
+        return found
+      }
+      for (const [name, samples] of Object.entries({ ...slow, Group: 1300, Inner: 370, Reverb: 800 })) live.setLatency(live.addDevice(named(name)), samples)
+      live.addDeviceTo(live.addChain(live.addDevice(named('Rack'))), 1900)
+      return { tracks: Object.entries(late).map(([name, samples]) => [named(name), samples] as const) }
     })
     setUp()
-    const takes = fullBarsOf(play([{ from: 0, to: 12 }], new Map([[lead, (beat) => (beat >= 4 && beat < 8 ? tone(5000)(beat) : [0, 0])]]), { soundIsLate }), lead)
-    const levels = takes.map(({ sound }) => loudest(sound).level)
-    expect(levels[1]).toBeCloseTo(levelOfAFullBar(-12), 0)
-    expect(Math.max(levels[0] ?? 0, levels[2] ?? 0)).toBeLessThan(levelOfAFullBar(-12) - 20)
+    const inTheFifthQuarter: Sound = (beat) => (beat >= 4 && beat < 5 ? tone(5000)(beat) : [0, 0])
+    const messages = play([{ from: 0, to: 8 }], new Map(tracks.map(([track]) => [track, inTheFifthQuarter])), { late: new Map(tracks) })
+    const heard = tracks.map(([track]) => {
+      const [before = NaN, during = NaN, after = NaN] = takesOf(messages, track).filter(({ from }) => from >= 3 && from <= 5).map(({ sound }) => loudest(sound).level)
+      return { track: track.name, during: Math.round(during), spillsEvenly: Math.abs(before - after) < 0.5 }
+    })
+    expect(heard).toEqual(tracks.map(([{ name }]) => ({ track: name, during: -15, spillsEvenly: true })))
   })
   test('what is off is silent, by hand and by automation, though its input still hears it', () => {
     const { byHand, automated, setUp, play } = openSet((live) => {

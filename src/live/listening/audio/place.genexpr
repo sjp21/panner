@@ -1,6 +1,9 @@
 Buffer tEnergy;
 Buffer tStamp;
 Buffer tNow;
+Buffer tPast;
+Buffer tSong;
+Buffer tHeard;
 Buffer tKind;
 Buffer tRows;
 Buffer tBlend;
@@ -21,15 +24,20 @@ after = lastAfter;
 before = lastBefore;
 shareAfter = lastShare;
 if (in5 == 0) {
-	now = 1 + pWindow * 5;
-	shareAfter = peek(tNow, now + 2, 0);
+	head = peek(tNow, 1, 0);
+	samplesKept = max(1, peek(tSong, 3, 0));
+	fade = peek(tSong, 4 + pWindow, 0);
+	samplesAgo = peek(tHeard, pSource, pWindow);
+	faded = min(1, peek(tPast, (head - samplesAgo + samplesKept) % samplesKept, 2) / max(1, fade));
+	shareAfter = faded * faded * (3 - 2 * faded);
 	for (side = 0; side < 2; side += 1) {
 		into = -1;
-		number = peek(tNow, now + side * 3, 0);
+		at = (head - samplesAgo - side * fade + samplesKept) % samplesKept;
+		number = peek(tPast, at, 0);
 		share = side > 0 ? 1 - shareAfter : shareAfter;
 		if (number > 0 && share > 0) {
 			if (peek(tKind, number % 32, pSource) > 0) {
-				number = peek(tNow, now + side * 3 + 1, 0);
+				number = peek(tPast, at, 1);
 			}
 			slotOfNumber = number % 32;
 			into = slotOfNumber * wholeTable;

@@ -5,6 +5,9 @@ const inputs = 32
 export const windows = { short, long }
 const highestSampleRate = 48_000
 const longestDelay = 370_000
+const samplesKept = 400_000
+export const waitsToWake = 1024
+const windowsInOrder = [{ middle: short.samples / 2, longestFade: short.samples }, { middle: (long.samples * long.slower) / 2, longestFade: (long.samples * long.slower) / 2 }] as const
 const numbersKept = 32
 const numbersLogged = 64
 const tableSize = 2 * rows * positions
@@ -12,10 +15,12 @@ const partsPerBar = 8
 const partsPerQuarter = 2
 
 export const tableSizes = {
-  tNow: { frames: 11, channels: 1 },
+  tNow: { frames: 4, channels: 1 },
+  tPast: { frames: samplesKept, channels: 3 },
+  tHeard: { frames: inputs, channels: 2 },
   tLog: { frames: numbersLogged, channels: 5 },
   tWanted: { frames: inputs, channels: 1 },
-  tSong: { frames: 4, channels: 1 },
+  tSong: { frames: 6, channels: 1 },
   tKind: { frames: numbersKept, channels: inputs },
   tEnergy: { frames: numbersKept * tableSize, channels: inputs },
   tStamp: { frames: numbersKept * 2, channels: inputs },
@@ -23,7 +28,7 @@ export const tableSizes = {
   tBlend: { frames: inputs * steps, channels: 3 },
 } as const
 export type TableName = keyof typeof tableSizes
-const tableNames: readonly TableName[] = ['tNow', 'tLog', 'tWanted', 'tSong', 'tKind', 'tEnergy', 'tStamp', 'tRows', 'tBlend']
+const tableNames: readonly TableName[] = ['tNow', 'tPast', 'tHeard', 'tLog', 'tWanted', 'tSong', 'tKind', 'tEnergy', 'tStamp', 'tRows', 'tBlend']
 
 export type Tables = {
   readonly makeEmpty: (table: TableName, frames: number, channels: number) => void
@@ -37,7 +42,7 @@ export type PlayedPiece = { readonly fromBeat: number; readonly toBeat: number; 
 type Stretch = { readonly fromBeat: number; readonly toBeat: number; readonly sound: readonly number[] }
 
 export type Listening = {
-  readonly follow: (song: { readonly tempo: number; readonly beatsPerBar: number; readonly samplesTheSoundIsLate: number; readonly quartersPerPiece: QuartersPerPiece }) => void
+  readonly follow: (song: { readonly tempo: number; readonly beatsPerBar: number; readonly quartersPerPiece: QuartersPerPiece; readonly samplesLate: { readonly ofEachInput: readonly number[]; readonly latestOfAll: number } }) => void
   readonly finishedSinceLastAsked: () => readonly PlayedPiece[]
   readonly hearInPartsFromNextPiece: (input: number, isWanted: boolean) => void
   readonly heard: (input: number, piece: PlayedPiece) => readonly Stretch[] | 'asked too late'
@@ -54,7 +59,7 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
   let lastHandedOut = 0
 
   const lastFinished = () => {
-    const [piece = 0, stoppedAfter = 0] = tables.read('tNow', 0, 9, 2)
+    const [piece = 0, stoppedAfter = 0] = tables.read('tNow', 0, 2, 2)
     return piece > 0 ? piece - 1 : -stoppedAfter
   }
   const newest = () => tables.read('tNow', 0, 0, 1)[0] ?? 0
@@ -71,9 +76,13 @@ export function listening(tables: Tables, sampleRate: number): Listening | 'samp
   }
 
   return {
-    follow: ({ tempo, beatsPerBar, samplesTheSoundIsLate, quartersPerPiece }) => {
-      const samplesInAPart = ((beatsPerBar / partsPerBar) * 60 * sampleRate) / tempo
-      tables.write('tSong', 0, 0, [beatsPerBar, Math.min(longestDelay, samplesTheSoundIsLate), partsPerQuarter * quartersPerPiece, Math.floor(samplesInAPart)])
+    follow: ({ tempo, beatsPerBar, quartersPerPiece, samplesLate }) => {
+      const samplesInAPart = Math.floor(((beatsPerBar / partsPerBar) * 60 * sampleRate) / tempo)
+      const fades = windowsInOrder.map(({ longestFade }) => Math.min(samplesInAPart, longestFade))
+      const untilFadedIn = windowsInOrder.map(({ middle }, i) => (late: number) => Math.min(longestDelay, late) + waitsToWake + middle - Math.floor((fades[i] ?? 0) / 2))
+      const untilAllIsHeard = Math.max(...untilFadedIn.map((until, i) => until(samplesLate.latestOfAll) + (fades[i] ?? 0)))
+      untilFadedIn.forEach((until, i) => { tables.write('tHeard', i, 0, samplesLate.ofEachInput.map(until)) })
+      tables.write('tSong', 0, 0, [beatsPerBar, partsPerQuarter * quartersPerPiece, untilAllIsHeard, samplesKept, ...fades])
     },
     finishedSinceLastAsked: () => {
       const last = lastFinished()

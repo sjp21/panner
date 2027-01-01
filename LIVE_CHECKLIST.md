@@ -223,7 +223,7 @@ Run by the user on 2026-12-31, by ear and with Live's **Spectrum** as the last d
 | 3 | Solo the group, and also one track in it (hold Cmd for the second) | Do you hear the whole group, or only that track? | **The whole group** |
 | 4 | Un-solo both. Solo the reverb return and play | Do you hear the reverb, and nothing dry? | **Yes,** only the reverb |
 | 5 | Turn up the reverb return's own send to the delay return (if it is gray, right-click it and choose Enable Send). Keep only the reverb return soloed, and play | Do you hear the delay of the reverb too? | **No,** not with only the reverb soloed. The tool counted on yes, and was corrected |
-| 6 | Leave that send up. Un-solo the reverb. Solo a track that feeds the reverb but not the delay, and play | Do you hear the delay of its reverb? | Not run yet. The tool counts on yes, because Live's manual ("Soloing and Cueing") says that a soloed track leaves the returns audible |
+| 6 | Leave that send up. Un-solo the reverb. Solo a track that feeds the reverb but not the delay, and play | Do you hear the delay of its reverb? | **Yes,** as the tool counts on. Run twice by an agent on 2027-01-01 |
 
 ## Spike: listening to every track at once
 Run by the user on 2026-12-28 to 30 in Live 11.3.43 on a Mac, 48 kHz, in copies of a real set with 81 or 82 tracks and returns. Device: `spikes/listening/`, since deleted; it is in the git history (`git log --all -- spikes/listening/build.py`). It filled in only its own inputs. What was expected was written down before each run.
@@ -237,7 +237,7 @@ Run by the user on 2026-12-28 to 30 in Live 11.3.43 on a Mac, 48 kHz, in copies 
 | What does comparing left and right over a quarter of a second add? | 0.4 points, about as much as two rounds differ |
 | Is what it hears right? | **Yes,** see below |
 | Does Live announce automated on/off and sends? | **Yes.** 4 of 4 changes of on/off, and 112 of a send. How quickly was not measured |
-| Does sound arrive late? | **Yes,** by the slowest plugin chain in the set, on every track: 49.1 ms on three clicks on a track without plugins, and the same on one with 48.9 ms of them. [Ableton describes it](https://help.ableton.com/hc/en-us/articles/209072409) |
+| Does sound arrive late? | 49.1 ms on three clicks on a track without plugins, and the same on one with 48.9 ms of them. **Contradicted** by every later run, and not explained: "How late each sound is" below |
 | Is a track that is off silent? | **No.** 12 of them were heard. Test G above said otherwise |
 
 ### Is it right?
@@ -282,6 +282,26 @@ Run by an agent on 2026-12-31 in real Live 11.3.43 on a Mac mini, 48 kHz, with `
 - **Resampling is not offered** to a device.
 - **Late by exactly one audio buffer.** The check read 4.4 ms with a buffer of 256 samples, 8.9 ms with 512 and 18.1 ms with 1024 (2026-12-31 and 2027-01-01). It reads a delay about a sixth too short: sent through the pretend Max, delays of 256, 512 and 1024 samples give the same three numbers. So the real delays are 5.3, 10.7 and 21.3 ms. The levels were right at all three.
 - **A return comes in late too, a group does not.** In a small set with buffers of 512 and 1024, the group matched its track exactly. The return had the same level, but a bit of each sound was booked to the next quarter, about twice as much with the bigger buffer. Over the whole four bars that is 0.01 dB in all, and 0.4 and 0.7 dB in the row that was most off. So probably one audio buffer as well. The likely reason is a **guess**: the tool's own track feeds the Master and the returns, so Live can only give it those from one buffer ago.
+
+### How late each sound is
+Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, 48 kHz, buffer 512, in a made-up set with devices whose delay is known. Each was deleted in turn, the slowest first. Every number below is exact to the sample, in all 165 readings of a run.
+
+| Sound | Late by |
+|---|---|
+| A track | Its own devices, and nothing else. A slow device on another track changes nothing |
+| A group | The slowest path inside it, plus its own devices |
+| A return | The slowest path in the whole set, plus its own devices, plus one audio buffer |
+
+- Devices and tracks that are **off count too.** A rack counts by what is in it. Devices on the Master change nothing.
+- The tool in a rack gives the same numbers.
+- `LatencyCompensation` in the set file: 2 and 1 give these numbers. With 0, Live stops lining the sounds up: those in a group reach it one after the other, and a device that is off doesn't count.
+- **Track Delay** doesn't show on the track itself. It moves the track in its group and in the returns.
+
+With everything deleted, all of it was 0 late except the returns, which kept the one buffer. That is the check on the test itself.
+
+**In a real song:** a part with up to 93 ms of plugin delay, heard by a version that shifted everything by the slowest path, against its export. A typical quarter of a bar was 1.13 dB off, over 29 tracks. Worked out with the rule above it is 0.18 dB. **Not run in Live yet** with the version that follows the rule.
+
+**Not explained:** the 49.1 ms of 2026-12-30 on a track without plugins, in the user's own set. Its Live version and its input (Post FX) were the same. Its `LatencyCompensation` and its buffer were not noted.
 
 ### What is off, and a solo
 Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, without the tool. Three tracks with a steady tone of their own: Lead, in a group Inner, which is in a group Outer with Beside; and Outside. The tones in the Master were measured.

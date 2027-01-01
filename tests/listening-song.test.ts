@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { QuartersPerPiece, PlayedPiece } from '../src/live/listening/index'
-import { waitsToWake } from '../tools/device/listener.mjs'
-import { pretendSong, type How, type Played } from './pretend-audio'
+import { listening, waitsToWake, type QuartersPerPiece, type PlayedPiece } from '../src/live/listening/index'
+import { pretendGen } from '../tools/device/gen.mjs'
+import { pretendSong, pretendTables, type How, type Played } from './pretend-audio'
 
 const rate = 8000
 
@@ -74,7 +74,7 @@ describe('which pieces were played', () => {
   })
   test('longer or shorter pieces begin with the next bar, or with a jump', () => {
     const { ears, play } = pretendSong({ rate })
-    const follow = (quartersPerPiece: QuartersPerPiece) => { ears.follow({ tempo: 120, beatsPerBar: 4, samplesTheSoundIsLate: 0, quartersPerPiece }) }
+    const follow = (quartersPerPiece: QuartersPerPiece) => { ears.follow({ tempo: 120, beatsPerBar: 4, quartersPerPiece, samplesLate: { ofEachInput: [], latestOfAll: 0 } }) }
     play([{ from: 0, to: 9 }, { from: 13, to: 16 }], (_, __, beat) => {
       if (beat === 1.5) follow(4)
       if (beat === 8.5) follow(1)
@@ -102,6 +102,15 @@ describe('which pieces were played', () => {
     play([{ from: 0, to: 8 }], (_, __, beat) => { if (beat === 2.5) ears.hearInPartsFromNextPiece(0, isWanted) })
     expect(ears.finishedSinceLastAsked().map((piece) => ears.heard(0, piece).length)).toEqual(stretches)
   })
+})
+
+test('the audio may run before anything is known of the song', () => {
+  const { buffers, tables } = pretendTables()
+  const ears = listening(tables, rate)
+  const song = pretendGen('src/live/listening/audio/song.genexpr', buffers, { pPlaying: 1 })
+  for (let sample = 0; sample < 100; sample++) expect(song(0)).toBe(0)
+  expect(ears === 'sample rate too high' || ears.finishedSinceLastAsked()).toEqual([])
+  expect(tables.read('tNow', 0, 0, 4).every((one) => one === 0)).toBe(true)
 })
 
 describe('told late', () => {
