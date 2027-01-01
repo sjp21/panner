@@ -9,7 +9,7 @@ import { listeningRow, toolFor, type Tool } from './tool'
 const shortestTimeBetweenTwoClicks = 100
 const showEvery = shortestTimeBetweenTwoClicks
 const rows = 26
-const newLine = inNumbers('\n')
+const newLine = inNumbers('   \n')
 
 autowatch = 0
 inlets = 1

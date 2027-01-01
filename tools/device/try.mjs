@@ -152,6 +152,7 @@ export async function tryOut(code, page) {
   assert.match(report, /^PICTURE TROUBLE broken$/m)
   assert.match(report, /^STILL 0 -1200 0$/m)
   assert.match(report, /track 1: pan 35R/)
+  assert.match(report, /^PLAYTHROUGH\s+\n\d+ measured, 0 messages left out *\n\{"kind"/m, 'each message begins its own line')
   assert.deepEqual(report.match(/.{0,20}(?:vox|kick|\b808\b|drum|hall|layer).{0,20}/gi), null, 'the report leaves the computer of the user')
   assert.doesNotMatch(report, /problem/i)
   assert.match(report, /Made [1-9] readers/, 'thousands of readers slow Max down')
