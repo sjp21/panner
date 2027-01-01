@@ -4,6 +4,7 @@ import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { inDb, look, places, rows, type Everywhere, type Picture } from '../src/core'
 import { sourceId } from '../src/core/units'
+import { db, expected, mistakes } from './by-the-rules'
 import { clock, mixer, play, playback, playDrums, playSound, rowOf, set, soloing, song } from './messages'
 import { atRest, hear, loop, looping, measuredMessage, picture, send, type Dot, type Knobs, type Take } from './song'
 
@@ -17,7 +18,6 @@ const evenWithMore = (each: number, more: number, row = 20) => even(each, row).m
 /** Equally loud from one of the 33 positions to another. */
 const block = (from: number, to: number, row = 20): readonly Dot[] => Array.from({ length: to - from + 1 }, (_, i) => ({ row, step: from + i, energy: from + i === 0 ? 2e-3 : 3e-3 }))
 const take = (id: string, bars: readonly (readonly Dot[])[], more: Partial<Take> = {}): Take => ({ id, bars: Object.fromEntries(bars.map((dots, i) => [i + 1, [{ dots }]])), ...more })
-const db = (energy: number) => 10 * Math.log10(energy)
 
 const everywhere = (shown: Picture): Everywhere => {
   if (shown.everywhere === 'nothing heard yet') throw new Error('nothing heard yet')
@@ -482,81 +482,6 @@ describe('what is in it', () => {
   })
 })
 
-/** Everything that decides a picture, worked out again the slow and simple way. */
-type Made = { readonly isReturn: boolean; readonly bars: readonly (readonly Dot[])[] }
-const sum = (list: readonly number[]) => list.reduce((total, one) => total + one, 0)
-const inReach = (list: readonly number[], place: number, reach: number) => list.slice(Math.max(0, place - reach), place + reach + 1)
-/** DESIGN.md, decisions 24 and 29: what two neighbors share is spread evenly over the gap between them. */
-function placed(dots: readonly Dot[], row: number): number[] {
-  const amounts = Array.from({ length: 33 }, (_, step) => sum(dots.filter((dot) => dot.row === row && dot.step === step).map(({ energy }) => Math.fround(energy))))
-  const isOuter = (step: number) => step === 0 || step === 32
-  const where = amounts.map((_, step) => 50 + Math.sign(step - 16) * Math.round(Math.abs(step - 16) * 3.125 + 1e-9))
-  const on = Array.from({ length: 101 }, () => 0)
-  const put = (place: number | undefined, energy: number) => { if (place !== undefined) on[place] = (on[place] ?? 0) + energy }
-  amounts.forEach((energy, step) => { put(where[step], energy) })
-  for (let step = 1; step < 33; step++) {
-    const [left = 0, right = 0] = [step - 1, step].map((one) => (amounts[one] ?? 0) * (isOuter(one) ? 1.5 : 1))
-    const shared = Math.min(left, right)
-    const [from = 0, to = 0] = [where[step - 1], where[step]]
-    const given = [step - 1, step].map((one) => shared * (isOuter(one) ? 2 / 3 : 1 / 2))
-    put(from, -(given[0] ?? 0))
-    put(to, -(given[1] ?? 0))
-    // A place where two gaps meet gets half of what the places between have, from each of them.
-    const parts = Array.from({ length: to - from + 1 }, (_, i) => ((i === 0 && step !== 1) || (i === to - from && step !== 32) ? 0.5 : 1))
-    parts.forEach((part, i) => { put(from + i, (sum(given) * part) / sum(parts)) })
-  }
-  // Taking away and adding leaves traces that are not there.
-  return on.map((energy) => (energy < 1e-15 ? 0 : energy))
-}
-const evenOf = (list: readonly number[]) => {
-  const lows = list.map((_, place) => Math.min(...inReach(list, place, 8)))
-  return lows.map((_, place) => Math.max(...inReach(lows, place, 8)))
-}
-/** By row, and then the 101 places. Everything that is not in one of these rows is silent. Shown are these bars, or what each sound plays at this moment. */
-function expected(made: readonly Made[], among: readonly number[], what: { readonly from: number; readonly to: number } | { readonly now: readonly (readonly Dot[])[] }) {
-  const sounds = made.map(({ isReturn, bars }, i) => {
-    const inBars = bars.map((dots) => among.map((row) => placed(dots, row)))
-    /** Whether each place sticks out, by its share of the row, added up over the rows around it. */
-    const sitsIn = (sound: readonly (readonly number[])[]) => {
-      const shares = sound.map((list) => list.map((energy) => (sum(list) === 0 ? 0 : energy / sum(list))))
-      return among.map((row) => {
-        const u = places.map((place) => sum(among.map((other, r) => Math.max(0, 1 - Math.abs(other - row) / 4) * (shares[r]?.[place] ?? NaN))))
-        const even = evenOf(u)
-        return u.map((share, place) => !isReturn && share > (even[place] ?? NaN) * 10 ** 0.6)
-      })
-    }
-    const added = (sounds: readonly (readonly (readonly number[])[])[]) => among.map((_, r) => places.map((place) => sum(sounds.map((sound) => sound[r]?.[place] ?? NaN))))
-    const inSight = 'now' in what ? [among.map((row) => placed(what.now[i] ?? [], row))] : inBars.slice(what.from - 1, what.to)
-    const judgedFrom = (n: number) => ('now' in what ? inSight : inBars.slice(Math.max(0, what.from + n - 2), what.from + n + 1))
-    const narrow = inSight.map((bar, n) => {
-      const sits = sitsIn(added(judgedFrom(n)))
-      return bar.map((list, r) => { const even = evenOf(list); return list.map((energy, place) => (sits[r]?.[place] === true ? energy - (even[place] ?? NaN) : 0)) })
-    })
-    return { isReturn, inBars: inSight, narrow, heard: inBars }
-  })
-  const allBars = made[0]?.bars ?? []
-  const zero = Math.max(...allBars.flatMap((_, bar) => among.flatMap((_, r) => places.map((place) => sum(sounds.map(({ heard }) => heard[bar]?.[r]?.[place] ?? 0))))))
-  const near = (list: readonly number[] | undefined, place: number) => sum(inReach(list ?? [], place, 4))
-  return among.map((_, r) => places.map((place) => {
-    const each = sounds.map(({ isReturn, inBars, narrow }) => {
-      const loudness = inBars.map((bar) => near(bar[r], place))
-      const bar = loudness.indexOf(Math.max(...loudness))
-      const all = loudness[bar] ?? NaN
-      return { isReturn, all, wide: all - near(narrow[bar]?.[r], place), narrow: Math.max(...narrow.map((one) => near(one[r], place))), crest: Math.max(...narrow.map((one) => one[r]?.[place] ?? NaN)) }
-    })
-    const bars = sounds[0]?.inBars ?? []
-    const total = sum(each.map(({ all }) => all))
-    const loudest = Math.max(...each.map(({ narrow }) => narrow))
-    return {
-      all: db(Math.max(...bars.map((_, bar) => sum(sounds.map(({ inBars }) => near(inBars[bar]?.[r], place))))) / zero),
-      wide: total === 0 ? 0 : sum(each.map(({ wide }) => wide)) / total,
-      returns: total === 0 ? 0 : sum(each.filter(({ isReturn }) => isReturn).map(({ all }) => all)) / total,
-      crest: db(Math.max(...each.map(({ crest }) => crest)) / zero),
-      tracks: each.filter(({ narrow }) => narrow > 0 && db(narrow / zero) >= -45 && narrow >= loudest / 10).length,
-    }
-  }))
-}
-
 // Steps of 0.7 dB, so that nothing is exactly 10 or 45 dB apart, where rounding would decide.
 const energyOf = (steps: number) => 10 ** (-0.07 * steps)
 const level = fc.integer({ min: 2, max: 70 }).map(energyOf)
@@ -571,11 +496,8 @@ const inOneBar = inRows(from20)
 const made = fc.record({ isReturn: fc.integer({ min: 0, max: 3 }).map((n) => n === 0), bars: fc.tuple(inOneBar, inOneBar, inOneBar) })
 const sections = fc.constantFrom({ from: 1, to: 1 }, { from: 2, to: 2 }, { from: 3, to: 3 }, { from: 1, to: 2 }, { from: 2, to: 3 }, { from: 1, to: 3 })
 
-const mistakes = (shown: Everywhere, want: ReturnType<typeof expected>, among: readonly number[], rounding = 1e-7) => (['all', 'wide', 'returns', 'crest', 'tracks'] as const).flatMap((list) => rows.flatMap((row) => places.flatMap((place) => {
-  const [is = NaN, should = NaN] = [shown[list][row * 101 + place], want[among.indexOf(row)]?.[place]?.[list] ?? (list === 'all' || list === 'crest' ? -Infinity : 0)]
-  // Rounding can leave a trace of a narrow part where there is none.
-  return is === should || Math.abs(is - should) < rounding || (list === 'crest' && Math.max(is, should) < -120) ? [] : [`${list}, row ${row}, place ${place}: ${is}, not ${should}`]
-})))
+/** With every pan at C. */
+const atC = ({ isReturn, bars }: { readonly isReturn: boolean; readonly bars: readonly (readonly Dot[])[] }) => ({ isReturn, bars: bars.map((dots) => [{ dots, pans: [0] }]) })
 
 describe('on random mixes', () => {
   test('every number is what the rules say', async () => {
@@ -584,7 +506,7 @@ describe('on random mixes', () => {
       const all = [{ isReturn: false, bars: [1, 2, 3].map(() => [dry(1, 40)]) }, ...random]
       const among = [20, 21, 22, 23, 40]
       const shown = everywhere(picture(all.map(({ isReturn, bars }, i) => take(`sound ${i}`, bars, { kind: isReturn ? 'return' : 'track' })), from, to))
-      const want = expected(all, among, { from, to })
+      const want = expected(all.map(atC), among, { from, to })
       expect(mistakes(shown, want, among)).toEqual([])
       shown.wide.forEach((wide, spot) => {
         const returns = shown.returns[spot] ?? NaN
@@ -611,7 +533,7 @@ describe('on random mixes', () => {
       const shown = look(send(heard, [playback(true), ...moment]))
       expect(shown.shows.kind).toBe('right now')
       // What plays now is smoothed in numbers of four bytes, so it is a little less exact.
-      expect(mistakes(everywhere(shown), expected(all, among, { now: all.map(({ now }) => now) }), among, 1e-5)).toEqual([])
+      expect(mistakes(everywhere(shown), expected(all.map(atC), among, { now: all.map(({ now }) => ({ dots: now, pans: [0] })) }), among, 1e-5)).toEqual([])
       for (const row of [20, 28]) for (const place of places) if (at(shown, 'all', place, row) !== -Infinity) found[at(shown, 'wide', place, row) === 1 ? 'wide' : 'narrow']++
     }))
     for (const count of Object.values(found)) expect(count).toBeGreaterThan(20)

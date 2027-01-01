@@ -1,24 +1,23 @@
 # Guardrails plan
 
-Status: **the skeleton is built, and so is `core`.** "The skeleton" below says exactly what it is, and where to stop. Run `npm run check` to use the guardrails and `npm run prove` to see each one catch a deliberate mistake.
+How mistakes are stopped, and what is built next ("Order"). `npm run check` runs every check, and `npm run prove` breaks each rule on purpose to see it caught. "How the checks are set up" is only for work on the checks themselves, or when one refuses your code.
 
 Based on Lauren Tan's idea that enforcement should be ranked by how hard it is to ignore: architecture first, prose last.
 
 ## 1. Architecture and types (hardest to ignore)
-- `core`: pure audio math. No imports from Live, Max or the interface. Same input, same output.
-- `live`: the only code that talks to Live and Max.
-- `view`: draws what `core` returns. The picture and the hover label read the same data.
+- Three folders, `core`, `live` and `view`. What each may do: `CLAUDE.md`, "Boundaries".
+- The picture and the hover label read the same data.
 - Separate types for pan, frequency rows, decibels and linear energy, so they cannot be mixed. Adding decibels as if they were energy is the likely silent bug here.
 - A bar is heard, not heard, or edited since heard. Never a bare number that could mean silence or missing data.
 
 ## 2. Lint rules
-- Block imports that cross the boundaries above.
+- Block imports that cross the boundaries.
 - No unused code, no untyped values, no switched-off lint or type errors.
 - Each custom rule's message says how to fix the problem.
 - The second time the same correction is made in chat, it becomes a rule or a test.
 
 ## 3. Checks and evidence
-One command runs types, lint, boundaries, unused code, tests, browser tests and a count of the work that `core` does (`tools/work.mjs`: it counts instead of timing, so a busy computer makes no difference). It runs before every push (a git hook) and again on GitHub.
+One command, `npm run check`, runs types, lint, boundaries, unused code, tests, browser tests, a count of the work that `core` does (`tools/work.mjs`: it counts instead of timing, so a busy computer makes no difference), the device's script outside Max, and whether `CLAUDE.md` and `AGENTS.md` are the same. It runs before every push (a git hook) and again on GitHub.
 
 Known-answer tests, from mistakes already made or avoided:
 - A bass tone at 31L lights only the low end at 31L.
@@ -32,13 +31,11 @@ Known-answer tests, from mistakes already made or avoided:
 
 Some of these depend on turning sound into energy, which happens inside Max and not in `core` (`DESIGN.md`, "Where each part runs"). How to test that part is not decided, so those keep waiting.
 
-"Done" needs evidence from the running product: a screenshot or command output. A summary is not evidence.
-
 An agent cannot run Live. CPU, clicks and undo need a short checklist the user runs in a copy of a real set, with results saved in the repo.
 
 ## 4. Thin instructions
-- `CLAUDE.md` and `AGENTS.md` are the same file under two names, so every agent gets the same rules. Under a page. Change both together.
-- `WALKTHROUGHS.md` is what the user signed off. Agents test against it, not against existing code. (It replaces the `FEATURES.md` planned earlier.)
+- `CLAUDE.md` and `AGENTS.md` are the same file under two names, so every agent gets the same rules. Every agent reads all of it, so keep it as short as the rules allow. Change both together.
+- `WALKTHROUGHS.md` is what the user signed off. Agents test against it, not against existing code.
 - Turn a workflow into a skill only after it has worked several times.
 
 ## 5. Review
@@ -53,34 +50,25 @@ Set by the user on 2026-12-29: "a mistake must not occur again and must be preve
 4. **See each one fail,** with its own message, and see the correct code pass. Keep both in `tools/prove/planted/`. Whoever built the check may not drop or soften a mistake. One that still gets through goes in `missed/` there, and is listed for the user.
 5. **Then delete the written rule** that the check replaces. `CLAUDE.md` keeps only what no check can do.
 
-## Hygiene
-- **The mockup is not the product's starting point.** `index.html` is throwaway code for judging the design. Do not copy from it, move it or change it. Delete it when the real view replaces it.
-- Delete workarounds instead of explaining them. No comments that justify a hack.
-- Do keep a comment for a real quirk of Live or Max that the code must respect, with a link or a test that proves it.
-
-## The skeleton
-The first thing to build. It holds no product behavior: it is the place where product code can later go wrong safely.
-
-**Build**
-1. Three folders: `src/live`, `src/core`, `src/view`. Allowed imports: `view` may import `src/core/index.ts`, the front door of the math. Nothing else crosses. `live` uses nothing from `core`: it sends messages, and `core` checks each one. `live` and `view` each hold one file, `index.ts`, with only `export {}`, because TypeScript refuses an empty folder.
-2. The types from `INTERFACE.md`, unchanged, in `src/core/units`, `src/core/shapes` and the `types.ts` of a part. Leave out every `export declare function`: a function that is declared but not written would pass the checks and then crash. Leave out `Measured` and `GroupMeasured` too, since only those functions use them.
-3. A `tsconfig.json` in each folder. Set `types` to an empty list everywhere except `live`, or Max's names leak into `core`.
+## How the checks are set up
+- **Imports:** `view` may import `src/core/index.ts`, the front door of the math. Nothing else crosses. `live` uses nothing from `core`: it sends messages, and `core` checks each one.
+- **Types:** each folder has its own `tsconfig.json`. `types` is an empty list everywhere except `live`, or Max's names leak into `core`.
    - `core` knows neither the browser nor Max, so `document` and `LiveAPI` do not exist there.
    - `view` knows the browser, not Max.
    - `live` knows Max, not the browser, and is limited to what ES5 has (`target` and `lib` both ES5). `@types/maxmsp` clashes with the browser types, so use it only here.
-4. Strict settings: `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals` and `noUnusedParameters`.
-5. One command, `npm run check`, that runs types, lint, boundaries, unused code, tests and the count of work, and checks that `CLAUDE.md` and `AGENTS.md` are the same. It runs all of them even when one fails, then fails if any did. For each part that failed it prints one line saying how to fix that kind of failure, because the tools' own messages often do not.
-6. The same command before every push, and on GitHub for every push to a branch. For the first, a `pre-push` file in `.githooks/`, which `npm install` switches on through a `prepare` script (`git config core.hooksPath .githooks`). It works for any agent. Before a push it also runs `npm run loads`, which takes seconds and finds a test that `npm run mutate` on GitHub could not start. The GitHub run only happens after a push, so if you have not seen it pass, say so. It does not run again on `main` after a merge, because `main` only takes a branch that is up to date and has passed, so the files are the same.
-7. The eight known-answer tests from section 3, in `tests/`, word for word, as `test.todo`. They must show as waiting, never as passed. Vitest only prints their names with `--reporter=verbose`.
+- **Strict settings:** `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals` and `noUnusedParameters`.
+- **`npm run check`** runs all its parts even when one fails, then fails if any did. For each part that failed it prints one line saying how to fix that kind of failure, because the tools' own messages often do not.
+- **Before every push** a `pre-push` file in `.githooks/` runs it. `npm install` switches that on through a `prepare` script (`git config core.hooksPath .githooks`), so it works for any agent. It also runs `npm run loads`, which takes seconds and finds a test that `npm run mutate` on GitHub could not start.
+- **On GitHub** it runs for every push to a branch. That is only after the push, so if you have not seen it pass, say so. It does not run again on `main` after a merge, because `main` only takes a branch that is up to date and has passed, so the files are the same.
+- **The known-answer tests** from section 3 are in `tests/`, word for word. Those whose code is not built wait as `test.todo`. They must show as waiting, never as passed. Vitest only prints their names with `--reporter=verbose`.
 
-**Tools:** npm, Node 22.12 or later, TypeScript 5.9, ESLint with `typescript-eslint`, `dependency-cruiser`, Vitest, and `knip` for unused code. Commit the lockfile. These were installed and run together on 2026-12-25. TypeScript is 5.9 because it converts to ES5 for Max, and `typescript-eslint` did not support 6.1 or later in December 2026. `npm install typescript` alone gives 7, so ask for 5.9.
-`fast-check` and Stryker came with `core`: see "Testing the tests".
+**Tools:** npm, Node 22.12 or later, TypeScript 5.9, ESLint with `typescript-eslint`, `dependency-cruiser`, Vitest, and `knip` for unused code. Commit the lockfile. TypeScript is 5.9 because it converts to ES5 for Max, and `typescript-eslint` did not support 6.1 or later in December 2026. `npm install typescript` alone gives 7, so ask for 5.9. `fast-check` and Stryker: see "Testing the tests".
 
 **Settings that are easy to get wrong.** Each was tried:
 - **Boundaries:** turn on `tsPreCompilationDeps`, or `dependency-cruiser` does not see `import type`. Use the `err-long` report, or your fix message is not shown.
 - **`document` in `core`:** TypeScript's own message says to add the browser types, which is the wrong fix. Add a lint rule with the right advice for `document`, `window`, `LiveAPI`, `Date`, `performance` and `Math.random`. TypeScript allows the clock and random numbers, so lint is the only thing that stops them.
 - **Adding decibels:** `SongDb` and `Lufs` are not numbers to TypeScript, so any math on them is refused. `inDb` and `inLufs` give the plain number for showing a level. A `Gain` has to be a number, because it multiplies energy. A small lint rule refuses `+` and `+=` on all of these, also rounded, limited, scaled, or under one other name in the same file, and it counts `10 * Math.log10(...)` as decibels. Adding a number that is written out is allowed, to place one level on a scale. A second rule refuses giving back a level as `number`, or giving a list of levels to something that takes any numbers. `answerFor` keeps the type of the level, so an average around a spot is refused too. **These rules look at one sum, and do not follow a level through functions, lists or fields.** So a height or a brightness that was worked out from a level first, and then averaged, gets past them. Review and the browser tests have to see that.
-- **Unused code:** nothing in `view` uses the front door of the math yet, so `knip` accepts an unused type there and in `src/core/picture`. Everywhere else it is caught, but only with `includeEntryExports`: without it, `knip` skips the `index.ts` files. Vitest only runs files that end in `.test.ts`, so `project` names every kind of code file in `tests` and `browser`. A test with the wrong ending is then reported as a file nobody uses. The functions that `src/live/index.ts` exports are left out too, because Max calls them by name. `npm run device` checks those instead: they must be exactly the names the device's patch calls.
+- **Unused code:** the page does not use the front door of the math yet, so `knip` accepts an unused type there and in `src/core/picture`. Everywhere else it is caught, but only with `includeEntryExports`: without it, `knip` skips the `index.ts` files. Vitest only runs files that end in `.test.ts`, so `project` names every kind of code file in `tests` and `browser`. A test with the wrong ending is then reported as a file nobody uses. The functions that `src/live/index.ts` exports are left out too, because Max calls them by name. `npm run device` checks those instead: they must be exactly the names the device's patch calls.
 - **Switched-off errors:** set `noInlineConfig`, and allow no warnings. Ban `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`, and also `@public`, which silences `knip`. Ban `test.skip` and the other ways to switch off a test, but allow `test.todo` with only a name. Lint sees the usual ways. `tools/no-skipped-tests.mjs` and `tools/no-code-in-todos.mjs` ask Vitest itself, so another name for `test` does not help.
 - **Casts:** ban `as`, `<Type>value`, `!` and functions that return `x is Type` everywhere, except `as const`. The exceptions are `src/core/units/index.ts` and `src/core/memory/bars.ts`, where `core` makes the special types.
 - **Signatures:** a function or method has one signature, with its code. TypeScript does not compare a second one with the code below it, so it can pass off decibels as energy. In a type, write a function as `at: (row: Row) => Energy`, not as `at(row: Row): Energy`, because TypeScript compares the second kind less strictly. Nothing may be declared that nobody makes, so `src` has no `.d.ts` files. In `core` and `view` no class builds on another, except on `Error`, because it may take fewer kinds of number than that one says.
@@ -122,25 +110,28 @@ At least these breaks:
 | 14 | `core` reads the clock |
 | 15 | A settings file closer to the code switches lint off |
 
-**Stop there.** No audio math, no drawing, no Max device, and no look. Do not copy from `index.html`. Show the user the output of `npm run check` and `npm run prove`, and say plainly what is not done.
-
 ## Order
-Set by the user on 2026-12-25. Steps 6 to 9 were changed on 2026-12-28, after the user picked the look and asked to set up the browser tests and then build to it.
-1. **Done:** two tests, a spike and a combined pass in Live (`LIVE_CHECKLIST.md`); the design corrected from them; `WALKTHROUGHS.md` signed off.
-2. **Done:** the skeleton, above.
-3. **`core`,** in four steps agreed by the user on 2026-12-26, one pull request each. A fresh review follows steps 1 and 4.
-   1. **Built: sound to picture.** Checks messages, applies each pan and fader once, adds tracks and returns, finds zero dB, averages bars. Tested with the example worked by hand, the levels measured from the user's Live exports, and rules 2, 4, 7, 8, 10, 11, 12 and 17. The types keep rule 3.
-   2. **Built: what has been heard.** Full bars only, edits, replays, solo, on and off, sections, and the lines about what changed. Tested with `fast-check` on random orders of play, edit and solo against the state table in `DESIGN.md`. Rules 1, 9, 16 and 18. A solo is only kept out of the full mix here (since 2026-12-31 the picture shows it instead: `DESIGN.md`, decision 33): learning a track's reverb from it is in step 4, with the outline that shows it.
-   3. **Built: groups.** What their effects do, groups inside groups, and a group's own sound. Tested with answers worked by hand, a bass through a saturated group made by `studies/saturated_bass.py`, and rules 4, 19 and 20 on random mixes. What was decided on the way is in `GAPS.md`, "Decided while building step 3 of `core`".
-   4. **Built: selecting and moving.** Outline, a track's reverb learned by solo (the second table in `DESIGN.md`, "What counts as heard"), names, colors and pans in `Picture`, spread, LUFS, the three loudest, each sound on its own, the moving picture, and dragging. Rules 21 and 22, and the math half of rule 13. LUFS is checked against audio made by `studies/loudness_from_rows.py`. What was decided on the way is in `GAPS.md`, "Decided while building step 4 of `core`".
-4. **Real songs** from the user. The first chorus was tried on 2026-12-26: `GAPS.md`, "What a real chorus showed". Two more were exported on 2026-12-28. The picked look failed on the first of them and was corrected: `GAPS.md`, "What a second song showed". It held on the other. What still goes wrong is in "Does it hold for any mix?".
-5. **Done: the Post FX test device.** Results: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once". Before building on it, read "Open for the Post FX test device" in `GAPS.md` first. Listening has to give 50L and 50R two thirds of what the other positions get of a wide sound (`DESIGN.md`, decision 24).
-   - **`live`,** in two steps agreed by the user on 2026-12-30. Each one has to pass in the user's own Live before the next starts.
-      1. **Done: reading the set.** Passed in Live on 2026-12-30. Names, pans, faders, sends, on/off, solo, clips and edits, shown as a plain list. No sound. What it has to do: `HANDOFF.md`, "Step 1 of `live`".
-      2. **Now: listening,** with late sound corrected, and left and right compared over a quarter of a second (`DESIGN.md`, decision 24). The user checks it by playing one chorus.
-6. **The changes to `core`** listed in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet". One pull request each, tests first.
-7. **The view,** built to the look the user picked on 2026-12-28 (`DESIGN.md`, "The look"). It takes the place of the stand-in page and has to pass the browser tests, which were built early ("Browser tests"). Those were written before the look was picked. What `WALKTHROUGHS.md`, part 7, gained since then still needs tests, and the check does not notice that: names without a click, the three colors, the sliding line, and the outline around every color. It also replaces the plain view that was to come first: the user asked to build to the drawing, because it was already tried on a real chorus. Beside it, a second view that only prints text. If both run on the same `Picture` with no change to `core` or `live`, the look can still be replaced. Build it on a real song: messages from Live saved to a file and played back through `parse`, so Live need not be open. That is a tool for developers, not a feature: decision 16 stands. Such files hold track names, so keep them outside the repo.
-8. **Is the picture useful?** Try it on pan decisions the user has already made in real songs, and on a new part.
+**Built**
+- **`core`,** all the math, in the four steps agreed on 2026-12-26. What was decided on the way: `GAPS.md`, "Decided while building step 3 of `core`" and the same for step 4.
+- **`live`, reading the set.** Passed in Live on 2026-12-30: `HANDOFF.md`, "Step 1 of `live`".
+- **A throwaway listening device,** which passed on a real chorus: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
+- **The browser tests,** on a stand-in page ("Browser tests").
+- **The land, standing still** (`src/view/land.ts`), with its own tests. Nothing shows it yet: `src/view/index.ts` is empty.
+- **Three real songs were tried** outside Live: `GAPS.md`, "What a real chorus showed", and the two after it. What still goes wrong is in "Does it hold for any mix?".
+
+**Next, in this order.** Until the user has tried the real page, in Live, on a real song, the freeze in `CLAUDE.md` holds, and all work goes here.
+1. **`live`, listening** (`HANDOFF.md`, "Step 2 of `live`"). Built on the branch `claude/project-thread-9lzvfh`. An agent ran it in Live on 2027-01-01 on a real song of 72 tracks, and it passed. What is left is merging it, and the user's own check below.
+   - Not tried in Live yet: each sound shifted by its own delay with slow plugins, a recording and a deleted clip while it listens, and what it costs on the CPU meter.
+   - The user checks it by playing one chorus. It has to pass in the user's own Live before the next step starts.
+2. **Listening connected to the math:** the messages of `live` reach `core` in the page.
+3. **The real page, drawn in Live,** built to the look the user picked (`DESIGN.md`, "The look").
+   - It takes the place of the stand-in page and has to pass the browser tests. Those were written before the look was picked. What `WALKTHROUGHS.md`, part 7, gained since then still needs tests, and the check does not notice that: names without a click, the three colors, the sliding line, and the outline around every color.
+   - Beside it, a second view that only prints text. If both run on the same `Picture` with no change to `core` or `live`, the look can still be replaced.
+   - Build it on a real song: messages from Live saved to a file and played back through `parse`, so Live need not be open. That is a tool for developers, not a feature: decision 16 stands. Such files hold track names, so keep them outside the repo.
+   - Then delete `index.html`, the old mockup.
+4. **Is the picture useful?** The user tries it on pan decisions already made in real songs, and on a new part.
+
+**After that:** the change to `core` in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet". Tests first, in a pull request of its own.
 
 ## Testing the tests
 Agreed by the user on 2026-12-26. Tests that cannot fail are the easiest slop to miss, so three things check them:
@@ -168,7 +159,7 @@ What they cannot show: whether it looks good, anything that no test asks about, 
 Still to come: once the user has approved a real page next to the chosen design, its picture becomes the reference: a difference fails, and only the user can approve a new one.
 
 ## When a guardrail changes
-Agreed by the user on 2026-12-26. `main` refuses a merge until `check` and `guardrail notice` pass. `mutation` should be added once step 1 of `core` is in `main`; the user sets that on GitHub. A guardrail change merges like any other, but the user is tagged in a comment before it merges and again after, and can have it reverted. `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. The first notice runs from the copy in `main`, so a pull request cannot switch it off. It lists the files. It does not judge whether a rule got looser.
+Agreed by the user on 2026-12-26. `main` refuses a merge until `check`, `mutation` and `guardrail notice` pass. A guardrail change merges like any other, but the user is tagged in a comment before it merges and again after, and can have it reverted. `tools/guardrail-files.mjs` says what counts: everything, unless it is listed there as ordinary. The first notice runs from the copy in `main`, so a pull request cannot switch it off. It lists the files. It does not judge whether a rule got looser.
 
 No formal model such as TLA+. The user judged it too much ceremony, and it could drift from the code.
 

@@ -38,6 +38,10 @@ type GroupMeasured = Extract<FromLive, { kind: 'group measured' }>
 export const isOffByHand = (mixer: Mixer | undefined) => mixer !== undefined && !mixer.on && mixer.onAutomation !== 'active'
 /** Whether the user turned it on or off. When its automation does, that is part of what plays. */
 export const isSwitchedByHand = (before: Mixer, after: Mixer) => before.on !== after.on && (before.onAutomation !== 'active' || after.onAutomation !== 'active')
+/** Whether the user moved its fader or its pan. */
+export const isMovedByHand = (before: Mixer, after: Mixer) =>
+  (before.fader !== after.fader && (before.faderAutomation !== 'active' || after.faderAutomation !== 'active'))
+  || (before.pan !== after.pan && (before.panAutomation !== 'active' || after.panAutomation !== 'active'))
 /** Whether these stretches go from the start of the bar to its end in one go, with the source not off by hand: DESIGN.md, "What counts as heard". */
 const isWholeBar = (parts: readonly (Measured | GroupMeasured)[], bar: BarSpan) =>
   parts[0]?.from === bar.from && parts[parts.length - 1]?.to === bar.to && parts.every((part, i) => {

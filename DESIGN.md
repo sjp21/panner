@@ -32,7 +32,7 @@ How they work:
 13. **Keep it simple.** The user likes how simple the design is. Do not add controls without a reason.
 14. **Solo teaches the tool a track's return reverb.** Solo the track and play the section once; what the returns play is that track's reverb. This never replaces the return's normal sound in the full mix (see 33 for what the picture shows meanwhile). Confirmed in Live on 2026-12-25: with a track soloed and its sends off, the reverb return went quiet. Tested with post-fader sends only.
 15. **Only full bars count.** A bar counts once it has played all the way through. The moving picture during playback still shows everything.
-16. **Nothing is remembered after the set is closed.** Play the song through once after reopening.
+16. **Nothing is remembered after the set is closed.** Play the song through once after reopening. Live gives each track an ID, but [does not save it](https://docs.cycling74.com/legacy/max8/vignettes/live_api_overview), and the tool cannot know what changed while it was away.
 17. **Sections are Whole song and Loop.** Locators are left out of the first version: none of the user's sets has one. Loop follows the loop brace even when looping is off. Whole song ends where the last clip ends.
 18. **The tool has its own floating window.** It stays open and ignores its own track, so "selected track" means the last other track selected in Live.
 19. **Plugin knobs are not watched in the first version.** The tool watches the mixer (pan, volume, sends, on/off, solo) and clip edits. After changing a plugin, replay. The same goes for redrawn automation: a known limit, with the "played" line as the only hint (2026-12-26).
@@ -43,7 +43,7 @@ How they work:
 24. **Wide sounds are spread, not stacked in the center.** Where left and right do not agree, that part is spread evenly around where it is heard, as far as there is room. Nothing is sent to the far edges just for being wide (2026-12-26). **How far left and right agree is judged over about a quarter of a second,** not in a single moment (2026-12-29, not built yet). Two unrelated sides agree by chance half the time, and that half used to land in the middle as a sound that is not there. Of the 33 positions, 50L and 50R each get two thirds of what every other position gets, because they stand for two of the 101 places that are drawn, and the others for about three. Otherwise wide sound is about 2.5 dB too bright at 50L and 50R, as a real chorus showed (2026-12-26, chosen by the user). The two thirds belong to the listening step, which is not built yet.
 25. **Only the clicked clip is watched** for trims, gain and fades. Clips added, moved or removed are noticed on every track. Confirmed in Live for single clips; edits to several clips at once may be missed.
 
-26. **The tool only reads, except when the user presses Set up.** Set up may fill in the tool's own inputs (2026-12-28). Apart from that, the tool never changes the set, the sound or the undo history: the user pans in Live and the tool follows. This is permanent, not only for the first version. No automation touched.
+26. **The tool only reads, except when the user presses Set up.** Set up may fill in the tool's own inputs (2026-12-28; by hand that would be about 80 inputs in a big set, with up to two menus each). Apart from that, the tool never changes the set, the sound or the undo history: the user pans in Live and the tool follows. This is permanent, not only for the first version. No automation touched.
 27. **What is selected:** a track or return shows its own outline, a group shows its tracks combined, and the Master or the tool's own track keeps the previous selection.
 28. **TypeScript,** in three parts: `live`, `core` and `view`. See "Where each part runs".
 29. **Gaps between positions are filled only where both neighbors have sound** (2026-12-26). Sound is kept at 33 positions and drawn at 101. The amount two neighbors share is spread evenly between them. A dry sound stays one thin line, and no energy is added. At 50L and 50R, two thirds count as a full share (24). The empty stripes go. Some unevenness stays: up to 1.3 dB, because some gaps are three places wide and others four. On a real chorus, 50L and 50R came within 0.4 dB of the places next to them.
@@ -142,6 +142,7 @@ Picked by the user on 2026-12-28, as "version 3" of a landscape drawing. `look.j
 - Light and shade give the ground its shape, by less than 6 dB is worth. **Shade may never push a spot that sounds down to the brightness of open ground,** averaged over the size of a track. In the drawing, at most 0.1% of the spots over -40 dB looked open. Close to the line it did worse: on the first chorus 1.2% of all the spots with sound looked open, all of them 41 to 45 dB down. `view` has to do better or the user has to accept it.
 - **Which is a return** comes from Live. All of a return is gray, also where it sits at one spot, such as a delay panned to one side. So blue always means a track (agreed with the user on 2026-12-31). **Which is wide** is worked out from the sound: what sticks out at one place is a track at a spot, and the rest of it is wide. So one track can have both, such as a drum that is narrow in the lows and wide above. In detail: for each row, add up the sound's share at each pan place over that row and the three above and below it, half an octave each way. A row counts in full, and one, two and three rows away for 3/4, 1/2 and 1/4. A place that sticks out by more than 6 dB from what is even over 8 units on either side is where the sound sits. No names or instrument kinds are used. Adding up over all rows at once held on one song and failed on the next, where it called a drum's narrow lows wide (`GAPS.md`). A group's own sound follows the same rule.
 - **Where a sound sits is judged close by in time.** When stopped, each bar goes by that bar with the one before and the one after it in the song, added up, if they were heard. They count also outside the section, so choosing a section never changes the answer. A bar past the end of the song counts only if the section shows it, as for zero dB. Each bar is then taken apart with its own answer. While playing, only the current moment counts, smoothed as in decision 9, and what was heard before plays no part. All its bars together were tried first. Then a loud wide chorus made the dry verse of the same track purple: 30% of it, and up to all of it. With a bar and its neighbors that is 0.4% (`GAPS.md`, "Where a sound sits, while it changes"). 6 dB, 8 units, half an octave and one bar on either side stay guesses.
+- **A pan that automation moves does not make a track wide** (the user, 2026-12-31). What was heard at each pan in a bar is judged on its own, by the same three bars, as if the sliders had been at that pan in all of them: its own pan and those of its groups. Then it is taken apart with that answer, and the bar is added up again. So a dry track is blue where it is at each moment. When stopped, its whole path is blue, and it counts as one track. A wide sound stays as wide as it is with the sliders still at that pan. What a group's effects add where its tracks are silent goes by the group's sliders only, so it can still look wide while a track in it is swept (`GAPS.md`).
 
 **Around it**
 - Band names on the left. Lines across the picture at 60, 150 and 500 Hz, and 2, 5 and 10 kHz, with their values at both ends, and 20 Hz and 20 kHz at the edges. The lines follow the ground, so a sound always sits between the right two.
@@ -159,15 +160,11 @@ The view keeps its dark background in light and dark themes. "Nothing heard yet"
 
 Left out on purpose: true peak, integrated LUFS, loudness range.
 
-## How the mockup interprets this
-The mockup in `index.html` is behind the decisions above. It still shows gray stripes and made-up sections such as Verse and Chorus. Trust this file.
-- The outline goes by decision 10, not by the mockup. It is no prediction of what can be heard under the other tracks.
-- The spread in the details panel is the middle 80% of the track's energy.
-- LUFS is the section average when stopped, and the last 3 seconds while playing.
-- The nearby list covers 4 pan units either side.
+## The old mockup
+`index.html` is behind the decisions above. It still shows gray stripes and made-up sections such as Verse and Chorus. Trust this file. The outline goes by decision 10, and it is no prediction of what can be heard under the other tracks.
 
 ## Data in the real tool
-- Keep, while the set is open, each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Corrected 2026-12-25; found by the guardrails session and checked with `studies/reverb_spread.py`.) Format: `INTERFACE.md`. Evidence: `INVARIANTS.md`.
+- Keep, while the set is open, each track by bar and by 1/6-octave row: its level, its position, and **how far it spreads**. Measure spread from moment to moment, before averaging over the bar. One averaged left level and one averaged right level are not enough: they give a single position and lose the reverb width. (Checked with `studies/reverb_spread.py`.) Format: `INTERFACE.md`. Evidence: `INVARIANTS.md`.
 - A section has to be played once before its data exists. Every playback refreshes it.
 - Pan and fader changes apply at once, by math, because the audio is captured before the mixer.
 - Live can report clip changes and added devices. Changes inside any device are not watched (decision 19).
@@ -175,9 +172,9 @@ The mockup in `index.html` is behind the decisions above. It still shows gray st
 - Analyzing only the master fails: doubles at 35L and 35R read as center.
 
 ## Getting audio out of Live 11
-1. **Post FX listener (chosen; it works in the user's set).** One or a few Max for Live devices tap other tracks at Post FX. Live 11's manual confirms the tap is after devices and before the mixer. Max 8's `plugin~` allows 64 channels, so 32 stereo sources per device. Not tested in Live beyond 16.
+1. **Post FX listener (chosen; it works in the user's set).** One or a few Max for Live devices tap other tracks at Post FX. Live 11's manual confirms the tap is after devices and before the mixer. Max 8's `plugin~` allows 64 channels, so 32 stereo sources per device. Three copies were enough for 81 tracks and returns (`LIVE_CHECKLIST.md`, "Spike: listening to every track at once").
    Tested by the user on 2026-12-25 in a copy of a real set (79 tracks, 3 returns), with an existing 16-input device:
-   - One device heard 16 sources at once, returns included. CPU was 51-53% with or without it. **The cost of analyzing the sound is not tested yet**, nor is 32 tracks per device.
+   - One device heard 16 sources at once, returns included. CPU was 51-53% with or without it. Analyzing the sound as well cost 12.5 points in that later test.
    - Switching an input clicks during playback and adds undo steps. **So inputs are set once and never switched.**
    - A track that is off can still be heard at Post FX (2026-12-29, 12 tracks). So the tool goes by the on/off switch and counts such a track as silent. That silence must not be recorded as heard, unless its automation turned it off.
    - Inputs survive saving and reopening the set.
@@ -222,9 +219,3 @@ Live 11.3.43 carries Max 8.5.8. That decides what can run where.
 - Whether to suggest spots at all, now that the placeholder suggestions are gone. Needs a real basis (partial loudness with spatial release, as in MixViz) and the user's agreement.
 - Whether to mark that lows belong in the center.
 - Name.
-
-## Order of work
-1. Updated mockup, with made-up data. Done. The look that replaces it was picked on 2026-12-28.
-2. Two tests in Live. Done. Results: `LIVE_CHECKLIST.md`.
-3. A throwaway spike in Live showed what Live really reports. Done, and the design is corrected from it.
-4. The user signed off `WALKTHROUGHS.md`. The skeleton and `core` are built, and one real chorus was tried. **Next: the Post FX test device.** What it is, and everything after it, is in `GUARDRAILS.md`, "Order".
