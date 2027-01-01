@@ -1,57 +1,40 @@
 # Handoff
 
-Updated 2026-12-30. Where things stand, and what was learned on the way. For what to build, start with `CLAUDE.md` or `AGENTS.md`.
-
-## Goal
-A tool for Ableton Live 11 Suite that shows the whole mix as pan (left to right) by frequency (bottom to top), so the user can see what is where and find the best place for a new part among about 100 tracks.
+What was learned on the way, and how `live` works. What is built and what is next: `GUARDRAILS.md`, "Order".
 
 ## Where things stand
-- **The design is agreed.** The user signed off `WALKTHROUGHS.md` on 2026-12-25.
-- **Live has been tested** by the user, in several runs. Our pan and group math matches it within 0.001 dB, and so does the fader from -18 dB up. A throwaway listening device then passed on a real song: known sounds in the right place and level, and 38 of 39 parts of a chorus within 1 dB (`LIVE_CHECKLIST.md`, "Spike: listening to every track at once").
 - **`core` is built:** sound to picture, what has been heard, groups, and selecting and moving. The picture was right on one real chorus (`GAPS.md`, "What a real chorus showed").
 - **`live` is being built** in two steps, agreed by the user on 2026-12-30. Step 1, reading the set, passed in Live that day. **Step 2, listening, is the current one.** Nothing draws yet. What comes next: `GUARDRAILS.md`, "Order".
 - **The look is picked** (2026-12-28): `look.jpg` and `DESIGN.md`, "The look". It exists only as a drawing outside the repo. The changes to `core` that go with it are in `INTERFACE.md`, "Agreed on 2026-12-28 and 29, not built yet".
-- `index.html` is an old clickable mockup with made-up tracks. The user likes none of its three looks. Leave the file alone until the real view replaces it.
+- Since then the land of that look was built, standing still, in `src/view/land.ts`. Nothing shows it yet.
 
 ## What worked
 - Checking ideas with small simulations before agreeing on numbers. Almost every hole was found this way, before any code.
 - Asking the user to run small, exact tests in Live, with the expected answers written down first.
 - Reading the user's real sets. They showed that most tracks go through groups with effects, which the design had ignored.
 - A second session reviewing the first one's work.
-- Reading primary sources: the Live 11 manual and Cycling '74's reference pages.
+- Primary sources: the Live 11 manual and Cycling '74's reference pages.
 
 ## What did not work
-- Instrument categories. The user rejected them; sounds change role.
-- Labels such as "crowded" built on placeholder math. The user could not trust them.
+`DESIGN.md` has the reasons for most of what was turned down. Also tried:
 - Color cutoffs of 15, 30 and 48 dB: 72% of the mockup's dense chorus turned red.
-- A 3 dB per octave tilt on top of octave-based rows. It corrects twice.
-- Linked left and right doubles. The user wants one track at a time.
-- Analyzing only the master output. Doubles at 35L and 35R read as center.
 - Graying out stale spots. Reverb covers most of the picture, so nearly everything would turn gray.
-- Watching every plugin knob or every clip. One set has almost 5,000 clips.
 - One analysis window for everything. Too coarse for bass, or too slow for drums.
 - Applying a group's effects as a plain gain. Saturation then puts sounds where they never were.
 - Tall, tilted land in the picture. It looked good and moved sounds up by a whole band.
 - Dots, smooth columns and one round focal point as a look. Columns read as "gel electric recess DNA".
-- The average of a section. Short sounds faded into dark, and dark has to mean that nothing is there.
-- A formal model (TLA+). The user judged it too much ceremony.
-
-## Limits to know about
-- Agents cannot run Live or Max. Anything about CPU, clicks or real tracks needs the user to run it.
-- Still unknown: whether the picture truly helps choose a pan position, and everything marked **guess** below. See `GAPS.md`.
 
 ## Working with this user
+How to write for them: `CLAUDE.md`, "The user".
 - **Do not be eager to build.** The user's rule: think it through and look for holes first. Building early and iterating wastes tokens and invites slop.
-- A musician who thinks in mixing terms. Explain technical choices in plain words.
+- Thinks in mixing terms.
 - Wants to agree on the thinking before code is written, and wants simple designs.
-- Wants claims checked, and wants to know what is proven and what is a guess.
+- Wants claims checked.
 
 # Step 1 of `live`: reading the set
-Written 2026-12-30 for agents that start fresh: one writes the tests, one builds, one reviews. Where this and `INTERFACE.md` differ, `INTERFACE.md` wins; tell the user.
+Built, and passed in Live on 2026-12-30. Where this and `INTERFACE.md` differ, `INTERFACE.md` wins; tell the user.
 
-**What it is:** `live` looks at the whole set once, then keeps following it, and tells `core` about it in the messages of `INTERFACE.md`. No sound yet. It comes with a small test device that shows what it sees as a plain list.
-
-**What it is not:** no `measured`, no `group measured`, no passes, no Set up button. In step 1 nothing at all is written to Live. No picture.
+**What it is:** `live` looks at the whole set once, then keeps following it, and tells `core` about it in the messages of `INTERFACE.md`. It comes with a small test device that shows what it sees as a plain list. It hears no sound, and writes nothing to Live.
 
 ## How the parts fit
 Each part hides one hard thing. A part imports only parts below it in this table. One thing goes up: `tracks.ts` tells whoever listens that a track came, left or changed, and `follow.ts` makes that `edits.ts`.
@@ -174,16 +157,12 @@ Plain messages, exactly as `core`'s `parse` accepts them. An id is Live's own nu
 - Fourteen or more automated faders below -18 dB, on a computer where Live takes 2 ms for each question, would keep `live` too busy to send anything but sliders. Seen only with the pretend Live. How long Live really takes was not measured by itself.
 
 ## Where step 1 stands (2026-12-30)
-Built, tested against a pretend Live, and reviewed by a fresh agent, whose findings are fixed with a test each. `npm run device` builds `reports/device/Panner list.amxd`. 
+Tested against a pretend Live, and reviewed twice by a fresh agent. `npm run device` builds `reports/device/Panner list.amxd`. A few small fixes from after the fourth run, each with a test, have not run in Live.
 
-**The code was taken apart into the parts above after the first three runs.** The fourth ran the new code. The old and the new code did the same in more than 20,000 random runs with the pretend Live. A second fresh agent then found two small differences, both fixed with a test. After the fourth run, a review led to a few more small fixes, each with a test. Those have not run in Live.
-
-Run in the real Live 11.3.43 four times on 2026-12-30, on 64 tracks, 14 groups and 3 returns:
-- **Passed:** names, pan, fader and sends, by the user's eyes. In the second run also: every quick click on on/off and solo, and all 52 tracks and groups that go to their group. The one track that cannot be shown goes to an external output, as in the set file.
-- The first run found two mistakes, both fixed. Live names a track's group as its output, never `Group`. And the list on the device merged clicks that came within a second.
-- **Passed with the new code, in the fourth run:** the same counts of tracks, groups, returns and things watched as before, pan, fader, a solo that went on and off within 0.2 s, and Live ending the solo of another track by itself.
-- The first look took 15.6 s, then 10.9 s, and 18.5 s in the fourth run. The slowest piece of work was 578 ms, 23 ms, and 578 ms again. **Why is not known.** Probably not the new code: the first run had it with the old code, and both ask the pretend Live the same number of things. In the fourth run the slow pieces came 0.8 s apart and grew, from 443 to 578 ms. The third report is the second run, saved later.
-- **Also passed, in the third run:** trimming a clip, adding an effect, and dragging a track out of its group and back.
+Run in the real Live 11.3.43 four times on 2026-12-30, on 64 tracks, 14 groups and 3 returns. The code was split into the parts above after the third run, and the old and the new code did the same in more than 20,000 random runs with the pretend Live.
+- **Passed:** names, pan, fader and sends, by the user's eyes. Every quick click on on/off and solo, also a solo that went on and off within 0.2 s, and Live ending the solo of another track by itself. All 52 tracks and groups that go to their group. Trimming a clip, adding an effect, and dragging a track out of its group and back. The one track that cannot be shown goes to an external output, as in the set file.
+- **Live names a track's group as its output,** never `Group`. The first run showed that.
+- **The first look took 15.6 s, then 10.9 s, and 18.5 s in the fourth run.** The slowest piece of work was 578 ms, 23 ms, and 578 ms again. **Why is not known.** Probably not the new code: the first run had it with the old code, and both ask the pretend Live the same number of things. In the fourth run the slow pieces came 0.8 s apart and grew, from 443 to 578 ms.
 - **Not as the table above says:** the track that left its group was also sent as `edited`, for two bars, and again when it came back. Probably Live gives the clips of a moved track new numbers. That is a guess. It changes nothing in the picture, because `core` marks a track that changes groups anyway. It would if dragging a track up or down did the same: **it does not.** The user dragged a track up one place in the fourth run, and the report has no `edited`. That is one track, once. Do not ignore a new clip in the place of an old one without knowing more, because pasting over a clip looks the same.
 
 ## Checks
