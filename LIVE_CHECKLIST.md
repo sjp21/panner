@@ -16,6 +16,13 @@ In the set of "What is off, and a solo" (Results, below), without the tool. Thes
 | 2 | Lead, Inner | Lead, Inner | Lead |
 | 3 | A reverb return that Lead feeds | That return | Only the reverb |
 
+### Does the sound come in on time when the tool sits on the Master?
+About 10 minutes, for an agent, in a throwaway set. The returns and the Master come in one audio buffer late, probably because the tool's own track feeds them. Nothing feeds from the Master, so a device there shouldn't have to wait. **A guess.**
+1. At 48 kHz with a buffer of 1024: track 1 holds `known sounds.wav` once, inside a group, with its send to return A at 0 dB. Return A has no effects. Group and return at 0 dB.
+2. Put `Panner list.amxd` last on the **Master**, once. Press **Set up**, play bars 1 to 4 once, and save a report.
+
+Passed when every quarter of the return matches the track within 0.05 dB in every row, as the group already does. With the tool on a track of its own, the return was up to 8 dB off in single quarters. Also note whether Set up offers the tracks there, and whether the Master still sounds the same with the device on and off.
+
 ### The listening on a real set
 About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
 1. Make one audio track with nothing on it. Drag `Panner list.amxd` onto it three times. Wait until the first one shows the number of tracks.
@@ -279,7 +286,7 @@ Run by an agent on 2026-12-31 in real Live 11.3.43 on a Mac mini, 48 kHz, with `
 - **The tool cannot hear its own track in the Master.** With device and sound on the same track, the Master's inputs were accepted but silent. The sound has to be on another track. The real tool sits on an empty track, so it misses nothing there.
 - **Resampling is not offered** to a device.
 - **Late by exactly one audio buffer.** The check read 4.4 ms with a buffer of 256 samples, 8.9 ms with 512 and 18.1 ms with 1024 (2026-12-31 and 2027-01-01). It reads a delay about a sixth too short: sent through the pretend Max, delays of 256, 512 and 1024 samples give the same three numbers. So the real delays are 5.3, 10.7 and 21.3 ms. The levels were right at all three.
-- **A return comes in late too, a group does not.** In a small set with buffers of 512 and 1024, the group matched its track exactly. The return had the same level, but a bit of each sound was booked to the next quarter, about twice as much with the bigger buffer. So probably one audio buffer as well. The likely reason is a **guess**: the tool's own track feeds the Master and the returns, so Live can only give it those from one buffer ago.
+- **A return comes in late too, a group does not.** In a small set with buffers of 512 and 1024, the group matched its track exactly. The return had the same level, but a bit of each sound was booked to the next quarter, about twice as much with the bigger buffer. Over the whole four bars that is 0.01 dB in all, and 0.4 and 0.7 dB in the row that was most off. So probably one audio buffer as well. The likely reason is a **guess**: the tool's own track feeds the Master and the returns, so Live can only give it those from one buffer ago.
 
 ### What is off, and a solo
 Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, without the tool. Three tracks with a steady tone of their own: Lead, in a group Inner, which is in a group Outer with Beside; and Outside. The tones in the Master were measured.
