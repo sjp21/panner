@@ -1,6 +1,6 @@
 // How long the picture takes to work out for a big song: 100 tracks, 100 bars.
 // Run with: npx rolldown tests/speed.ts --platform node --file /tmp/speed.mjs && node /tmp/speed.mjs
-import { look, places, rows, type Model, type Picture } from '../src/core'
+import { look, place, places, row, rows, type Model, type Picture } from '../src/core'
 import { sourceId } from '../src/core/units'
 import { hear, listed, measuredMessage, mixerMessage, send } from './song'
 
@@ -31,7 +31,7 @@ model = time('the same fader moves on', send(model, [{ kind: 'mixer moved', of: 
 model = time('let go of it', send(model, [{ kind: 'clock', now: 3e6 }]))
 time('nothing changed', model)
 time('nothing changed, every sound drawn on its own', model, drawEach)
-time('the selected track', model, (shown) => { shown.track(sourceId('track 7')) })
+time('the selected track', model, (shown) => { const found = shown.track(sourceId('track 7')); if (found !== 'not heard') found.outline.at(place(50), row(0)) })
 
 // Everything is heard in pieces of the same length, tracks first. A group is heard too, and that is what costs the most.
 const stretch = (id: string, groups: readonly string[], from: number, to: number) =>

@@ -136,7 +136,7 @@ On 2026-12-26, while the user was away. All of it is easy to change.
 
 ## Decided while building step 4 of `core`
 On 2026-12-26. All of it is easy to change.
-- **The outline and the spread go by the average of the section,** also while the song plays, so they hold still. (The outline changes to the loudest bar: `INTERFACE.md`, "Agreed on 2026-12-28 and 29".)
+- **The outline goes by the loudest bars of the section, and the spread by their average,** also while the song plays, so they hold still.
 - **A reverb learned in only some bars of the section** is used from those bars. It is called "not included" if it was learned in none, or if automation was turned back on after a solo in one of them (2026-12-28).
 - **A return that is off** adds nothing to the outline and is not called missing.
 - **An edit to a group** also forgets the reverb of the tracks in it, because the group's own sends may carry it. `core` cannot tell whose send it is.
@@ -162,7 +162,7 @@ On 2026-12-26. All of it is easy to change.
 - **Only the last solo is remembered.** It is there again when the same thing is soloed again.
 - **Selecting a track that is not soloed** shows no outline until the solo ends.
 
-**To be judged by ear and eye,** each a number with a name: the middle 80% (`outline.ts`), smoothing over one second (`now.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
+**To be judged by ear and eye,** each a number with a name: the middle 80% (`spread.ts`), smoothing over one second (`now.ts`), one second before a slider counts as let go (`drag.ts`), and the 12 and 40 dB limits for groups (`effects.ts`).
 
 **How long it takes,** on a cloud computer, with 100 tracks and 100 bars full of sound, which is more than any real song (`tests/speed.ts`):
 
@@ -175,6 +175,8 @@ On 2026-12-26. All of it is easy to change.
 | Letting go of a slider, or turning a track off | 0.4 to 0.6, once | 0.03 to 0.1, once |
 | The picture after a stop | 0.3, once | 0.05, once |
 | The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed |
+| The outline of a selected group of 40 tracks, and again after one of its faders moves | 0.08, then 0.01 | 0.2, then 0.1 |
+| The outline of one selected track | 0.003 | 0.03 |
 | The moving picture, for each frame, with 60 groups | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group | the same |
 
 Each sound now has to be placed in every bar, and not once for the whole section. That is where the 1.3 seconds go. It is for 100 bars of the biggest song, and it is why `core` has to run beside the page and not on it.

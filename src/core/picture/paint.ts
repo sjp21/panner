@@ -1,6 +1,6 @@
 import type { Facts, Part, ZeroFrom } from '../memory'
 import { loudness, mix, Spots, together, type Mix } from '../mixer'
-import { songDb, type Bar } from '../units'
+import { inDb, openBelow, songDb, type Bar, type SongDb } from '../units'
 import { AddedUp } from './added-up'
 import { Remembered } from './remembered'
 import type { Picture, Sound, Spot, TrackDetails } from './types'
@@ -53,7 +53,7 @@ function onePainter() {
     return [...numbers].map((bar) => {
       const inBar = parts.filter(({ bars }) => bars.has(bar))
       return {
-        bar, madeFrom: inBar.flatMap((part) => part.madeFrom().inBar(bar)),
+        bar, inBar, madeFrom: inBar.flatMap((part) => part.madeFrom().inBar(bar)),
         sound: () => together(inCrowds(inBar).map(([crowd, some]) => {
           const name = `${crowd} in bar ${bar}`
           const addedUp = inBars.get(name) ?? new AddedUp()
@@ -72,20 +72,26 @@ function onePainter() {
       .map(({ bar, madeFrom, sound }) => loudest.get(`bar ${bar}`, madeFrom, () => sound().loudest())))
   }
 
-  function trackOf(facts: Facts, id: Heard['id']): TrackDetails | 'not heard' {
+  function trackOf(facts: Facts, id: Heard['id'], levelOf: (energy: number) => SongDb): TrackDetails | 'not heard' {
     const { chosen } = facts.choices
     const heard = facts.heard.filter((one) => one.isIn(id) && barsIn(one, chosen).length > 0)
     if (heard.length === 0) return 'not heard'
     const on = heard.filter(({ isOn }) => isOn).map((one) => ({ one, alone: averageOf(one, chosen) }))
     const { learned, missing } = facts.reverbOf(id)
-    const all = together([...on.map(({ alone }) => alone), ...learned.map((part) => averageOf(part, chosen))])
+    const parts = [...on.map(({ one }) => one), ...learned]
+    const loudestBars = once(() => spots.get(`outline of ${id}`, [chosen.from, chosen.to, ...parts.flatMap((part) => part.madeFrom().inAll)], () => new Spots(
+      eachBar(parts, isIn(chosen)).map(({ bar, inBar }) => mix(inBar.map((part) => part.play(bar)))))))
+    const outline = (...[place, row]: Parameters<Picture['at']>) => {
+      const energy = loudestBars().at(row, place)
+      return energy > 0 && inDb(levelOf(energy)) >= openBelow ? 'inside' : 'outside'
+    }
     const eachSecond = facts.playing.length > 0
       ? add(facts.playing.filter((one) => one.isIn(id) && one.isOn).map(({ weight }) => weight()))
       : add(on.map(({ one, alone }) => {
         const lasted = barsIn(one, chosen).map(([, { seconds }]) => seconds)
         return (alone.weight() * lasted.length) / add(lasted)
       }))
-    return { outline: { at: all.outline(), reverbMissing: missing }, spread: all.spread(), loudness: loudness(eachSecond) }
+    return { outline: { at: outline, reverbMissing: missing }, spread: together([...on.map(({ alone }) => alone), ...learned.map((part) => averageOf(part, chosen))]).spread(), loudness: loudness(eachSecond) }
   }
 
   /** The energy of zero dB. 0 if nothing was heard in full at all. */
@@ -145,7 +151,7 @@ function onePainter() {
           .map(({ id, energy }) => ({ source: id, level: levelOf(energy) })),
       }),
       selected: facts.selected, soloed: facts.soloed, moving: facts.moving, cannotShow: facts.cannotShow,
-      track: (id) => trackOf(facts, id),
+      track: (id) => trackOf(facts, id, levelOf),
       label: (id) => facts.about(id).label,
       color: (id) => facts.about(id).color,
       pan: (id) => facts.about(id).pan,

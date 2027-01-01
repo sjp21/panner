@@ -75,5 +75,8 @@ export const rows: readonly Row[] = Array.from({ length: 60 }, (_, i) => row(i))
 export const steps: readonly PanStep[] = Array.from({ length: 33 }, (_, i) => panStep(i))
 export const places: readonly Place[] = Array.from({ length: 101 }, (_, i) => place(i))
 
+/** In dB. What is quieter than this is open: the picture is dark there, and the outline ends there. DESIGN.md, "The look". */
+export const openBelow = -45
+
 /** Decibels to energy, so -10 dB is a tenth. */
 export const fromDb = (db: number): Gain => gain(10 ** (db / 10))

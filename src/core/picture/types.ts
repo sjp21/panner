@@ -21,7 +21,8 @@ export type Details = {
   // Three at most, and none if it is silent there. A group here means its own sound.
   readonly loudest: readonly { readonly source: Id; readonly level: SongDb }[] | 'nothing heard yet'
 }
-// The outline and the spread have the reverb that a solo taught, and go by the average of the section, also while playing.
+// The outline and the spread have the reverb that a solo taught, and hold still while playing: the outline goes by the loudest
+// bars of the section, down to openBelow, and the spread by their average.
 export type TrackDetails = {
   readonly outline: Outline
   readonly spread: { readonly from: Place; readonly to: Place } | 'silent'           // middle 80% of its energy
