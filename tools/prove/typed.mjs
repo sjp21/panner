@@ -204,7 +204,8 @@ async function withMistake(copy, names) {
     })
     answers.push(answerOf(setup.folder, problems))
   }
-  const files = everyone ? [...now.values()].flatMap((program) => program.getSourceFiles().map(({ fileName }) => fileName)).filter(isOurs) : [...reached]
+  // A changed file that no tsconfig.json covers is in none of the programs, and ESLint still looks at it.
+  const files = [...reached, ...(everyone ? [...now.values()].flatMap((program) => program.getSourceFiles().map(({ fileName }) => fileName)).filter(isOurs) : [])]
   answers.push(await lint([...new Set(files)], now))
   changed = new Map()
   place = base
