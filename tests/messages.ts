@@ -1,7 +1,7 @@
 // The set that the tests of what counts as heard play in, and short ways to write the messages Live would send about it.
 import { start, type Picture } from '../src/core'
 import { groupId, sourceId } from '../src/core/units'
-import { listed, lit, measuredMessage, mixerMessage, send, soundMessage, type Dot, type Knobs, type Stretch } from './song'
+import { dryAt, listed, lit, measuredMessage, mixerMessage, send, soundMessage, type Dot, type Knobs, type Stretch } from './song'
 
 // Each one has a row to itself, so what is lit tells whose sound it is. The click is so loud that it is always 0 dB.
 export const rowOf = { click: 50, guitar: 30, drum: 20, synth: 25, reverb: 10, delay: 5 }
@@ -56,7 +56,7 @@ export function everythingWith(bar: number, knobs: Partial<Record<'guitar' | 'dr
 export const everything = (...bars: readonly number[]) => bars.flatMap((bar) => everythingWith(bar, {}))
 /** How loud a source is in the picture, or that it is not there. All of them are at C. */
 export const level = (shown: Pick<Picture, 'at'>, id: Name) => {
-  const at = lit(shown).get(`row ${rowOf[id]}, place 50`)
+  const at = dryAt(lit(shown), rowOf[id], 50)
   // The 0 turns -0 into 0, which toBe tells apart.
-  return at === undefined ? 'silent' : Math.round(at * 100) / 100 + 0
+  return at === 'silent' ? at : Math.round(at * 100) / 100 + 0
 }

@@ -48,7 +48,7 @@ function partOf(m: Known, name: string, one: Listened, bars: Part['bars']): Part
     name, bars, play: (bar) => inForceIn(one, bar, (group) => m.ofGroups.bars.get(group)?.get(bar)?.bar ?? noEffect),
     madeFrom: () => {
       const inUse = slidersInUse(one)
-      return { inAll: [one.bars, inUse, ...one.mixers.groups.map(({ id }) => m.ofGroups.bars.get(id))], inBar: (bar) => [one.bars.get(bar)?.bar, inUse] }
+      return { inAll: [one.bars, inUse, ...one.mixers.groups.map(({ id }) => m.ofGroups.bars.get(id))], inBar: (bar) => [one.bars.get(bar)?.bar, inUse, ...one.mixers.groups.map(({ id }) => m.ofGroups.bars.get(id)?.get(bar)?.bar)] }
     },
   }
 }

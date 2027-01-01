@@ -1,11 +1,12 @@
 // What counts as heard: the state table in DESIGN.md, and what WALKTHROUGHS.md says about replays, solo and the lines.
 // Random orders of all of it are in heard-random.test.ts. Everything goes in as messages and is judged by what core shows.
 import { describe, expect, test } from 'vitest'
-import { choose, look, parse, place, receive, row, start, type Model } from '../src/core'
+import { choose, look, parse, place, receive, row, start, type Model, type Picture } from '../src/core'
 import {
+  soloing,
   click, click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, play, playDrums, playback, reverb, rowOf, sendChanged, set, song, sources, type Part,
 } from './messages'
-import { differences, listed, lit, loop, send } from './song'
+import { differences, dryAt, listed, lit, loop, measuredMessage, nearby, send } from './song'
 
 describe('only full bars count', () => {
   const heardGuitar = (messages: readonly unknown[]) => level(loop(send(set, [...click(1, 2), ...messages]), 1), 'guitar')
@@ -88,7 +89,7 @@ describe('only full bars count', () => {
   test('a group is not a track, and a track is not a group', () => {
     const mixedUp = send(set, [...click(1), { ...playDrums(1), group: 'guitar' }, { ...play('guitar', 1, 10), source: 'drums' }])
     expect(loop(mixedUp, 1).changed).toEqual(['guitar', 'drum', 'reverb', 'delay', 'drums'])
-    expect([...lit(loop(mixedUp, 1)).keys()]).toEqual([`row ${rowOf.click}, place 50`])
+    expect(differences(lit(loop(mixedUp, 1)), nearby(new Map([[`row ${rowOf.click}, place 50`, 0]])))).toEqual([])
   })
   test('a source is left out until its sliders are known', () => {
     const early = send(start(), [clock(1), song(), sources(), mixer('click'), mixer('drum'), ...click(1), play('drum', 1, 10, { then: inDrums })])
@@ -369,7 +370,7 @@ describe('sections', () => {
     const brace = { section: { kind: 'loop' }, label: 'Loop', from: 2, to: 3 }
     expect(look(model).choices).toEqual({ chosen: wholeSong, wholeSong, loop: brace })
     expect(loop(model, 2, 3).choices).toEqual({ chosen: brace, wholeSong, loop: brace })
-    expect(loop(model, 2, 3).shows).toEqual({ kind: 'average', of: brace, barsHeard: 0, barsTotal: 2 })
+    expect(loop(model, 2, 3).shows).toEqual({ kind: 'loudest bar', of: brace, barsHeard: 0, barsTotal: 2 })
   })
   test('one bar each before Live has said anything', () => {
     expect(shown([])).toMatchObject({ wholeSong: { from: 1, to: 1 }, loop: { from: 1, to: 1 } })
@@ -393,29 +394,31 @@ describe('sections', () => {
   test('Loop follows the brace', () => {
     const model = choose(send(set, [...click(1), play('click', 2, 100), { kind: 'loop brace', from: 0, to: 4 }]), { kind: 'loop' })
     expect(level(look(model), 'click')).toBe(0)
-    expect(level(look(send(model, [{ kind: 'loop brace', from: 4, to: 8 }])), 'click')).toBe(-10)
-    expect(level(look(choose(model, { kind: 'whole song' })), 'click')).toBeCloseTo(-2.6, 2)
+    const second = send(model, [{ kind: 'loop brace', from: 4, to: 8 }])
+    expect(level(look(second), 'click')).toBe(-10)
+    expect(level(look(choose(second, { kind: 'whole song' })), 'click')).toBe(0)
   })
   test('bars after the end of the song no longer set zero dB', () => {
-    // Bar 4 is loud. Then its clips are deleted, so the song ends after bar 2.
-    const long = send(set, [play('click', 1, 10), play('click', 2, 10), play('click', 4, 1000)])
-    expect(level(look(send(long, [song({ end: 12 }), song()])), 'click')).toBeCloseTo(10 * Math.log10(0.34), 2)
+    // Bar 4 is loud. Then its clips are deleted, so the song ends after bar 2. The guitar is only in bar 1, so it tells where zero dB is.
+    const long = send(set, [play('click', 1, 10), play('click', 2, 10), play('click', 4, 1000), play('guitar', 1, 10)])
+    const levels = (shown: Picture) => [level(shown, 'click'), level(shown, 'guitar')]
+    expect(levels(look(send(long, [song({ end: 12 }), song()])))).toEqual([0, -20])
     const short = send(long, [edited('click', 1, [4]), song({ end: 8 })])
-    expect(level(look(short), 'click')).toBe(0)
+    expect(levels(look(short))).toEqual([0, 0])
     expect(look(short).changed).not.toContain('click')
     // Not for the slider that moved last either.
-    expect(level(look(send(short, [mixer('click')])), 'click')).toBe(0)
+    expect(levels(look(send(short, [mixer('click')])))).toEqual([0, 0])
     // A loop past the end still shows what is there.
     expect(level(loop(short, 4), 'click')).toBe(0)
-    expect(level(loop(short, 1, 4), 'click')).toBeCloseTo(10 * Math.log10(0.34), 2)
+    expect(levels(loop(short, 1, 4))).toEqual([0, -20])
     // The last bar of the song itself does count, also while the Loop is elsewhere.
     expect(level(loop(send(long, [play('click', 2, 100), edited('click', 1, [4]), song({ end: 8 })]), 1), 'click')).toBe(-10)
     // A new time signature can leave bars past the end too: 16 beats are two bars of 8.
-    expect(level(look(send(long, [song({ beatsPerBar: 8 })])), 'click')).toBe(0)
+    expect(levels(look(send(long, [song({ beatsPerBar: 8 })])))).toEqual([0, 0])
   })
   test('counts the bars that anything was heard in', () => {
     const heard = send(set, [...click(1, 2), play('guitar', 2, 10), play('guitar', 4, 10)])
-    expect(look(heard).shows).toMatchObject({ kind: 'average', barsHeard: 3, barsTotal: 4 })
+    expect(look(heard).shows).toMatchObject({ kind: 'loudest bar', barsHeard: 3, barsTotal: 4 })
     expect(loop(heard, 3, 4).shows).toMatchObject({ barsHeard: 1, barsTotal: 2 })
     const split = send(heard, [sources([click_, { ...guitar, drawable: 'split pan' }, reverb, delay], [])])
     expect(look(split).shows).toMatchObject({ barsHeard: 2 })
@@ -440,11 +443,12 @@ describe('core does no more work than it has to', () => {
     let reads = 0
     return { reads: () => reads, message: { ...message, sound: { stage: sound.stage, at: (...spot: Parameters<typeof sound.at>) => { reads++; return sound.at(...spot) } } } }
   }
+  const receiveAll = (model: Model, sounds: readonly ReturnType<typeof counted>[]) => sounds.reduce((model, { message }) => receive(model, message), model)
   /** How many sounds have to be read again to look at this. */
-  const readsFor = (sounds: readonly ReturnType<typeof counted>[], model: Model) => {
+  const readsFor = (sounds: readonly ReturnType<typeof counted>[], model: Model, ask = (shown: Picture) => { shown.at(place(50), row(0)) }) => {
     const before = sounds.map(({ reads }) => reads())
     // Looking on its own reads nothing. Asking what is at a spot does.
-    look(model).at(place(50), row(0))
+    ask(look(model))
     return sounds.filter(({ reads }, i) => reads() !== before[i]).length
   }
   test('stretches with the same sliders are kept as one', () => {
@@ -454,13 +458,49 @@ describe('core does no more work than it has to', () => {
     expect(readsFor(stretches, model)).toBe(1)
     expect(level(look(send(model, click(1))), 'guitar')).toBeCloseTo(10 * Math.log10(0.04), 2)
   })
-  test('while a slider keeps moving, everything else is added up only once', () => {
-    const sounds = [play('guitar', 1, 10), play('reverb', 1, 10), play('delay', 1, 10)].map(counted)
-    const heard = sounds.reduce((model, { message }) => receive(model, message), set)
+  test('once a slider moves, everything else is added up one more time, and then only its own sound is', () => {
+    const sounds = [1, 2].flatMap((bar) => [play('guitar', bar, 10), play('reverb', bar, 10), play('delay', bar, 10)]).map(counted)
+    const heard = receiveAll(set, sounds)
     const first = send(heard, [mixer('guitar', { faderDb: -1 })])
-    expect(readsFor(sounds, first)).toBe(3)
-    const same = [mixer('guitar', { faderDb: -2 }), clock(300), play('guitar', 2, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
-    expect(readsFor(sounds, send(first, same))).toBe(1)
+    expect(readsFor(sounds, first)).toBe(6)
+    const second = send(first, [mixer('guitar', { faderDb: -1.5 })])
+    expect(readsFor(sounds, second)).toBe(6)
+    const same = [mixer('guitar', { faderDb: -2 }), clock(300), play('guitar', 3, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
+    expect(readsFor(sounds, send(second, same))).toBe(2)
+  })
+  test('of many sounds, only the few that are added up with the one that moves are needed again', () => {
+    const ids = Array.from({ length: 36 }, (_, i) => `track ${i}`)
+    const sounds = ids.map((id) => counted(measuredMessage(id, 1, { dots: [{ row: 30, step: 16, energy: 1 }] })))
+    const heard = receiveAll(send(set, [sources(ids.map((id) => listed(id))), ...ids.map((id) => mixer(id))]), sounds)
+    expect(readsFor(sounds, heard)).toBe(36)
+    expect(readsFor(sounds, send(heard, [mixer('track 5', { faderDb: -1 })]))).toBe(12)
+  })
+  const askAll = (shown: Picture) => {
+    shown.at(place(50), row(0))
+    for (const sound of shown.sounds) {
+      sound.at(place(50), row(0))
+      shown.track(sound.id)
+    }
+  }
+  test('looking again reads nothing, whatever is asked', () => {
+    const sounds = [1, 2].flatMap((bar) => [play('guitar', bar, 10), play('reverb', bar, 10), play('delay', bar, 10)]).map(counted)
+    const heard = receiveAll(set, sounds)
+    expect(readsFor(sounds, heard, askAll)).toBe(6)
+    expect(readsFor(sounds, send(heard, [clock(300)]), askAll)).toBe(0)
+  })
+  test('going from the mix to a solo and back reads nothing again, in whatever order the solo was pressed', () => {
+    const soloed = ['guitar', 'synth']
+    const mix = ['guitar', 'synth'].map((id) => counted(measuredMessage(id, 1, { dots: [{ row: 30, step: 16, energy: 1 }] })))
+    const inSolo = ['guitar', 'synth'].map((id) => counted({ ...measuredMessage(id, 1, { dots: [{ row: 30, step: 16, energy: 1 }] }), pass: 2, soloed }))
+    const all = [...mix, ...inSolo]
+    let model = receiveAll(send(set, [sources([listed('guitar'), listed('synth')]), mixer('synth')]), mix)
+    readsFor(all, model)
+    model = receiveAll(send(model, [soloing(...soloed)]), inSolo)
+    expect(readsFor(inSolo, model)).toBe(2)
+    for (const now of [[], soloed, [], ['synth', 'guitar'], []]) {
+      model = send(model, [soloing(...now)])
+      expect(readsFor(all, model)).toBe(0)
+    }
   })
   test('a slider that its automation moves needs nothing added up again, because every bar has its own', () => {
     const knobs = { panAutomation: 'active', faderAutomation: 'active' } as const
@@ -469,7 +509,7 @@ describe('core does no more work than it has to', () => {
     expect(readsFor(heard, model)).toBe(2)
     const moved = send(model, [mixer('guitar', { ...knobs, pan: -20 }), mixer('guitar', { ...knobs, pan: -20, faderDb: -3 })])
     expect(readsFor(heard, moved)).toBe(0)
-    expect(lit(look(moved)).get('row 30, place 70')).toBeCloseTo(-30, 5)
+    expect(dryAt(lit(look(moved)), 30, 70)).toBeCloseTo(-30, 5)
   })
 })
 
@@ -496,14 +536,12 @@ describe('what core remembers is not used for too long', () => {
     for (const heardIn of [[['band'], ['band']], [['drums', 'band'], ['band']], [['band'], ['drums', 'band']]]) {
       const then = (groups: readonly string[]) => inBoth.filter(({ group }) => group === undefined || groups.includes(group))
       const heard = heardIn.flatMap((groups, i) => [drumIn(...groups), play('drum', i + 1, 10, { then: then(groups) })])
-      const seen = looks(send(set, [...click(1, 2), drumIn('band'), mixer('band'), ...heard, drumIn('drums', 'band')]), [knobs(-10, 0), knobs(-20, 0), knobs(-20, 30)])
-      const loudest = seen.map((spots) => [...spots].filter(([spot]) => spot.startsWith('row 20')).map(([spot, db]) => `${spot}: ${Math.round(db)}`).sort())
-      const saved = heardIn.filter((groups) => groups.includes('drums')).length
-      // Each bar on its own is half of the average. A bar with the slider saved stays at C and -20.
-      const half = (db: number) => Math.round(10 * Math.log10((10 ** (db / 10) * (2 - saved) + 0.01 * saved) / 2))
-      expect(loudest).toEqual(saved === 0
-        ? [['row 20, place 50: -30'], ['row 20, place 50: -40'], ['row 20, place 80: -40']]
-        : [[`row 20, place 50: ${half(-30)}`], [`row 20, place 50: ${half(-40)}`], ['row 20, place 50: -23', 'row 20, place 80: -43']])
+      const seen = looks(send(set, [...click(1, 2), drumIn('band'), mixer('band'), ...heard, drumIn('drums', 'band')]), [knobs(-10, 30), knobs(-20, 30), knobs(-20, 0)])
+      const written = (spots: Map<string, number>) => [...spots].filter(([spot]) => spot.startsWith('row 20')).map(([spot, db]) => `${spot}: ${Math.round(db)}`).sort()
+      const isSaved = heardIn.some((groups) => groups.includes('drums'))
+      // A bar with the slider saved stays at C and -20, which is louder than the other bar when that is at C too.
+      const at = (place: number, db: number) => written(nearby(new Map([...(isSaved ? [['row 20, place 50', -20] as const] : []), ...(isSaved && place === 50 ? [] : [[`row 20, place ${place}`, db] as const])])))
+      expect(seen.map(written)).toEqual([at(80, -30), at(80, -40), at(50, -40)])
     }
   })
 })

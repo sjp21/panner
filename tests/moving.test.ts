@@ -3,7 +3,7 @@ import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { look, places, rows, type Model, type Picture } from '../src/core'
 import { click, click_, clock, delay, drum, drums, everything, guitar, inDrums, level, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, set, sources } from './messages'
-import { differences, listed, lit, looping, send, type Dot } from './song'
+import { differences, dryAt, listed, lit, looping, nearby, send, type Dot } from './song'
 
 const at = (row: number, energy: number, step = 16): Dot => ({ row, step, energy })
 /** Played a while ago. The guitar is the loudest there is, 10 dB above the click. */
@@ -36,7 +36,7 @@ test('while a pan moves, its color drops out and its outline moves, until it has
   expect([look(model).moving, levels(model)]).toEqual([['guitar'], without])
   model = send(model, [clock(12_400)])
   expect(look(model).moving).toEqual([])
-  expect(lit(look(model)).get(`row ${rowOf.guitar}, place 85`)).toBeCloseTo(0, 9)
+  expect(dryAt(lit(look(model)), rowOf.guitar, 85)).toBeCloseTo(0, 9)
   expect(level(look(model), 'click')).toBe(-10)
 })
 
@@ -206,7 +206,7 @@ test('walkthrough 9: placing a new part', () => {
   expect(level(look(moved), 'guitar')).toBe(0)
   expect([look(moved).selected, look(moved).moving, outline(look(moved), 'synth'), level(look(moved), 'synth')]).toEqual(['synth', ['synth'], [`row ${rowOf.synth}, place 74`], 'silent'])
   const still = look(send(moved, [clock(11_000)]))
-  expect(lit(still).get(`row ${rowOf.synth}, place 74`)).toBeCloseTo(-30, 5)
+  expect(dryAt(lit(still), rowOf.synth, 74)).toBeCloseTo(-30, 5)
 })
 
 test('rule 21: zero dB holds still through any move, and only what is moved by its pan leaves the picture', async () => {
@@ -242,7 +242,7 @@ test('rule 21: zero dB holds still through any move, and only what is moved by i
       const drumSpots = [...spots.keys()].filter((spot) => spot.startsWith(`row ${rowOf.drum},`))
       expect(drumSpots.length > 0).toBe(!isMoving('drum') && !isMoving('drums') && Math.abs(now.drum.pan - now.drums.pan) < 100)
       drumSpots.forEach((spot) => spots.delete(spot))
-      expect(differences(spots, want)).toEqual([])
+      expect(differences(spots, nearby(want))).toEqual([])
     }
     expect(look(send(model, [clock(time + 1000)])).moving).toEqual([])
   }))
