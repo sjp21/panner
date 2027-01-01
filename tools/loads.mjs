@@ -1,5 +1,5 @@
 // Loads every file of tests that `npm run mutate` uses, the way it does, without running a test. It takes seconds, and
-// runs before a push, because `npm run mutate` itself only runs on GitHub.
+// runs before a push, because GitHub runs `npm run mutate` itself only at night.
 // It is not one of the tests: it reads all the code, so `npm run prove` would repeat it for every mistake.
 import { globSync } from 'node:fs'
 import { resolve } from 'node:path'

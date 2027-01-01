@@ -6,8 +6,9 @@ export default defineConfig({
     // Fails a test marked "todo" that has code in it.
     runner: './tools/no-code-in-todos.mjs',
     include: ['tests/**/*.test.ts'], setupFiles: ['tests/setup.ts'], reporters: ['verbose', noSkippedTests],
-    // The random tests take 2 seconds here and up to 7 on GitHub, where Vitest's usual 5 made them fail.
-    testTimeout: 30_000,
+    // The slowest random test takes 12 seconds alone, and up to 39 at night, when `npm run prove` keeps the computer busy.
+    // There a test that is only slow must not fail, or a planted mistake would count as caught.
+    testTimeout: 90_000,
     // A leftover test.only would skip every other test and still pass.
     allowOnly: false,
   },

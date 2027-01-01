@@ -1,8 +1,0 @@
-src/core/mixer/planted-7-array-element-of-energy-taken-through-a-union.ts
-This takes the list as plain numbers, so levels in it could be added, or
-
-import { inDb, type SongDb, type Energy } from '../units'
-type Cell = { readonly row: number; value: number }
-export const cells: { readonly row: number; value: Energy }[] = []
-export function fill(level: SongDb): void { const all: Cell[] = cells
-  all.push({ row: 1, value: inDb(level) }) }

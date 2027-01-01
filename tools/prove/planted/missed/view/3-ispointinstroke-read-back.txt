@@ -1,4 +1,0 @@
-src/view/planted-3-ispointinstroke-read-back.ts
-This reads the answer back from what was drawn. Ask the picture for it, so
-
-export const isOnLine = (pen: CanvasRenderingContext2D, line: Path2D, event: MouseEvent) => pen.isPointInStroke(line, event.offsetX, event.offsetY)

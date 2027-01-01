@@ -1,6 +1,6 @@
 name: nightly
-# Once a night on main: does the fast `npm run prove` still give the same answers as the real tools? It takes about an
-# hour, so no push or pull request waits for it. Eight computers each do a share.
+# Once a night on main, the two checks that are too slow for a push: is every planted mistake still caught, and do the
+# tests of core still notice small breaks? No push or pull request waits for them.
 on:
   schedule:
     - cron: '17 8 * * *'
@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
+  # `npm run prove`, and whether its fast answers are those of the real tools. Eight computers each do a share.
   compare:
     runs-on: ubuntu-latest
     # A share takes 30 to 60 minutes, and longer on a slow computer. A test that never ends would keep it here for hours.
@@ -25,20 +26,39 @@ jobs:
       - run: npm ci
       - run: npm run prove -- --compare --part ${{ matrix.part }}/8
 
-  # Nobody watches a run at night, so a bad one opens an issue that tags the owner. A share that ran out of time counts as
+  mutation:
+    runs-on: ubuntu-latest
+    # It takes 15 to 30 minutes. A break that makes core very slow, without an
+    # endless loop, would keep it here for hours.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # Which test caught each break last time. It only decides which test goes first, so losing it only costs time.
+      - uses: actions/cache@v5
+        with:
+          path: reports/caught-by.json
+          key: caught-by-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: caught-by-
+      - run: npm ci && npm run mutate
+
+  # Nobody watches a run at night, so a bad one opens an issue that tags the owner. A job that ran out of time counts as
   # cancelled, not as failed, so this looks for anything but success.
   tell:
-    needs: [compare]
-    if: always() && needs.compare.result != 'success'
+    needs: [compare, mutation]
+    if: always() && github.ref == 'refs/heads/main' && (needs.compare.result != 'success' || needs.mutation.result != 'success')
     runs-on: ubuntu-latest
     permissions:
       issues: write
     steps:
-      - run: gh issue create --title "The nightly comparison did not pass" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$BODY"
+      - run: gh issue create --title "The nightly checks did not pass" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$BODY"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BODY: |
-            @${{ github.repository_owner }} The fast checks and the real tools did not give the same answers on `main`, or the comparison did not finish. Until this is fixed, a green `check` may have missed a mistake. Close this once it passes: while it is open, no alarm comes for missed nights.
+            @${{ github.repository_owner }} One of the two checks that run only at night did not pass on `main`, or did not finish. `compare` (${{ needs.compare.result }}) tries every planted mistake, with the fast tools and the real ones. `mutation` (${{ needs.mutation.result }}) looks for gaps in the tests of the math. Until this is fixed, a green `check` may have missed a mistake. Close this once both pass: while it is open, no alarm comes for missed nights.
 
             What went wrong: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

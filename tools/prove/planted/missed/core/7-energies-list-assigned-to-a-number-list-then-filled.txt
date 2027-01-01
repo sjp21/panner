@@ -1,8 +1,0 @@
-src/core/mixer/planted-7-energies-list-assigned-to-a-number-list-then-filled.ts
-This takes the list as plain numbers, so levels in it could be added, or
-
-import { inDb, type SongDb, type Energy } from '../units'
-export function energiesOf(levels: readonly SongDb[]): readonly Energy[] { const energies: Energy[] = []
-  const all: number[] = energies
-  for (const level of levels) all.push(inDb(level))
-  return energies }

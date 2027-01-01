@@ -1,6 +1,0 @@
-src/view/planted-2-plain-helper-of-two-numbers.ts
-Do not add decibels or LUFS
-
-import { inDb, type SongDb } from '../core'
-const average = (a: number, b: number) => (a + b) / 2
-export const middle = (a: SongDb, b: SongDb) => average(inDb(a), inDb(b))
