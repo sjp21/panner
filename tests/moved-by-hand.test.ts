@@ -24,12 +24,14 @@ type Way = {
   readonly late: number
   readonly order: readonly number[]
   readonly step?: number
+  /** How many beats there are in each stretch of the outermost group. */
+  readonly outerBeats?: 1 | 2
 }
 const beats = Array.from({ length: 16 }, (_, i) => i)
 const faderOf = ({ faderDb = 0 }: Knobs) => (faderDb === '-inf' ? -Infinity : faderDb)
 
 /** A click, and a drum in a group in a group, as Live plays and reports them. The drum is 20 dB below the click before any slider or effect. */
-function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, savedAt, late, order, step = middle }: Way) {
+function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, savedAt, late, order, step = middle, outerBeats = 1 }: Way) {
   const places: readonly { readonly of: Slider; readonly at: number; readonly knobs: Knobs }[] = moves.reduce<{ of: Slider; at: number; knobs: Knobs }[]>((made, { of, at, to, steps }) => {
     const from = made.filter((one) => one.of === of).at(-1)?.knobs ?? atStart[of] ?? {}
     const between = (i: number): Knobs => ({ ...to, faderDb: faderOf(from) + ((faderOf(to) - faderOf(from)) * i) / steps })
@@ -53,13 +55,15 @@ function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, sa
   }
   const ofGroup = (id: 'inner' | 'outer', message: object) => ({ ...message, kind: 'group measured', group: id })
   const arriving = beats.map((beat) => {
-    const intoOuter = 2.5 * past(['drum', 'inner'], beat) * gain(effects.inner)
-    const three = [
-      stretch('drum', beat, 2.5, ['drum', 'inner', 'outer']),
-      ofGroup('inner', stretch('inner', beat, 2.5 * past(['drum'], beat) * gain(effects.inner), ['inner', 'outer'])),
-      ofGroup('outer', stretch('outer', beat, intoOuter * gain(effects.outer), ['outer'])),
+    const intoOuter = (beat: number) => 2.5 * past(['drum', 'inner'], beat) * gain(effects.inner)
+    const first = beat + 1 - outerBeats
+    const outer = beats.filter((one) => one >= first && one <= beat).reduce((sum, one) => sum + intoOuter(one), 0) * gain(effects.outer)
+    const three: readonly (readonly object[])[] = [
+      [stretch('drum', beat, 2.5, ['drum', 'inner', 'outer'])],
+      [ofGroup('inner', stretch('inner', beat, 2.5 * past(['drum'], beat) * gain(effects.inner), ['inner', 'outer']))],
+      (beat + 1) % outerBeats === 0 ? [{ ...ofGroup('outer', stretch('outer', first, outer, ['outer'])), to: beat + 1 }] : [],
     ]
-    return { at: beat + 1 + late, messages: [clock((beat + 1 + late) * 500), stretch('click', beat, 250, [], middle), ...order.map((i) => three[i])] }
+    return { at: beat + 1 + late, messages: [clock((beat + 1 + late) * 500), stretch('click', beat, 250, [], middle), ...order.flatMap((i) => three[i] ?? [])] }
   })
   const told = places.map(({ of, at, knobs }) => ({ at, messages: [mixer(of, knobs)] }))
   const inOrder = [...told, ...arriving].sort((one, other) => one.at - other.at)
@@ -97,7 +101,9 @@ function check(moves: readonly Move[], way: Way): { readonly notNamed: readonly 
   const notNamed = [1, 2, 3, 4].filter((bar) => {
     const picture = loop(model, bar)
     const isNamed = picture.changed.length > 0
-    if (!isNamed) expect([bar, names(picture), loudest(picture, 'drum').toFixed(1)]).toEqual([bar, ['click', 'drum'], rightAt(99).toFixed(1)])
+    // Automation does the same again in each bar. What the user holds stays where it is now.
+    const as = rightAt(moves.some(({ to }) => [to.faderAutomation, to.panAutomation].includes('active')) ? bar * 4 - 0.1 : 99)
+    if (!isNamed) expect([bar, names(picture), loudest(picture, 'drum').toFixed(1)]).toEqual([bar, ['click', 'drum'], as.toFixed(1)])
     return !isNamed
   })
   return { notNamed }
@@ -133,13 +139,25 @@ describe('a slider moved by hand while the song plays', () => {
     expect(check([{ of: 'outer', at: 8.3, to: { faderDb: -16 }, steps: 1 }], halving).notNamed).toEqual([1, 2, 3, 4])
   })
 
+  const slidersOf = (automation: 'active' | 'overridden') => ({ faderAutomation: automation, panAutomation: automation })
+  test.each([{ name: 'fader', to: { faderDb: -16 } }, { name: 'pan', to: { pan: -50 } }])('a $name that the user takes over from its automation, or gives back to it', ({ to }) => {
+    for (const [before, after] of [['active', 'overridden'], ['overridden', 'active']] as const) {
+      const { notNamed } = check([{ of: 'drum', at: 8.3, to: { ...to, ...slidersOf(after) }, steps: 1 }], { ...halving, step: farLeft, start: { drum: slidersOf(before) } })
+      expect(notNamed).not.toContain(3)
+      expect(notNamed).toContain(4)
+    }
+  })
+  test.each([{ name: 'fader', to: { faderDb: -16 } }, { name: 'pan', to: { pan: -50 } }])('a $name that its automation moves costs the group no bar', ({ to }) => {
+    const { notNamed } = check([{ of: 'drum', at: 8, to: { ...to, ...slidersOf('active') }, steps: 1 }], { ...halving, step: farLeft, start: { drum: slidersOf('active') } })
+    expect(notNamed).toEqual([1, 2, 3, 4])
+  })
   test('whatever is moved, whenever it is saved and told, and whatever the groups do', async () => {
     const fader = fc.constantFrom(-20, -6, -1, 0)
     const order = fc.shuffledSubarray([0, 1, 2], { minLength: 3, maxLength: 3 })
     const way = fc.record({
       start: fc.record({ drum: fc.record({ faderDb: fader }), inner: fc.record({ faderDb: fader }) }),
       effects: fc.record({ inner: fc.constantFrom(-10, -3, 0, 3), outer: fc.constantFrom(-10, -3, 0, 3) }),
-      savedAt: fc.constantFrom(0.01, 0.35, 0.55, 0.85, 0.99), late: fc.constantFrom(0.02, 0.45, 0.65, 0.95), order,
+      savedAt: fc.constantFrom(0.01, 0.35, 0.55, 0.85, 0.99), late: fc.constantFrom(0.02, 0.45, 0.65, 0.95, 1.4), order, outerBeats: fc.constantFrom<1 | 2>(1, 2),
     })
     const move = fc.record({ of: fc.constantFrom<Slider>('drum', 'inner', 'outer'), after: fc.integer({ min: 110, max: 500 }), faderDb: fader, steps: fc.constantFrom(1, 7, 20) })
     await fc.assert(fc.property(way, fc.array(move, { minLength: 1, maxLength: 3 }), (way, chosen) => {

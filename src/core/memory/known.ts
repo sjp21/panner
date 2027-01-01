@@ -20,15 +20,10 @@ export type Heard<B> = Exclude<BarState<B>, { state: 'not heard' }> & {
   readonly newIn: Pass
   /** How long the bar lasted then. */
   readonly seconds: number
-  readonly movedInto: MovedInto
+  readonly isMoved: boolean
 }
-/**
- * For each group around something, innermost first: whether a slider on the way into it was moved by hand in what was heard.
- * Each stretch is saved with one place of a slider. So what went into the group is not known then, and neither is what its effects did.
- */
-export type MovedInto = readonly boolean[]
-/** What was heard of the bar that is playing. */
-export type Take<M> = { readonly parts: readonly M[]; readonly changes: number; readonly movedInto: MovedInto }
+/** What was heard of the bar that is playing. isMoved: its fader or pan was moved by hand in it, so what it put into its groups is not known. */
+export type Take<M> = { readonly parts: readonly M[]; readonly changes: number; readonly isMoved: boolean }
 export type Bars<B> = ReadonlyMap<Bar, Heard<B>>
 /** What is kept for each source, or for each group. A bar that is missing was not heard. */
 export type Kept<I, M, B> = { readonly takes: ReadonlyMap<I, Take<M>>; readonly bars: ReadonlyMap<I, Bars<B>> }
@@ -82,7 +77,8 @@ export type OnTheWayOut = {
   readonly heard: Float64Array
   /** What went into each group it sits in, innermost first. */
   readonly into: readonly Float64Array[]
-  readonly movedInto: MovedInto
+  /** Its fader or pan was moved by hand in it, so `into` is not what really went in. */
+  readonly isMoved: boolean
 }
 
 /** What comes from listening. A solo has its own (soloed.ts), so what is added here must be asked for there too. */
@@ -96,7 +92,7 @@ export type FromListening = {
   /** What was turned on or off by hand since the song started to play, or since something else is soloed. What was off before that is in nothing heard since. */
   readonly switched: ReadonlySet<Id>
   /** The sliders that the last stretch of each was saved with. At the start, those it starts with. */
-  readonly heardWith: ReadonlyMap<Id, Mixers>
+  readonly heardWith: ReadonlyMap<Id, Mixer>
 }
 export const nothingHeard = (): FromListening => ({
   ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, recent: new Map(), lately: new Map(), switched: new Set(), heardWith: new Map(),
@@ -139,24 +135,11 @@ export function mixersOf(m: Known, id: Id, groups: readonly GroupId[]): Mixers |
   })
   return own && around.length === groups.length ? { own, groups: around } : undefined
 }
-/** The sliders of everything that is listed, as they are now. */
-export const allMixers = (m: Known): ReadonlyMap<Id, Mixers> => new Map([...m.sources, ...m.groups].flatMap(({ id }) => {
-  const mixers = mixersOf(m, id, groupsAround(m, id) ?? [])
-  return mixers ? [[id, mixers] as const] : []
-}))
 /**
- * A move can be told before or after the stretch that it was heard in. So a stretch counts as moved if its sliders are not
- * those of the stretch before it, or not those of now.
+ * Whether its fader or pan was moved by hand in a stretch that was saved with these sliders: they are not those of the stretch before it,
+ * or not those of now. A move can be told before or after the stretch that it was heard in.
  */
-export function movedInto(m: Known, id: Id, { own, groups }: Mixers): MovedInto {
-  const others = [m.heardWith.get(id), mixersOf(m, id, groups.map((group) => group.id))].filter((mixers) => mixers !== undefined)
-  const isMoved = (i: number) => others.some((other) => isMovedByHand(other.own, own) || groups.slice(0, i).some(({ id, mixer }) => {
-    const was = other.groups.find((group) => group.id === id)?.mixer
-    return was !== undefined && isMovedByHand(was, mixer)
-  }))
-  return groups.map((_, i) => isMoved(i))
-}
-export const eitherMoved = (one: MovedInto, other: MovedInto): MovedInto => one.map((moved, i) => moved || other[i] === true)
+export const wasMoved = (m: Known, id: Id, own: Mixer) => [m.heardWith.get(id), m.mixers.get(id)].some((other) => other !== undefined && isMovedByHand(other, own))
 /** The groups that something sits in, innermost first. Nothing if it is not listed. */
 export function groupsAround(m: Known, id: Id): readonly GroupId[] | undefined {
   const source = m.sources.find((source) => isIn(source, id))
