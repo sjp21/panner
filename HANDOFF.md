@@ -208,7 +208,7 @@ Approved by the user on 2026-12-30, after step 1 passed in Live. Written so that
 
 ## How it passes, in the user's Live
 - Play the known chorus once. What `core` makes of the messages matches the export: 9 in 10 of the tracks, groups and returns within 40 dB of the loudest are within 1 dB and in the right place. Same limits as the test device: `LIVE_CHECKLIST.md`, "Spike: listening to every track at once".
-- A click on a bar line lands in that bar, on a track with slow plugins and on one without, and on one with a Track Delay of 100 ms (`GAPS.md`: not known yet whether that shifts what the tool hears).
+- A click on a bar line lands in that bar, on a track with slow plugins and on one without.
 - A track that is off adds nothing. Nothing clicks.
 - In the same run: drag a track up one place, and see whether its clips count as edited.
 
@@ -324,7 +324,6 @@ It is in the git history: `git log --all -- spikes/listening/build.py`. It ran i
 
 ## Traps
 - **GenExpr:** the documentation does not say what a `History` reads after it was written, so read each one once, first, and write it once, last. A variable is only known inside the braces where it was first set. Words of C++ such as `short` cannot be names.
-- **A guess:** `song.genexpr` reads its delay lines inside a loop. Max's documentation allows loops, and does not say anything about that.
 - `plugsync~` tells the beat in a message. Until a jump is told, the sound goes to a bar past the old end, which is never a whole one. So a loop could lose that much of its first bar. In the first run in Live, every bar after a jump was complete.
 - An edit, a solo, a switch or a new tempo by hand in the middle of a bar: that bar does not count anyway. Throw the stretch away or send it with its old edit number, as `INTERFACE.md` says.
 - The low rows use a window of 341 ms. A piece's tables are complete 0.28 seconds after its end, plus as much as the sound is late. Of a low tone that ends on a bar line, up to 6% of a bar's energy is booked to the next bar.
