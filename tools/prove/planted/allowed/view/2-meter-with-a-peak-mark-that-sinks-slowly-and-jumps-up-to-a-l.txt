@@ -1,7 +1,6 @@
 src/view/planted-2-meter-with-a-peak-mark-that-sinks-slowly-and-jumps-up-to-a-l.ts
 
-import { inLufs } from '../core/make'
-import type { Lufs } from '../core/types'
+import { inLufs, type Lufs } from '../core'
 
 const fallPerSecond = 12
 

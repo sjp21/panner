@@ -62,7 +62,7 @@ A return mixes many tracks, so its sound cannot be split back into "this track's
 ```ts
 declare const unit: unique symbol
 type Unit<T, Name extends string> = T & { readonly [unit]: Name }
-// Not a number, so that decibels cannot be added at all. inDb in make.ts gives the number, for showing.
+// Not a number, so that decibels cannot be added at all. inDb gives the number, for showing.
 type Level<Name extends string> = { readonly [unit]: Name }
 // Not one of the special types yet. The makers take only these, so that one kind cannot be passed off as another.
 export type Plain<T> = T & { readonly [unit]?: never }
@@ -261,7 +261,7 @@ export interface Picture {
 
 // What core offers. Every function is pure: the same calls always give the same picture.
 declare const inside: unique symbol                   // not exported, so nothing else can look inside
-export type Model = { readonly [inside]: unknown }     // all that is known so far, and what was worked out from it: src/core/known.ts
+export type Model = { readonly [inside]: unknown }     // all that is known so far, and what was worked out from it: src/core/index.ts
 export type Refused = { readonly refused: string }   // says what was wrong with the message
 export declare function start(): Model
 export declare function parse(raw: unknown): FromLive | Refused

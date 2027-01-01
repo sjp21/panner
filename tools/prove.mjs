@@ -1,8 +1,8 @@
 // Breaks every guardrail on purpose, one at a time, in a temporary copy, and checks that `npm run check` catches it.
 import { execFileSync, spawn } from 'node:child_process'
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { allowed, breaks, onTop, tricks } from './prove/breaks.mjs'
 import { differences } from './prove/differences.mjs'
@@ -50,7 +50,10 @@ function makeCopy(add, top, tools) {
   const copy = join(work, `copy-${copies++}`)
   for (const file of files) cpSync(file, join(copy, file))
   if (tools) symlinkSync(tools, join(copy, 'node_modules'))
-  for (const [file, text] of Object.entries(add)) appendFileSync(join(copy, file), text)
+  for (const [file, text] of Object.entries(add)) {
+    mkdirSync(dirname(join(copy, file)), { recursive: true })
+    appendFileSync(join(copy, file), text)
+  }
   if (top) writeFileSync(join(copy, top[0]), top[1] + readFileSync(join(copy, top[0]), 'utf8'))
   return { copy, names: [...new Set([...Object.keys(add), ...(top ? [top[0]] : [])])] }
 }

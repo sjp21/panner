@@ -1,5 +1,5 @@
-src/core/planted-5-a-new-file-uses-songdb.ts
+src/core/mixer/planted-5-a-new-file-uses-songdb.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { songDb } from './make'
+import { songDb } from '../units'
 export const made = songDb(-3)

@@ -1,7 +1,6 @@
 src/view/planted-2-one-clamp-for-levels-and-for-positions.ts
 
-import { inDb } from '../core/make'
-import type { SongDb } from '../core/types'
+import { inDb, type SongDb } from '../core'
 
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n))
 

@@ -1,8 +1,7 @@
 src/view/planted-2-levels-go-through-a-general-mean-helper.ts
 This takes the list as plain numbers
 
-import { inDb } from '../core/make'
-import type { Details } from '../core/types'
+import { inDb, type Details } from '../core'
 
 const mean = (numbers: readonly number[]) => numbers.reduce((sum, one) => sum + one, 0) / numbers.length
 

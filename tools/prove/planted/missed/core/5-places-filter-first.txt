@@ -1,6 +1,5 @@
-src/core/planted-5-places-filter-first.ts
+src/core/mixer/planted-5-places-filter-first.ts
 This works out a position from the pan slider.
 
-import type { Place, PanSetting } from './types'
-import { places } from './make'
+import { places, type Place, type PanSetting } from '../units'
 export const placeOf = (pan: PanSetting): Place | undefined => places.filter((place) => place === Math.round(pan) + 50)[0]

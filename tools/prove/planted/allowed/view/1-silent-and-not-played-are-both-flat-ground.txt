@@ -1,8 +1,6 @@
 src/view/planted-1-silent-and-not-played-are-both-flat-ground.ts
 
-import type { Spot } from '../core/types'
-import { inDb } from '../core/make'
-import { answerFor } from '../core/spot'
+import { inDb, answerFor, type Spot } from '../core'
 export const land = (spot: Spot) => answerFor(spot, {
   heard: (level) => ({ height: 1 + inDb(level) / 45, color: 'lit', text: 'x' }),
   silent: { height: 0, color: 'dark', text: 'Open' },

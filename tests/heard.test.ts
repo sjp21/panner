@@ -1,9 +1,7 @@
 // What counts as heard: the state table in DESIGN.md, and what WALKTHROUGHS.md says about replays, solo and the lines.
 // Random orders of all of it are in heard-random.test.ts. Everything goes in as messages and is judged by what core shows.
 import { describe, expect, test } from 'vitest'
-import { place, row } from '../src/core/make'
-import { choose, look, receive, start, type Model } from '../src/core/model'
-import { parse } from '../src/core/parse'
+import { choose, look, parse, place, receive, row, start, type Model } from '../src/core'
 import {
   click, click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, play, playDrums, playback, reverb, rowOf, sendChanged, set, song, sources, type Part,
 } from './messages'
@@ -24,6 +22,7 @@ describe('only full bars count', () => {
   test.each([
     { name: 'the start is missing', take: [play('guitar', 1, 10, { from: 0.01 })] },
     { name: 'the end is missing', take: [play('guitar', 1, 10, { to: 3.99 })] },
+    { name: 'it goes on past the end', take: [play('guitar', 1, 10, { to: 4.01 })] },
     { name: 'the middle is missing', take: [play('guitar', 1, 5, { to: 2 }), play('guitar', 1, 5, { from: 2.5 })] },
     { name: 'a stretch is there twice', take: [play('guitar', 1, 5, { to: 2 }), play('guitar', 1, 5, { from: 1.5 })] },
     { name: 'playback jumped halfway', take: [play('guitar', 1, 5, { to: 2 }), play('guitar', 1, 5, { from: 2, pass: 2 })] },
@@ -31,11 +30,16 @@ describe('only full bars count', () => {
     { name: 'something was soloed at first', take: [play('guitar', 1, 5, { to: 2, soloed: ['drum'] }), play('guitar', 1, 5, { from: 2 })] },
     { name: 'the guitar itself was soloed at the end', take: [play('guitar', 1, 5, { to: 2 }), play('guitar', 1, 5, { from: 2, soloed: ['guitar'] })] },
     { name: 'the guitar was off at the end', take: [play('guitar', 1, 5, { to: 2 }), play('guitar', 1, 5, { from: 2, then: [{ on: false }] })] },
-    { name: 'its group was off', take: [play('guitar', 1, 10, { then: [{}, { on: false }] })] },
   ])('does not count: $name', ({ take }) => {
     expect(heardGuitar(take)).toBe('silent')
     // And it leaves alone what was heard before.
     expect(heardGuitar([play('guitar', 1, 100), ...take.map((part) => ({ ...part, pass: part.pass + 5 }))])).toBe(-10)
+  })
+  test('does not count: its group was off', () => {
+    const heardDrum = (...messages: readonly unknown[]) => level(loop(send(set, [...click(1), ...messages]), 1), 'drum')
+    const groupOff = { then: [{}, { group: 'drums', on: false }] }
+    expect(heardDrum(play('drum', 1, 100, { then: inDrums }), play('drum', 1, 10, { ...groupOff, pass: 2 }))).toBe(-10)
+    expect(heardDrum(play('drum', 1, 100, { then: inDrums }), play('drum', 1, 5, { then: inDrums, to: 2, pass: 2 }), play('drum', 1, 5, { ...groupOff, from: 2, pass: 2 }))).toBe(-10)
   })
   test('a group takes the same care', () => {
     const changed = (take: readonly unknown[]) => loop(send(set, [...everything(1).slice(0, -1), ...take]), 1).changed

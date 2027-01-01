@@ -1,6 +1,10 @@
-import { gain, place, rows, steps } from './make'
+import { gain, place, rows, steps } from '../units'
 import { addList, amountsIn, evenWith, gapsBetween, type Placing, type Total } from './sound'
-import type { Gain, Mixer, PanCurve, PanSetting, Place, RawSound, Row, Through } from './types'
+import type { RawSound } from '../shapes'
+import type { GroupEffect, PanCurve } from './types'
+import type { Gain, PanSetting, Place, Row } from '../units'
+
+type Sliders = { readonly on: boolean; readonly fader: Gain; readonly pan: PanSetting }
 
 const quarterTurn = Math.PI / 2
 
@@ -11,13 +15,10 @@ const rightShare = (position: number) => Math.sin(position * quarterTurn) ** 2
  * Live's pan slider: no change at C, twice the energy at the far side. Measured in `live-tests/pan-result.flac`.
  * The left is not worked out with a cosine: that leaves a trace of sound at 50R, where it must be silent.
  */
-export const livePan: PanCurve = (pan) => ({
+const livePan: PanCurve = (pan) => ({
   left: gain(2 * rightShare((50 - pan) / 100)),
   right: gain(2 * rightShare((50 + pan) / 100)),
 })
-
-/** Decibels to energy, so -10 dB is a tenth. */
-export const fromDb = (db: number): Gain => gain(10 ** (db / 10))
 
 /** The nearest of the 101 places. Halves go away from the center, as Live shows them: 30.5L is 31L. */
 function nearestPlace(position: number): Place {
@@ -41,8 +42,8 @@ function land(pans: readonly ReturnType<PanCurve>[]): Landing {
 }
 
 /** Finds where sound at these pans goes, and remembers it, because most bars of a song are at the same pans. */
-export type Land = (pans: readonly PanSetting[]) => Landing
-export function lander(curve: PanCurve): Land {
+type Land = (pans: readonly PanSetting[]) => Landing
+export function lander(curve: PanCurve = livePan): Land {
   const known = new Map<string, Landing>()
   return (pans) => {
     const landing = known.get(pans.join()) ?? land(pans.map(curve))
@@ -51,23 +52,30 @@ export function lander(curve: PanCurve): Land {
   }
 }
 
-/** A stretch of a bar, with the mixers it goes through: its own, then for each group it sits in, that group's. */
-type Played = { readonly sound: RawSound; readonly own: Mixer; readonly groups: readonly Through[] }
+/** A stretch of a bar, with the sliders it goes through: its own, then for each group it sits in, what its effects did and its sliders. */
+export type Stretch = {
+  readonly sound: RawSound; readonly own: Sliders
+  readonly groups: readonly { readonly effect: Pick<GroupEffect, 'boost'>; readonly mixer: Sliders }[]
+}
 
-/** The energy in each row once a sound is past these mixers, wherever it is from left to right. */
-export function rowsPast(sound: RawSound, mixers: readonly Mixer[], land: Land): Float64Array {
+/** The energy in each row, wherever it is from left to right: as it was heard, and then once it is past each of these sliders in turn. */
+export function rowsPast(sound: RawSound, sliders: readonly Sliders[]): { readonly heard: Float64Array; readonly past: readonly Float64Array[] } {
   const from = amountsIn(sound)
-  const { gains } = land(mixers.map(({ pan }) => pan))
-  const level = mixers.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
-  // Plain loops, as in AtOnePan: a big song has hundreds of these to work out in every stretch.
-  const total = new Float64Array(rows.length)
-  let spot = 0
-  for (const row of rows) {
-    let sum = 0
-    for (let step = 0; step < steps.length; step++) sum += (from[spot++] ?? 0) * (gains[step] ?? 0)
-    total[row] = sum * level
+  const land = lander()
+  const after = (passed: readonly Sliders[]) => {
+    const { gains } = land(passed.map(({ pan }) => pan))
+    const level = passed.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
+    // Plain loops, as in AtOnePan: a big song has hundreds of these to work out in every stretch.
+    const total = new Float64Array(rows.length)
+    let spot = 0
+    for (const row of rows) {
+      let sum = 0
+      for (let step = 0; step < steps.length; step++) sum += (from[spot++] ?? 0) * (gains[step] ?? 0)
+      total[row] = sum * level
+    }
+    return total
   }
-  return total
+  return { heard: after([]), past: sliders.map((_, i) => after(sliders.slice(0, i + 1))) }
 }
 
 /** All the sound at one pan, at the 33 positions of the lowest row, then the next row up. */
@@ -129,7 +137,7 @@ export class AtOnePan {
  * Applies each pan and fader once, and each group's effect. Sound at the same pan is added up before its gaps are
  * filled, so it makes no difference how many stretches it was heard in. The names are the pans.
  */
-export function applyMixers(pieces: readonly Played[], land: Land, spare?: AtOnePan): ReadonlyMap<string, AtOnePan> {
+export function applyMixers(pieces: readonly Stretch[], land: Land, spare?: AtOnePan): ReadonlyMap<string, AtOnePan> {
   const byPan = new Map<string, AtOnePan>()
   for (const { sound, own, groups } of pieces) {
     const mixers = [own, ...groups.map((group) => group.mixer)]

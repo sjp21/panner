@@ -1,7 +1,6 @@
 src/view/planted-1-card-text-everything-that-is-not-a-level-reads-open.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core
 
-import { inDb } from '../core/make'
-import type { Spot } from '../core/types'
+import { inDb, type Spot } from '../core'
 
 export const levelText = (spot: Spot): string => (spot.state === 'heard' ? `${inDb(spot.level).toFixed(1)} dB` : 'Open')

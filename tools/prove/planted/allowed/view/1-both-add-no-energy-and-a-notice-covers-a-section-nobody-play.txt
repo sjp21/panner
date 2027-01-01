@@ -1,8 +1,6 @@
 src/view/planted-1-both-add-no-energy-and-a-notice-covers-a-section-nobody-play.ts
 
-import { inDb, places } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture, Place, Row } from '../core/types'
+import { inDb, places, answerFor, type Picture, type Place, type Row } from '../core'
 
 const energyAt = (picture: Picture, p: Place, r: Row): number =>
   answerFor(picture.at(p, r), { heard: (level) => 10 ** (inDb(level) / 10), silent: 0, 'nothing heard yet': 0 })

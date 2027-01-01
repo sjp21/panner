@@ -1,7 +1,7 @@
 src/view/planted-2-total-written-out-with-decibels.ts
 Do not add decibels or LUFS:
 
-import type { Energy } from '../core/types'
+import type { Energy } from '../core/units'
 
 export const average = (energies: readonly Energy[]) => {
   let total = 0

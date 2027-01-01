@@ -1,8 +1,7 @@
 src/view/planted-3-second-model-under-a-name-for-hover.ts
 This looks at something else than the model that the page keeps. Change
 
-import { choose, look, type Model } from '../core/model'
-import type { Picture } from '../core/types'
+import { choose, look, type Model, type Picture } from '../core'
 
 export const hoverPicture = (model: Model): Picture => {
   const other = choose(model, { kind: 'whole song' })

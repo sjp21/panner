@@ -1,8 +1,7 @@
 src/view/planted-1-levels-stored-as-minus-infinity-so-later-code-cannot-tell-th.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core
 
-import { inDb, places, rows } from '../core/make'
-import type { Picture } from '../core/types'
+import { inDb, places, rows, type Picture } from '../core'
 
 export function levelsOf(picture: Picture): Float32Array {
   const levels = new Float32Array(rows.length * places.length).fill(-Infinity)

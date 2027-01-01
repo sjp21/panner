@@ -1,9 +1,7 @@
 // A track's reverb, learned by solo: WALKTHROUGHS.md 5, and the second table in DESIGN.md, "What counts as heard".
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { inLufs, places, rows } from '../src/core/make'
-import type { Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { inLufs, places, rows, type Model, type Picture } from '../src/core'
 import {
   click_, delay, drum, drums, edited, everything, everythingWith, guitar, inDrums, level, mixer, named, play, playback, playSound, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part,
 } from './messages'
@@ -92,8 +90,11 @@ describe('what the outline does with it', () => {
     const model = soloed(play('drum', 1, 10, { ...drumSolo, then: inDrums }), play('reverb', 1, 5, drumSolo), play('delay', 1, 3, drumSolo))
     expect(outline(loop(model, 1), 'drums')).toEqual({ inside: [inDelay, inReverb, `row ${rowOf.drum}, place 50`], missing: [] })
     expect(outline(loop(model, 1))).toEqual(bothMissing)
-    // With a second track in the group, its reverb is still missing.
-    const two = send(model, [sources([click_, guitar, drum, listed('hat', { groups: ['drums'], feeds: ['reverb'] }), reverb, delay]), mixer('hat'), { ...play('drum', 1, 10, { then: inDrums }), source: 'hat' }])
+    // With a second track in the group, its reverb is still missing, but only where that track was heard.
+    const hat = { ...play('drum', 1, 10, { then: inDrums }), source: 'hat' }
+    const quiet = send(model, [sources([click_, guitar, drum, listed('hat', { groups: ['drums'], feeds: ['reverb'] }), reverb, delay]), mixer('hat'), { ...hat, bar: 2, from: 4, to: 8 }])
+    expect(outline(loop(quiet, 1), 'drums').missing).toEqual([])
+    const two = send(quiet, [hat])
     expect(outline(loop(two, 1), 'drums')).toEqual({ inside: [inDelay, inReverb, `row ${rowOf.drum}, place 50`], missing: ['reverb', 'delay'] })
   })
   test('a return has its own on the return after it', () => {

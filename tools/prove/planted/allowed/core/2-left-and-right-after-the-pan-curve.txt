@@ -1,4 +1,5 @@
-src/core/planted-2-left-and-right-after-the-pan-curve.ts
+src/core/mixer/planted-2-left-and-right-after-the-pan-curve.ts
 
-import type { Row, Gain, PanStep, RawSound } from './types'
+import type { RawSound } from '../shapes'
+import type { Row, Gain, PanStep } from '../units'
 export const heard = (sound: RawSound, row: Row, step: PanStep, left: Gain, right: Gain) => sound.at(row, step) * left + sound.at(row, step) * right

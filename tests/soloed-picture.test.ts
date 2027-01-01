@@ -2,9 +2,7 @@
 // Every answer is worked out from the energies that are sent. The click of the full mix is 1000, and that is 0 dB.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { place, row } from '../src/core/make'
-import { look, type Model } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { look, place, row, type Model, type Picture } from '../src/core'
 import { click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part } from './messages'
 import { atRest, differences, listed, lit, loop, looping, measuredMessage, send, type Dot, type Knobs } from './song'
 

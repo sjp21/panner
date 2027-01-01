@@ -1,6 +1,6 @@
 src/view/planted-1-spread-of-a-track-that-was-heard-and-sounds.ts
 
-import type { TrackDetails } from '../core/types'
+import type { TrackDetails } from '../core'
 export const from = (track: TrackDetails | 'not heard') => {
   if (track !== 'not heard' && track.spread !== 'silent') return track.spread.from
   return 'none'

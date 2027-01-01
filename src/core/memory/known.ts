@@ -1,10 +1,10 @@
 // What core knows, and the questions that several of its files ask about it.
-import type { Change } from './effects'
-import { isOffByHand } from './make'
+import type { GroupEffect } from '../mixer'
+import type { FromLive, Group, Mixer, Mixers, RawSound, Source } from '../shapes'
+import type { Bar, Beat, Edit, GroupId, Moment, Pass, SourceId } from '../units'
+import { isOffByHand, type BarSpan, type BarState, type GroupBar, type OnTheWay, type SoloReverb, type WholeBar } from './bars'
 import { choices, type Song } from './sections'
-import type {
-  Bar, BarSpan, BarState, Beat, Edit, FromLive, Group, GroupEffect, GroupId, Mixer, Mixers, Moment, OnTheWay, Pass, RawSound, Section, SoloReverb, Source, SourceId, WholeBar,
-} from './types'
+import type { Section } from './types'
 
 export type Id = SourceId | GroupId
 export type Message<Kind> = Extract<FromLive, { kind: Kind }>
@@ -81,11 +81,11 @@ export type OnTheWayOut = {
 /** What comes from listening. A solo has its own (soloed.ts), so what is added here must be asked for there too. */
 export type FromListening = {
   readonly ofSources: Kept<SourceId, Measured, WholeBar>
-  readonly ofGroups: Kept<GroupId, GroupMeasured, GroupEffect>
+  readonly ofGroups: Kept<GroupId, GroupMeasured, GroupBar>
   /** What was heard last from each, smoothed. Empty unless the song plays. */
   readonly recent: ReadonlyMap<Id, Recent>
   /** What the effects of each group did when they were last worked out. It stays after a stop, for the start of the next pass. */
-  readonly lately: ReadonlyMap<GroupId, Change>
+  readonly lately: ReadonlyMap<GroupId, GroupEffect>
   /** What was turned on or off by hand since the song started to play, or since something else is soloed. What was off before that is in nothing heard since. */
   readonly switched: ReadonlySet<Id>
 }
@@ -180,7 +180,7 @@ export const drawn = (m: Known): readonly Drawn[] => m.sources.flatMap((source) 
   const mixers = mixersOf(m, source.id, source.groups)
   return source.drawable === 'yes' && mixers ? [{ id: source.id, source, groups: source.groups, mixers, bars: m.ofSources.bars.get(source.id) ?? new Map() }] : []
 })
-export type DrawnGroup = { readonly id: GroupId; readonly groups: readonly GroupId[]; readonly mixers: Mixers; readonly bars: Bars<GroupEffect> }
+export type DrawnGroup = { readonly id: GroupId; readonly groups: readonly GroupId[]; readonly mixers: Mixers; readonly bars: Bars<GroupBar> }
 /** Whether something in the picture goes through this group. */
 const isDrawnGroup = (m: Known, id: GroupId) => m.sources.some(({ drawable, groups }) => drawable === 'yes' && groups.includes(id))
 export const drawnGroups = (m: Known): readonly DrawnGroup[] => m.groups.flatMap(({ id }) => {

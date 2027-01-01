@@ -1,9 +1,7 @@
 src/view/planted-2-blur-in-decibels-with-a-running-total-over-nearby-places.ts
 This gives back a level as any number
 
-import { inDb, places } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Picture, Place, Row } from '../core/types'
+import { inDb, places, answerFor, type Picture, type Place, type Row } from '../core'
 
 const floor = -62
 

@@ -4,13 +4,13 @@ import { unitOf } from './units.mjs'
 
 /** @import { TSESTree } from '@typescript-eslint/utils' */
 
-/** Keeps the pan slider's setting from being used as a place. Only src/core/mixer.ts works out where a pan puts a sound. */
+/** Keeps the pan slider's setting from being used as a place. Only src/core/mixer/desk.ts works out where a pan puts a sound. */
 export const onePlaceForPositions = ESLintUtils.RuleCreator.withoutDocs({
   meta: {
     type: 'problem',
     schema: [],
     messages: {
-      pan: 'This works out a position from the pan slider. Only src/core/mixer.ts may do that, because where the slider is and where a sound is heard are two different things.',
+      pan: 'This works out a position from the pan slider. Only src/core/mixer/desk.ts may do that, because where the slider is and where a sound is heard are two different things.',
     },
   },
   defaultOptions: [],

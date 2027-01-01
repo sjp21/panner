@@ -1,7 +1,7 @@
 src/view/planted-1-a-track-nobody-played-is-said-not-to-be-at-this-spot.ts
 "not heard" shares its answer with something else here
 
-import type { GroupId, Picture, Place, Row, SourceId } from '../core/types'
+import type { GroupId, Picture, Place, Row, SourceId } from '../core'
 
 export function isHereText(picture: Picture, id: SourceId | GroupId, p: Place, r: Row): string {
   const track = picture.track(id)

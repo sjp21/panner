@@ -35,7 +35,7 @@ async function listen(command, run) {
 
 let runs = 0
 async function code() {
-  const boundaries = await listen('depcruise src --config .dependency-cruiser.mjs --output-type err-long', () => depcruise(['src'], { config: '.dependency-cruiser.mjs', outputType: 'err-long' }))
+  const boundaries = await listen('depcruise src tests browser --config .dependency-cruiser.mjs --output-type err-long', () => depcruise(['src', 'tests', 'browser'], { config: '.dependency-cruiser.mjs', outputType: 'err-long' }))
   process.argv.length = 2
   const unused = await listen('knip', async () => { await import(`${pathToFileURL(`${packages}/knip/dist/cli.js`).href}?run=${runs++}`) })
   // Each run adds listeners for errors that nothing catches. One run needs only its own.

@@ -1,8 +1,7 @@
 src/view/planted-6-places-filtered-inside-a-frame-by-the-moving-slider.ts
 This works out a position from the pan slider.
 
-import { places } from '../core/make'
-import type { Picture, Place, SourceId } from '../core/types'
+import { places, type Picture, type Place, type SourceId } from '../core'
 
 type Store = { slider: number | undefined; lit: readonly Place[] }
 

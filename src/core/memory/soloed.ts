@@ -1,5 +1,5 @@
+import type { SourceId } from '../units'
 import { andBeyond, isIn, nothingHeard, type FromListening, type Id, type Known, type Message } from './known'
-import type { SourceId } from './types'
 
 /** Two lists of what is soloed that mean the same, in any order. */
 export const isSameSolo = (one: readonly Id[], other: readonly Id[]): boolean => one.every((id) => other.includes(id)) && other.every((id) => one.includes(id))

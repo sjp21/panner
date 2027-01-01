@@ -1,8 +1,7 @@
 src/view/planted-1-page-stops-early-when-nothing-was-heard-and-leaves-an-empty.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core
 
-import { places, rows } from '../core/make'
-import type { Picture } from '../core/types'
+import { places, rows, type Picture } from '../core'
 
 export function render(pen: CanvasRenderingContext2D, line: HTMLElement, picture: Picture) {
   pen.fillStyle = '#03030b'

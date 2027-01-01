@@ -1,4 +1,5 @@
-import type { SongDb, Spot } from './types'
+import type { SongDb } from '../units'
+import type { Spot } from './types'
 
 type Answer = NonNullable<unknown>
 /** What the page makes of a spot. Each of the three needs an answer, so that a section nobody has played cannot pass for silence. */

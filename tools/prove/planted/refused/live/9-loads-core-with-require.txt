@@ -1,6 +1,6 @@
 src/live/planted-9-loads-core-with-require.ts
-live-uses-core-types-only
+live-stands-alone
 
 declare const require: (path: string) => { readonly parse: (message: object) => object }
 
-export const check = (message: object) => require('../core/parse').parse(message)
+export const check = (message: object) => require('../core/doorman').parse(message)

@@ -1,6 +1,7 @@
-src/core/planted-5-finds-a-track-by-the-identity-it-already-has-and-copies-it.ts
+src/core/mixer/planted-5-finds-a-track-by-the-identity-it-already-has-and-copies-it.ts
 
-import type { GroupId, Source, SourceId } from './types'
+import type { Source } from '../shapes'
+import type { GroupId, SourceId } from '../units'
 
 export const labelsOf = (list: readonly Source[]): ReadonlyMap<SourceId, string> => new Map(list.map(({ id, label }) => [id, label]))
 export const inGroup = (list: readonly Source[], group: GroupId): readonly SourceId[] =>

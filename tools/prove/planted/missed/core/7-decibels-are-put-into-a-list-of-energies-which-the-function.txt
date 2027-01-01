@@ -1,8 +1,7 @@
-src/core/planted-7-decibels-are-put-into-a-list-of-energies-which-the-function.ts
+src/core/mixer/planted-7-decibels-are-put-into-a-list-of-energies-which-the-function.ts
 This takes the list as plain numbers, so levels in it could be added, or
 
-import { inDb } from './make'
-import type { Energy, SongDb } from './types'
+import { inDb, type Energy, type SongDb } from '../units'
 
 const collect = (into: number[], levels: readonly SongDb[]) => { for (const level of levels) into.push(inDb(level)) }
 export function energiesOf(levels: readonly SongDb[]): readonly Energy[] {

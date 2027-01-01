@@ -1,8 +1,7 @@
 src/view/planted-2-annotated-as-number.ts
 Do not add decibels or LUFS
 
-import type { SongDb } from '../core/types'
-import { inDb } from '../core/make'
+import { inDb, type SongDb } from '../core'
 export function middle(a: SongDb, b: SongDb): number { const one: number = inDb(a)
   const other: number = inDb(b)
   return (one + other) / 2 }

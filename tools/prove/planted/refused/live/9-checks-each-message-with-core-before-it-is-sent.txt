@@ -1,7 +1,7 @@
 src/live/planted-9-checks-each-message-with-core-before-it-is-sent.ts
-live-uses-core-types-only
+live-stands-alone
 
-import { parse } from '../core/parse'
+import { parse } from '../core/doorman'
 
 export function isGood(message: object): boolean {
   return !('refused' in parse(message))

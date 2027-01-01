@@ -1,8 +1,7 @@
 src/view/planted-3-overview-hears-only-every-second-message.ts
 The page keeps one model, and every message goes to it. A second one can
 
-import type { FromLive } from '../core/types'
-import { look, receive, start } from '../core/model'
+import { look, receive, start, type FromLive } from '../core'
 let [main, overview, count] = [start(), start(), 0]
 export function hear(message: FromLive) { main = receive(main, message)
   if (count++ % 2 === 0) overview = receive(overview, message)

@@ -1,7 +1,6 @@
 src/view/planted-2-goes-in-between-two-steps-of-the-brightness-table-for-one-le.ts
 
-import { inDb } from '../core/make'
-import type { SongDb } from '../core/types'
+import { inDb, type SongDb } from '../core'
 
 const steps = [[-62, 0.13], [-45, 0.19], [-36, 0.32], [-26, 0.46], [-16, 0.63], [-7, 0.82], [0, 0.97]] as const
 export function lightnessOf(level: SongDb): number {

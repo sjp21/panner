@@ -1,5 +1,5 @@
-src/core/planted-5-a-new-file-uses-finishbar.ts
+src/core/memory/planted-5-a-new-file-uses-finishbar.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { finishBar } from './make'
+import { finishBar } from './bars'
 export const made = finishBar

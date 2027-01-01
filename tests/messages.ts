@@ -1,7 +1,6 @@
 // The set that the tests of what counts as heard play in, and short ways to write the messages Live would send about it.
-import { groupId, sourceId } from '../src/core/make'
-import { start } from '../src/core/model'
-import type { Picture } from '../src/core/types'
+import { start, type Picture } from '../src/core'
+import { groupId, sourceId } from '../src/core/units'
 import { listed, lit, measuredMessage, mixerMessage, send, soundMessage, type Dot, type Knobs, type Stretch } from './song'
 
 // Each one has a row to itself, so what is lit tells whose sound it is. The click is so loud that it is always 0 dB.

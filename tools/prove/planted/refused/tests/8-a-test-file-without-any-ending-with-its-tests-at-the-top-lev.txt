@@ -2,7 +2,7 @@ tests/drag-more.ts
 Unused files
 
 import { describe, expect, test } from 'vitest'
-import { look, start } from '../src/core/model'
+import { look, start } from '../src/core'
 
 describe('Before anything is heard', () => {
   test('nothing is moving', () => {

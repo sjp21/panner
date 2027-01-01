@@ -3,7 +3,12 @@
 
 /** @typedef {{ status: string, path: string, oldPath: string, version: string }} ChangedFile */
 
-const guardedCode = ['src/core/types.ts', 'src/core/make.ts', 'src/core/spot.ts']
+// The front door of core, and what keeps units, whole bars and answers apart.
+const guardedCode = [
+  /^src\/core\/(?:index|units\/index|shapes\/index|memory\/bars|picture\/spot)\.ts$/,
+  // The types of every part, also of one that is new.
+  /^src\/core\/[^/]+\/types\.ts$/,
+]
 
 const ordinary = [
   // Except settings, which can switch rules off for the files around them, and node_modules, where ESLint never looks.
@@ -23,7 +28,7 @@ const ordinaryWhenNew = [/^(?:tests|browser)\/(?!.*(?:\.config\.|node_modules\/)
 function isGuardrail({ status, path, oldPath }) {
   const allowed = status === 'added' ? [...ordinary, ...ordinaryWhenNew] : ordinary
   const paths = oldPath === '' ? [path] : [path, oldPath]
-  return paths.some((name) => guardedCode.includes(name) || !allowed.some((pattern) => pattern.test(name)))
+  return paths.some((name) => guardedCode.some((pattern) => pattern.test(name)) || !allowed.some((pattern) => pattern.test(name)))
 }
 
 /**

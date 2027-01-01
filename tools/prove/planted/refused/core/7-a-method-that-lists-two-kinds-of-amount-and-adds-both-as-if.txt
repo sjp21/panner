@@ -1,7 +1,7 @@
-src/core/planted-7-a-method-that-lists-two-kinds-of-amount-and-adds-both-as-if.ts
+src/core/mixer/planted-7-a-method-that-lists-two-kinds-of-amount-and-adds-both-as-if.ts
 A method has one signature, because a second one can pass off decibels as energy
 
-import type { Energy, SongDb } from './types'
+import type { Energy, SongDb } from '../units'
 
 export class Adder {
   total = 0

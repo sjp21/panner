@@ -1,5 +1,5 @@
-src/core/planted-5-a-new-file-uses-soundofgroup.ts
+src/core/memory/planted-5-a-new-file-uses-soundofgroup.ts
 Only one place makes this, so that one kind of number or name cannot pass for another
 
-import { soundOfGroup } from './make'
-export const made = soundOfGroup
+import { withOwnSound } from './bars'
+export const made = withOwnSound

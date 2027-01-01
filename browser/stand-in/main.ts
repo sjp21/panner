@@ -1,10 +1,6 @@
 // A page that is only here so that the browser tests have something to test. The first real page replaces it.
 // It has no look worth keeping: delete it then, and do not copy from it.
-import { inDb, inLufs, place, places, row, rows } from '../../src/core/make'
-import { choose, look, receive, start } from '../../src/core/model'
-import { parse } from '../../src/core/parse'
-import { answerFor } from '../../src/core/spot'
-import type { Choice, Picture, Spot } from '../../src/core/types'
+import { answerFor, choose, inDb, inLufs, look, parse, place, places, receive, row, rows, start, type Choice, type Picture, type Spot } from '../../src/core'
 import { inlet } from '../contract'
 
 const size = { width: 1040, height: 640 }

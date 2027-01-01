@@ -1,8 +1,7 @@
 src/view/planted-1-counts-free-places-as-all-places-that-have-no-level.ts
-Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot
+Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core
 
-import { places } from '../core/make'
-import type { Picture, Place, Row } from '../core/types'
+import { places, type Picture, type Place, type Row } from '../core'
 
 export const freePlaces = (picture: Picture, row: Row): readonly Place[] =>
   places.filter((place) => picture.at(place, row).state !== 'heard')

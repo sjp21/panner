@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { inDb, place, places, row, rows, songDb } from '../src/core/make'
+import { inDb, place, places, row, rows } from '../src/core'
+import { songDb } from '../src/core/units'
 import { landOf, type Drawn, type Ground, type Land, type Size } from '../src/view/land'
 
 type Kind = 'track' | 'wide' | 'reverb'

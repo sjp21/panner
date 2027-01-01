@@ -1,7 +1,6 @@
 src/view/planted-1-not-heard-and-silent-are-told-apart-in-two-steps.ts
 
-import { inLufs } from '../core/make'
-import type { Picture } from '../core/types'
+import { inLufs, type Picture } from '../core'
 
 export function selectedLines(picture: Picture): readonly string[] {
   const { selected } = picture

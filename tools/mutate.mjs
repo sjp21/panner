@@ -1,6 +1,6 @@
 // Tests the tests: makes small breaks in core, one at a time, and checks that a test notices each one.
 // It runs on GitHub when core or its tests change, and not before a push.
-// `npm run mutate -- src/core/sound.ts` breaks only that file.
+// `npm run mutate -- src/core/mixer/sound.ts` breaks only that file.
 // Stryker decides what to break. Trying the breaks is done in tools/breaks, because Stryker starts Vitest again for
 // each one, which takes far longer than the tests.
 import { Instrumenter } from '@stryker-mutator/instrumenter'

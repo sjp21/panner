@@ -1,5 +1,7 @@
-import { bar } from './make'
-import type { Bar, BarSpan, Beat, Choice, Choices, Section } from './types'
+import { bar } from '../units'
+import type { Bar, Beat } from '../units'
+import type { BarSpan } from './bars'
+import type { Choice, Choices, Section } from './types'
 
 export type Song = { readonly end: Beat; readonly beatsPerBar: number; readonly tempo: number }
 

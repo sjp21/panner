@@ -1,8 +1,6 @@
 src/view/planted-2-name-tag-sits-at-the-middle-of-the-screen-positions-weighed.ts
 
-import { inDb, places } from '../core/make'
-import { answerFor } from '../core/spot'
-import type { Row, Sound } from '../core/types'
+import { inDb, places, answerFor, type Sound, type Row } from '../core'
 
 export function tagX(sound: Sound, r: Row, width: number): number {
   const points = places.map((p) => ({

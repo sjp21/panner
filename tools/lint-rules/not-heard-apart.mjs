@@ -12,7 +12,7 @@ export const notHeardApart = ESLintUtils.RuleCreator.withoutDocs({
     type: 'problem',
     schema: [],
     messages: {
-      door: 'Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core/spot. Then all three get an answer, and a section nobody has played cannot look like free space.',
+      door: 'Read a spot with answerFor(spot, { heard, silent, "nothing heard yet" }) from core. Then all three get an answer, and a section nobody has played cannot look like free space.',
       own: '"nothing heard yet" and "silent" get the same answer here. Give each its own words or color, or a section nobody has played can look like free space. An answer that shows nothing can be shared, such as 0 or false.',
     },
   },
