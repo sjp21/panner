@@ -127,16 +127,12 @@ function onePainter() {
         const judgedBy = heard.filter((other) => Math.abs(other - bar) <= 1)
         return { bar, judgedBy, madeFrom: judgedBy.flatMap((one) => [one, ...madeFrom.inBar(one)]) }
       })
-      return Split.together([...new Set(heard.filter(isIn(chosen)).map(partOf))].map((number) => {
+      return Split.together([...new Set(shown.map(({ bar }) => partOf(bar)))].map((number) => {
         const inPart = shown.filter(({ bar }) => partOf(bar) === number)
         return splitParts.get(`${part.name}, part ${number}`, inPart.flatMap(({ bar, madeFrom }) => [bar, ...madeFrom]), () => {
           const land = lander()
-          const mixes = new Map<Bar, Mix>()
-          const mixOf = (bar: Bar) => {
-            const made = mixes.get(bar) ?? mix([part.play(bar)], 1, land)
-            mixes.set(bar, made)
-            return made
-          }
+          const mixes = new Remembered<Mix>()
+          const mixOf = (bar: Bar) => mixes.get(`bar ${bar}`, [], () => mix([part.play(bar)], 1, land))
           return new Split(inPart.map(({ bar, judgedBy, madeFrom }) => ({
             heard: mixOf(bar), seats: part.isReturn ? nowhere : seats.get(`${part.name}, bar ${bar}`, madeFrom, () => seatsOf(together(judgedBy.map(mixOf)))),
           })))

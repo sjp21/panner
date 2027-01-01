@@ -167,8 +167,16 @@ describe('where a sound sits', () => {
     }
     expectRow(loop(model, 6, 20), 'wide', 20, () => 1)
     expectRow(loop(model, 6, 20), 'tracks', 20, () => 0)
-    // In the whole song, both show: each sound has its own loudest bar for everything, and for its narrow part.
+    // In the whole song both show. At every spot the loudest bar is wide, and what sat there in the verse is no part of that bar.
+    expectRow(loop(model, 1, 20), 'wide', 20, () => 1)
     expect([at(loop(model, 1, 20), 'crest', 50), at(loop(model, 1, 20), 'tracks', 50)]).toEqual([close(-10), 1])
+  })
+
+  test('what sat in one bar is no part of a louder one after it, where it does not sit', () => {
+    // With its neighbors, bar 2 has (0.2 + 0.04) / 0.04 as much at C as is even, which is over 6 dB. Bar 3 has (0.1 + 0.08) / 0.08.
+    const shown = picture([loud, take('voice', [[dry(0.1)], [dry(0.1)], even(0.04), even(0.04)])], 1, 4)
+    expectRow(shown, 'wide', 20, () => 1)
+    expectRow(shown, 'crest', 20, (place) => (place === 50 ? -10 : -Infinity))
   })
 
   test('a bar that is heard anew says something about the one before it and the one after it', () => {
