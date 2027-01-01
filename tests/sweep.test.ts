@@ -1,4 +1,4 @@
-// A pan that automation moves: each moment is judged as if the pan had been there in the whole song. The rule: DESIGN.md, "The look".
+// A pan that automation moves: each moment is judged as if the pan had been there in all the bars it is judged by. The rule: DESIGN.md, "The look".
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { look, places, type Everywhere, type Model, type Picture } from '../src/core'
@@ -126,10 +126,26 @@ describe('a dry track whose pan is swept', () => {
   })
 
   test('two sounds in one track both sit where they are', () => {
-    // At C they are at 19L and 19R. The steps are finer than one place, so many of them go by the same answer.
+    // At C they are at 19L and 19R. The steps are finer than one place.
     const shown = picture([loud, moved(sweep([dry(0.01, 20, 10), dry(0.01, 20, 22)], -12, 12, 4, 50))], 1, 4)
     expectRow(shown, 'wide', () => 0)
     expect([places.filter((place) => at(shown, 'tracks', place) === 1).length > 2 * 24, Math.max(...rowIn(shown, 'tracks'))]).toEqual([true, 1])
+  })
+})
+
+describe('a swept track that is dry in one part of the song and wide in another', () => {
+  // Dry in bars 1 to 4, and 12 dB louder and wide in bars 6 to 8. Its pan goes on from bar to bar.
+  const verse = sweep([dry(0.01)], -30, 0, 4, 8)
+  const chorus = sweep(even(0.0002), 5, 30, 3, 8)
+  const model = hear([loud, moved([...verse, [], ...chorus])])
+
+  test('is a track in the one, and wide in the other', () => {
+    expectPath(loop(model, 1, 4), 20, 50)
+    for (const bar of [6, 7, 8]) for (const place of [20, 50, 80]) expect([bar, at(loop(model, bar), 'wide', place), at(loop(model, bar), 'tracks', place)]).toEqual([bar, 1, 0])
+  })
+
+  test('also when the dry part is played again, with its pan where the chorus had it', () => {
+    expectPath(look(now(model, { dots: [dry(0.005)], pans: [20] })), 70, 70)
   })
 })
 
@@ -164,11 +180,11 @@ describe('what is wide stays wide under a swept pan', () => {
   })
 
   // In GAPS.md, "Where a sound sits, while it changes".
-  test('an Auto Pan device moves the sound before the slider, so to core it is a wide sound', () => {
-    // In each bar it is at four of the 33 positions, and after 30 bars it was at all of them.
-    const around = Array.from({ length: 30 }, (_, i) => [{ dots: [0, 1, 2, 3].map((more) => dry(0.01, 20, i + more)), pans: [0] }])
-    const shown = picture([loud, moved(around)], 16)
-    expect([at(shown, 'wide', 50), at(shown, 'tracks', 50)]).toEqual([1, 0])
+  test('an Auto Pan device moves the sound before the slider, so once it goes far enough it is a wide sound to core', () => {
+    // In each bar it is at so many of the 33 positions, each for as long as the others, and it moves on by one in every bar.
+    const around = (count: number) => picture([loud, moved(Array.from({ length: 16 }, (_, bar) => [{ dots: Array.from({ length: count }, (_, i) => dry(0.01, 20, bar + i)), pans: [0] }]))], 8)
+    expect([at(around(17), 'wide', 50), at(around(17), 'tracks', 50)]).toEqual([1, 0])
+    expect([at(around(2), 'wide', 25), at(around(2), 'tracks', 25)]).toEqual([0, 1])
   })
 })
 
@@ -224,7 +240,7 @@ describe('on random sweeps', () => {
     }))
   })
 
-  test('a bar looks as it would if the sliders had stayed there in the whole song', async () => {
+  test('a bar looks as it would if the sliders had stayed there in every bar', async () => {
     const bar = fc.record({ dots, pan: fc.integer({ min: -50, max: 50 }) })
     // So loud that it is zero dB whatever the pans do, because what is open goes by that.
     const loudest = { ...loud, bars: { 1: [{ dots: [dry(1000, 50)] }] } }

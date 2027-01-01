@@ -37,7 +37,7 @@ export function blend(parts: readonly { readonly sound: RawSound; readonly level
 }
 
 /** Adds each number in one list to the same one in another. */
-export function addList(to: Float64Array, from: Float64Array): void {
+export function addList(to: Float64Array, from: ArrayLike<number>): void {
   // A plain loop, because a big song goes through it 40 million times. With forEach the picture took much longer.
   for (let spot = 0; spot < to.length; spot++) to[spot] = (to[spot] ?? 0) + (from[spot] ?? 0)
 }

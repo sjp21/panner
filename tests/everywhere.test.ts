@@ -130,7 +130,7 @@ describe('where a sound sits', () => {
     expect(at(shown, 'crest', 50)).toBeCloseTo(-40, 6)
   })
 
-  test('is judged by the whole song, and not only by the section', () => {
+  test('is judged in each bar with the ones before and after it, in the section or not', () => {
     // On its own, bar 2 sticks out by less than 6 dB.
     const second = evenWithMore(0.001, 0.0015)
     const shown = picture([loud, take('voice', [[dry(0.1)], second])], 2)
@@ -143,12 +143,59 @@ describe('where a sound sits', () => {
     expect([at(pad, 'crest', 50), at(pad, 'wide', 50), at(pad, 'all', 50)]).toEqual([-Infinity, 1, close(-20)])
   })
 
+  test('a bar further away says nothing, also when the one in between was not heard', () => {
+    const second = evenWithMore(0.001, 0.0015)
+    const silentOrNotHeard: readonly Take['bars'][] = [{ 2: [{ dots: [] }] }, {}]
+    for (const between of silentOrNotHeard) {
+      for (const dryBar of [1, 5]) {
+        const voice = { id: 'voice', bars: { [dryBar]: [{ dots: [dry(0.1)] }], ...between, 3: [{ dots: second }] } }
+        expect(at(picture([loud, voice], 3), 'crest', 50)).toBe(-Infinity)
+        expect(at(picture([loud, { ...voice, bars: { ...voice.bars, [dryBar === 1 ? 2 : 4]: [{ dots: [dry(0.1)] }] } }], 3), 'crest', 50)).toBeCloseTo(db(0.0015), 5)
+      }
+    }
+  })
+
+  test('a dry verse stays narrow when the same track is wide and 12 dB louder after it', () => {
+    const verse = Array.from({ length: 4 }, () => [dry(0.1)])
+    const chorus = Array.from({ length: 16 }, () => even(0.1 * 10 ** 1.2 / 97))
+    const model = hear([{ ...loud, bars: { 1: loud.bars[1] ?? [], 20: loud.bars[1] ?? [] } }, take('voice', [...verse, ...chorus])])
+    for (const [from, to] of [[1, 4], [1, 1], [4, 4]] as const) {
+      const shown = loop(model, from, to)
+      expectRow(shown, 'wide', 20, () => 0)
+      expectRow(shown, 'crest', 20, (place) => (place === 50 ? -10 : -Infinity))
+      expectRow(shown, 'tracks', 20, within(50))
+    }
+    expectRow(loop(model, 6, 20), 'wide', 20, () => 1)
+    expectRow(loop(model, 6, 20), 'tracks', 20, () => 0)
+    // In the whole song both show. At every spot the loudest bar is wide, and what sat there in the verse is no part of that bar.
+    expectRow(loop(model, 1, 20), 'wide', 20, () => 1)
+    expect([at(loop(model, 1, 20), 'crest', 50), at(loop(model, 1, 20), 'tracks', 50)]).toEqual([close(-10), 1])
+  })
+
+  test('what sat in one bar is no part of a louder one after it, where it does not sit', () => {
+    // With its neighbors, bar 2 has (0.2 + 0.04) / 0.04 as much at C as is even, which is over 6 dB. Bar 3 has (0.1 + 0.08) / 0.08.
+    const shown = picture([loud, take('voice', [[dry(0.1)], [dry(0.1)], even(0.04), even(0.04)])], 1, 4)
+    expectRow(shown, 'wide', 20, () => 1)
+    expectRow(shown, 'crest', 20, (place) => (place === 50 ? -10 : -Infinity))
+  })
+
+  test('a bar that is heard anew says something about the one before it and the one after it', () => {
+    // Bars 9 and 10, and 19 and 20, are in different parts of the song, as core adds it up.
+    const second = evenWithMore(0.001, 0.0015)
+    for (const [bar, next] of [[9, 10], [10, 9], [19, 20], [20, 19], [14, 15]] as const) {
+      const before = looping(atRest(hear([loud, { id: 'voice', bars: { [bar]: [{ dots: second }], [next]: [{ dots: [] }] } }])), bar)
+      expect([at(look(before), 'crest', 50), at(look(before), 'wide', 50)]).toEqual([-Infinity, 1])
+      const after = look(send(before, [{ ...measuredMessage('voice', next, { dots: [dry(0.1)] }), pass: 2 }]))
+      expect([at(after, 'crest', 50), at(after, 'wide', 50)]).toEqual([expect.closeTo(db(0.0015), 5), expect.closeTo(9 / 10.5, 5)])
+    }
+  })
+
   test('a bar past the end of the song no longer counts, unless the section shows it', () => {
-    const heard = atRest(hear([loud, take('pad', [[dry(0.01)], [], even(0.1)])]))
+    const heard = atRest(hear([loud, take('pad', [[dry(0.01)], even(0.1)])]))
     expect(at(loop(heard, 1), 'crest', 50)).toBe(-Infinity)
-    const trimmed = send(heard, [song({ end: 8 })])
+    const trimmed = send(heard, [song({ end: 4 })])
     expect(at(loop(trimmed, 1), 'crest', 50)).toBeCloseTo(-20, 6)
-    expect(at(loop(trimmed, 1, 3), 'crest', 50)).toBe(-Infinity)
+    expect(at(loop(trimmed, 1, 2), 'crest', 50)).toBe(-Infinity)
   })
 })
 
@@ -285,17 +332,24 @@ describe('while playing', () => {
     expect([row(wide, 'wide'), row(wide, 'crest')]).toEqual([1, -Infinity])
   })
 
-  test('after that, all the bars that were heard do, and not the current moment', () => {
+  test('after that it still does, and what was heard before plays no part', () => {
     const pad = send(before, [playSound('guitar', 1, even(100, guitar))])
     const shown = look(send(pad, half(2, [dry(50, guitar)])))
-    expect([row(shown, 'all'), row(shown, 'wide'), row(shown, 'crest'), row(shown, 'tracks')]).toEqual([close(-10), 1, -Infinity, 0])
+    expect([row(shown, 'all'), row(shown, 'wide'), row(shown, 'crest'), row(shown, 'tracks')]).toEqual([close(-10), 0, close(-10), 1])
     const voice = send(before, [playSound('guitar', 1, [dry(100, guitar)])])
     const bump = look(send(voice, half(2, evenWithMore(1, 1, guitar))))
-    // Twice as much, because half a bar holds half of the energy.
-    expect([row(bump, 'crest'), row(bump, 'wide')]).toEqual([close(db(0.002)), close(0.9)])
+    expect([row(bump, 'crest'), row(bump, 'wide')]).toEqual([-Infinity, 1])
   })
 
-  describe('where the heard bars say nothing, the current moment does', () => {
+  test('faint noise in a bar that was heard before does not make a new dry note wide', () => {
+    const hiss = send(before, [playSound('guitar', 1, even(1e-9, guitar))])
+    const shown = look(send(hiss, half(2, [dry(50, guitar)])))
+    expectRow(shown, 'wide', guitar, () => 0)
+    expectRow(shown, 'crest', guitar, (place) => (place === 50 ? -10 : -Infinity))
+    expectRow(shown, 'tracks', guitar, within(50))
+  })
+
+  describe('after other notes', () => {
     /** A dry bass was heard in the guitar's row, and now half of bar 2 plays this. */
     const then = (...dots: readonly Dot[]) => look(send(send(before, [playSound('guitar', 1, [dry(100, guitar)])]), half(2, dots)))
 
@@ -323,17 +377,13 @@ describe('while playing', () => {
       expectRow(shown, 'tracks', guitar + 4, () => 0)
     })
 
-    test('a new note changes nothing where the pad was heard', () => {
+    test('two notes at once are narrow, also where a pad was heard', () => {
       const pad = send(before, [playSound('guitar', 1, even(1, guitar))])
       const shown = look(send(pad, half(2, [dry(50, guitar), dry(50, guitar + 12)])))
-      expect([row(shown, 'wide'), row(shown, 'crest'), row(shown, 'tracks')]).toEqual([1, -Infinity, 0])
-      expect([at(shown, 'wide', 50, guitar + 12), at(shown, 'crest', 50, guitar + 12), at(shown, 'tracks', 50, guitar + 12)]).toEqual([0, close(-10), 1])
-    })
-
-    test('the faintest sound that was heard there is enough to decide', () => {
-      const faint = send(before, [playSound('guitar', 1, even(1e-6, guitar + 3))])
-      expect(row(look(send(faint, half(2, [dry(50, guitar)]))), 'wide')).toBe(1)
-      expect(at(look(send(faint, half(2, [dry(50, guitar - 1)]))), 'wide', 50, guitar - 1)).toBe(0)
+      for (const at of [guitar, guitar + 12]) {
+        expectRow(shown, 'wide', at, () => 0)
+        expectRow(shown, 'crest', at, (place) => (place === 50 ? -10 : -Infinity))
+      }
     })
 
     test('once its bar is full, the new note is heard like any other, and a stop changes nothing', () => {
@@ -347,7 +397,7 @@ describe('while playing', () => {
     expect([at(shown, 'all', 50, 40), at(shown, 'crest', 50, 40), at(shown, 'tracks', 50, 40)]).toEqual([-Infinity, -Infinity, 0])
   })
 
-  test('bars in which it only rested say nothing about where it sits', () => {
+  test('so it does after bars in which it only rested', () => {
     const rested = send(before, [playSound('guitar', 1, [])])
     const shown = look(send(rested, half(2, [dry(50, guitar)])))
     expect([row(shown, 'wide'), row(shown, 'crest')]).toEqual([0, close(-10)])
@@ -359,9 +409,11 @@ describe('while playing', () => {
     model = send(model, [mixer('guitar', { pan: 30 }), clock(1e6)])
     expectRow(look(model), 'crest', guitar, (place) => (place === 80 ? -10 : -Infinity))
     expectRow(look(model), 'wide', guitar, () => 0)
-    // Now all of bar 1 is a pad, so that is what it is from here on.
+    // Then it plays a pad for a whole bar, and after a second of a dry sound a third of what counts is still the pad.
     model = send(model, [playSound('guitar', 1, even(1000, guitar), { pass: 3 })])
+    expectRow(look(model), 'crest', guitar, () => -Infinity)
     expectRow(look(send(model, [playSound('guitar', 2, [dry(1000, guitar)], { pass: 3, to: 2 })])), 'crest', guitar, () => -Infinity)
+    expect(at(look(send(model, [playSound('guitar', 2, [dry(1e5, guitar)], { pass: 3, to: 2 })])), 'crest', 80, guitar)).toBeGreaterThan(0)
   })
 
   test('a return is a return', () => {
@@ -469,7 +521,7 @@ describe('on random mixes', () => {
   })
 
   test('while playing, every number is what the rules say', async () => {
-    /** Some of it was heard in none of the bars, and some of what plays is in rows or at places that are new. */
+    /** What was heard before says nothing about it. */
     const played = fc.record({ isReturn: fc.integer({ min: 0, max: 3 }).map((n) => n === 0), bars: fc.array(inOneBar, { maxLength: 2 }), now: inRows(fc.integer({ min: 20, max: 28 })) })
     const among = [20, 21, 22, 23, 24, 25, 26, 27, 28, 40]
     const found = { narrow: 0, wide: 0 }
@@ -482,8 +534,7 @@ describe('on random mixes', () => {
       expect(shown.shows.kind).toBe('right now')
       // What plays now is smoothed in numbers of four bytes, so it is a little less exact.
       expect(mistakes(everywhere(shown), expected(all.map(atC), among, { now: all.map(({ now }) => ({ dots: now, pans: [0] })) }), among, 1e-5)).toEqual([])
-      // In rows 27 and 28 nothing was heard within three rows, so there only the moment can say anything.
-      for (const row of [27, 28]) for (const place of places) if (at(shown, 'all', place, row) !== -Infinity) found[at(shown, 'wide', place, row) === 1 ? 'wide' : 'narrow']++
+      for (const row of [20, 28]) for (const place of places) if (at(shown, 'all', place, row) !== -Infinity) found[at(shown, 'wide', place, row) === 1 ? 'wide' : 'narrow']++
     }))
     for (const count of Object.values(found)) expect(count).toBeGreaterThan(20)
   })

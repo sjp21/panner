@@ -34,6 +34,8 @@ const swept = () => send(seated(), [
   { kind: 'mixer moved', of: 'track 3', mixer: mixerMessage({ pan: 0, panAutomation: 'active' }) },
   ...Array.from({ length: 64 }, (_, i) => ({ ...measuredMessage('track 3', 1 + Math.floor(i / 16), { dots: dots.filter(({ step }) => step === 16), then: [{ pan: i / 3, panAutomation: 'active' }, { group: 'track 3: group 1' }] }), pass: 3, from: i / 4, to: (i + 1) / 4 })),
 ])
+/** Two tracks over 40 bars, which is four of the parts that core works them out in. */
+const long = () => send(hear(['track 3', 'track 4'].map((id) => ({ id, bars: barsOf(40) }))), [{ ...measuredMessage('track 4', 1, { dots: dots.filter(({ step }) => step === 16) }), pass: 2 }, clock(1e6)])
 
 const details = (found: TrackDetails | 'not heard') => {
   if (found === 'not heard') throw new Error('This was not heard, so its work says nothing.')
@@ -76,6 +78,7 @@ export const jobs: Readonly<Record<string, () => () => void>> = {
   'what is everywhere': () => { const model = drawn(seated()); return () => everywhere(model) },
   'what is everywhere again': () => { const model = everywhere(seated()); return () => everywhere(model) },
   'what is everywhere when a pan is swept': () => { const model = drawn(swept()); return () => everywhere(model) },
+  'what is everywhere after one bar of it was heard again': () => { const model = send(everywhere(long()), [{ ...measuredMessage('track 3', 20, { dots }), pass: 3 }]); return () => everywhere(model) },
   'what is everywhere after a slider is let go': () => { const model = send(everywhere(pan(seated(), 5)), [clock(2e6)]); return () => everywhere(model) },
   'a selected group after one of its tracks moved': () => {
     const model = drawn(oneGroup())

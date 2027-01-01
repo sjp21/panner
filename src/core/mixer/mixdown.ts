@@ -1,5 +1,6 @@
+import type { RawSound } from '../shapes'
 import type { Energy } from '../units'
-import { applyMixers, AtOnePan, lander, type Landing, type Stretch } from './desk'
+import { applyMixers, AtOnePan, lander, type Land, type Landing, type Stretch } from './desk'
 import { weighed } from './loudness'
 import { spreadOf } from './spread'
 import { Total } from './sound'
@@ -60,14 +61,21 @@ export function mix(bars: readonly (readonly Stretch[])[], share = 1): Mix {
 
 /** What plays at one pan, and where that puts it. */
 export type AtPan = { readonly landing: Landing; readonly mix: Mix }
-/** Each of these bars by itself, with what was heard at different pans apart. They come one at a time, so that a whole song of them is never in memory at once. */
-export function* mixEach(bars: readonly (readonly Stretch[])[]): Iterable<readonly AtPan[]> {
-  const land = lander()
+/** A bar with what was heard at different pans apart. */
+export const mixApart = (bar: readonly Stretch[], land: Land): readonly AtPan[] => [...applyMixers(bar, land).values()].map((sound) => {
+  const total = new Total()
+  sound.addTo(total, 1)
+  return { landing: sound.landing, mix: new Mix(total) }
+})
+
+/** What these bars have before their pans, one bar after the other, if all of them were at one pan. */
+export function mixAt(bars: readonly RawSound[], landing: Landing): Mix {
+  const total = new Total()
+  const [all, one] = [new AtOnePan(landing), new AtOnePan(landing)]
   for (const bar of bars) {
-    yield [...applyMixers(bar, land).values()].map((sound) => {
-      const total = new Total()
-      sound.addTo(total, 1)
-      return { landing: sound.landing, mix: new Mix(total) }
-    })
+    one.reuse(landing).add(bar, () => 1)
+    all.addBar(one)
   }
+  all.addTo(total, 1)
+  return new Mix(total)
 }

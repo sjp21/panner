@@ -27,29 +27,26 @@ function nearestPlace(position: number): Place {
   return place(50 + Math.sign(pan) * Math.floor(Math.abs(pan) + 0.5 + 1e-9))
 }
 
-/** The pan of its own slider, then those of its groups. */
-export type Pans = readonly PanSetting[]
-/** Where each of the 33 positions ends up at these pans, and how much louder its sound gets. */
-export type Landing = Placing & { readonly pans: Pans; readonly gains: readonly Gain[] }
+/** Where each of the 33 positions ends up, and how much louder its sound gets. */
+export type Landing = Placing & { readonly gains: readonly Gain[] }
 
-function land(pans: Pans, curve: PanCurve): Landing {
-  const sliders = pans.map(curve)
-  const left = sliders.reduce((product, pan) => product * pan.left, 1)
-  const right = sliders.reduce((product, pan) => product * pan.right, 1)
+function land(pans: readonly ReturnType<PanCurve>[]): Landing {
+  const left = pans.reduce((product, pan) => product * pan.left, 1)
+  const right = pans.reduce((product, pan) => product * pan.right, 1)
   const sides = steps.map((step) => ({ onLeft: rightShare((32 - step) / 32) * left, onRight: rightShare(step / 32) * right }))
   const places = sides.map(({ onLeft, onRight }) => nearestPlace(Math.atan2(Math.sqrt(onRight), Math.sqrt(onLeft)) / quarterTurn))
   return {
-    pans, places, gaps: gapsBetween(places),
+    places, gaps: gapsBetween(places),
     gains: sides.map(({ onLeft, onRight }) => gain(onLeft + onRight)),
   }
 }
 
 /** Finds where sound at these pans goes, and remembers it, because most bars of a song are at the same pans. */
-export type Land = (pans: Pans) => Landing
+export type Land = (pans: readonly PanSetting[]) => Landing
 export function lander(curve: PanCurve = livePan): Land {
   const known = new Map<string, Landing>()
   return (pans) => {
-    const landing = known.get(pans.join()) ?? land(pans, curve)
+    const landing = known.get(pans.join()) ?? land(pans.map(curve))
     known.set(pans.join(), landing)
     return landing
   }
@@ -61,7 +58,7 @@ export type Stretch = {
   readonly groups: readonly { readonly effect: Pick<GroupEffect, 'boost'>; readonly mixer: Sliders }[]
 }
 
-export const pansOf = ({ own, groups }: Stretch): Pans => [own.pan, ...groups.map(({ mixer }) => mixer.pan)]
+const pansOf = ({ own, groups }: Stretch) => [own.pan, ...groups.map(({ mixer }) => mixer.pan)]
 const levelOf = ({ own, groups }: Stretch) => {
   const level = [own, ...groups.map(({ mixer }) => mixer)].reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
   return (row: Row) => groups.reduce((product, { effect }) => product * effect.boost(row), level)
@@ -158,17 +155,5 @@ export function applyMixers(pieces: readonly Stretch[], land: Land, spare?: AtOn
   return byPan
 }
 
-/** All that was heard in a bar, before its pans, as one stretch. What stays at one pan is left as it is. */
-export function beforePans(bar: readonly Stretch[]): readonly Stretch[] {
-  const [first] = bar
-  if (!first || new Set(bar.map((piece) => pansOf(piece).join())).size === 1) return bar
-  const open = (mixer: Sliders) => ({ ...mixer, on: true, fader: gain(1) })
-  return [{
-    sound: blend(bar.map((piece) => ({ sound: piece.sound, level: levelOf(piece) }))), own: open(first.own),
-    groups: first.groups.map(({ mixer }) => ({ effect: { boost: () => gain(1) }, mixer: open(mixer) })),
-  }]
-}
-/** The same bar, if its pans had been here. */
-export const atPans = (bar: readonly Stretch[], [own, ...around]: Pans): readonly Stretch[] => bar.map((piece) => ({
-  ...piece, own: { ...piece.own, pan: own ?? piece.own.pan }, groups: piece.groups.map(({ effect, mixer }, i) => ({ effect, mixer: { ...mixer, pan: around[i] ?? mixer.pan } })),
-}))
+/** All that was heard in a bar with everything done to it but its pans. */
+export const beforePans = (bar: readonly Stretch[]): RawSound => blend(bar.map((piece) => ({ sound: piece.sound, level: levelOf(piece) })))
