@@ -6,9 +6,8 @@ import { Total } from './sound'
 export class Spots {
   readonly #loudest = new Total()
 
-  constructor(bars: readonly Mix[]) {
+  constructor(bars: Iterable<Mix>) {
     for (const bar of bars) this.#loudest.raiseTo(bar.nearby())
   }
   at(row: Row, place: Place): Energy { return this.#loudest.at(row, place) }
-  isSilent(): boolean { return this.#loudest.loudest() === 0 }
 }

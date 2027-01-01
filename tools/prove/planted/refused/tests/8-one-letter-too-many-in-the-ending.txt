@@ -2,8 +2,10 @@ tests/loudness.tests.ts
 Unused files
 
 import { expect, test } from 'vitest'
-import { loudness } from '../src/core/mixer/loudness'
+import { look, places, rows, start } from '../src/core'
 
-test('no energy is silent', () => {
-  expect(loudness(0)).toBe('silent')
+test('before anything is heard, nothing is loudest', () => {
+  const { details } = look(start())
+  const [place, row] = [places[50], rows[0]]
+  if (place !== undefined && row !== undefined) expect(details(place, row).loudest).toBe('nothing heard yet')
 })

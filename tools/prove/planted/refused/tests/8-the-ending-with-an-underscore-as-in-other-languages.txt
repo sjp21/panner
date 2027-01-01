@@ -2,9 +2,9 @@ tests/sections_test.ts
 Unused files
 
 import { expect, test } from 'vitest'
-import { choices } from '../src/core/memory/sections'
+import { look, start } from '../src/core'
 
 test('without a song, each section is one bar', () => {
-  const { wholeSong, loop } = choices({ kind: 'loop' }, undefined, undefined)
+  const { wholeSong, loop } = look(start()).choices
   expect([wholeSong.to, loop.to]).toEqual([1, 1])
 })

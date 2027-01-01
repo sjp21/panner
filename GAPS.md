@@ -125,6 +125,23 @@ The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user bef
 1. **Parts of the mockup that no walkthrough mentions.** It has a list of all tracks with their pans, a search box, and a list of tracks near the selected one. None of them is in `WALKTHROUGHS.md`. A list of all tracks would also need tracks that have not been heard, and `Picture` does not offer those yet.
 2. **The mockup's drag handle for a track.** The tool only reads from Live. The new line has a handle, but it only moves the line.
 
+## Where a sound sits, while it changes
+Measured on 2027-01-01 with 59 made-up tracks of 16 bars, where the right answer is known, and on parts of two real songs, not in Live. The rule is in `DESIGN.md`, "The look": a bar with its neighbors when stopped, the current moment while playing.
+
+| On average, and at worst | All its bars, as it was | Now |
+|---|---|---|
+| Dry verse before a wide chorus 9 to 15 dB louder: purple when stopped | 30%, 100% | 0.4%, 2% |
+| The same: the count misses it | 47%, 100% | 4%, 17% |
+| The same while it is played again: purple | 30%, 100% | 0 |
+| New dry note after faint stereo noise: purple in its first bar | 10%, 71% | 0 |
+
+What it gets wrong:
+- **In long sections the count takes in more wide sound,** because every bar has its own chance to stick out: 16% of the spots of wide sounds in 16 bars, and it was 8%. In one bar it is 6%, and it was 5%.
+- **A dry bar right beside a much louder wide one can be missed,** because the wide one is added to it. That is the 4% above.
+- **The colors of wide sounds change a little more while playing:** on the two songs, 2 to 3% of the spots from one picture to the next.
+- **A dry sound with a stereo reverb inside it stays 23 to 29% purple.** That was so with every rule that was tried. The listening smears it, so choosing other bars cannot fix it.
+- **A dry track whose pan is swept by automation can be purple when stopped,** and is not counted then. A bar is judged with the two beside it, so this happens when the track goes over 17 places or more in three bars, or only 9 places next to 50L or 50R. 20L to 20R in 8 bars is blue. 50L to 10L in 8 bars is purple in the first two bars. While playing, a track that the pan slider moves is blue where it is. If an effect inside the track moves it 5 places a bar, 12% of it is purple while playing, and the count misses it 35% of the time. Judged by all heard bars, it was 21 to 26%.
+
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
 - **The effect is worked out once,** when the bar is heard, and kept. So a group is never compared with tracks that joined, left or changed later.
@@ -174,14 +191,32 @@ On 2026-12-26. All of it is easy to change.
 | The same fader moves on | 0.02 | 0.05 |
 | Letting go of a slider, or turning a track off | 0.4 to 0.6, once | 0.03 to 0.1, once |
 | The picture after a stop | 0.3, once | 0.05, once |
-| The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed |
+| The same with all 100 sounds asked about one by one | not measured | 1.3, once; then only what changed. Since 2027-01-01 this is part of the table below |
 | The outline of a selected group of 40 tracks, and again after one of its faders moves | 0.08, then 0.01 | 0.2, then 0.1 |
 | The outline of one selected track | 0.003 | 0.03 |
 | The moving picture, for each frame, with 60 groups | 0.03, plus 0.07 to 0.09 to take in a stretch of every track and group | the same |
 
 Each sound now has to be placed in every bar, and not once for the whole section. That is where the 1.3 seconds go. It is for 100 bars of the biggest song, and it is why `core` has to run beside the page and not on it.
 
-So the moving picture can be redrawn about 8 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
+**What kind of sound is where** (`Picture.everywhere`), in the same song, measured on 2027-01-01 on a slower computer. Every track sits at one place in every row and is wide around it, which is the most work there is. The times include the picture itself.
+
+| What | Seconds |
+|---|---|
+| The first look | 5 to 6, once. 1.0 of it is the picture itself |
+| A pan or fader starts to move | 0.2 |
+| The same pan moves on | 0.02 |
+| Letting go | 0.05 to 0.2, once |
+| Letting go of the pan of a group with 40 tracks | 2.1 to 2.2, once |
+| Another section of 8 bars | 0.25, once |
+| The whole song again after that | 0.4, once |
+| The picture after a stop, when every track was heard anew in one bar | 0.5, once |
+| The moving picture, for each frame | 0.1 to 0.15 |
+
+The cause is the same: 10,000 bars are placed once for the total and once for each sound by itself, and each of them is then added up over its neighbors and compared with the loudest bar so far. Judging where a sound sits takes about a third of the first look, because it is done for every bar. Once this is known, the sounds one by one cost nothing more.
+
+Each sound is kept in parts of 10 bars. When one bar of a track is heard, 3 bars are judged again and 10 are taken apart again, or 20 at the edge of a part. Before, it was all 100. That takes 155 MB more in this song: 356 MB in all, and it was 201.
+
+So the moving picture can be redrawn about 7 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 
 ## What a real chorus showed
 Six bars from one of the user's songs on 2026-12-26, exported as single tracks, and only their average. Only numbers are kept here.

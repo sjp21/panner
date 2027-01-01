@@ -17,6 +17,8 @@ export class Mix {
   }
   /** What each spot has with everything nearby added up. */
   nearby(): Total { return this.#total.nearby() }
+  /** The energy at every spot as one list, row by row. */
+  amounts(): ArrayLike<number> { return this.#total.amounts() }
   loudest(): Energy { return this.#total.loudest() }
   spread() { return spreadOf(this.#total) }
   weight(): number { return weighed(this.#total.addedUp('row')) }
