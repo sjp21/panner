@@ -247,6 +247,27 @@ describe('Set up and several copies', () => {
       expect(spans(takesOf(messages, hat))).toEqual(quarters(0, 8))
       expect(spans(takesOf(messages, bass))).toEqual(quarters(0, 8))
     })
+    test('when Live repeats what an input hears, nothing is missed', () => {
+      const { live, bass, play } = twoTracks()
+      let isDone = false
+      const messages = play([{ from: 0, to: 8 }], new Map([[bass, tone(1000)]]), { meanwhile: (beat) => {
+        if (isDone || beat < 3.5) return
+        isDone = true
+        live.repeatEverything()
+      } })
+      expect(spans(onlySound(messages, bass))).toEqual(quarters(0, 8))
+    })
+    test('a list of inputs that never stays the same does not keep Live busy', () => {
+      const { live, tracks, setUp } = openSet(many(40), { manners: { questionTakes: 1 } })
+      setUp()
+      const names = ['One', 'Other']
+      const before = live.asked()
+      for (let i = 0; i < 6000; i++) {
+        for (const track of tracks.slice(0, 1)) live.rename(track, names[i % 2] ?? '')
+        live.wait(10)
+      }
+      expect((live.asked() - before) / 60).toBeLessThan(250)
+    })
     test('without a word from Live, a change is still found within 21 seconds', () => {
       const { live, bass, hat, status } = openSet((live) => ({ bass: live.addTrack({ name: 'Bass' }), hat: live.addTrack({ name: 'Hat' }) }), { manners: { tellsWhatInputsHear: false } })
       live.listenByHand(1, bass)

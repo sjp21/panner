@@ -51,7 +51,7 @@ export function inputsFor(live: LiveSet, choose: ChooseForAnInput, hearsSomethin
         })
         later(() => {
           if (isSame(before, typesOffered())) done(sourcesBehind(choicesIn(before), sources), all)
-          else readOffered(done)
+          else after(settlesWithin, () => { readOffered(done) })
         })
       })
     })

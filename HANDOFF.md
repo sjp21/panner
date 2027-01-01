@@ -220,9 +220,13 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 - After 1.5 seconds the copy with the lowest name is in charge. It reads the set, fetches the tables of all copies, and shows the list. When the others have not heard it in three rounds, another takes over. Rounds, not seconds, so that Live standing still changes nothing.
 - Set up only changes inputs that are wrong. The copy in charge makes the plan; each copy writes its own inputs, one at a time, and stops when the song starts to play.
 - An input is matched to a track by name, because Live offers nothing better: first by the whole name, then without the number in front. Tracks with the same name are taken in order. Live does not offer tracks without sound, nor the tool's own (seen in the reports of the listening test: always the tracks and returns plus 4).
-- Live renames tracks when one is added. So the tool reads the list of inputs before and after the names, and starts over when it changed in between.
+- Live renames tracks when one is added. So the tool reads the list of inputs before and after the names, and starts over a second later when it changed in between.
 - When an input is changed by hand, it counts as hearing nothing until the song has stopped and the tool has looked again, a second later. What was heard goes to the track that the input had while it played. The tool counts on Live to announce such a change, as [its documentation](https://docs.cycling74.com/apiref/lom/deviceio/) says; without it, the look every 20 seconds while stopped would find it. **Not tried in Live yet.**
 - A track on two inputs is sent once, from the first of them.
+- Left open, found by a reviewer in the pretend Live:
+  - With slow plugins, an input changed about a second before a stop can put the last quarter under the wrong track: in 1 of 40 random runs with 100 ms of delay, in 13 of 40 with a whole second.
+  - Nothing on the screen says that Set up is running.
+  - Pressed within a second of adding a copy of the tool, Set up can say that tracks don't fit although they do. Pressing it again should help.
 
 ## What it leaves out on purpose
 Everything is sent in quarters of a bar, or in longer pieces when the computer can't keep up (see "Staying current"). A piece is left out when:
