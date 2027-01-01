@@ -27,7 +27,7 @@ function inSolo({ sources, selected }: Known, soloed: readonly Id[]): Pick<Known
 }
 
 /** What the full mix knows about the effects of the groups that are heard whole in the solo. With only some of its tracks, a group may do something else. */
-export function latelyOfWhole({ sources, lately }: Known, soloed: readonly Id[]): Known['lately'] {
+function latelyOfWhole({ sources, lately }: Known, soloed: readonly Id[]): Known['lately'] {
   const heard = heardInSolo(sources, soloed)
   return new Map([...lately].filter(([group]) => sources.every((source) => heard.includes(source) || !source.groups.includes(group))))
 }
