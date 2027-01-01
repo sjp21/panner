@@ -40,7 +40,7 @@ const faderOf = ({ faderDb = 0 }: Knobs) => (faderDb === '-inf' ? -Infinity : fa
 function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, savedAt, late, order, step = middle, outerBeats = 1, hit = { at: 0, lasts: 1 }, comesIn = 0 }: Way) {
   const places: readonly { readonly of: Slider; readonly at: number; readonly knobs: Knobs }[] = moves.reduce<{ of: Slider; at: number; knobs: Knobs }[]>((made, { of, at, to, steps }) => {
     const from = made.filter((one) => one.of === of).at(-1)?.knobs ?? atStart[of] ?? {}
-    const between = (i: number): Knobs => ({ ...to, faderDb: faderOf(from) + ((faderOf(to) - faderOf(from)) * i) / steps })
+    const between = (i: number): Knobs => i === steps ? to : ({ ...to, faderDb: faderOf(from) + ((faderOf(to) - faderOf(from)) * i) / steps })
     return [...made, ...Array.from({ length: steps }, (_, i) => ({ of, at: at + i / 10, knobs: between(i + 1) }))]
   }, [])
   const placeAt = (of: Slider, beat: number) => places.filter((one) => one.of === of && one.at <= beat).at(-1)?.knobs ?? atStart[of] ?? {}
@@ -238,7 +238,7 @@ describe('a slider moved by hand while the song plays', () => {
       model = send(model, messages)
       const picture = look(model)
       // What was played goes in the picture when it comes in, so that is when to look. While a pan is being moved, its sound is left out.
-      return at >= from && messages.length > 1 && picture.moving.length === 0 ? [loudest(picture, 'drum') - rightAt(at)] : []
+      return at >= from && messages.length > 1 && picture.moving.length === 0 && rightAt(at) > -99 ? [loudest(picture, 'drum') - rightAt(at)] : []
     })
   }
   const furthest = (all: readonly number[]) => Math.max(...all.map(Math.abs))
@@ -253,12 +253,14 @@ describe('a slider moved by hand while the song plays', () => {
       { name: 'a long ride up', from: -16, to: 0, beats: 6 },
     ])('$name shows what the effects of the group leave of the sound', ({ from, to, beats }) => {
       const ride = (at: number): readonly Move[] => [{ of: 'drum', at, to: { faderDb: to }, steps: beats * 10 }]
-      const way = { ...halving, start: { drum: { faderDb: from } } }
+      const way = { ...noEffects, effects: { inner: -9, outer: 0 }, start: { drum: { faderDb: from } } }
       expect(furthest(offs(ride(0.3), way))).toBeLessThan(0.25)
       // The same as it comes in later, where nothing in the group played before. Any sound that starts fades in over a second, so it is held against the same ride in a group without effects.
       const without = offs(ride(6.3), { ...way, comesIn: 6, effects: noEffects.effects })
       expect(without[0]).toBeCloseTo(-3.9, 0)
       expect(furthest(offs(ride(6.3), { ...way, comesIn: 6 }).map((off, i) => off - (without[i] ?? NaN)))).toBeLessThan(0.25)
+      // Of the 3 dB of the inner group, a ride can explain as much as it moves in two beats. Those of the outer one are known.
+      expect(furthest(offs(ride(0.3), { ...way, effects: halving.effects }))).toBeLessThan(Math.abs(to - from) > 6 ? 3.05 : 0.25)
       for (const at of [0, 0.45, 0.9]) expect(furthest(offs(ride(0.3), { ...way, hit: { at, lasts: 0.1 } }))).toBeLessThan(1.5)
     })
     test('a pan shows what they leave of it as soon as it is let go', () => {
@@ -267,15 +269,18 @@ describe('a slider moved by hand while the song plays', () => {
       // It moved 0.3 into the beat, and all the way left doubles the sound. So that beat had 0.7 dB less than where it was saved says, and no stretch can tell.
       expect(furthest(all)).toBeLessThan(0.7)
     })
-    const sliders = fc.constantFrom(-20, -6, -1, 0)
+    const sliders = fc.constantFrom<number | '-inf'>(-20, -6, -1, 0)
     const first = fc.record({
       start: fc.record({ drum: fc.record({ faderDb: sliders }), inner: fc.record({ faderDb: sliders }) }), savedAt: fc.double({ min: 0.01, max: 0.99, noNaN: true }), late: fc.double({ min: 0.02, max: 1.4, noNaN: true }),
       order: fc.shuffledSubarray([0, 1, 2], { minLength: 3, maxLength: 3 }), outerBeats: fc.constantFrom<1 | 2>(1, 2), hit: fc.record({ at: fc.double({ min: 0, max: 0.9, noNaN: true }), lasts: fc.constantFrom(0.02, 0.1) }),
     })
-    const move = fc.record({ of: fc.constantFrom<Slider>('drum', 'inner', 'outer'), after: fc.integer({ min: 0, max: 300 }), faderDb: sliders, steps: fc.constantFrom(1, 7, 20, 60) })
-    const inTurn = (chosen: readonly { readonly of: Slider; readonly after: number; readonly faderDb: number; readonly steps: number }[]) => {
+    const move = fc.record({ of: fc.constantFrom<Slider>('drum', 'inner', 'outer'), after: fc.integer({ min: 0, max: 300 }), faderDb: fc.constantFrom<number | '-inf'>(-20, -6, -1, 0, '-inf'), steps: fc.constantFrom(1, 7, 20, 60) })
+    const inTurn = (chosen: readonly { readonly of: Slider; readonly after: number; readonly faderDb: number | '-inf'; readonly steps: number }[]) => {
       let end = 0
-      return chosen.map(({ of, after, faderDb, steps }): Move => {
+      const isAllDown = chosen.some(({ faderDb }) => faderDb === '-inf')
+      return chosen.map(({ of, after, faderDb, steps: slowly }): Move => {
+        // There is no halfway between all the way down and something.
+        const steps = isAllDown ? 1 : slowly
         const at = end + after / 100 + 0.003
         end = at + steps / 10
         return { of, at, to: { faderDb }, steps }
@@ -288,26 +293,46 @@ describe('a slider moved by hand while the song plays', () => {
       }))
     })
     test('a move never makes it further off than the effects themselves, also with a compressor', async () => {
-      const outer = fc.constantFrom(-12, -5, -0.5, 4, compressor)
-      await fc.assert(fc.property(first, many, outer, (way, chosen, outer) => {
+      const does = fc.constantFrom(-12, -5, -0.5, 4)
+      const effects = fc.oneof(does.map((inner) => ({ inner, outer: 0 })), does.map((outer) => ({ inner: 0, outer })), fc.constant({ inner: 0, outer: compressor }))
+      await fc.assert(fc.property(first, many, effects, (way, chosen, effects) => {
         // The most that this compressor does is 10 dB.
-        const most = typeof outer === 'number' ? Math.abs(outer) : 10
-        expect(furthest(offs(inTurn(chosen), { ...way, effects: { inner: 0, outer } }, way.outerBeats + way.late))).toBeLessThan(most + 0.01)
+        const most = typeof effects.outer === 'number' ? Math.abs(effects.inner + effects.outer) : 10
+        expect(furthest(offs(inTurn(chosen), { ...way, effects }, way.outerBeats + way.late))).toBeLessThan(most + 0.01)
       }))
+    })
+    test('what an outer group does is known while a track in the inner one is moved, also if they do the opposite', async () => {
+      await fc.assert(fc.property(first, many, fc.constantFrom(-9, -3, 0, 6), fc.constantFrom(-12, -5, 0, 4), (way, chosen, inner, outer) => {
+        const moves = inTurn(chosen.map((one) => ({ ...one, of: 'drum' })))
+        // If it is all the way down in the first beat, nothing may have come through yet. Then nothing is known.
+        fc.pre(!moves.some(({ at, to }) => at < way.outerBeats && to.faderDb === '-inf'))
+        expect(furthest(offs(moves, { ...way, effects: { inner, outer } }, way.outerBeats + way.late))).toBeLessThan(Math.abs(inner) + 0.01)
+      }))
+    })
+    test('a dip by hand is no effect either while automation moves the pan', () => {
+      const swept = Array.from({ length: 140 }, (_, i) => ({ at: 0.03 + i * 0.07, pan: Math.round(20 * Math.sin(i)) }))
+      const faderAt = (at: number) => (at < 4.6 ? 0 : at < 5.15 ? -1 : at < 5.55 ? -12 : -3)
+      const hands = [4.6, 5.15, 5.55].map((at) => ({ at, pan: swept.filter((one) => one.at <= at).at(-1)?.pan ?? 0 }))
+      const moves = [...swept, ...hands].sort((one, other) => one.at - other.at).map(({ at, pan }): Move => ({ of: 'drum', at, to: { faderDb: faderAt(at), pan, panAutomation: 'active' }, steps: 1 }))
+      const way = { ...noEffects, savedAt: 0.8, comesIn: 5, hit: { at: 0.3, lasts: 0.1 }, start: { drum: { panAutomation: 'active' } } } as const
+      const all = offs(moves, way)
+      // It fades in over a second, like any sound that starts.
+      expect(all[0]).toBeCloseTo(-3.9, 0)
+      expect(Math.min(...all)).toBeGreaterThan(-4)
     })
     test('a sound that comes in while it is moved, where only the group itself had sound, is a track and not the group', () => {
       const inRows = (energies: Readonly<Record<number, number>>) => Float64Array.from(rows, (_, i) => energies[i] ?? 0)
       const [here, loud] = [rows[row], rows[2]]
       if (here === undefined || loud === undefined) throw new Error('no such row')
-      const before = changeBetween(inRows({ 2: 1 }), inRows({}), inRows({ 2: 1, [row]: 0.1 }))
+      const before = changeBetween(inRows({ 2: 1 }), inRows({ 2: 1 }), inRows({ 2: 1, [row]: 0.1 }))
       expect([before.boost(here), before.left(here)]).toEqual([1, 1])
       const into = inRows({ 2: 1, [row]: 1 })
       // A quarter came out of what was saved, and the slider let through at least half of that and at most twice as much.
-      const guess = changeBetween(into, inRows({}), inRows({ 2: 1, [row]: 0.25 }), before, { least: inRows({ 2: 1, [row]: 0.5 }), most: inRows({ 2: 1, [row]: 2 }) })
+      const guess = changeBetween(into, into, inRows({ 2: 1, [row]: 0.25 }), before, { least: inRows({ 2: 1, [row]: 0.5 }), most: inRows({ 2: 1, [row]: 2 }) })
       expect([guess.boost(here), guess.left(here), guess.boost(loud), guess.left(loud)]).toEqual([0.25, 0, 1, 0])
       // New frequencies, 60 dB below the rest, from the move itself.
       const quiet = (energy: number) => inRows({ 2: 1, [row]: energy })
-      const noise = changeBetween(quiet(1e-6), inRows({}), quiet(1e-5), noEffect, { least: quiet(1e-7), most: quiet(1e-6) })
+      const noise = changeBetween(quiet(1e-6), quiet(1e-6), quiet(1e-5), noEffect, { least: quiet(1e-7), most: quiet(1e-6) })
       expect([noise.boost(here), noise.left(here)]).toEqual([1, 0])
     })
   })

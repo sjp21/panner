@@ -77,8 +77,8 @@ export type OnTheWayOut = {
   readonly heard: Float64Array
   /** What went into each group it sits in, innermost first. */
   readonly into: readonly Float64Array[]
-  /** If its fader or pan was moved by hand in it: the least and the most that `into` can really have been. */
-  readonly moved?: { readonly [by in keyof Span]: readonly Float64Array[] }
+  /** If its fader or pan was moved by hand in it: the least and the most that can really have gone into the innermost one. */
+  readonly moved?: Span
 }
 
 /** What comes from listening. A solo has its own (soloed.ts), so what is added here must be asked for there too. */
@@ -141,10 +141,9 @@ export function mixersOf(m: Known, id: Id, groups: readonly GroupId[]): Mixers |
  */
 export const wasMoved = (m: Known, id: Id, { sound, mixers: { own } }: Measured | GroupMeasured) =>
   [m.places.get(id)?.[0], m.mixers.get(id)].some((other) => other !== undefined && isMovedByHand(other, own)) && rowsPast(sound, []).heard.some((energy) => energy > 0)
-/** Where the sliders can have been since this was saved. */
+/** Where the sliders can have been since this was saved: every place since the first one like it. */
 export function placesSince(places: readonly Mixer[] = [], saved: Mixer): readonly Mixer[] {
-  const at = places.findIndex(({ fader, pan }) => fader === saved.fader && pan === saved.pan)
-  return [saved, ...(at < 0 ? places.slice(-1) : places.slice(at + 1))]
+  return [saved, ...places.slice(places.findIndex((place) => !isMovedByHand(place, saved)) + 1)]
 }
 /** With one more place. Of what automation does, only the newest is kept, because it goes on for the whole song. */
 export function withPlace(places: readonly Mixer[] = [], now: Mixer): readonly Mixer[] {

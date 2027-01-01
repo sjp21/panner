@@ -1,5 +1,5 @@
 // What is heard right now, for the moving picture: DESIGN.md, decision 9.
-import { blend, changeBetween, noEffect, rowsPast, weighed, type GroupEffect } from '../mixer'
+import { blend, changeBetween, noEffect, rowsPast, weighed, type GroupEffect, type Span } from '../mixer'
 import { beat, gain, rows, type Beat, type GroupId, type Row } from '../units'
 import {
   groupsAround, insideOf, isShown, mixersOf, withEntry, type GroupMeasured, type Id, type Inside, type Known, type LoudFor, type Measured, type OnTheWayOut, type Recent,
@@ -27,18 +27,20 @@ function wayOut({ sound, mixers: { own, groups } }: Measured | GroupMeasured, pl
   // What is between two places of a slider lets through no more and no less than both, so only the outermost ones matter.
   const ends = (of: 'fader' | 'pan') => [...places, own].sort((one, other) => one[of] - other[of]).filter((_, i, all) => i === 0 || i === all.length - 1)
   const [down, up] = ends('fader').map(({ fader }) => fader)
-  const atZero = ends('pan').filter(({ pan }, i, all) => i === 0 || pan !== all[0]?.pan).map(({ pan }) => pastAll({ ...own, fader: gain(1), pan }).into)
-  const among = (pick: (...energies: readonly number[]) => number, fader = 0) => saved.into.map((into, i) => into.map((_, row) => fader * pick(...atZero.map((one) => one[i]?.[row] ?? 0))))
+  const atZero = ends('pan').filter(({ pan }, i, all) => i === 0 || pan !== all[0]?.pan).map(({ pan }) => pastAll({ ...own, fader: gain(1), pan }).into[0])
+  const among = (pick: (...energies: readonly number[]) => number, fader = 0) => silence().map((_, row) => fader * pick(...atZero.map((into) => into?.[row] ?? 0)))
   return { ...saved, moved: { least: among(Math.min, down), most: among(Math.max, up) } }
 }
 function added(one: OnTheWayOut, other: OnTheWayOut): OnTheWayOut {
   const add = (inRows: Float64Array, more = silence()) => inRows.map((energy, row) => energy + (more[row] ?? 0))
-  const addAll = (by: By) => wentInto(one, by).map((into, i) => add(into, wentInto(other, by)[i]))
-  return { heard: add(one.heard, other.heard), into: addAll('saved'), ...((one.moved ?? other.moved) && { moved: { least: addAll('least'), most: addAll('most') } }) }
+  const addEnd = (by: keyof Span) => add(nextInto(one, by), nextInto(other, by))
+  return {
+    heard: add(one.heard, other.heard), into: one.into.map((into, i) => add(into, other.into[i])),
+    ...((one.moved ?? other.moved) && { moved: { least: addEnd('least'), most: addEnd('most') } }),
+  }
 }
-type By = 'saved' | 'least' | 'most'
-/** What went into each group, going by where the sliders were saved, or the least or the most that it can have been. */
-const wentInto = ({ into, moved }: OnTheWayOut, by: By) => (by === 'saved' ? into : moved?.[by] ?? into)
+/** What went into the innermost group that it sits in: going by where its sliders were saved, or the least or the most that it can have been. */
+const nextInto = ({ into, moved }: OnTheWayOut, by?: keyof Span) => (by && moved?.[by]) ?? into[0] ?? silence()
 
 /** What the effects now leave of a sound that goes through these groups. Of what a group plays, only its own sound counts, because its tracks are there already. */
 function leftOf(m: Known, id: Id, groups: readonly GroupId[]) {
@@ -70,34 +72,29 @@ export function settled(m: Known, id: Id, { waiting, ...recent }: Recent): Recen
 /** The same for all of these, or for everything. */
 export const allSettled = (m: Known, these?: readonly { readonly id: Id }[]) =>
   new Map([...m.recent].map(([id, recent]) => [id, !these || these.some((one) => one.id === id) ? settled(m, id, recent) : recent]))
-/** Whether the fader or pan of something in this group was moved by hand in what is waiting. */
-function isMovedIn(m: Known, group: GroupId): boolean {
+/** What plays straight into this group: each track that is in no group inside it, and each such group as a whole. */
+const straightInto = (m: Known, group: GroupId) => {
   const { tracks, groups } = insideOf(m, group)
-  return [...tracks, ...groups].some(({ id }) => m.recent.get(id)?.waiting?.rows.moved)
+  return [...tracks, ...groups].filter(({ between }) => between.length === 0).flatMap(({ id }) => m.recent.get(id)?.waiting?.rows ?? [])
 }
+/** Whether the fader or pan of something that plays straight into this group was moved by hand in what is waiting. */
+const isMovedIn = (m: Known, group: GroupId) => straightInto(m, group).some(({ moved }) => moved)
 /** Compares what came out of a group with what went in, since that was last done. The groups in it have to be done first. */
 function compared(m: Known, group: GroupId): GroupEffect {
-  const into = (id: Id, by: By, i: number) => { const way = m.recent.get(id)?.waiting?.rows; return way && wentInto(way, by)[i] }
-  const wentIn = (inside: readonly Inside[], by: By) => {
+  const fromTracks = silence()
+  for (const { id, between } of insideOf(m, group).tracks) {
+    const way = m.recent.get(id)?.waiting?.rows
+    const into = way?.into[between.length]
+    const left = leftOf(m, id, between)
+    // A track can have been heard before it was pulled all the way down, and saved after that.
+    if (into) for (const row of rows) fromTracks[row] = (fromTracks[row] ?? 0) + (into[row] || (way.moved?.most[row] ?? 0)) * left(row)
+  }
+  const wentIn = (by?: keyof Span) => {
     const total = silence()
-    for (const { id, between } of inside) {
-      const from = into(id, by, between.length)
-      if (!from) continue
-      const left = leftOf(m, id, between)
-      // A group on the way can have been moved as well.
-      const moved = by === 'saved' ? [] : between.flatMap((group) => { const [as, saved] = [into(group, by, 0), into(group, 'saved', 0)]; return as && saved && as !== saved ? [{ as, saved }] : [] })
-      for (const row of rows) {
-        let energy = (from[row] ?? 0) * left(row)
-        for (const { as, saved } of moved) { const times = (as[row] ?? 0) / (saved[row] ?? 0); energy = times === Infinity ? times : energy * (times || 0) }
-        total[row] = (total[row] ?? 0) + energy
-      }
-    }
+    for (const way of straightInto(m, group)) nextInto(way, by).forEach((energy, row) => { total[row] = (total[row] ?? 0) + energy })
     return total
   }
-  const { tracks, groups } = insideOf(m, group)
-  const inIt = [...tracks, ...groups]
-  const moved = isMovedIn(m, group) ? { least: wentIn(inIt, 'least'), most: wentIn(inIt, 'most') } : undefined
-  return changeBetween(wentIn(tracks, 'saved'), wentIn(groups, 'saved'), m.recent.get(group)?.waiting?.rows.heard ?? silence(), m.lately.get(group), moved)
+  return changeBetween(fromTracks, wentIn(), m.recent.get(group)?.waiting?.rows.heard ?? silence(), m.lately.get(group), isMovedIn(m, group) ? { least: wentIn('least'), most: wentIn('most') } : undefined)
 }
 /** Works out the effects of a group that is in no other, and of those in it, once all of it was heard equally far. Until then everything in it waits. */
 function settle(m: Known, outermost: GroupId): Known {

@@ -25,7 +25,7 @@ function inRows(stretches: readonly Stretch[]): Float64Array {
 
 /**
  * What went into a group while a slider was moved, from where it was saved, the least and the most that it can be, and what it has to be if the effects still do what they did.
- * If that can't be, the effects have changed. Then it is what was saved, but no more than twice as far off in dB as it has to be: so the effects never end up further from the truth than they were.
+ * If that can't be, the effects have changed. Then it is what was saved, but no more than twice as far off in dB as it has to be: so the effects of this group never end up further from the truth than they were.
  */
 function likely(saved: number, least: number, most: number, expected: number): number | 'as expected' {
   if (expected < least) return Math.min(saved, (least * least) / expected)
@@ -38,11 +38,11 @@ function likely(saved: number, least: number, most: number, expected: number): n
  * A row where nothing went in and nothing came out says nothing about the effects, so there it is what was known before.
  * If a slider was moved meanwhile, `into` is not known well. What was known before then holds as long as it can explain what came out.
  */
-export function changeBetween(fromTracks: Float64Array, fromGroups: Float64Array, out: Float64Array, before = noEffect, moved?: Span): GroupEffect {
+export function changeBetween(fromTracks: Float64Array, wentIn: Float64Array, out: Float64Array, before = noEffect, moved?: Span): GroupEffect {
   const real = Math.max(...fromTracks) * realSound
   const each = rows.map((row) => {
     const tracks = fromTracks[row] ?? 0
-    const saved = tracks + (fromGroups[row] ?? 0)
+    const saved = wentIn[row] ?? 0
     const into = moved ? likely(saved, moved.least[row] ?? 0, moved.most[row] ?? 0, ((out[row] ?? 0) * (1 - before.left(row))) / before.boost(row)) : saved
     if (into === 'as expected' || (into === 0 && out[row] === 0)) return { boost: before.boost(row), left: before.left(row) }
     // Where nothing went in this is Infinity: all of it is the group's own, and a track that was off then is not turned down.
@@ -59,5 +59,6 @@ export function changeBetween(fromTracks: Float64Array, fromGroups: Float64Array
 export function groupEffect(heard: readonly RawSound[], tracks: readonly Stretch[], innerGroups: readonly Stretch[]): GroupEffect {
   const out = new Float64Array(rows.length)
   for (const sound of heard) addList(out, rowsPast(sound, []).heard)
-  return changeBetween(inRows(tracks), inRows(innerGroups), out)
+  const [fromTracks, fromGroups] = [inRows(tracks), inRows(innerGroups)]
+  return changeBetween(fromTracks, fromTracks.map((energy, row) => energy + (fromGroups[row] ?? 0)), out)
 }
