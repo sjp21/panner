@@ -64,8 +64,8 @@ jobs:
   # https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
   mutation:
     runs-on: ubuntu-latest
-    # It takes about a minute. A break that makes core very slow, without an endless loop, would keep it here for hours.
-    timeout-minutes: 15
+    # It takes about 15 minutes. A break that makes core very slow, without an endless loop, would keep it here for hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
