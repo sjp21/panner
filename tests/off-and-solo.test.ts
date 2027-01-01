@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { place, row } from '../src/core/make'
 import { start } from '../src/core/model'
-import { everyWayToBeOff, isOff, isPlayed, wayOut } from './off-and-solo'
+import { everyWayToBeOff, isPlayed, isSilenced, wayOut } from './off-and-solo'
 import { listed, loop, measuredMessage, mixerMessage, send, type Dot } from './song'
 
 const tracks = [{ name: 'Lead', row: 10 }, { name: 'Beside', row: 25 }, { name: 'Outside', row: 40 }] as const
@@ -16,7 +16,7 @@ describe.each([[], ['Lead'], ['Inner'], ['Outer'], ['Beside'], ['Outside'], ['Le
     const heard = (name: keyof typeof wayOut, dots: readonly Dot[]) => {
       const way = wayOut[name]
       const sliders = way.map((one, i) => (i === 0 ? then(one) : { group: one, ...then(one) }))
-      return { ...measuredMessage(name, 1, { dots: isOff(way, offInTheBar) ? [] : dots, then: sliders }), soloed }
+      return { ...measuredMessage(name, 1, { dots: isSilenced(way, offInTheBar, soloed) ? [] : dots, then: sliders }), soloed }
     }
     const playedWith = (off: readonly string[]) => tracks.filter(({ name }) => isPlayed(wayOut[name], off, soloed))
     const switches = (sliders: typeof now) => [...tracks.map(({ name }) => name), ...groups].map((of) => ({ kind: 'mixer moved', of, mixer: mixerMessage(sliders(of)) }))

@@ -11,8 +11,12 @@ export const tone = (hertz: number, level = -12): Sound => (beat) => {
 }
 export const many = (count: number) => (live: PretendLive) => ({ tracks: Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` })) })
 
-const soundsWhileOff = (message: unknown) => typeof message === 'object' && message !== null && 'sound' in message && 'mixers' in message
-  && JSON.stringify(message.mixers).includes('"on":false') && Array.isArray(message.sound) && message.sound.some((energy) => energy !== 0)
+function soundsWhileSilenced(message: unknown): boolean {
+  if (typeof message !== 'object' || message === null || !('sound' in message && 'mixers' in message && 'soloed' in message)) return false
+  const [own, soloed] = ['source' in message ? message.source : 'group' in message && message.group, Array.isArray(message.soloed) ? message.soloed.map(String) : []]
+  const off = [...JSON.stringify(message.mixers).matchAll(/(?:"own"|"id":"(\w+)","mixer"):{"on":false/g)].map(([, group]) => group ?? String(own))
+  return off.some((id) => !soloed.includes(id)) && Array.isArray(message.sound) && message.sound.some((energy) => energy !== 0)
+}
 
 export type Setting = { readonly copies?: number; readonly manners?: Manners; readonly rate?: number; readonly readingTakes?: number; readonly othersAnswerLate?: boolean }
 export function openSet<Set extends object>(build: (live: PretendLive) => Set, { copies: count = 1, manners = {}, rate = 48_000, readingTakes = 0, othersAnswerLate = false }: Setting = {}) {
@@ -97,7 +101,7 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
       expect(live.problems, 'what Live does not allow').toEqual([])
       expect(live.busiest(), 'the most that was read and watched in one piece of work').toBeLessThanOrEqual(25)
       const messages = messagesIn(inCharge().playthrough())
-      expect(messages.filter(soundsWhileOff), 'sound of something that is off, or sits in a group that is off').toEqual([])
+      expect(messages.filter(soundsWhileSilenced), 'sound of something that Live keeps silent, because it or a group around it is off and not soloed').toEqual([])
       return messages
     },
   }
