@@ -4,10 +4,10 @@ import { andBeyond, isIn, nothingHeard, type FromListening, type Id, type Known,
 /** Two lists of what is soloed that mean the same, in any order. */
 export const isSameSolo = (one: readonly Id[], other: readonly Id[]): boolean => one.every((id) => other.includes(id)) && other.every((id) => one.includes(id))
 
-/** What can be heard while these are soloed: them, everything in a soloed group, and the returns that hear any of it. */
+/** What can be heard while these are soloed: them, everything in a soloed group, and the returns that hear a soloed track. A soloed return silences the returns that it feeds. */
 function heardInSolo(sources: Known['sources'], soloed: readonly Id[]): Known['sources'] {
   const direct = sources.filter((source) => soloed.some((id) => isIn(source, id)))
-  const returns: ReadonlySet<SourceId> = andBeyond(direct.flatMap(({ feeds }) => feeds), sources)
+  const returns: ReadonlySet<SourceId> = andBeyond(direct.filter(({ kind }) => kind === 'track').flatMap(({ feeds }) => feeds), sources)
   return sources.filter((source) => direct.includes(source) || returns.has(source.id))
 }
 
