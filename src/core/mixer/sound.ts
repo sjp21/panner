@@ -69,6 +69,19 @@ export function gapsBetween(at: readonly Place[]) {
 /** How far on either side sound counts at a spot, because a track is drawn 8 units wide. */
 const reach = 4
 
+/** Adds to each spot all that is within reach of it in the same row. Both lists go row by row, with the 101 places of each. */
+export function addNearby(to: Float64Array, from: ArrayLike<number>): void {
+  // Plain loops, as in addList: every bar of every track goes through them.
+  for (let start = 0; start < to.length; start += places.length) {
+    for (let place = 0; place < places.length; place++) {
+      const amount = from[start + place] ?? 0
+      if (amount === 0) continue
+      const last = start + Math.min(places.length - 1, place + reach)
+      for (let spot = start + Math.max(0, place - reach); spot <= last; spot++) to[spot] = (to[spot] ?? 0) + amount
+    }
+  }
+}
+
 /** Adds up energy, spot by spot. It starts out silent. */
 export class Total implements PlacedSound {
   readonly stage = 'after mixer'
@@ -117,18 +130,12 @@ export class Total implements PlacedSound {
   /** At each spot, everything within reach in the same row added up. */
   nearby(): Total {
     const total = new Total()
-    const to = total.#energy
-    // Plain loops, as in addPositions: every bar of every track goes through them.
-    for (let start = 0; start < to.length; start += places.length) {
-      for (let place = 0; place < places.length; place++) {
-        const amount = this.#energy[start + place] ?? 0
-        if (amount === 0) continue
-        const last = start + Math.min(places.length - 1, place + reach)
-        for (let spot = start + Math.max(0, place - reach); spot <= last; spot++) to[spot] = (to[spot] ?? 0) + amount
-      }
-    }
+    addNearby(total.#energy, this.#energy)
     return total
   }
+
+  /** Every spot as one list, row by row. */
+  amounts(): ArrayLike<number> { return this.#energy }
 
   /** Keeps the louder of the two at each spot. */
   raiseTo(other: Total): void {

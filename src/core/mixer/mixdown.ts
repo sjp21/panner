@@ -17,6 +17,8 @@ export class Mix {
   }
   /** What each spot has with everything nearby added up. */
   nearby(): Total { return this.#total.nearby() }
+  /** The energy at every spot as one list, row by row. */
+  amounts(): ArrayLike<number> { return this.#total.amounts() }
   loudest(): Energy { return this.#total.loudest() }
   spread() { return spreadOf(this.#total) }
   weight(): number { return weighed(this.#total.addedUp('row')) }
@@ -52,4 +54,10 @@ export function mix(bars: readonly (readonly Stretch[])[], share = 1, land = lan
   row?.addTo(total, share)
   for (const sound of several.values()) sound.addTo(total, share)
   return new Mix(total)
+}
+
+/** Each of these bars by itself. They come one at a time, so that a whole song of them is never in memory at once. */
+export function* mixEach(bars: readonly (readonly Stretch[])[]): Iterable<Mix> {
+  const land = lander()
+  for (const bar of bars) yield mix([bar], 1, land)
 }
