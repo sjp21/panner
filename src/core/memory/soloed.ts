@@ -1,5 +1,5 @@
 import type { SourceId } from '../units'
-import { andBeyond, isIn, nothingHeard, type FromListening, type Id, type Known, type Message } from './known'
+import { andBeyond, isIn, nothingHeard, placesNow, type FromListening, type Id, type Known, type Message } from './known'
 
 /** Two lists of what is soloed that mean the same, in any order. */
 export const isSameSolo = (one: readonly Id[], other: readonly Id[]): boolean => one.every((id) => other.includes(id)) && other.every((id) => one.includes(id))
@@ -34,12 +34,12 @@ function latelyOfWhole({ sources, lately }: Known, soloed: readonly Id[]): Known
 
 /** A mix of only what can be heard in the solo, in which nothing was heard yet. */
 export const startSolo = (mix: Known, soloed: readonly Id[]): Known => ({
-  ...mix, ...nothingHeard(), heardWith: mix.mixers, lately: latelyOfWhole(mix, soloed), ...inSolo(mix, soloed),
+  ...mix, ...nothingHeard(), places: placesNow(mix.mixers), lately: latelyOfWhole(mix, soloed), ...inSolo(mix, soloed),
 })
 
 /** The same solo, with everything that the full mix knows, except what was heard in it. */
 export const withMix = (solo: Known, mix: Known, soloed: readonly Id[]): Known => {
-  const { ofSources, ofGroups, recent, lately, switched, heardWith, changes, settled, drag } = solo
-  const heard: FromListening = { ofSources, ofGroups, recent, lately, switched, heardWith }
+  const { ofSources, ofGroups, recent, lately, switched, places, changes, settled, drag } = solo
+  const heard: FromListening = { ofSources, ofGroups, recent, lately, switched, places }
   return { ...mix, ...heard, ...inSolo(mix, soloed), changes, settled, drag }
 }

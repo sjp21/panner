@@ -3,6 +3,8 @@
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { look, start, type Picture } from '../src/core'
+import { changeBetween, noEffect } from '../src/core/mixer'
+import { rows } from '../src/core/units'
 import { click_, clock, mixer, named, playback, song } from './messages'
 import { listed, lit, loop, measuredMessage, send, type Dot, type Knobs } from './song'
 
@@ -17,8 +19,12 @@ type Slider = 'drum' | 'inner' | 'outer'
 type Move = { readonly of: Slider; readonly at: number; readonly to: Knobs; readonly steps: number }
 type Way = {
   readonly start?: Partial<Record<Slider, Knobs>>
-  /** What the effects of each group do, in dB. */
-  readonly effects: { readonly inner: number; readonly outer: number }
+  /** What the effects of each group do, in dB. The outer one can be a compressor, which goes by how loud each beat comes in, in dB. */
+  readonly effects: { readonly inner: number; readonly outer: number | ((loud: number) => number) }
+  /** The part of each beat in which the drum sounds, for a short hit. Without it, it sounds all the time. */
+  readonly hit?: { readonly at: number; readonly lasts: number }
+  /** The beat in which the drum comes in. Nothing in its groups plays before that. */
+  readonly comesIn?: number
   /** Where in a beat the sliders are saved, and how many beats after its end a stretch comes in. */
   readonly savedAt: number
   readonly late: number
@@ -31,7 +37,7 @@ const beats = Array.from({ length: 16 }, (_, i) => i)
 const faderOf = ({ faderDb = 0 }: Knobs) => (faderDb === '-inf' ? -Infinity : faderDb)
 
 /** A click, and a drum in a group in a group, as Live plays and reports them. The drum is 20 dB below the click before any slider or effect. */
-function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, savedAt, late, order, step = middle, outerBeats = 1 }: Way) {
+function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, savedAt, late, order, step = middle, outerBeats = 1, hit = { at: 0, lasts: 1 }, comesIn = 0 }: Way) {
   const places: readonly { readonly of: Slider; readonly at: number; readonly knobs: Knobs }[] = moves.reduce<{ of: Slider; at: number; knobs: Knobs }[]>((made, { of, at, to, steps }) => {
     const from = made.filter((one) => one.of === of).at(-1)?.knobs ?? atStart[of] ?? {}
     const between = (i: number): Knobs => ({ ...to, faderDb: faderOf(from) + ((faderOf(to) - faderOf(from)) * i) / steps })
@@ -42,24 +48,28 @@ function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, sa
   const letsThrough = (knobs: Knobs) => gain(faderOf(knobs)) * (step === farLeft && knobs.pan === -50 ? 2 : 1)
   /** What gets past these sliders in one beat, as they really moved. */
   const past = (sliders: readonly Slider[], beat: number) => {
-    const edges = [beat, ...places.map(({ at }) => at).filter((at) => at > beat && at < beat + 1), beat + 1]
+    if (beat < comesIn) return 0
+    const [first, last] = [beat + hit.at, beat + hit.at + hit.lasts]
+    const edges = [first, ...places.map(({ at }) => at).filter((at) => at > first && at < last), last]
     return edges.slice(1).reduce((sum, to, i) => {
-      const from = edges[i] ?? beat
-      return sum + (to - from) * sliders.reduce((product, of) => product * letsThrough(placeAt(of, from)), 1)
+      const from = edges[i] ?? first
+      return sum + ((to - from) / hit.lasts) * sliders.reduce((product, of) => product * letsThrough(placeAt(of, from)), 1)
     }, 0)
   }
   const stretch = (id: string, beat: number, energy: number, sliders: readonly Slider[], at = step) => {
-    const dots: readonly Dot[] = [{ row: id === 'click' ? 2 : row, step: at, energy }]
+    const dots: readonly Dot[] = energy > 0 ? [{ row: id === 'click' ? 2 : row, step: at, energy }] : []
     const then = sliders.map((of, i): Knobs => ({ ...placeAt(of, beat + savedAt), ...(i > 0 ? { group: of } : {}) }))
     return { ...measuredMessage(id, 1 + Math.floor(beat / 4), { dots, then: then.length > 0 ? then : [{}] }), from: beat, to: beat + 1 }
   }
+  /** What the outer group does to a beat in which this much energy comes in. At its loudest the drum is 2.5. */
+  const outerDb = (into: number) => (into === 0 ? 0 : typeof effects.outer === 'number' ? effects.outer : effects.outer(dB(into / 2.5)))
   const ofGroup = (id: 'inner' | 'outer', message: object) => ({ ...message, kind: 'group measured', group: id })
   const arriving = beats.map((beat) => {
     const intoOuter = (beat: number) => 2.5 * past(['drum', 'inner'], beat) * gain(effects.inner)
     const first = beat + 1 - outerBeats
-    const outer = beats.filter((one) => one >= first && one <= beat).reduce((sum, one) => sum + intoOuter(one), 0) * gain(effects.outer)
+    const outer = beats.filter((one) => one >= first && one <= beat).reduce((sum, one) => sum + intoOuter(one) * gain(outerDb(intoOuter(one))), 0)
     const three: readonly (readonly object[])[] = [
-      [stretch('drum', beat, 2.5, ['drum', 'inner', 'outer'])],
+      [stretch('drum', beat, beat < comesIn ? 0 : 2.5, ['drum', 'inner', 'outer'])],
       [ofGroup('inner', stretch('inner', beat, 2.5 * past(['drum'], beat) * gain(effects.inner), ['inner', 'outer']))],
       (beat + 1) % outerBeats === 0 ? [{ ...ofGroup('outer', stretch('outer', first, outer, ['outer'])), to: beat + 1 }] : [],
     ]
@@ -68,8 +78,8 @@ function playedInLive(moves: readonly Move[], { start: atStart = {}, effects, sa
   const told = places.map(({ of, at, knobs }) => ({ at, messages: [mixer(of, knobs)] }))
   const inOrder = [...told, ...arriving].sort((one, other) => one.at - other.at)
   const rightAt = (beat: number) => {
-    const sliders: readonly Slider[] = ['drum', 'inner', 'outer']
-    return dB(0.01 * sliders.reduce((product, of) => product * letsThrough(placeAt(of, beat)), 1)) + effects.inner + effects.outer
+    const into = letsThrough(placeAt('drum', beat)) * letsThrough(placeAt('inner', beat)) * gain(effects.inner)
+    return dB(0.01 * into * letsThrough(placeAt('outer', beat))) + outerDb(2.5 * into)
   }
   const opening = send(start(), [
     clock(0), song(), { kind: 'sources', list: [click_, listed('drum', { groups: ['inner', 'outer'] })], groups: ['inner', 'outer'].map((id) => ({ id, label: id, color: 0 })) },
@@ -218,5 +228,87 @@ describe('a slider moved by hand while the song plays', () => {
       const isFree = (bar: number) => moves.every(({ at, steps }) => at + steps / 10 < bar * 4 - 5 || at > bar * 4 + 2)
       expect(notNamed).toEqual(expect.arrayContaining([1, 2, 3, 4].filter(isFree)))
     }))
+  })
+
+  /** How far off the drum is at each moment from here on, in dB. */
+  function offs(moves: readonly Move[], way: Way, from = (way.comesIn ?? 0) + 1 + way.late): readonly number[] {
+    const { opening, inOrder, rightAt } = playedInLive(moves, way)
+    let model = opening
+    return inOrder.flatMap(({ at, messages }) => {
+      model = send(model, messages)
+      const picture = look(model)
+      // What was played goes in the picture when it comes in, so that is when to look. While a pan is being moved, its sound is left out.
+      return at >= from && messages.length > 1 && picture.moving.length === 0 ? [loudest(picture, 'drum') - rightAt(at)] : []
+    })
+  }
+  const furthest = (all: readonly number[]) => Math.max(...all.map(Math.abs))
+  /** It starts at -20 dB, and turns down half of what is above that. */
+  const compressor = (loud: number) => -Math.max(0, loud + 20) / 2
+
+  describe('from the moment that a group is first heard', () => {
+    test.each([
+      { name: 'a gentle ride down', from: 0, to: -3, beats: 6 },
+      { name: 'a gentle ride up', from: -6, to: 0, beats: 8 },
+      { name: 'a long ride down', from: 0, to: -16, beats: 6 },
+      { name: 'a long ride up', from: -16, to: 0, beats: 6 },
+    ])('$name shows what the effects of the group leave of the sound', ({ from, to, beats }) => {
+      const ride = (at: number): readonly Move[] => [{ of: 'drum', at, to: { faderDb: to }, steps: beats * 10 }]
+      const way = { ...halving, start: { drum: { faderDb: from } } }
+      expect(furthest(offs(ride(0.3), way))).toBeLessThan(0.25)
+      // The same as it comes in later, where nothing in the group played before. Any sound that starts fades in over a second, so it is held against the same ride in a group without effects.
+      const without = offs(ride(6.3), { ...way, comesIn: 6, effects: noEffects.effects })
+      expect(without[0]).toBeCloseTo(-3.9, 0)
+      expect(furthest(offs(ride(6.3), { ...way, comesIn: 6 }).map((off, i) => off - (without[i] ?? NaN)))).toBeLessThan(0.25)
+      for (const at of [0, 0.45, 0.9]) expect(furthest(offs(ride(0.3), { ...way, hit: { at, lasts: 0.1 } }))).toBeLessThan(1.5)
+    })
+    test('a pan shows what they leave of it as soon as it is let go', () => {
+      const all = offs([{ of: 'drum', at: 0.3, to: { pan: -50 }, steps: 1 }], { ...halving, step: farLeft })
+      expect(all.length).toBeGreaterThan(10)
+      // It moved 0.3 into the beat, and all the way left doubles the sound. So that beat had 0.7 dB less than where it was saved says, and no stretch can tell.
+      expect(furthest(all)).toBeLessThan(0.7)
+    })
+    const sliders = fc.constantFrom(-20, -6, -1, 0)
+    const first = fc.record({
+      start: fc.record({ drum: fc.record({ faderDb: sliders }), inner: fc.record({ faderDb: sliders }) }), savedAt: fc.double({ min: 0.01, max: 0.99, noNaN: true }), late: fc.double({ min: 0.02, max: 1.4, noNaN: true }),
+      order: fc.shuffledSubarray([0, 1, 2], { minLength: 3, maxLength: 3 }), outerBeats: fc.constantFrom<1 | 2>(1, 2), hit: fc.record({ at: fc.double({ min: 0, max: 0.9, noNaN: true }), lasts: fc.constantFrom(0.02, 0.1) }),
+    })
+    const move = fc.record({ of: fc.constantFrom<Slider>('drum', 'inner', 'outer'), after: fc.integer({ min: 0, max: 300 }), faderDb: sliders, steps: fc.constantFrom(1, 7, 20, 60) })
+    const inTurn = (chosen: readonly { readonly of: Slider; readonly after: number; readonly faderDb: number; readonly steps: number }[]) => {
+      let end = 0
+      return chosen.map(({ of, after, faderDb, steps }): Move => {
+        const at = end + after / 100 + 0.003
+        end = at + steps / 10
+        return { of, at, to: { faderDb }, steps }
+      }).filter(({ at, steps }) => at + steps / 10 < 15)
+    }
+    const many = fc.array(move, { minLength: 1, maxLength: 3 })
+    test('a move is never taken for an effect, also with short hits and quick moves', async () => {
+      await fc.assert(fc.property(first, many, (way, chosen) => {
+        expect(furthest(offs(inTurn(chosen), { ...way, effects: { inner: 0, outer: 0 } }, way.outerBeats + way.late))).toBeLessThan(0.01)
+      }))
+    })
+    test('a move never makes it further off than the effects themselves, also with a compressor', async () => {
+      const outer = fc.constantFrom(-12, -5, -0.5, 4, compressor)
+      await fc.assert(fc.property(first, many, outer, (way, chosen, outer) => {
+        // The most that this compressor does is 10 dB.
+        const most = typeof outer === 'number' ? Math.abs(outer) : 10
+        expect(furthest(offs(inTurn(chosen), { ...way, effects: { inner: 0, outer } }, way.outerBeats + way.late))).toBeLessThan(most + 0.01)
+      }))
+    })
+    test('a sound that comes in while it is moved, where only the group itself had sound, is a track and not the group', () => {
+      const inRows = (energies: Readonly<Record<number, number>>) => Float64Array.from(rows, (_, i) => energies[i] ?? 0)
+      const [here, loud] = [rows[row], rows[2]]
+      if (here === undefined || loud === undefined) throw new Error('no such row')
+      const before = changeBetween(inRows({ 2: 1 }), inRows({}), inRows({ 2: 1, [row]: 0.1 }))
+      expect([before.boost(here), before.left(here)]).toEqual([1, 1])
+      const into = inRows({ 2: 1, [row]: 1 })
+      // A quarter came out of what was saved, and the slider let through at least half of that and at most twice as much.
+      const guess = changeBetween(into, inRows({}), inRows({ 2: 1, [row]: 0.25 }), before, { least: inRows({ 2: 1, [row]: 0.5 }), most: inRows({ 2: 1, [row]: 2 }) })
+      expect([guess.boost(here), guess.left(here), guess.boost(loud), guess.left(loud)]).toEqual([0.25, 0, 1, 0])
+      // New frequencies, 60 dB below the rest, from the move itself.
+      const quiet = (energy: number) => inRows({ 2: 1, [row]: energy })
+      const noise = changeBetween(quiet(1e-6), inRows({}), quiet(1e-5), noEffect, { least: quiet(1e-7), most: quiet(1e-6) })
+      expect([noise.boost(here), noise.left(here)]).toEqual([1, 0])
+    })
   })
 })

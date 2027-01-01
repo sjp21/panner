@@ -4,7 +4,7 @@ import { blend, groupEffect, noEffect, type Stretch } from '../mixer'
 import { finishBar, finishGroupBar, isOffByHand, isSwitchedByHand, withOwnSound, type BarSpan, type Piece } from './bars'
 import { dragged, dragOfListed, stillDragged } from './drag'
 import {
-  andBeyond, feeders, groupsAround, insideOf, isIn, isOn, isShown, mixersOf, nothingHeard, sameGroups, secondsPerBar, through, wasMoved, withEntry,
+  andBeyond, feeders, groupsAround, insideOf, isIn, isOn, isShown, mixersOf, nothingHeard, placesNow, placesSince, sameGroups, secondsPerBar, through, wasMoved, withEntry, withPlace,
   type Bars, type GroupMeasured, type Heard, type Id, type Inside, type Kept, type Known, type Measured, type Message, type Take,
 } from './known'
 import { allSettled, hear } from './now'
@@ -68,7 +68,7 @@ function reaching({ on, fader, pan, onAutomation, faderAutomation, panAutomation
 
 function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   const before = m.mixers.get(of)
-  const moved = { ...m, mixers: withEntry(m.mixers, of, mixer) }
+  const moved = { ...m, mixers: withEntry(m.mixers, of, mixer), places: m.playing ? withEntry(m.places, of, withPlace(m.places.get(of), mixer)) : m.places }
   const isSwitched = before !== undefined && isSwitchedByHand(before, mixer)
   const next = { ...(isSwitched ? switched(moved, of) : moved), switched: isSwitched ? new Set([...m.switched, of]) : m.switched, drag: before ? dragged(m, of, before, mixer, moved) : m.drag }
   const same = before === undefined || reaching(before) === reaching(mixer)
@@ -186,7 +186,7 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const changes = m.settled.get(id) ?? 0
   const settled = message.soloed.length > 0 ? m.settled : withEntry(m.settled, id, m.changes.get(id) ?? 0)
   const isMoved = wasMoved(m, id, message)
-  const next = { ...hear(m, message, song, isMoved), settled, heardWith: withEntry(m.heardWith, id, message.mixers.own) }
+  const next = { ...hear(m, message, song, isMoved), settled, places: withEntry(m.places, id, placesSince(m.places.get(id), message.mixers.own)) }
   // From the inside out, because a group needs to know what the groups in it did.
   const depth = (group: GroupId) => groupsAround(m, group)?.length ?? 0
   const finishGroups = (heard: Known) => m.groups.map((group) => group.id).sort((a, b) => depth(b) - depth(a))
@@ -235,7 +235,7 @@ export function update(m: Known, message: FromLive): Known {
       if (!message.playing || m.playing) return { ...m, playing: message.playing, recent: message.playing ? m.recent : new Map() }
       // A bar cannot go on after a stop. And whatever changed while the song stood still, the returns now hear from the start.
       return {
-        ...m, playing: true, settled: m.changes, switched: new Set(), heardWith: m.mixers, reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
+        ...m, playing: true, settled: m.changes, switched: new Set(), places: placesNow(m.mixers), reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
       }
     case 'clock':
       return { ...m, now: message.now, drag: stillDragged(m.drag, message.now) }
@@ -251,7 +251,7 @@ export function update(m: Known, message: FromLive): Known {
       return { ...m, brace: message }
     case 'solo':
       // The moving picture starts again, because something else is heard from now on.
-      return isSameSolo(m.soloed, message.soloed) ? m : { ...m, soloed: message.soloed, recent: new Map(), switched: new Set(), heardWith: m.mixers }
+      return isSameSolo(m.soloed, message.soloed) ? m : { ...m, soloed: message.soloed, recent: new Map(), switched: new Set(), places: placesNow(m.mixers) }
     case 'selected':
       return { ...m, selected: message.source }
   }
