@@ -93,7 +93,7 @@ function onePainter() {
     const on = heard.filter(({ isOn }) => isOn).map((one) => ({ one, alone: averageOf(one, chosen) }))
     const { learned, missing } = facts.reverbOf(id)
     const parts = [...on.map(({ one }) => one), ...learned]
-    const loudestBars = once(() => spots.get('selected', [chosen.from, chosen.to, ...parts.flatMap((part) => part.madeFrom().inAll)], () => new Spots(
+    const loudestBars = once(() => spots.get(`outline of ${id}`, [chosen.from, chosen.to, ...parts.flatMap((part) => part.madeFrom().inAll)], () => new Spots(
       eachBar(parts, isIn(chosen)).map(({ bar, inBar }) => mix(inBar.map((part) => part.play(bar)))))))
     const outline = (...[place, row]: Parameters<Picture['at']>) => {
       return isInSight(loudestBars().at(row, place), levelOf) ? 'inside' : 'outside'

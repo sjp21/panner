@@ -3,9 +3,10 @@
 import { describe, expect, test } from 'vitest'
 import { choose, look, parse, place, receive, row, start, type Model, type Picture } from '../src/core'
 import {
+  soloing,
   click, click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, level, mixer, play, playDrums, playback, reverb, rowOf, sendChanged, set, song, sources, type Part,
 } from './messages'
-import { differences, dryAt, listed, lit, loop, nearby, send } from './song'
+import { differences, dryAt, listed, lit, loop, measuredMessage, nearby, send } from './song'
 
 describe('only full bars count', () => {
   const heardGuitar = (messages: readonly unknown[]) => level(loop(send(set, [...click(1, 2), ...messages]), 1), 'guitar')
@@ -442,11 +443,12 @@ describe('core does no more work than it has to', () => {
     let reads = 0
     return { reads: () => reads, message: { ...message, sound: { stage: sound.stage, at: (...spot: Parameters<typeof sound.at>) => { reads++; return sound.at(...spot) } } } }
   }
+  const receiveAll = (model: Model, sounds: readonly ReturnType<typeof counted>[]) => sounds.reduce((model, { message }) => receive(model, message), model)
   /** How many sounds have to be read again to look at this. */
-  const readsFor = (sounds: readonly ReturnType<typeof counted>[], model: Model) => {
+  const readsFor = (sounds: readonly ReturnType<typeof counted>[], model: Model, ask = (shown: Picture) => { shown.at(place(50), row(0)) }) => {
     const before = sounds.map(({ reads }) => reads())
     // Looking on its own reads nothing. Asking what is at a spot does.
-    look(model).at(place(50), row(0))
+    ask(look(model))
     return sounds.filter(({ reads }, i) => reads() !== before[i]).length
   }
   test('stretches with the same sliders are kept as one', () => {
@@ -457,14 +459,49 @@ describe('core does no more work than it has to', () => {
     expect(level(look(send(model, click(1))), 'guitar')).toBeCloseTo(10 * Math.log10(0.04), 2)
   })
   test('once a slider moves, everything else is added up one more time, and then only its own sound is', () => {
-    const sounds = [play('guitar', 1, 10), play('reverb', 1, 10), play('delay', 1, 10)].map(counted)
-    const heard = sounds.reduce((model, { message }) => receive(model, message), set)
+    const sounds = [1, 2].flatMap((bar) => [play('guitar', bar, 10), play('reverb', bar, 10), play('delay', bar, 10)]).map(counted)
+    const heard = receiveAll(set, sounds)
     const first = send(heard, [mixer('guitar', { faderDb: -1 })])
-    expect(readsFor(sounds, first)).toBe(3)
+    expect(readsFor(sounds, first)).toBe(6)
     const second = send(first, [mixer('guitar', { faderDb: -1.5 })])
-    expect(readsFor(sounds, second)).toBe(3)
-    const same = [mixer('guitar', { faderDb: -2 }), clock(300), play('guitar', 2, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
-    expect(readsFor(sounds, send(second, same))).toBe(1)
+    expect(readsFor(sounds, second)).toBe(6)
+    const same = [mixer('guitar', { faderDb: -2 }), clock(300), play('guitar', 3, 10, { to: 2 }), mixer('guitar', { faderDb: -3 })]
+    expect(readsFor(sounds, send(second, same))).toBe(2)
+  })
+  test('of many sounds, only the few that are added up with the one that moves are needed again', () => {
+    const ids = Array.from({ length: 36 }, (_, i) => `track ${i}`)
+    const sounds = ids.map((id) => counted(measuredMessage(id, 1, { dots: [{ row: 30, step: 16, energy: 1 }] })))
+    const heard = receiveAll(send(set, [sources(ids.map((id) => listed(id))), ...ids.map((id) => mixer(id))]), sounds)
+    expect(readsFor(sounds, heard)).toBe(36)
+    expect(readsFor(sounds, send(heard, [mixer('track 5', { faderDb: -1 })]))).toBe(12)
+  })
+  const askAll = (shown: Picture) => {
+    shown.at(place(50), row(0))
+    for (const sound of shown.sounds) {
+      sound.at(place(50), row(0))
+      const track = shown.track(sound.id)
+      if (track !== 'not heard') track.outline.at(place(50), row(0))
+    }
+  }
+  test('looking again reads nothing, whatever is asked', () => {
+    const sounds = [1, 2].flatMap((bar) => [play('guitar', bar, 10), play('reverb', bar, 10), play('delay', bar, 10)]).map(counted)
+    const heard = receiveAll(set, sounds)
+    expect(readsFor(sounds, heard, askAll)).toBe(6)
+    expect(readsFor(sounds, send(heard, [clock(300)]), askAll)).toBe(0)
+  })
+  test('going from the mix to a solo and back reads nothing again, in whatever order the solo was pressed', () => {
+    const soloed = ['guitar', 'synth']
+    const mix = ['guitar', 'synth'].map((id) => counted(measuredMessage(id, 1, { dots: [{ row: 30, step: 16, energy: 1 }] })))
+    const inSolo = ['guitar', 'synth'].map((id) => counted({ ...measuredMessage(id, 1, { dots: [{ row: 30, step: 16, energy: 1 }] }), pass: 2, soloed }))
+    const all = [...mix, ...inSolo]
+    let model = receiveAll(send(set, [sources([listed('guitar'), listed('synth')]), mixer('synth')]), mix)
+    readsFor(all, model)
+    model = receiveAll(send(model, [soloing(...soloed)]), inSolo)
+    expect(readsFor(inSolo, model)).toBe(2)
+    for (const now of [[], soloed, [], ['synth', 'guitar'], []]) {
+      model = send(model, [soloing(...now)])
+      expect(readsFor(all, model)).toBe(0)
+    }
   })
   test('a slider that its automation moves needs nothing added up again, because every bar has its own', () => {
     const knobs = { panAutomation: 'active', faderAutomation: 'active' } as const
