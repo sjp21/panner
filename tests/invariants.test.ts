@@ -2,7 +2,7 @@
 // A blank picture would pass most of them, so every mix also holds a known sound that has to show up.
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { differences, lit, picture, type Dot, type Knobs, type Stretch, type Take } from './song'
+import { differences, lit, nearby, picture, upTo, type Dot, type Knobs, type Stretch, type Take } from './song'
 
 const dot = fc.record({
   row: fc.integer({ min: 0, max: 58 }),
@@ -91,7 +91,7 @@ test('rule 17: every track and return is drawn once, or named if it cannot be dr
     expect(shown.cannotShow).toEqual(named.map(({ row, drawable }) => ({ source: `track on row ${row}`, why: drawable })))
     // 1e8 is 10 dB below the known sound. Drawn twice it would be 7.
     const drawn = tracks.filter(({ drawable }) => drawable === 'yes').map(({ row }): [string, number] => [`row ${row}, place 50`, -10])
-    expect(differences(lit(shown), new Map([[knownSpot, 0], ...drawn]))).toEqual([])
+    expect(differences(lit(shown), nearby(new Map([[knownSpot, 0], ...drawn])))).toEqual([])
   }))
 })
 
@@ -100,7 +100,7 @@ test('filling the gaps between positions adds no energy and takes none away', as
   await fc.assert(fc.property(fc.array(fc.double({ min: 0, max: 1000, noNaN: true }), { minLength: 33, maxLength: 33 }), (energies) => {
     const wide: Take = { id: 'wide', bars: { 1: [{ dots: energies.map((energy, step) => ({ row: 30, step, energy })) }] } }
     const shown = lit(picture([known, wide], 1))
-    const total = [...shown].filter(([spot]) => spot !== knownSpot).reduce((sum, [, db]) => sum + 1e9 * 10 ** (db / 10), 0)
+    const total = 1e9 * upTo(shown, 30, 100)
     const before = energies.reduce((sum, energy) => sum + energy, 0)
     expect(Math.abs(total - before)).toBeLessThanOrEqual(1e-6 * before)
   }))

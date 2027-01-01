@@ -4,10 +4,15 @@ import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { look, place, row, type Model, type Picture } from '../src/core'
 import { click_, clock, delay, drum, drums, edited, everything, guitar, inDrums, mixer, named, play, playback, playDrums, playSound, reverb, rowOf, sendChanged, set, soloing, song, sources, type Part } from './messages'
-import { atRest, differences, listed, lit, loop, looping, measuredMessage, send, type Dot, type Knobs } from './song'
+import { atRest, differences, dryAt, listed, lit, loop, looping, measuredMessage, nearby, send, type Dot, type Knobs } from './song'
 
-/** What is lit, by row, for a picture in which everything sits at C. */
-const byRow = (shown: Pick<Picture, 'at'>) => Object.fromEntries([...lit(shown)].map(([spot, db]) => [spot.replace('row ', '').replace(', place 50', ''), Math.round(db * 100) / 100 + 0]))
+/** What is lit, by row, for a picture in which everything sits at C. Anything that is lit for another reason fails here. */
+const byRow = (shown: Pick<Picture, 'at'>) => {
+  const spots = lit(shown)
+  const atC = new Map([...spots].filter(([spot]) => spot.endsWith('place 50')))
+  expect(differences(spots, nearby(atC))).toEqual([])
+  return Object.fromEntries([...atC].map(([spot, db]) => [spot.replace('row ', '').replace(', place 50', ''), Math.round(db * 100) / 100 + 0]))
+}
 const { guitar: guitarRow, reverb: reverbRow, delay: delayRow, drum: drumRow, click: clickRow, synth: hatRow } = rowOf
 
 /** The full mix was heard in bars 1 and 2: everything at 10, which is -20 dB, and the click at 0 dB. */
@@ -29,7 +34,7 @@ test('walkthrough 12: soloing a track, playing a bar, and going back', () => {
   expect(look(during).shows).toEqual({ kind: 'right now' })
   expect(byRow(look(during))).toEqual(guitarAlone)
   const stopped = send(during, [playback(false)])
-  expect(look(stopped).shows).toMatchObject({ kind: 'average', barsHeard: 1 })
+  expect(look(stopped).shows).toMatchObject({ kind: 'loudest bar', barsHeard: 1 })
   expect(seen(stopped)).toEqual(guitarAlone)
   expect(look(stopped).sounds.map(({ id }) => id)).toEqual(['guitar', 'reverb', 'delay'])
   expect(look(stopped).soloed).toEqual(['guitar'])
@@ -157,7 +162,7 @@ describe('while the song plays', () => {
   })
   test('nothing of an earlier moment is left when it is soloed again', () => {
     const model = send(playing, [soloing('guitar'), ...quarter(2, ['guitar']), soloing(), ...quarter(3, []), soloing('guitar')])
-    expect(look(model).shows.kind).toBe('average')
+    expect(look(model).shows.kind).toBe('loudest bar')
     // Saying the same thing twice changes nothing.
     const again = send(playing, [soloing('guitar'), ...quarter(2, ['guitar']), soloing('guitar')])
     expect(byRow(look(again))).toEqual(guitarAlone)
@@ -229,7 +234,7 @@ describe('the sliders, the list and the lines', () => {
   const soloed = send(heard, [soloing('guitar'), playback(true), ...solo(1, ['guitar']), playback(false)])
   test('a pan and a fader count at once', () => {
     const moved = lit(loop(send(soloed, [mixer('guitar', { pan: 20, faderDb: -10 })]), 1))
-    expect(moved.get(`row ${guitarRow}, place 70`)).toBeCloseTo(-30, 5)
+    expect(dryAt(moved, guitarRow, 70)).toBeCloseTo(-30, 5)
   })
   test('the reverb line is about the soloed track, and not about the others', () => {
     const behind = (id: string) => { const shown = loop(send(soloed, [mixer(id, { pan: 20 })]), 1); return shown.reverbBehind }
@@ -363,14 +368,15 @@ test('rule 16: whatever is soloed, only that is shown, as loud as it was heard, 
     const shown = names.filter((id) => isSoloed(id, soloed))
     const reached = returns.filter((id) => soloed.includes(id) || shown.some((track) => feeds[track].some((to) => to === id)))
     const level = (id: Track) => tracks[id].reduce((sum: number, group) => sum * heard[group] * gain(sliders[group]), heard[id] * gain(sliders[id]))
-    return new Map([...shown.map((id) => [id, level(id)] as const), ...reached.map((id) => [id, heard[id] * gain(sliders[id])] as const)]
-      .map(([id, energy]) => [`row ${rowOf[id]}, place 50`, 10 * Math.log10(energy / 10_000)]))
+    return nearby(new Map([...shown.map((id) => [id, level(id)] as const), ...reached.map((id) => [id, heard[id] * gain(sliders[id])] as const)]
+      .map(([id, energy]) => [`row ${rowOf[id]}, place 50`, 10 * Math.log10(energy / 10_000)])))
   }
   const solos = fc.array(fc.record({ soloed: fc.uniqueArray(fc.constantFrom(...all), { minLength: 1, maxLength: 3 }), heard: take }), { minLength: 1, maxLength: 4 })
   await fc.assert(fc.property(take, knobs, solos, fc.boolean(), (mix, sliders, solos, stops) => {
     const played = send(start, [...all.map((id) => mixer(id, { faderDb: sliders[id] })), playback(true), ...messages([], mix, sliders, 1), playback(false), clock(1e6)])
     const before = lit(loop(played, 1))
-    expect(before.size).toBe(7)
+    // Seven sounds, each over nine places.
+    expect(before.size).toBe(7 * 9)
     const after = solos.reduce((model: Model, { soloed, heard }, i) => {
       // The moving picture still has some of the last second in it, unless something else is soloed or the song starts again.
       const isSame = [...solos[i - 1]?.soloed ?? []].sort().join() === [...soloed].sort().join()

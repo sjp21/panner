@@ -195,7 +195,8 @@ export interface AtOnePan {                          // gives one for each pan, 
 }
 export declare function applyMixers(pieces: readonly Played[], land: Land): ReadonlyMap<string, AtOnePan>
 // Everything is worked out for one sound at a time and remembered until something it depends on changes. So a moving slider
-// needs only its own sound redone, and a finished bar only that bar. The last answer is kept, never more: 100 averages are 5 MB.
+// needs only its own sound redone, and a finished bar only that bar. Each bar is kept added up in crowds of 12 sounds, and
+// a crowd is mixed again without what moves. The last answers are kept, never more: for 200 sounds and 100 bars about 80 MB.
 export type Listened = { readonly mixers: Mixers; readonly bars: ReadonlyMap<Bar, { readonly bar: WholeBar | WholeGroupBar | SoloReverb | GroupEffect }>
   readonly track?: Mixer } // only for a reverb learned by solo: the sliders of its track, as they are now
 export type EffectOf = (group: GroupId, bar: Bar) => GroupEffect | undefined // undefined while it was not heard
@@ -241,7 +242,7 @@ export interface Picture {
   readonly choices: Choices
   readonly shows:
     | { readonly kind: 'right now' }                 // while playing
-    | { readonly kind: 'average'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
+    | { readonly kind: 'loudest bar'; readonly of: Choice; readonly barsHeard: number; readonly barsTotal: number }
   readonly at: (place: Place, row: Row) => Spot
   readonly sounds: readonly Sound[]                  // everything that sounds in at(), one by one, so a look can draw things and not only the total
   readonly details: (place: Place, row: Row) => Details           // on click
@@ -307,7 +308,6 @@ Temporary, until the Post FX device settles it. Each message is an object with t
 
 ## Agreed on 2026-12-28 and 29, not built yet
 The types above and `src/core` do not have these yet. Whoever builds one updates the types here in the same change, and takes it off this list.
-1. **The loudest bar.** While stopped, `Picture.at` gives each spot's loudest bar of the section: everything heard in one bar added up, and the highest of those. `sounds`, and `loudest` in `details`, give each sound's own loudest bar, for each spot separately. The outline goes by the track's own loudest bar too (see 5). LUFS and `spread` stay averages. `shows` calls this something other than `'average'`. `INVARIANTS.md`, rules 22 and 23.
 2. **Quiet boosts.** Where what is heard from a group is at most 12 dB above what its tracks alone put in, `groupEffect` gives the whole boost to the tracks, however quiet they are at that frequency. The own sound of a group inside it does not count as tracks, as before. Anywhere else nothing changes. `DESIGN.md`, decision 22. The test for 40 dB in `tests/groups.test.ts` expects the old rule, so its answers have to be worked out again by hand. The test with a saturated bass must still pass as it is.
 3. **Which sound is a return.** `core` knows it (`Source.kind`), but `Picture` does not say it, and the look needs it for its gray.
 4. **Nothing else for the card.** `details` gives three sounds of any kind, but the card needs the loudest tracks, the wide ones and the returns apart. `sounds` has what it takes, so `view` can work it out.
@@ -343,7 +343,7 @@ Numbers are from `DESIGN.md`. A decision with no home, or a type with no decisio
 ## Keeping the look replaceable
 A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new look must need no change in `core` or `live`.
 - `core` hands over facts and never says how to draw them. `LiveColor` is allowed because it is the user's own choice in Live. No other color, size, font or pixel belongs in `core`.
-- While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, once the loudest bar is built. So take brightness from `at`, and only the color from `sounds`.
+- While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, because each goes by its own loudest bar. So take brightness from `at`, and only the color from `sounds`.
 - **What this does not free up:** 60 rows, 33 positions, one average for each bar, and a second of smoothing during playback. A look that needs finer detail changes `core`.
 - Asking about each of 100 sounds at every spot takes about 0.03 seconds in the biggest set: `GAPS.md`, "How long it takes".
 

@@ -2,10 +2,10 @@
 // The answers are worked out by hand from those. The click is at 1000, so an energy of 1000 is 0 dB and 10 is -20.
 import * as fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { look, start, type Model } from '../src/core'
-import { click, click_, clock, edited, mixer, playback, song } from './messages'
+import { inLufs, look, start, type Model } from '../src/core'
+import { click, click_, clock, edited, mixer, named, playback, song } from './messages'
 import { saturated } from './saturated-audio'
-import { differences, listed, lit, loop, measuredMessage, send, type Dot, type Knobs } from './song'
+import { differences, listed, lit, loop, measuredMessage, nearby, send, type Dot, type Knobs } from './song'
 
 const at = (row: number, energy: number, step = 16): Dot => ({ row, step, energy })
 type Part = { readonly bar?: number; readonly pass?: number; readonly from?: number; readonly to?: number; readonly edit?: number }
@@ -30,12 +30,12 @@ const stopped = (...changes: readonly unknown[]) => [playback(false), ...changes
 const shown = (model: Model, bar = 1) => {
   const spots = lit(loop(model, bar))
   expect(spots.get('row 50, place 50')).toBe(0)
-  spots.delete('row 50, place 50')
+  for (const spot of nearby(new Map([['row 50, place 50', 0]])).keys()) spots.delete(spot)
   return spots
 }
-/** Compares the picture with energies, by row and place. */
+/** Compares the picture with energies, by row and single place. */
 function expectEnergies(model: Model, want: readonly (readonly [row: number, place: number, energy: number])[], bar = 1) {
-  expect(differences(shown(model, bar), new Map(want.map(([row, place, energy]) => [`row ${row}, place ${place}`, 10 * Math.log10(energy / 1000)])))).toEqual([])
+  expect(differences(shown(model, bar), nearby(new Map(want.map(([row, place, energy]) => [`row ${row}, place ${place}`, 10 * Math.log10(energy / 1000)]))))).toEqual([])
 }
 /** Hard left leaves nothing on the right, and doubles what was on the left. */
 const aside = { pan: -50 }
@@ -161,13 +161,16 @@ describe("a group's own sound", () => {
       expectEnergies(send(model, [mixer('hat', { faderDb: -3, on: model !== none })]), energies)
     }
   })
-  test('is averaged over all the bars the group was heard in', () => {
+  test('goes by its loudest bar, and its LUFS by all the bars the group was heard in', () => {
     const heard = send(set, [
       track('kick', []), track('hat', []), bus([at(30, 10)]), track('kick', [], { bar: 2 }), track('hat', [], { bar: 2 }), bus([], { bar: 2 }),
     ])
-    expect(lit(loop(heard, 1, 2)).get('row 30, place 50')).toBeCloseTo(-23.01, 2)
-    // Bar 3 was not heard, so it does not count.
-    expect(lit(loop(heard, 1, 3)).get('row 30, place 50')).toBeCloseTo(-23.01, 2)
+    const lufs = (to: number) => { const found = loop(heard, 1, to).track(named('bus')); return found === 'not heard' || found.loudness === 'silent' ? NaN : inLufs(found.loudness) }
+    // Bar 2 is silent, so that is half the energy. Bar 3 was not heard, so it does not count.
+    for (const to of [2, 3]) {
+      expect(lit(loop(heard, 1, to)).get('row 30, place 50')).toBeCloseTo(-20, 5)
+      expect(lufs(to) - lufs(1)).toBeCloseTo(-3.01, 2)
+    }
   })
   test('counts for zero dB', () => {
     const heard = send(set, [track('kick', []), track('hat', []), bus([at(30, 10_000)])])
@@ -459,7 +462,8 @@ test('moving one slider and then another keeps what the first one did', () => {
   expectEnergies(kickMoved, [[10, 50, 10], [30, 50, 20], [40, 50, 10]])
   // `loop` sends a loop brace, which makes core add everything up again, so this looks at the whole song.
   const whole = (model: Model) => lit(look(model))
-  expect(whole(kickMoved).size).toBe(4)
+  // Four sounds, each over nine places.
+  expect(whole(kickMoved).size).toBe(4 * 9)
   const hatMoved = send(kickMoved, [mixer('hat', { faderDb: -10 })])
   const fresh = send(heard, [mixer('kick', { faderDb: -10 }), mixer('hat', { faderDb: -10 })])
   expect(differences(whole(hatMoved), whole(fresh))).toEqual([])
