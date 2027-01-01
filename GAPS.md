@@ -126,8 +126,11 @@ The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user bef
 2. **The mockup's drag handle for a track.** The tool only reads from Live. The new line has a handle, but it only moves the line.
 
 ## Where a sound sits, while it changes
-Measured in `core` on 2027-01-01, with made-up messages and not in Live. Where a sound sits is judged from all its bars that were heard (`DESIGN.md`, "The look"). Where nothing was heard yet, the current moment decides. That gives one picture that may surprise. It is for the user to judge.
-- **A dry track whose pan is swept by automation is blue the first time it plays, and purple after that.** The sweep was even, over 40 places in 8 bars. At any moment the track sits at one place, and the moving picture shows it 9 places wide. But all its bars together are even, so all of it counts as wide: when stopped, also with one bar chosen, and when it plays again. The first time through, it is blue at the places it was not heard at yet. Over 20 places it is the same. Over 12 places it is blue, because 17 places are needed to be even. If it then stays at one place for 2 bars or more, it is blue at that place.
+Measured in `core` on 2027-01-01, with made-up messages and not in Live. A pan that automation moves no longer makes a track purple (`DESIGN.md`, "The look"). What is left:
+- **An Auto Pan device still makes a dry track purple.** It moves the sound before the slider, so the tool cannot tell it from a wide sound. Once it was heard at 17 places in a row, about equally loud, all of it counts as wide. The same goes for a plugin that moves the sound. It stays like this for now.
+- **Pans less than one place apart share one answer,** because working it out for each of them takes too long. In 300 made-up sweeps a dry track was never off by this. A pad, a drum and a voice were off by more than 2% in how wide they are on fewer than 1 in 100 spots, in 40 sweeps each. Made-up sounds with hard edges were on 1 in 20, and the worst spot by almost half.
+- **At 50L or 50R everything on a track is at one place,** also a pad. So it is blue there and counts as a track, as it does when its slider stays there.
+- **How long it takes,** with 100 tracks and 100 bars, 20 of the tracks swept in 16 steps in every bar: 11 seconds the first time, and it was 7 before. Showing 8 bars of it takes 0.6, and it was 0.4. A frame of the moving picture takes 0.1, as before. Songs where no pan is swept take as long as before.
 
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.

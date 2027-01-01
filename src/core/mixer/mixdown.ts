@@ -1,5 +1,5 @@
 import type { Energy } from '../units'
-import { applyMixers, AtOnePan, lander, type Stretch } from './desk'
+import { applyMixers, AtOnePan, lander, type Landing, type Stretch } from './desk'
 import { weighed } from './loudness'
 import { spreadOf } from './spread'
 import { Total } from './sound'
@@ -11,6 +11,7 @@ export class Mix {
     this.#total = total
   }
   static readonly together = (mixes: readonly Mix[]): Mix => {
+    if (mixes[0] && mixes.length === 1) return mixes[0]
     const total = new Total()
     for (const one of mixes) total.addAll(one.#total)
     return new Mix(total)
@@ -25,8 +26,9 @@ export class Mix {
 }
 export const together = (mixes: readonly Mix[]): Mix => Mix.together(mixes)
 
-/** Everything in these bars through its sliders, added up. `share` is how much each bar counts. With the same `land` for several mixes, each pan is worked out once. */
-export function mix(bars: readonly (readonly Stretch[])[], share = 1, land = lander()): Mix {
+/** Everything in these bars through its sliders, added up. `share` is how much each bar counts. */
+export function mix(bars: readonly (readonly Stretch[])[], share = 1): Mix {
+  const land = lander()
   const total = new Total()
   const several = new Map<string, AtOnePan>()
   // Bars at the same pan are added up before they are placed, because placing takes longest.
@@ -56,8 +58,16 @@ export function mix(bars: readonly (readonly Stretch[])[], share = 1, land = lan
   return new Mix(total)
 }
 
-/** Each of these bars by itself. They come one at a time, so that a whole song of them is never in memory at once. */
-export function* mixEach(bars: readonly (readonly Stretch[])[]): Iterable<Mix> {
+/** What plays at one pan, and where that puts it. */
+export type AtPan = { readonly landing: Landing; readonly mix: Mix }
+/** Each of these bars by itself, with what was heard at different pans apart. They come one at a time, so that a whole song of them is never in memory at once. */
+export function* mixEach(bars: readonly (readonly Stretch[])[]): Iterable<readonly AtPan[]> {
   const land = lander()
-  for (const bar of bars) yield mix([bar], 1, land)
+  for (const bar of bars) {
+    yield [...applyMixers(bar, land).values()].map((sound) => {
+      const total = new Total()
+      sound.addTo(total, 1)
+      return { landing: sound.landing, mix: new Mix(total) }
+    })
+  }
 }

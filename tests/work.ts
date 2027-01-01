@@ -29,6 +29,12 @@ const everywhere = (model: Model) => {
 /** Each track also sits at one place. */
 const seated = () => send(song(), ids.map((id) => ({ ...measuredMessage(id, 1, { dots: dots.map((dot) => (dot.step === 16 ? { ...dot, energy: 1000 } : dot)) }), pass: 2 })))
 
+/** Automation moves the pan of one track in every bar, in steps of less than one place. */
+const swept = () => send(seated(), [
+  { kind: 'mixer moved', of: 'track 3', mixer: mixerMessage({ pan: 0, panAutomation: 'active' }) },
+  ...Array.from({ length: 64 }, (_, i) => ({ ...measuredMessage('track 3', 1 + Math.floor(i / 16), { dots: dots.filter(({ step }) => step === 16), then: [{ pan: i / 3, panAutomation: 'active' }, { group: 'track 3: group 1' }] }), pass: 3, from: i / 4, to: (i + 1) / 4 })),
+])
+
 const details = (found: TrackDetails | 'not heard') => {
   if (found === 'not heard') throw new Error('This was not heard, so its work says nothing.')
   if (!places.some((place) => rows.some((row) => found.outline.at(place, row) === 'inside'))) throw new Error('This has no outline, so its work says nothing.')
@@ -69,6 +75,7 @@ export const jobs: Readonly<Record<string, () => () => void>> = {
   },
   'what is everywhere': () => { const model = drawn(seated()); return () => everywhere(model) },
   'what is everywhere again': () => { const model = everywhere(seated()); return () => everywhere(model) },
+  'what is everywhere when a pan is swept': () => { const model = drawn(swept()); return () => everywhere(model) },
   'what is everywhere after a slider is let go': () => { const model = send(everywhere(pan(seated(), 5)), [clock(2e6)]); return () => everywhere(model) },
   'a selected group after one of its tracks moved': () => {
     const model = drawn(oneGroup())
