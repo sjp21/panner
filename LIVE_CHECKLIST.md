@@ -13,7 +13,7 @@ On a track of its own, the returns and the Master come in one audio buffer late.
 2. **Nothing clicks,** also while you press Set up, save a report, switch the device off and on, and delete it while the song plays.
 3. **The song isn't held up.** Live shows a latency of 0 for the device, and the CPU meter shows no more than with the device on a track.
 4. **All copies work there.** Three devices on the Master, and Set up ends at "Hears all" with every track, group and return.
-5. **The Master itself.** With the Master test device on the Master: can it hear the Master after its effects, at the right level, and how late? It already couldn't hear its own track, so this may fail. Then the Master's effects need the tool on a track.
+5. **The Master itself.** With the Master test device on the Master (in the git history up to ca26854, `tools/master-test`): can it hear the Master after its effects, at the right level, and how late? It already couldn't hear its own track, so this may fail. Then the Master's effects need the tool on a track.
 
 ### The listening on a real set
 About 30 minutes, in a **copy** of the set that the chorus was exported from, at 48 kHz.
@@ -269,7 +269,7 @@ Run by the user on 2026-12-30 in a new set at 48 kHz, on one track that played `
 Not tested: several inputs at once, returns and groups, plugins that delay the sound, real music.
 
 ### Hearing the Master after its effects
-Run by an agent on 2026-12-31 in real Live 11.3.43 on a Mac mini, 48 kHz, with `known sounds.wav` and the Master test device. A helper script in the same device pressed the buttons. **Passed: the tool can hear the Master after its effects.**
+Run by an agent on 2026-12-31 in real Live 11.3.43 on a Mac mini, 48 kHz, with `known sounds.wav` and a test device of its own (in the git history up to ca26854, `tools/master-test`). A helper script in the same device pressed the buttons. **Passed: the tool can hear the Master after its effects.**
 
 | Listening to | Expected | Off by | Late |
 |---|---|---|---|

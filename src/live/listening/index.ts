@@ -1,7 +1,7 @@
 import { energyOfOneUnit, positions, rows, soundIn } from './sound'
 import { long, short, steps, stepsFor } from './steps'
 
-export const inputs = 32
+const inputs = 32
 export const windows = { short, long }
 const highestSampleRate = 48_000
 const longestDelay = 370_000

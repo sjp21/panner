@@ -88,9 +88,9 @@ export const abstractions = (windows) => [
   { name: files.slowWindow, patch: slowWindowPatch(windows) },
 ]
 
-/** @param {Drawing} patch @param {string} scriptName @param {number} outlets */
-export function addScript(patch, scriptName, outlets) {
-  const js = patch.object(`js ${scriptName} ${tablesOfThisDevice}`, 1, Array.from({ length: outlets }, () => ''), { saved_object_attributes: { filename: scriptName, parameter_enable: 0 } })
+/** @param {Drawing} patch @param {string} scriptName */
+export function addScript(patch, scriptName) {
+  const js = patch.object(`js ${scriptName} ${tablesOfThisDevice}`, 1, ['', ''], { saved_object_attributes: { filename: scriptName, parameter_enable: 0 } })
   const ready = patch.object('live.thisdevice', 1, ['bang', 'int', 'int'])
   const engine = patch.object('dspstate~', 1, ['int', 'float', 'int', 'int'])
   const rate = patch.object('prepend samplerate', 1, [''])
@@ -101,8 +101,9 @@ export function addScript(patch, scriptName, outlets) {
   return js
 }
 
-/** @param {Drawing} patch @param {TableSizes} sizes @param {number} inputs */
-export function addListener(patch, sizes, inputs) {
+/** @param {Drawing} patch @param {TableSizes} sizes */
+export function addListener(patch, sizes) {
+  const inputs = sizes.tWanted.frames
   for (const [table, { channels }] of Object.entries(sizes)) patch.object(`buffer~ ${tablesOfThisDevice}-${table} 100 ${channels}`, 1, ['float', 'bang'])
 
   const song = patch.object('gen~', 1, signals(1), gen('song', 1))

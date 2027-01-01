@@ -231,7 +231,6 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `src/live/copies.ts`, `src/live/tool.ts` | Several copies as one tool: who is there, who is in charge, who hears what | Tested outside Live |
 | `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Tested outside Live |
 | `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
-| `src/live/master-test.ts`, `tools/master-test.mjs`, `tools/master-test/` | Only for the Master in Live. It can be heard (`LIVE_CHECKLIST.md`, "Hearing the Master after its effects"). **Delete them once the run with other buffer sizes is done,** with their lines in `knip.json` and `package.json` | Passed in Live |
 
 `tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and `tests/live-heard.test.ts` gives `core` what comes out. `tests/live-keeping-up.test.ts` is about too much work, looks that come late and copies that join, and `tests/live-pieces.test.ts` about what is told when. All but `live-heard` leave `core` out, because GitHub repeats every test that loads `core` for each planted mistake.
 
