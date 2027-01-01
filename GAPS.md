@@ -126,8 +126,21 @@ The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user bef
 2. **The mockup's drag handle for a track.** The tool only reads from Live. The new line has a handle, but it only moves the line.
 
 ## Where a sound sits, while it changes
-Measured in `core` on 2027-01-01, with made-up messages and not in Live. Where a sound sits is judged from all its bars that were heard (`DESIGN.md`, "The look"). Where nothing was heard yet, the current moment decides. That gives one picture that may surprise. It is for the user to judge.
-- **A dry track whose pan is swept by automation is blue the first time it plays, and purple after that.** The sweep was even, over 40 places in 8 bars. At any moment the track sits at one place, and the moving picture shows it 9 places wide. But all its bars together are even, so all of it counts as wide: when stopped, also with one bar chosen, and when it plays again. The first time through, it is blue at the places it was not heard at yet. Over 20 places it is the same. Over 12 places it is blue, because 17 places are needed to be even. If it then stays at one place for 2 bars or more, it is blue at that place.
+Measured on 2027-01-01 with 59 made-up tracks of 16 bars, where the right answer is known, and on parts of two real songs, not in Live. The rule is in `DESIGN.md`, "The look": a bar with its neighbors when stopped, the current moment while playing.
+
+| On average, and at worst | All its bars, as it was | Now |
+|---|---|---|
+| Dry verse before a wide chorus 9 to 15 dB louder: purple when stopped | 30%, 100% | 0.4%, 2% |
+| The same: the count misses it | 47%, 100% | 4%, 17% |
+| The same while it is played again: purple | 30%, 100% | 0 |
+| New dry note after faint stereo noise: purple in its first bar | 10%, 71% | 0 |
+
+What it gets wrong:
+- **In long sections the count takes in more wide sound,** because every bar has its own chance to stick out: 16% of the spots of wide sounds in 16 bars, and it was 8%. In one bar it is 6%, and it was 5%.
+- **A dry bar right beside a much louder wide one can be missed,** because the wide one is added to it. That is the 4% above.
+- **The colors of wide sounds change a little more while playing:** on the two songs, 2 to 3% of the spots from one picture to the next.
+- **A dry sound with a stereo reverb inside it stays 23 to 29% purple.** That was so with every rule that was tried. The listening smears it, so choosing other bars cannot fix it.
+- **A dry track whose pan is swept fast by automation is purple when stopped:** when it goes over 17 places or more in three bars. It was even for 100 places in 8 bars. 40 places in 8 bars is blue. While playing it is blue where it is.
 
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
@@ -189,17 +202,20 @@ Each sound now has to be placed in every bar, and not once for the whole section
 
 | What | Seconds |
 |---|---|
-| The first look | 3.3 to 3.8, once. 1.0 of it is the picture itself |
-| A pan or fader starts to move | 0.1 to 0.2 |
-| The same pan moves on | 0.03 |
-| Letting go | 0.06 to 0.15, once |
+| The first look | 8.5 to 10, once. 1.0 of it is the picture itself |
+| A pan or fader starts to move | 0.2 |
+| The same pan moves on | 0.02 |
+| Letting go | 0.05 to 0.2, once |
 | Another section of 8 bars | 0.25, once |
-| The picture after a stop, when every track was heard anew | 2.1, once |
-| The moving picture, for each frame | 0.1, and 0.3 once a bar |
+| The whole song again after that | 0.4, once |
+| The picture after a stop, when every track was heard anew in one bar | 0.5, once |
+| The moving picture, for each frame | 0.15 to 0.2 |
 
-The cause is the same: 10,000 bars are placed once for the total and once for each sound by itself, and each of them is then added up over its neighbors and compared with the loudest bar so far. Once this is known, the sounds one by one cost nothing more. Keeping each sound in parts of 10 bars would make the picture after a stop quicker, for about 200 MB.
+The cause is the same: 10,000 bars are placed once for the total and once for each sound by itself, and each of them is then added up over its neighbors and compared with the loudest bar so far. Judging where a sound sits takes more than half of the first look, because it is done for every bar. Once this is known, the sounds one by one cost nothing more.
 
-So the moving picture can be redrawn about 8 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
+Each sound is kept in parts of 10 bars. When one bar of a track is heard, 3 bars are judged again and 10 are taken apart again, or 20 at the edge of a part. Before, it was all 100. That takes 155 MB more in this song: 356 MB in all, and it was 201.
+
+So the moving picture can be redrawn about 5 or 6 times a second in the biggest set. Shorter stretches cost as much each as long ones. Nothing was measured in Max's own browser, which is older.
 
 ## What a real chorus showed
 Six bars from one of the user's songs on 2026-12-26, exported as single tracks, and only their average. Only numbers are kept here.

@@ -52,33 +52,21 @@ function sharesOf(amounts: ArrayLike<number>): Float64Array {
   return shares
 }
 
-/** Where one sound sits, judged by this much of it. Give it all that was heard, added up, so that it is the same in every bar. */
-export class Seating {
-  readonly seats: Seats
+/** Where one sound sits, judged by this much of it. */
+export function seatsOf(heard: Mix): Seats {
+  const shares = sharesOf(heard.amounts())
+  const seats: number[] = []
   /** What each place has of its row, added up over the rows around it. */
-  readonly #around = new Float64Array(size)
-
-  constructor(whole: Mix) {
-    const shares = sharesOf(whole.amounts())
-    const seats: number[] = []
-    for (const row of rows) {
-      const start = row * across
-      for (const other of rows.slice(Math.max(0, row - weights.length + 1), row + weights.length)) {
-        const weight = weights[Math.abs(other - row)] ?? 0
-        for (let place = 0; place < across; place++) this.#around[start + place] = (this.#around[start + place] ?? 0) + (shares[other * across + place] ?? 0) * weight
-      }
-      for (let place = 0; place < across; place++) if ((this.#around[start + place] ?? 0) > evenAt(this.#around, start, place) * sticksOut) seats.push(start + place)
+  const around = new Float64Array(across)
+  for (const row of rows) {
+    around.fill(0)
+    for (const other of rows.slice(Math.max(0, row - weights.length + 1), row + weights.length)) {
+      const weight = weights[Math.abs(other - row)] ?? 0
+      for (let place = 0; place < across; place++) around[place] = (around[place] ?? 0) + (shares[other * across + place] ?? 0) * weight
     }
-    this.seats = seats
+    for (let place = 0; place < across; place++) if ((around[place] ?? 0) > evenAt(around, 0, place) * sticksOut) seats.push(row * across + place)
   }
-
-  /** The same for what plays now. Where nothing was heard at a place, in none of the rows that count for it, the moment itself decides. */
-  seatsNow(moment: Mix): Seats {
-    const amounts = moment.amounts()
-    // Judging the moment takes long, and while a song is replayed there is nothing new in it.
-    if (!this.#around.some((around, spot) => around === 0 && (amounts[spot] ?? 0) > 0)) return this.seats
-    return [...this.seats, ...new Seating(moment).seats.filter((seat) => this.#around[seat] === 0)]
-  }
+  return seats
 }
 
 /** What one sound has within reach of each spot, and how much of that sits at one place. The lists are energy, spot by spot. */
@@ -92,35 +80,38 @@ export class Split {
   /** The narrow part at exactly that spot, in the bar where that is most. */
   readonly crest = new Float64Array(size)
 
-  /** Give it the bars in the order of the song. */
-  constructor(bars: Iterable<Mix>, seats: Seats) {
+  /** Give it the bars in the order of the song, each with where it sits in that bar. */
+  constructor(bars: Iterable<{ readonly heard: Mix; readonly seats: Seats }>) {
     const [alone, near, narrowNear] = [new Float64Array(size), new Float64Array(size), new Float64Array(size)]
-    for (const bar of bars) {
-      const amounts = bar.amounts()
-      for (const seat of seats) {
-        const place = seat % across
-        const narrow = (amounts[seat] ?? 0) - evenAt(amounts, seat - place, place)
-        alone[seat] = narrow
-        this.crest[seat] = Math.max(this.crest[seat] ?? 0, narrow)
-      }
+    for (const { heard, seats } of bars) {
+      const amounts = heard.amounts()
+      alone.fill(0)
+      for (const seat of seats) alone[seat] = (amounts[seat] ?? 0) - evenAt(amounts, seat - (seat % across), seat % across)
       near.fill(0)
       narrowNear.fill(0)
       addNearby(near, amounts)
       addNearby(narrowNear, alone)
-      this.#raiseTo(near, narrowNear)
+      this.#raiseTo({ all: near, narrow: narrowNear, mostNarrow: narrowNear, crest: alone })
     }
   }
 
-  #raiseTo(near: Float64Array, narrowNear: Float64Array): void {
-    const { all, narrow, mostNarrow } = this
+  /** The same as all of their bars taken apart together. Give them in the order of the song too. */
+  static readonly together = (parts: readonly Split[]): Split => {
+    const split = new Split([])
+    for (const part of parts) split.#raiseTo(part)
+    return split
+  }
+
+  #raiseTo(later: Pick<Split, 'all' | 'narrow' | 'mostNarrow' | 'crest'>): void {
+    const { all, narrow, mostNarrow, crest } = this
     for (let spot = 0; spot < size; spot++) {
-      const there = near[spot] ?? 0
-      const narrowThere = narrowNear[spot] ?? 0
+      const there = later.all[spot] ?? 0
       if (there > (all[spot] ?? 0)) {
         all[spot] = there
-        narrow[spot] = narrowThere
+        narrow[spot] = later.narrow[spot] ?? 0
       }
-      if (narrowThere > (mostNarrow[spot] ?? 0)) mostNarrow[spot] = narrowThere
+      mostNarrow[spot] = Math.max(mostNarrow[spot] ?? 0, later.mostNarrow[spot] ?? 0)
+      crest[spot] = Math.max(crest[spot] ?? 0, later.crest[spot] ?? 0)
     }
   }
 

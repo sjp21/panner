@@ -357,7 +357,7 @@ A look is picked (`DESIGN.md`, decision 31), but it may change again. So a new l
 - While playing, and in any one bar, `sounds` added up as energy make the same picture as `at` (`INVARIANTS.md`, rule 22). Over a section they can add up to more, because each goes by its own loudest bar. So take brightness from `at`, and only the color from the sounds one by one. `everywhere` does both, and its brightness is that of `at`.
 - **What this does not free up:** 60 rows, 33 positions, one average for each bar, and a second of smoothing during playback. A look that needs finer detail changes `core`.
 - `view` may draw the outline a little further out, as far as it paints the track, and never further in (`INVARIANTS.md`, rule 24).
-- Working out `everywhere`, or asking about each of 100 sounds at every spot, takes about 3 seconds in the biggest set the first time, and then only for what changed: `GAPS.md`, "How long it takes".
+- Working out `everywhere`, or asking about each of 100 sounds at every spot, takes 8 to 10 seconds in the biggest set the first time, and then only for what changed: `GAPS.md`, "How long it takes".
 
 ## Small print
 - **The moving picture** (`shows: 'right now'`) is smoothed over about one second in `core`, and starts when the first sound arrives. Send `playback` when playing starts, or it never does. Levels above 0 are possible; `view` gives them the top color.

@@ -55,9 +55,3 @@ export function mix(bars: readonly (readonly Stretch[])[], share = 1, land = lan
   for (const sound of several.values()) sound.addTo(total, share)
   return new Mix(total)
 }
-
-/** Each of these bars by itself. They come one at a time, so that a whole song of them is never in memory at once. */
-export function* mixEach(bars: readonly (readonly Stretch[])[]): Iterable<Mix> {
-  const land = lander()
-  for (const bar of bars) yield mix([bar], 1, land)
-}

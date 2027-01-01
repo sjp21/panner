@@ -29,6 +29,9 @@ const everywhere = (model: Model) => {
 /** Each track also sits at one place. */
 const seated = () => send(song(), ids.map((id) => ({ ...measuredMessage(id, 1, { dots: dots.map((dot) => (dot.step === 16 ? { ...dot, energy: 1000 } : dot)) }), pass: 2 })))
 
+/** Two tracks over 40 bars, which is four of the parts that core works them out in. */
+const long = () => send(hear(['track 3', 'track 4'].map((id) => ({ id, bars: barsOf(40) }))), [{ ...measuredMessage('track 4', 1, { dots: dots.filter(({ step }) => step === 16) }), pass: 2 }, clock(1e6)])
+
 const details = (found: TrackDetails | 'not heard') => {
   if (found === 'not heard') throw new Error('This was not heard, so its work says nothing.')
   if (!places.some((place) => rows.some((row) => found.outline.at(place, row) === 'inside'))) throw new Error('This has no outline, so its work says nothing.')
@@ -69,6 +72,7 @@ export const jobs: Readonly<Record<string, () => () => void>> = {
   },
   'what is everywhere': () => { const model = drawn(seated()); return () => everywhere(model) },
   'what is everywhere again': () => { const model = everywhere(seated()); return () => everywhere(model) },
+  'what is everywhere after one bar of it was heard again': () => { const model = send(everywhere(long()), [{ ...measuredMessage('track 3', 20, { dots }), pass: 3 }]); return () => everywhere(model) },
   'what is everywhere after a slider is let go': () => { const model = send(everywhere(pan(seated(), 5)), [clock(2e6)]); return () => everywhere(model) },
   'a selected group after one of its tracks moved': () => {
     const model = drawn(oneGroup())
