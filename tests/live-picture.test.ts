@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { pictureFor, plannerFor } from '../src/live/without-max'
+import { inNumbers, pictureFor, plannerFor } from '../src/live/without-max'
+import { textIn } from '../tools/playthrough.mjs'
 import { openSet, tone } from './listening-set'
 import { pretendWindow } from './pretend-window'
 
@@ -48,7 +49,7 @@ function open(how: { readonly lettersTake?: number; readonly isDiskFull?: () => 
     time.takes(how.lettersTake ?? 0)
   } })
   const picture = pictureFor({ name: 'one', now: time.now, after: time.after, window: page.window })
-  const say = (...messages: readonly Message[]) => { for (const message of messages) picture.note(message, JSON.stringify(message)) }
+  const say = (...messages: readonly Message[]) => { for (const message of messages) picture.note(message, inNumbers(JSON.stringify(message))) }
   return { ...time, ...page, picture, say, answer: () => { page.answer(picture.hears) }, hello: () => { picture.hears('hello', []) } }
 }
 const short = (messages: readonly Readonly<Record<string, unknown>>[]) => messages.map(({ kind, now, of, source, from }) => [kind, now ?? of ?? source, from].flatMap((word) => (typeof word === 'string' || typeof word === 'number' ? [word] : [])).join(' '))
@@ -194,10 +195,10 @@ test('a real song: the window hears exactly what the report holds, with the real
     page.answer(tool.windowSays)
   }
   const isSound = ({ kind }: Readonly<Record<string, unknown>>) => kind === 'measured'
-  const report = tool.playthrough()
+  const report = tool.playthrough().map(textIn)
   const heard = page.messages().filter(isSound).map((message) => JSON.stringify(message))
   expect(heard.length).toBeGreaterThanOrEqual(16)
-  expect(heard).toEqual(report.filter((line) => line.startsWith('{"kind":"measured"')))
+  expect(heard).toEqual(report.filter((line) => line.startsWith('{"kind":"measured"')).map((line) => JSON.stringify(JSON.parse(line))))
   const lists = page.messages().filter(({ kind }) => kind === 'sources')
   expect(lists).toMatchObject([names, ['Bäss zwei', names[1]]].map((labels) => ({ list: labels.map((label) => ({ label })) })))
   expect(report.filter((line) => line.startsWith('{"kind":"sources"')).length).toBeGreaterThan(1)

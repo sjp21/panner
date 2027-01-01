@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { textIn } from '../tools/playthrough.mjs'
 import { many, openSet, quarters, spans, takesOf, tone } from './listening-set'
 import type { Manners, PretendLive, Track } from './pretend-live'
 
@@ -8,7 +9,7 @@ describe('what is told, and when', () => {
     setUp()
     const toldAt: number[] = []
     play([{ from: 0, to: 8 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
-      const told = tools[0]?.playthrough().filter((line) => line.startsWith('{"kind":"measured"')).length ?? 0
+      const told = tools[0]?.playthrough().map(textIn).filter((line) => line.startsWith('{"kind":"measured"')).length ?? 0
       while (toldAt.length < told) toldAt.push(beat)
     } })
     expect(toldAt.length).toBeGreaterThanOrEqual(7)

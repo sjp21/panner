@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
+import { spotInNumbers } from '../src/live/without-max'
 import { lookingFor } from '../src/view/looking'
 import type { Answer, Scene } from '../src/view/scene'
+import { textIn } from '../tools/playthrough.mjs'
 import { listed, measuredMessage, mixerMessage } from './song'
 
 const where = (row: number, place: number) => row * 101 + place
@@ -54,7 +56,7 @@ const song = [{ kind: 'clock', now: 1 }, { kind: 'song', end: 64, beatsPerBar: 4
   ...['1', '2'].map((of) => ({ kind: 'mixer moved', of, mixer: mixerMessage() }))]
 const playing = (is: boolean) => ({ kind: 'playback', playing: is, at: 0 })
 /** One tone, the way live sends it. Step 8 is 25L, and 24 is 25R. */
-const bar = (id: string, number: number, row: number, step: number, level: number) => ({ ...measuredMessage(id, number, { dots: [] }), sound: `${row * 33 + step}:${level.toFixed(1)}` })
+const bar = (id: string, number: number, row: number, step: number, level: number) => ({ ...measuredMessage(id, number, { dots: [] }), sound: textIn([spotInNumbers(row * 33 + step, 10 * level)]) })
 const level = (answers: readonly Answer[], row: number, place: number) => answers.flatMap((answer) => (answer.kind === 'still' ? [answer.levels[row]?.[place]] : [])).pop()
 
 describe('what the window shows', () => {
@@ -70,6 +72,7 @@ describe('what the window shows', () => {
     finish()
     expect(newest()).toMatchObject({ isHeard: true, isPlaying: true, words: 'Playing now.' })
     expect(level(answers, 30, 25)).toBeUndefined()
+    expect(answers.filter(({ kind }) => kind === 'numbers'), 'Max keeps every text').toEqual([])
     say([playing(false), { kind: 'clock', now: 5000 }])
     finish()
     expect(newest()).toMatchObject({ isPlaying: false, isThere: true, name: 'Guitar', words: 'Stopped: the loudest of 2 bars heard.' })

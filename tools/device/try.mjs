@@ -27,6 +27,40 @@ function pretendWindow({ files, seen }, run) {
   }
 }
 
+/** Max keeps every new text until Live quits. 75 MB a minute went that way in Live, on 2027-01-01. @param {string} code */
+async function givesMaxNoNewTextWhilePlaying(code) {
+  const { pretendLive } = /** @type {typeof import('../../tests/pretend-live')} */ (await loadTypeScript('tests/pretend-live.ts'))
+  const { playInto } = /** @type {typeof import('../../tests/pretend-audio')} */ (await loadTypeScript('tests/pretend-audio.ts'))
+  const live = pretendLive({})
+  const track = live.addTrack({ name: 'Lead' })
+  live.addClip(track, 0, 16)
+  live.automate(track.fader, (beat) => 0.6 + 0.2 * Math.sin(beat))
+  const max = pretendMax()
+  const { run } = max.start(code, live, '1-listening')
+  const window = pretendWindow(max, run)
+  run('samplerate(48000)')
+  run('bang()')
+  live.wait(8000)
+  run('setup()')
+  live.wait(8000)
+  run("list('hello')")
+  live.wait(1000)
+  const before = new Set(max.texts.keys())
+  const buffers = Object.fromEntries(Object.entries(max.buffers).map(([name, buffer]) => [name.replace('1-listening-', ''), buffer]))
+  const input = live.listensTo().indexOf('Lead, Post FX')
+  live.clickAt(0)
+  live.play()
+  let next = live.door.now()
+  playInto([{ buffers, input, sound: (beat) => [0.3 * Math.sin(3000 * beat), 0.1 * Math.sin(3000 * beat)] }], [{ from: 0, to: 12 }], {}, () => {
+    live.wait(Math.max(0, next - live.door.now()))
+    next += 100
+    window.answer()
+  })
+  assert.ok(window.messages().filter(({ kind, sound }) => kind === 'measured' && sound !== '').length >= 8, 'the window got the sound')
+  const onTheScreen = 'outlet 0'
+  assert.deepEqual([...max.texts].filter(([text, by]) => !before.has(text) && by !== onTheScreen && !/^(?:\/tmp\/)?panner-1-listening-\d\.js$/.test(text)), [], 'Live would grow')
+}
+
 /** @param {string} code @param {string} page */
 export async function tryOut(code, page) {
   const { pretendLive } = /** @type {typeof import('../../tests/pretend-live')} */ (await loadTypeScript('tests/pretend-live.ts'))
@@ -40,7 +74,8 @@ export async function tryOut(code, page) {
   live.wait(1000)
 
   const max = pretendMax()
-  const { seen: { saved }, seen, nonsense } = max
+  const { seen, nonsense } = max
+  const saved = () => max.files['Macintosh HD:/report.txt'] ?? ''
   const { screen, run, leave } = max.start(code, live, '1-listening')
   run('samplerate(48000)')
   run('bang()')
@@ -94,7 +129,7 @@ export async function tryOut(code, page) {
   live.wait(5000)
   const address = 'file:///tmp/panner-1-listening.html'
   assert.deepEqual(seen.toWindow.splice(0), [['nonstandardoutletcalls', 1], ['url', address], ['nonstandardoutletcalls', 1], ['url', address]], 'asks again when the page does not say hello')
-  assert.equal(max.files['/tmp/panner-1-listening.html'], page)
+  assert.equal(max.files['/tmp/panner-1-listening.html']?.trimEnd(), page.trimEnd())
   live.turn(vocal.pan, 0.7)
   live.wait(1500)
   run("list('hello')")
@@ -111,7 +146,7 @@ export async function tryOut(code, page) {
   run("list('still', 0, -1200, 0); list('numbers', 'two%20words'); list('trouble', 'broken')")
 
   run('savereport("Macintosh HD:/report.txt")')
-  const report = saved.join('\n')
+  const report = saved()
   assert.match(report, /^PICTURE window there, (\d+) messages sent, \1 taken by core, 0 refused/m)
   assert.match(report, /^PICTURE two words$/m)
   assert.match(report, /^PICTURE TROUBLE broken$/m)
@@ -133,7 +168,7 @@ export async function tryOut(code, page) {
   live.turn(vocal.pan, 0.2)
   nonsense.report = undefined
   run('savereport("Macintosh HD:/report.txt")')
-  assert.match(saved.join('\n'), /PROBLEM Error: a strange report/, 'Max stops the script without a word')
+  assert.match(saved(), /PROBLEM Error: a strange report/, 'Max stops the script without a word')
 
   window.answer()
   live.wait(200)
@@ -148,7 +183,7 @@ export async function tryOut(code, page) {
     window.answer()
   }
   run('savereport("Macintosh HD:/report.txt")')
-  assert.match(saved.join('\n'), /PROBLEM Error: panner-1-listening-\d\.js holds 0 of/, 'a disk that is full')
+  assert.match(saved(), /PROBLEM Error: \/tmp\/panner-1-listening-\d\.js holds 0 of/, 'a disk that is full')
   assert.match(JSON.stringify(window.messages().slice(before)), /"pan":45/, 'what could not be written is written again')
 
   assert.equal(seen.tasks, 2, 'Max never clears a Task away')
@@ -170,4 +205,5 @@ export async function tryOut(code, page) {
   live.wait(1000)
   assert.match(failsAtFirst.screen[3] ?? '', /Something failed.*no screen yet/)
   failsAtFirst.leave()
+  await givesMaxNoNewTextWhilePlaying(code)
 }

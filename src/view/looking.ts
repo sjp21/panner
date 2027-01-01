@@ -90,8 +90,9 @@ export function lookingFor({ tell, now, after }: Around) {
     isBeingShown = true
     if (land === quick) lastDraw = now() - began
     if (draws.length < mostTimes) draws.push(now() - began)
-    if (isThere && ground && !about.isPlaying) tell({ kind: 'still', file: about.file, at: about.at, levels: inTenths(ground.all) })
-    if (isThere) tell({ kind: 'numbers', words: `a look: ${spreadOf(looks)}\na draw: ${spreadOf(draws)}` })
+    if (!isThere || about.isPlaying) return
+    if (ground) tell({ kind: 'still', file: about.file, at: about.at, levels: inTenths(ground.all) })
+    tell({ kind: 'numbers', words: `a look: ${spreadOf(looks)}\na draw: ${spreadOf(draws)}` })
   }
 
   function hear(raw: unknown): void {

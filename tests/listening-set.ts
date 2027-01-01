@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { toolFor, type PictureWindow } from '../src/live/without-max'
-import { messagesIn } from '../tools/playthrough.mjs'
+import { messagesIn, textIn } from '../tools/playthrough.mjs'
 import { playInto, pretendTables, type Played, type Sound } from './pretend-audio'
 import { pretendWindow } from './pretend-window'
 import { pretendLive, type Manners, type PretendLive, type Track } from './pretend-live'
@@ -102,7 +102,7 @@ export function openSet<Set extends object>(build: (live: PretendLive) => Set, {
       live.wait(3000 + 100 * readingTakes)
       expect(live.problems, 'what Live does not allow').toEqual([])
       expect(live.busiest(), 'the most that was read and watched in one piece of work').toBeLessThanOrEqual(25)
-      const messages = messagesIn(inCharge().playthrough())
+      const messages = messagesIn(inCharge().playthrough().map(textIn))
       expect(messages.filter(soundsWhileSilenced), 'sound of something that Live keeps silent, because it or a group around it is off and not soloed').toEqual([])
       return messages
     },

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { textIn } from '../tools/playthrough.mjs'
 import { fullBars, loudest, many, openSet, quarters, spans, takesOf, tone } from './listening-set'
 import { silence, type Played, type Sound } from './pretend-audio'
 import type { Track } from './pretend-live'
@@ -15,7 +16,7 @@ describe('a set that is too much for the computer', () => {
     const all = [...tracks, group]
     let mostBehind = 0
     const messages = play(played, new Map(all.map((track) => [track, silence])), { meanwhile: (beat) => {
-      const lastSent = tools[0]?.playthrough().filter((line) => line.includes('"group measured"')).pop() ?? '"to":0'
+      const lastSent = tools[0]?.playthrough().map(textIn).filter((line) => line.includes('"group measured"')).pop() ?? '"to":0'
       mostBehind = Math.max(mostBehind, beat - Number(/"to":([\d.]+)/.exec(lastSent)?.[1]))
     } })
     const cuts = all.map((track) => takesOf(messages, track).map(({ from, to }) => `${from} to ${to}`))

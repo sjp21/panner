@@ -1,9 +1,9 @@
+import { inNumbers, type InNumbers } from './in-numbers'
 import type { Sent } from './messages'
 
 const filesInTurn = 8
 const mostOnTheirWay = 2
 const sendsEvery = 100
-const lettersAtOnce = 8000
 const longestTurn = 6
 const opensIn = 700
 const asksAgainAfter = 3500
@@ -13,7 +13,7 @@ const isGoneAfter = 10_000
 const mostTimes = 20_000
 const startsWith = ['clock', 'song', 'loop brace', 'sources']
 
-type OpenFile = { readonly add: (text: string) => void; readonly close: () => void }
+type OpenFile = { readonly add: (text: InNumbers) => void; readonly close: () => void }
 export type PictureWindow = {
   readonly open: () => void
   readonly load: () => void
@@ -22,10 +22,8 @@ export type PictureWindow = {
   readonly startFile: (name: string) => OpenFile
 }
 type Around = { readonly name: string; readonly now: () => number; readonly after: (milliseconds: number, work: () => void) => void; readonly window: PictureWindow }
-type Line = { readonly text: string; readonly at: number }
+type Line = { readonly text: InNumbers; readonly at: number }
 type SentFile = { readonly file: number; readonly at: number; readonly messages: number; readonly isAnswered: boolean }
-
-const inAscii = (text: string) => text.replace(/[^\x20-\x7e]/g, (letter) => `\\u${`000${letter.charCodeAt(0).toString(16)}`.slice(-4)}`)
 
 function aboutWhat(message: Sent): { readonly key: string; readonly ids: readonly string[] } {
   switch (message.kind) {
@@ -42,6 +40,7 @@ function spreadOf(all: readonly number[]): string {
 }
 const inWords = (milliseconds: number) => (isNaN(milliseconds) ? 'not measured' : `${milliseconds} ms`)
 
+const comma = inNumbers(',')
 const noTimes = { played: NaN, stopped: NaN, firstSound: NaN, toMoving: NaN, toStill: NaN }
 
 export function pictureFor({ name, now, after, window }: Around) {
@@ -106,27 +105,22 @@ export function pictureFor({ name, now, after, window }: Around) {
     const lines = queue
     const file = next
     const at = lines[0]?.at ?? now()
-    let text = `arrived(${file},${at},${String(isBeatWhole())},[`
-    let line = 0
+    const pieces = [inNumbers(`arrived(${file},${at},${String(isBeatWhole())},[`)]
+    for (const { text } of lines) pieces.push(text, comma)
+    pieces.push(inNumbers('])'))
+    let piece = 0
     let open: OpenFile | undefined
     queue = []
     isWriting = true
     next++
 
-    function fillUp(): boolean {
-      for (; text.length < lettersAtOnce && line <= lines.length; line++) {
-        const one = lines[line]
-        text += one ? (line > 0 ? ',' : '') + one.text : '])'
-      }
-      return text !== ''
-    }
     function writeForAWhile(from: number): void {
       open = open ?? window.startFile(nameOf(file))
-      while (fillUp() && now() - from < longestTurn) {
-        open.add(text.slice(0, lettersAtOnce))
-        text = text.slice(lettersAtOnce)
+      for (let text = pieces[piece]; text && now() - from < longestTurn; text = pieces[piece]) {
+        open.add(text)
+        piece++
       }
-      if (text === '') open.close()
+      if (piece === pieces.length) open.close()
     }
     function inTurns(): void {
       if (mine !== run || isStopped) {
@@ -144,7 +138,7 @@ export function pictureFor({ name, now, after, window }: Around) {
       const took = now() - from
       cost.total += took
       cost.longest = Math.max(cost.longest, took)
-      if (text === '') isWritten()
+      if (piece === pieces.length) isWritten()
       else after(1, inTurns)
     }
     function isWritten(): void {
@@ -188,8 +182,8 @@ export function pictureFor({ name, now, after, window }: Around) {
       newestEnd = 0
       if (isThere) begin()
     },
-    note: (message: Sent, text: string) => {
-      const line = { text: message.kind === 'measured' || message.kind === 'group measured' ? text : inAscii(text), at: now() }
+    note: (message: Sent, text: InNumbers) => {
+      const line = { text, at: now() }
       if (message.kind === 'sources') {
         reporters = [...message.list, ...message.groups].map(({ id }) => id)
         for (const key of Object.keys(state)) if (state[key]?.ids.some((id) => reporters.indexOf(id) < 0)) state[key] = undefined

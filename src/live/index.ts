@@ -1,6 +1,7 @@
+import { inNumbers } from './in-numbers'
 import { tablesInMax } from './max-buffers'
 import { chooseInMax } from './max-inputs'
-import { windowInMax } from './max-window'
+import { startFile, windowInMax } from './max-window'
 import { plannerFor } from './planner'
 import type { LiveSet, Of, Values } from './port'
 import { listeningRow, toolFor, type Tool } from './tool'
@@ -8,6 +9,7 @@ import { listeningRow, toolFor, type Tool } from './tool'
 const shortestTimeBetweenTwoClicks = 100
 const showEvery = shortestTimeBetweenTwoClicks
 const rows = 26
+const newLine = inNumbers('\n')
 
 autowatch = 0
 inlets = 1
@@ -140,21 +142,26 @@ export function list(word: string, ...rest: readonly unknown[]): void { keepGoin
 export function setup(): void { keepGoing(() => { tool?.setUp() }) }
 
 export function savereport(...path: readonly string[]): void {
-  const file = new File(path.join(' '), 'write', 'TEXT')
-  if (!file.isopen) {
-    outlet(0, 0, 'Could not write there. Try the Desktop.')
-    return
-  }
-  file.eof = 0
-  const work = [
+  const head = [
     `Max ${max.version}, ${max.os}`,
     `First look: ${tool?.firstLook() ?? 0} ms. Watching ${count.watches} things. Read ${count.reads} times, told ${count.reports} times.`,
     `Work: ${count.pieces} pieces, ${count.busy} ms in all. Made ${count.readers} readers.`,
     `Slowest pieces: ${slowest.map(({ at, took }) => `${took} ms at ${(at / 1000).toFixed(1)} s`).join(', ')}`,
     ...problems.map((problem) => `PROBLEM ${problem}`), '',
+    ...tool?.report() ?? [], ...tool?.picture() ?? [], 'PLAYTHROUGH',
   ]
-  for (const line of work.concat(tool?.report() ?? [], tool?.picture() ?? [], 'PLAYTHROUGH', tool?.playthrough() ?? [])) file.writeline(line)
-  file.close()
+  try {
+    const file = startFile(path.join(' '))
+    file.add(inNumbers(head.join('\n')))
+    for (const line of tool?.playthrough() ?? []) {
+      file.add(newLine)
+      file.add(line)
+    }
+    file.add(newLine)
+    file.close()
+  } catch (problem) {
+    outlet(0, 0, `${String(problem)}. Try the Desktop.`)
+  }
 }
 
 export function notifydeleted(): void {

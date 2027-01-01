@@ -1,4 +1,5 @@
 import type { PictureWindow } from '../src/live/without-max'
+import { textIn } from '../tools/playthrough.mjs'
 
 type Arrived = { readonly file: number; readonly isBeatWhole: boolean; readonly messages: readonly Readonly<Record<string, unknown>>[] }
 type Hears = (word: string, rest: readonly unknown[]) => void
@@ -28,8 +29,8 @@ export function pretendWindow({ onWriting = () => undefined }: { readonly onWrit
     startFile: (name) => {
       files[name] = ''
       return {
-        add: (text) => {
-          if (text.length > 8000) throw new Error('Max cuts a text this long')
+        add: (numbers) => {
+          const text = textIn(numbers)
           onWriting()
           files[name] += text
           written.push(text)
@@ -39,9 +40,9 @@ export function pretendWindow({ onWriting = () => undefined }: { readonly onWrit
     },
   }
   const read = ({ file, name }: { readonly file: number; readonly name: string }): Arrived => {
-    const [, inside] = /^arrived\((.*)\)$/.exec(files[name] ?? '') ?? []
+    const [, inside] = /^arrived\((.*)\) *$/.exec(files[name] ?? '') ?? []
     if (inside === undefined) throw new Error(`file ${file} is not whole: ${files[name]?.slice(0, 50)}`)
-    const given: unknown = JSON.parse(`[${inside}]`)
+    const given: unknown = JSON.parse(`[${inside.replace(/,\s*\]\s*$/, ']')}]`)
     if (!Array.isArray(given) || given[0] !== file || !Array.isArray(given[3])) throw new Error(`this is not file ${file}`)
     const messages: unknown[] = given[3]
     return { file, isBeatWhole: given[2] === true, messages: messages.map((message) => ({ ...typeof message === 'object' ? message : {} })) }

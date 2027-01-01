@@ -1,5 +1,6 @@
 import { follow } from './follow'
 import type { Copy } from './hearing'
+import type { InNumbers } from './in-numbers'
 import type { Sent, SentMixer, SentSource } from './messages'
 import { playthroughRecorder } from './playthrough'
 import type { LiveSet } from './port'
@@ -34,7 +35,7 @@ function barsText(bars: readonly number[] | 'all'): string {
 }
 
 export type List = ReturnType<typeof listFor>
-export function listFor(live: LiveSet, copies?: () => readonly Copy[], toWindow: (message: Sent, line: string) => void = () => undefined) {
+export function listFor(live: LiveSet, copies?: () => readonly Copy[], toWindow: (message: Sent, line: InNumbers) => void = () => undefined) {
   const startedAt = live.now()
   const playthrough = playthroughRecorder((id) => withoutNameOf(id))
   const following = follow(live, (message) => {
