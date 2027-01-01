@@ -6,7 +6,7 @@ import { rows } from './patch.mjs'
 /** @param {string} code */
 export async function tryOut(code) {
   const { pretendLive } = /** @type {typeof import('../../tests/pretend-live')} */ (await loadTypeScript('tests/pretend-live.ts'))
-  const live = pretendLive({ first: 'later', tool: 'in racks' })
+  const live = pretendLive({ first: 'later', tool: 'in racks', questionTakes: 1 })
   const [vocal, kick] = [live.addTrack({ name: 'Lead vox' }), live.addTrack({ name: 'Kick 808' })]
   live.makeGroup('Drum bus', [kick])
   live.addReturn('Big hall')

@@ -2,7 +2,6 @@ import type { LiveSet, Of, Values } from './port'
 import { idsIn, isSame, numberIn } from './values'
 
 const enoughForOnePiece = 12
-const restForEachMillisecond = 0.5
 
 type Heard = {
   readonly read?: (now: Values) => void
@@ -22,7 +21,6 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
   let next = 0
   let asked = 0
   let isPlannedOrRunning = false
-  let took = 0
   let isStopped = false
   const waiting: Record<string, boolean> = {}
   let held: (() => void)[][] = []
@@ -31,11 +29,10 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
   function plan(): void {
     if (isPlannedOrRunning) return
     isPlannedOrRunning = true
-    after(Math.max(1, took * restForEachMillisecond), piece)
+    after(0, piece)
   }
   function piece(): void {
     asked = 0
-    const from = live.now()
     let hasFailed = true
     try {
       for (let job = jobs[next]; job && asked < enoughForOnePiece; job = jobs[next]) {
@@ -44,7 +41,6 @@ export function askingFor(live: LiveSet, anythingChanged: () => void, noJobIsLef
       }
       hasFailed = false
     } finally {
-      took = live.now() - from
       isPlannedOrRunning = false
       if (next < jobs.length || hasFailed) plan()
     }

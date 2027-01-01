@@ -1,7 +1,116 @@
 import { describe, expect, test } from 'vitest'
-import { fullBars, loudest, many, openSet, spans, takesOf, tone } from './listening-set'
-import { silence, type Sound } from './pretend-audio'
+import { fullBars, loudest, many, openSet, quarters, spans, takesOf, tone } from './listening-set'
+import { silence, type Played, type Sound } from './pretend-audio'
 import type { Track } from './pretend-live'
+
+describe('a set that is too much for the computer', () => {
+  function playedBy(count: number, played: readonly Played[], readingTakes = 40, isAutomated = false) {
+    const { tracks, group, tools, setUp, play, status } = openSet((live) => {
+      const tracks = Array.from({ length: count }, (_, i) => live.addTrack({ name: `Track ${i + 1}` }))
+      const group = live.makeGroup('Group', tracks)
+      if (isAutomated) live.automate(group.fader, (beat) => 0.85 - 0.0001 * beat)
+      return { tracks, group }
+    }, { readingTakes })
+    setUp()
+    const all = [...tracks, group]
+    let mostBehind = 0
+    const messages = play(played, new Map(all.map((track) => [track, silence])), { meanwhile: (beat) => {
+      const lastSent = tools[0]?.playthrough().filter((line) => line.includes('"group measured"')).pop() ?? '"to":0'
+      mostBehind = Math.max(mostBehind, beat - Number(/"to":([\d.]+)/.exec(lastSent)?.[1]))
+    } })
+    const cuts = all.map((track) => takesOf(messages, track).map(({ from, to }) => `${from} to ${to}`))
+    return { cuts, lengths: takesOf(messages, group).map(({ from, to }) => to - from), mostBehind, bars: fullBars(takesOf(messages, group)).map(({ bar }) => bar), status }
+  }
+  test('is heard in quarters of a bar as long as it is not too much', () => {
+    const { lengths, bars, status } = playedBy(6, [{ from: 0, to: 16 }])
+    expect(new Set(lengths)).toEqual(new Set([1]))
+    expect(bars).toEqual([1, 2, 3, 4])
+    expect(status()).toMatch(/ 4 full bars heard\.$/)
+  })
+  test('is not what a set of 72 tracks is, although Max wakes the tool up only every 10 ms', () => {
+    const { tracks, live, setUp, play, status } = openSet(many(72), { copies: 3, readingTakes: 1 })
+    live.setTempo(134)
+    setUp()
+    const messages = play([{ from: 0, to: 16, tempo: 134 }], new Map(tracks.filter((_, i) => i % 31 === 0).map((track) => [track, silence])))
+    for (const track of tracks) expect(spans(takesOf(messages, track))).toEqual(quarters(0, 16))
+    expect(status()).toMatch(/ 4 full bars heard\.$/)
+  })
+  test('is heard in halves of a bar when quarters are too much, all tracks alike, and stays current', () => {
+    const { cuts, lengths, mostBehind, bars, status } = playedBy(10, [{ from: 0, to: 40 }])
+    expect(lengths.slice(-8)).toEqual([2, 2, 2, 2, 2, 2, 2, 2])
+    expect(new Set(cuts.map((cut) => cut.join())).size).toBe(1)
+    expect(mostBehind).toBeLessThanOrEqual(6)
+    expect(bars.length).toBeGreaterThanOrEqual(8)
+    expect(status()).toMatch(/ \d+ full bars heard, some only in halves of a bar to keep up, \d+ pieces left out to keep up\.$/)
+  })
+  test('stays as current when everything in it is moved by automation', () => {
+    const { mostBehind, bars } = playedBy(19, [{ from: 0, to: 48 }], 12, true)
+    expect(mostBehind).toBeLessThanOrEqual(6)
+    expect(bars.length).toBeGreaterThanOrEqual(10)
+  })
+  test('still cuts a track where automation switches it, in longer pieces too', () => {
+    const { tracks, setUp, play } = openSet((live) => {
+      const { tracks } = many(11)(live)
+      if (tracks[0]) live.automate(tracks[0].switch, (beat) => Number(beat % 2 < 1))
+      return { tracks }
+    }, { readingTakes: 40 })
+    setUp()
+    const [switched, plain] = tracks
+    if (!switched || !plain) throw new Error('there are 11 tracks')
+    const messages = play([{ from: 0, to: 24 }], new Map(tracks.map((track) => [track, track === switched ? tone(1000) : silence])))
+    const longOnes = takesOf(messages, plain).filter(({ from, to }) => to - from > 1)
+    expect(longOnes.length).toBeGreaterThan(1)
+    for (const { from, to } of longOnes) {
+      const cut = takesOf(messages, switched).filter((take) => take.from >= from && take.to <= to)
+      expect(spans(cut)).toEqual(quarters(from, to))
+      expect(cut.map(({ sound }) => loudest(sound).level > -60)).toEqual(cut.map((take) => take.from % 2 === 0))
+    }
+  })
+  test('says what it left out in a loop of one beat, where longer pieces are not possible', () => {
+    const { lengths, status } = playedBy(19, Array.from({ length: 16 }, () => ({ from: 0, to: 1 })), 60)
+    expect(new Set(lengths)).toEqual(new Set([1]))
+    expect(status()).toMatch(/ 0 full bars heard, \d+ pieces left out to keep up\.$/)
+  })
+  test('is not what a set is whose pieces come late because a copy was deleted', () => {
+    const { first, remove, setUp, play, status } = openSet((live) => ({ first: Array.from({ length: 33 }, (_, i) => live.addTrack({ name: `Track ${i + 1}x` }))[0] }), { copies: 2 })
+    if (!first) throw new Error('there are 33 tracks')
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 24 }], new Map([[first, silence]]), { meanwhile: (beat) => {
+      if (isDone || beat < 8) return
+      isDone = true
+      remove(1)
+    } })
+    expect(spans(takesOf(messages, first))).toEqual(quarters(0, 24))
+    expect(status()).not.toMatch(/keep up/)
+  })
+  test('is not what a set is in which Live stood still once', () => {
+    const { tracks, live, setUp, play, status } = openSet((live) => ({ tracks: Array.from({ length: 20 }, (_, i) => live.addTrack({ name: `Track ${i + 1}x` })) }), { readingTakes: 5 })
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 32 }], new Map(tracks.map((track) => [track, silence])), { meanwhile: (beat) => {
+      if (isDone || beat < 8.6) return
+      isDone = true
+      live.freeze(2000)
+    } })
+    const [first] = tracks
+    expect(new Set(spans(first ? takesOf(messages, first) : []).map(([from = 0, to = 0]) => to - from))).toEqual(new Set([1]))
+    expect(status()).not.toMatch(/keep up/)
+  })
+  test('is heard in quarters of a bar again after the song was stopped', () => {
+    const { lengths, status } = playedBy(10, [{ from: 0, to: 16, thenStopsFor: 2 }, { from: 16, to: 18 }])
+    expect(status()).toMatch(/some only in halves of a bar/)
+    expect(lengths).toEqual([1, 1])
+  })
+  test('is heard in whole bars when halves are too much as well, and leaves out bars before it falls behind', () => {
+    const { cuts, lengths, mostBehind, bars, status } = playedBy(19, [{ from: 0, to: 64 }], 100)
+    expect(lengths.slice(-5)).toEqual([4, 4, 4, 4, 4])
+    expect(new Set(cuts.map((cut) => cut.join())).size).toBe(1)
+    expect(mostBehind).toBeLessThanOrEqual(16)
+    expect(bars.length).toBeGreaterThanOrEqual(7)
+    expect(status()).toMatch(/, some only as a whole to keep up, \d+ pieces left out to keep up\.$/)
+  })
+})
 
 describe('looks that come late or are not exact', () => {
   test.each([20, 50])('no bar is lost when Live tells a position that is up to %s ms old', (positionIsOldByUpTo) => {

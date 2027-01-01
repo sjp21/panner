@@ -57,9 +57,11 @@ export function toolFor(live: LiveSet, { name, choose, tablesOf, say }: Around) 
     const sources = list?.sources()
     if (!list || !sources) return ''
     const heard = sources.filter((id) => all.some(({ hears }) => hears.indexOf(id) >= 0)).length
-    const { bars, tooLate, liveWasBusy } = list.heard()
+    const { bars, tooLate, liveWasBusy, leftOutToKeepUp, longestPieceInQuarters } = list.heard()
+    const inLongerPieces = longestPieceInQuarters > 2 ? ', some only as a whole to keep up' : ', some only in halves of a bar to keep up'
+    const keepingUp = `${longestPieceInQuarters > 1 ? inLongerPieces : ''}${leftOutToKeepUp > 0 ? `, ${leftOutToKeepUp} pieces left out to keep up` : ''}`
     if (heard < sources.length) return answer ?? `Hears ${heard} of ${sources.length} tracks, groups and returns. Stop playback and press Set up.`
-    return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}${liveWasBusy > 0 ? `, ${liveWasBusy} left out because Live was busy` : ''}.`
+    return `Hears all ${sources.length} tracks, groups and returns. ${bars} full bars heard${keepingUp}${tooLate > 0 ? `, ${tooLate} sounds read too late` : ''}${liveWasBusy > 0 ? `, ${liveWasBusy} left out because Live was busy` : ''}.`
   }
 
   function costOfHearing({ soundsNotSilent, workOnThem, longestWork, sent, waitedToBeSent, longestWait }: ReturnType<Following['heard']>): readonly string[] {

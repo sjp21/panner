@@ -1,5 +1,6 @@
 import { tablesInMax } from './max-buffers'
 import { chooseInMax } from './max-inputs'
+import { plannerFor } from './planner'
 import type { LiveSet, Of, Values } from './port'
 import { listeningRow, toolFor, type Tool } from './tool'
 
@@ -40,30 +41,16 @@ function keepGoing(work: () => void): void {
   slowest = slowest.concat({ at: from - startedAt, took }).sort((a, b) => b.took - a.took).slice(0, 5)
 }
 
-const planned: { readonly at: number; readonly work: () => void }[] = []
 let onlyTask: Task | undefined
-function after(milliseconds: number, work: () => void): void {
-  const at = now() + milliseconds
-  let i = planned.length
-  while (i > 0 && (planned[i - 1]?.at ?? 0) > at) i--
-  planned.splice(i, 0, { at, work })
-  if (i === 0) wake()
-}
-function wake(): void {
-  const [first] = planned
-  if (!first || isGone) return
-  onlyTask = onlyTask ?? new Task(doNext)
+let onWaking: () => void = () => undefined
+function wakeOnce(milliseconds: number, work: () => void): void {
+  if (isGone) return
+  onWaking = work
+  onlyTask = onlyTask ?? new Task(() => { if (!isGone) onWaking() })
   onlyTask.cancel()
-  onlyTask.schedule(Math.max(1, first.at - now()))
+  onlyTask.schedule(milliseconds)
 }
-function doNext(): void {
-  const first = planned[0]
-  if (first && first.at <= now()) {
-    planned.shift()
-    keepGoing(first.work)
-  }
-  wake()
-}
+const after = plannerFor(now, wakeOnce, keepGoing)
 
 const isNumber = (of: Of) => /^\d+$/.test(of)
 const pathTo = (of: Of) => (isNumber(of) ? `id ${of}` : of)

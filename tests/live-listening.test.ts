@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { fullBars, loudest, many, openSet, quarters, spans, takesOf, tone } from './listening-set'
-import { type Sound } from './pretend-audio'
+import { silence, type Sound } from './pretend-audio'
 import type { PretendLive, Track } from './pretend-live'
 
 const middle = 16
@@ -63,6 +63,15 @@ describe('from the inputs to messages', () => {
     const bars = fullBarsOf(play([{ from: 0, to: 8 }], new Map([[lead, tone(1000)]])), lead)
     expect(bars.map(({ takes }) => [takes.length, new Set(takes.map(({ mixer }) => JSON.stringify(mixer))).size])).toEqual([[4, 1], [4, 1]])
     expect(bars.map(({ mixer }) => Math.round(2 * mixer.faderDb) / 2)).toEqual([-0, -0.5])
+  })
+  test('longer pieces, when the computer cannot keep up, are full bars to core as well', () => {
+    const { tracks, setUp, play } = openSet(many(11), { readingTakes: 40 })
+    const [first, ...others] = tracks
+    if (!first) throw new Error('there are 11 tracks')
+    setUp()
+    const bars = fullBarsOf(play([{ from: 0, to: 24 }], new Map([[first, tone(1000)], ...others.map((track) => [track, silence] as const)])), first)
+    expect(bars.map(({ takes }) => takes.length)).toEqual(expect.arrayContaining([4, 2]))
+    for (const { sound } of bars) expect(loudest(sound).level).toBeCloseTo(levelOfAFullBar(-12), 0)
   })
   test('a loop of half a bar is heard in every round, though it never fills a bar', () => {
     const { lead, setUp, play } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))

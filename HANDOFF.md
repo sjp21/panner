@@ -212,7 +212,7 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
 | `src/live/playthrough.ts`, `tools/playthrough.mjs` | Save: the messages since playback started, without names. The second reads them back for `core` | Passed in Live on 2027-01-01, in a real song |
 | `tools/device/max.mjs` | A pretend Max around the packed script | Used by `npm run device` |
 
-`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and `tests/live-heard.test.ts` gives `core` what comes out. `tests/live-keeping-up.test.ts` is about looks that come late and copies that join, and `tests/live-pieces.test.ts` about what is told when. All but `live-heard` leave `core` out, because GitHub repeats every test that loads `core` for each planted mistake.
+`tests/listening-*.test.ts` play made-up sound through the audio code with a real Fourier transform (`tests/pretend-audio.ts`). `tests/live-listening.test.ts` does the same with the whole tool in the pretend Live, and `tests/live-heard.test.ts` gives `core` what comes out. `tests/live-keeping-up.test.ts` is about too much work, looks that come late and copies that join, and `tests/live-pieces.test.ts` about what is told when. All but `live-heard` leave `core` out, because GitHub repeats every test that loads `core` for each planted mistake.
 
 ## How the copies work together
 - Each copy tells the others every second that it is there, its sample rate, and what each of its inputs hears. Tracks go by their place in the set, because an id means nothing in another copy. The messages go through `[s panner-copies]`.
@@ -231,10 +231,11 @@ One folder, `src/live/listening/`, with one way in, `index.ts`: `listening(table
   - "Full bars heard" counts bars of the song, also when a track went unheard in some of them.
 
 ## What it leaves out on purpose
-Everything is sent in quarters of a bar. A piece is left out when:
+Everything is sent in quarters of a bar, or in longer pieces when the computer can't keep up (see "Staying current"). A piece is left out when:
 - the tempo, the time signature or what is soloed changed in it. So while the tempo is automated, nothing counts as heard;
 - there was a gap of more than a quarter of a second between two looks at the sliders, because Live was busy;
-- for one track: a switch was used by hand, or the track moved to another group.
+- for one track: a switch was used by hand, or the track moved to another group;
+- the script is too far behind.
 
 The rest of that bar is still sent, for the moving picture. `core` does not count the bar as heard, because it has a hole.
 
@@ -243,6 +244,7 @@ The rest of that bar is still sent, for the moving picture. `core` does not coun
 - Sliders are looked at 10 times a second, so a fast move can be booked up to 0.1 s off.
 - What is soloed is told in the same look that notes it for the measurements (`tellSoloed` in `src/live/telling.ts`), so `core` always hears of a solo before anything measured in it. Soloing only what the tool leaves out, such as a MIDI track without an instrument, counts as no solo, though Live then plays nothing.
 - After a change to a longer bar while playing, such as 3/4 to 4/4, nothing is heard until the count of bar parts passes the old one: a third of the beats already played. The screen doesn't say why. A stop or a jump ends it.
+- In longer pieces, in a loop that ends inside a bar, a switch moved by automation can be a fraction of a beat off in the moving picture. Such a bar never counts as full.
 - No test would notice if a rack's own delay were added to that of its chain: in the pretend Live a rack reports 0.
 - During a solo, a piece reaches `core` a few tenths of a second after it ended, so after a `mixer moved` that came in between. The learned reverb of a track whose fader is automated then uses a fader from that much later.
 - The latency of a rack is that of the rack or of its slowest chain, whichever is longer. A device added inside a rack is not noticed until something on the track itself changes.
@@ -265,9 +267,21 @@ Built on 2026-12-31, and ran in Live on 2027-01-01. The group fix (bug 18) needs
 | 8 | 440 | 9.5 MB/s | 180 ms |
 
 - The work in the window was measured in Node with the core of `22ab768` and made-up sounds: reading the text, checking it and `receive`. Drawing is not in it.
-- **In Max:** 2.3 ms for each sound that isn't silent, in quarters, in a real song (2027-01-01). In the pretend Live, with every table taking the same time, 110 sources in quarters keep up at 3 ms for each table at 120 BPM and at 2 ms at 170. Above that the picture would fall further and further behind.
+- **In Max:** 2.3 ms for each sound that isn't silent, in quarters, in a real song (2027-01-01). In the pretend Live, with every table taking the same time, 110 sources in quarters keep up at 3 ms for each table at 120 BPM and at 2 ms at 170. Above that the pieces get longer, see "Staying current".
 - A piece is sent 0.3 seconds after it ended at the earliest, because the window for the low rows and the fade need that. With 100 tracks at 2 ms each, the last one follows about 0.3 seconds later. The report says it: "Sent after its piece of the bar ended".
 - The audio wipes a table 4 times a bar instead of once, writes to two tables during a fade, and takes twice as many low windows. **A guess:** one or two points more on the CPU meter.
+
+### Staying current
+Built on 2026-12-31. In Live, a set of 72 tracks fell back to longer pieces until everything that waits was done in one go. Since then it stays in quarters (2027-01-01). A big, fast set must not end up with a picture that lags further and further.
+- **Everything that waits is done in one go** (`src/live/planner.ts`): for up to 8 ms, then a rest of half as long as it took. Live lets the tool go on only about every 10 ms, so one job at a time was too slow for a real set of 72 tracks (`LIVE_CHECKLIST.md`, "Keeping up with a real song"). No other file waits or rests on its own.
+- When a piece comes in while work has been waiting for a second (or for a bar, if that is shorter), it is left out, for every sound alike.
+- Then the pieces get twice as long, from the next bar on: half a bar, then a whole one. That halves the work, because a table costs the same however long its piece is.
+- In longer pieces, an input whose fader or pan is automated takes one table for each piece too, with the slider where it was in the middle. In parts, it would cost as much as before, and with everything in an automated group the picture then lagged 12 beats instead of 4. Only what automation switches on and off is still cut in eighths.
+- After a stop, it starts again with quarters. Not before: whether a set would keep up again can't be seen while it plays in longer pieces.
+- A time in which Live itself stood still does not count.
+- The status line and the report say it: "some only in halves of a bar to keep up", "some only as a whole to keep up", and how many pieces were left out.
+- In the pretend Live: a set 20% too heavy for quarters went on in halves and stayed within 6 beats at 120 BPM. One 50% too heavy even for whole bars stayed within 16 beats, with some bars left out (`tests/live-keeping-up.test.ts`).
+- **Known limit:** the script tells one copy after another that pieces get longer. If a bar line falls just in between, two copies cut that one bar differently, and the second one's sounds are left out for it.
 
 ## The tables
 - **`tNow`** (4): the newest number, where `tPast` was written last, the piece every input has heard by now, and the part it stopped after. The last two are below 0 while nothing plays.

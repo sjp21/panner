@@ -97,7 +97,7 @@ describe('what it does not allow', () => {
     live.door.after(1, read(7))
     live.door.after(2, read(12))
     live.door.after(3, read(5))
-    live.wait(10)
+    live.wait(20)
     expect({ busiest: live.busiest(), asked: live.asked() }).toEqual({ busiest: 12, asked: 24 })
   })
 })

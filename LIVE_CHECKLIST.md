@@ -294,6 +294,15 @@ Run by an agent on 2027-01-01 in real Live, at 48 kHz: a track in a group, a ret
 - Set up offered every track, group and return there.
 - **Not measured:** whether the Master sounds the same with the device on and off. See "Next in Live".
 
+### Keeping up with a real song
+Run by an agent on 2027-01-01 on a Mac mini, in a copy of a real set: 72 tracks, groups and returns, 134 BPM, three copies of the device, without the change described here.
+- **It didn't keep up.** It went over to halves of a bar, and in a loop of one bar to whole bars. Four pieces were left out. Sounds were sent 0.8 s after their piece ended on average, and 2.5 s at most.
+- **The work itself was small:** 4.7 ms for each sound, and the silent ones cost almost nothing. 3.5 s in all, in a playthrough of about 33 s.
+- **The waiting was the problem.** Live let the tool go on only about every 10 ms, and it did one job each time. So each sound took about 12 ms, loud or silent: 72 of them took 0.86 s, and a quarter of a bar lasts 0.45 s.
+- **Changed since:** the tool does all waiting jobs in one go, for up to 8 ms, and then rests half as long as it worked (`src/live/planner.ts`). In the pretend Live, which now waits 10 ms as well, a set of that size stays in quarters (`tests/live-keeping-up.test.ts`). **Passed in Live the same day,** in the same set: 18 bars, every one in quarters for all 72, and nothing left out. Sent 0.39 s after a piece ended on average, 0.47 s at most.
+- The first look at the set went from 7.9 s to 5.0 s.
+- The slowest single jobs, 0.12 s each, were Set up choosing an input. That was before the song played.
+
 ### A real song against its export
 The same set. What the tool heard, against the exported tracks, 74 quarters of a bar.
 - **Over the whole part, 8 of the 8 tracks and groups that count are within 0.01 dB,** once the sound below 20 Hz is taken out of the export. The tool doesn't show that. In the first run, without some of the plugins, it was 12 of 12 within 0.05 dB.
@@ -328,6 +337,19 @@ Run by an agent on 2027-01-01 in real Live 11.3.43 on a Mac mini, once for each 
 | Set up repairs an input that is only half changed | | Not in the test | Passed, 1 s |
 
 The first test failed because of its plan: it didn't know that Live sets a changed input to Post Mixer. The screen said so truthfully and asked for Set up.
+
+### Two real songs, after the changes to the inputs
+Run by an agent on 2027-01-01, same Mac mini, Live and buffer. Each sound within 40 dB of its track's loudest was compared with an older run of the same bars, made before the tool noticed changed inputs. Needed: every one within 0.1 dB. Left out beforehand: whole tracks on which the older runs already differ among themselves.
+
+| | Tracks that count | Result |
+|---|---|---|
+| A song of 83 tracks, groups and returns, 16 bars | 30 of 38 with sound | **Passed on levels:** 252,777 sounds within 0.1 dB. One silent quarter of a bar was missing |
+| The first chorus | 26 of 32 with sound | **Failed as written:** 2 tracks were off |
+| Turning the audio engine off and on between two plays (made-up set) | 3 of 3 | **Passed:** all heard, every bar counted |
+
+- With all tracks both songs fail, and so does an older run that is compared with the others.
+- **First track that was off:** one beat was measured in halves of a bar instead of whole ones, which read low notes differently.
+- **Second track that was off:** 5 of 496 sounds, up to 0.6 dB, all 34 dB or more under its loudest. The same in two runs. The cause is unknown.
 
 ### A drum that is turned off in the first quarter of a bar
 The same set, bar 10 in a loop, the track turned off a third of a beat after the bar line.
