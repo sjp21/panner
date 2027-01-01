@@ -1,5 +1,5 @@
 import type { Facts, Part, ZeroFrom } from '../memory'
-import { loudness, mix, mixEach, seatsOf, Split, Spots, together, type Mix, type Seats } from '../mixer'
+import { loudness, mix, mixEach, Seating, Split, Spots, together, type Mix, type Seats } from '../mixer'
 import { inDb, openBelow, places, rows, silence, songDb, type Bar, type SongDb } from '../units'
 import { AddedUp } from './added-up'
 import { everywhereFrom } from './everywhere'
@@ -23,6 +23,7 @@ const isIn = ({ from, to }: Range) => (bar: Bar) => bar >= from && bar <= to
 const isCounted = ({ chosen, wholeSong }: Facts['choices']) => (bar: Bar) => bar <= wholeSong.to || isIn(chosen)(bar)
 /** All of a return is a return, wherever it is. */
 const nowhere: Seats = []
+const nothingHeard = new Seating(together([]))
 const isInSight = (energy: number, levelOf: (energy: number) => SongDb) => energy > 0 && inDb(levelOf(energy)) >= openBelow
 const loudestIn = (mixes: readonly Mix[]) => Math.max(0, ...mixes.map((one) => one.loudest()))
 const add = (numbers: readonly number[]) => numbers.reduce((sum, one) => sum + one, 0)
@@ -42,7 +43,7 @@ function onePainter() {
   const spots = new Remembered<Spots>()
   const loudest = new Remembered<number>()
   const partly = new Remembered<Mix>()
-  const seats = new Remembered<Seats | 'only silence'>()
+  const seatings = new Remembered<Seating>()
   const splits = new Remembered<Split>()
   const lists = new Remembered<Everywhere>()
 
@@ -116,25 +117,21 @@ function onePainter() {
   }
 
   /** Where a sound sits, judged by the whole song, so that it is the same in every section. */
-  function seatsIn(part: Part, choices: Facts['choices']): Seats | 'only silence' {
+  function seatingOf(part: Part, choices: Facts['choices']): Seating {
     const bars = [...part.bars.keys()].filter(isCounted(choices))
     const madeFrom = part.madeFrom()
-    return seats.get(part.name, [...madeFrom.inAll, bars.join()], () => {
-      const whole = together([...new Set(bars.map(partOf))].map((number) => {
-        const some = bars.filter((bar) => partOf(bar) === number)
-        return partly.get(`${part.name}, part ${number}`, some.flatMap((bar) => [bar, ...madeFrom.inBar(bar)]), () => mix(some.map((bar) => part.play(bar))))
-      }))
-      return whole.loudest() === 0 ? 'only silence' : seatsOf(whole)
-    })
+    return seatings.get(part.name, [...madeFrom.inAll, bars.join()], () => new Seating(together([...new Set(bars.map(partOf))].map((number) => {
+      const some = bars.filter((bar) => partOf(bar) === number)
+      return partly.get(`${part.name}, part ${number}`, some.flatMap((bar) => [bar, ...madeFrom.inBar(bar)]), () => mix(some.map((bar) => part.play(bar))))
+    }))))
   }
 
   /** What is heard now. The current moment counts as the only bar there is. */
   function thisMoment(playing: Facts['playing'], { heard, choices }: Facts): Sounding {
-    /** Before a sound was heard in full, and while it has only rested, the moment itself has to do. */
     const splitNow = (id: Heard['id'], isReturn: boolean, sound: Mix) => {
       const part = heard.find((one) => one.id === id)
-      const known = isReturn ? nowhere : part ? seatsIn(part, choices) : 'only silence'
-      return splits.get(`${id}, now`, [sound, known], () => new Split([sound], known === 'only silence' ? seatsOf(sound) : known))
+      const known = part && !isReturn ? seatingOf(part, choices) : nothingHeard
+      return splits.get(`${id}, now`, [sound, known], () => new Split([sound], isReturn ? nowhere : known.seatsNow(sound)))
     }
     const each = playing.map(({ id, isReturn, madeFrom, play }) => ({ id, isReturn, sound: () => moments.get(id, madeFrom, () => { const { stretch, share } = play(); return mix([[stretch]], share) }) }))
     const bars = () => { const sounds = each.map(({ sound }) => sound()); return [totals.get('now', sounds, () => together(sounds))] }
@@ -151,9 +148,9 @@ function onePainter() {
       bars, all: () => spots.get('everything', made(heard), () => new Spots(bars())),
       each: heard.map((one) => ({
         id: one.id, isReturn: one.isReturn, split: once(() => {
-          const known = one.isReturn ? nowhere : seatsIn(one, choices)
+          const seats = one.isReturn ? nowhere : seatingOf(one, choices).seats
           const inOrder = () => barsIn(one, section).sort(([bar], [other]) => bar - other).map(([bar]) => one.play(bar))
-          return splits.get(one.name, [...made([one]), known], () => new Split(mixEach(inOrder()), known === 'only silence' ? nowhere : known))
+          return splits.get(one.name, [...made([one]), seats], () => new Split(mixEach(inOrder()), seats))
         }),
       })),
     }

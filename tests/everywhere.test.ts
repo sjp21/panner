@@ -295,6 +295,53 @@ describe('while playing', () => {
     expect([row(bump, 'crest'), row(bump, 'wide')]).toEqual([close(db(0.002)), close(0.9)])
   })
 
+  describe('where the heard bars say nothing, the current moment does', () => {
+    /** A dry bass was heard in the guitar's row, and now half of bar 2 plays this. */
+    const then = (...dots: readonly Dot[]) => look(send(send(before, [playSound('guitar', 1, [dry(100, guitar)])]), half(2, dots)))
+
+    test('a new note is narrow and counts before its bar is full, however far it is from what was heard', () => {
+      for (const up of [0, 3, 4, 12]) {
+        const shown = then(dry(50, guitar + up))
+        expectRow(shown, 'wide', guitar + up, () => 0)
+        expectRow(shown, 'crest', guitar + up, (place) => (place === 50 ? -10 : -Infinity))
+        expectRow(shown, 'tracks', guitar + up, within(50))
+      }
+    })
+
+    test('so is a dry track at a place where it was never heard', () => {
+      // Position 24 is 25R. In the same row, C was heard.
+      const shown = then(dry(50, guitar, 24))
+      expectRow(shown, 'wide', guitar, () => 0)
+      expectRow(shown, 'crest', guitar, (place) => (place === 75 ? -10 : -Infinity))
+      expectRow(shown, 'tracks', guitar, within(75))
+    })
+
+    test('a wide sound in new rows is wide', () => {
+      const shown = then(...even(1, guitar + 4))
+      expectRow(shown, 'wide', guitar + 4, () => 1)
+      expectRow(shown, 'crest', guitar + 4, () => -Infinity)
+      expectRow(shown, 'tracks', guitar + 4, () => 0)
+    })
+
+    test('a new note changes nothing where the pad was heard', () => {
+      const pad = send(before, [playSound('guitar', 1, even(1, guitar))])
+      const shown = look(send(pad, half(2, [dry(50, guitar), dry(50, guitar + 12)])))
+      expect([row(shown, 'wide'), row(shown, 'crest'), row(shown, 'tracks')]).toEqual([1, -Infinity, 0])
+      expect([at(shown, 'wide', 50, guitar + 12), at(shown, 'crest', 50, guitar + 12), at(shown, 'tracks', 50, guitar + 12)]).toEqual([0, close(-10), 1])
+    })
+
+    test('the faintest sound that was heard there is enough to decide', () => {
+      const faint = send(before, [playSound('guitar', 1, even(1e-6, guitar + 3))])
+      expect(row(look(send(faint, half(2, [dry(50, guitar)]))), 'wide')).toBe(1)
+      expect(at(look(send(faint, half(2, [dry(50, guitar - 1)]))), 'wide', 50, guitar - 1)).toBe(0)
+    })
+
+    test('once its bar is full, the new note is heard like any other, and a stop changes nothing', () => {
+      const heard = send(before, [playSound('guitar', 1, [dry(100, guitar)]), playback(true), playSound('guitar', 2, [dry(100, guitar + 12)], { pass: 2 })])
+      for (const shown of [look(heard), loop(send(heard, [playback(false)]), 1, 2)]) expectRow(shown, 'crest', guitar + 12, (place) => (place === 50 ? -10 : -Infinity))
+    })
+  })
+
   test('the current moment is the only bar there is', () => {
     const shown = look(send(send(before, [playSound('guitar', 1, [dry(100, guitar), dry(100, 40)])]), half(2, [dry(50, guitar)])))
     expect([at(shown, 'all', 50, 40), at(shown, 'crest', 50, 40), at(shown, 'tracks', 50, 40)]).toEqual([-Infinity, -Infinity, 0])
@@ -413,22 +460,30 @@ const evenOf = (list: readonly number[]) => {
   const lows = list.map((_, place) => Math.min(...inReach(list, place, 8)))
   return lows.map((_, place) => Math.max(...inReach(lows, place, 8)))
 }
-/** By row, and then the 101 places. Everything that is not in one of these rows is silent. */
-function expected(made: readonly Made[], among: readonly number[], from: number, to: number) {
-  const sounds = made.map(({ isReturn, bars }) => {
+/** By row, and then the 101 places. Everything that is not in one of these rows is silent. Shown are these bars, or what each sound plays at this moment. */
+function expected(made: readonly Made[], among: readonly number[], what: { readonly from: number; readonly to: number } | { readonly now: readonly (readonly Dot[])[] }) {
+  const sounds = made.map(({ isReturn, bars }, i) => {
     const inBars = bars.map((dots) => among.map((row) => placed(dots, row)))
     const whole = among.map((_, r) => places.map((place) => sum(inBars.map((bar) => bar[r]?.[place] ?? NaN))))
-    const shares = whole.map((list) => list.map((energy) => (sum(list) === 0 ? 0 : energy / sum(list))))
-    const sits = among.map((row) => {
-      const u = places.map((place) => sum(among.map((other, r) => Math.max(0, 1 - Math.abs(other - row) / 4) * (shares[r]?.[place] ?? NaN))))
-      const even = evenOf(u)
-      return u.map((share, place) => !isReturn && share > (even[place] ?? NaN) * 10 ** 0.6)
-    })
-    const narrow = inBars.map((bar) => bar.map((list, r) => { const even = evenOf(list); return list.map((energy, place) => (sits[r]?.[place] === true ? energy - (even[place] ?? NaN) : 0)) }))
-    return { isReturn, inBars: inBars.slice(from - 1, to), narrow: narrow.slice(from - 1, to), heard: inBars }
+    /** The share of each place, added up over the rows around it, and whether it sticks out. */
+    const judge = (sound: readonly (readonly number[])[]) => {
+      const shares = sound.map((list) => list.map((energy) => (sum(list) === 0 ? 0 : energy / sum(list))))
+      return among.map((row) => {
+        const u = places.map((place) => sum(among.map((other, r) => Math.max(0, 1 - Math.abs(other - row) / 4) * (shares[r]?.[place] ?? NaN))))
+        const even = evenOf(u)
+        return u.map((share, place) => ({ share, sits: !isReturn && share > (even[place] ?? NaN) * 10 ** 0.6 }))
+      })
+    }
+    const isNow = 'now' in what
+    const moment = among.map((row) => placed(isNow ? what.now[i] ?? [] : [], row))
+    const [byHeard, byMoment] = [judge(whole), judge(moment)]
+    const sits = byHeard.map((list, r) => list.map((one, place) => (isNow && one.share === 0 ? byMoment[r]?.[place]?.sits : one.sits)))
+    const inSight = isNow ? [moment] : inBars.slice(what.from - 1, what.to)
+    const narrow = inSight.map((bar) => bar.map((list, r) => { const even = evenOf(list); return list.map((energy, place) => (sits[r]?.[place] === true ? energy - (even[place] ?? NaN) : 0)) }))
+    return { isReturn, inBars: inSight, narrow, heard: inBars }
   })
   const allBars = made[0]?.bars ?? []
-  const zero = Math.max(...allBars.flatMap((_, bar) => among.flatMap((_, r) => places.map((place) => sum(sounds.map(({ heard }) => heard[bar]?.[r]?.[place] ?? NaN))))))
+  const zero = Math.max(...allBars.flatMap((_, bar) => among.flatMap((_, r) => places.map((place) => sum(sounds.map(({ heard }) => heard[bar]?.[r]?.[place] ?? 0))))))
   const near = (list: readonly number[] | undefined, place: number) => sum(inReach(list ?? [], place, 4))
   return among.map((_, r) => places.map((place) => {
     const each = sounds.map(({ isReturn, inBars, narrow }) => {
@@ -453,15 +508,22 @@ function expected(made: readonly Made[], among: readonly number[], from: number,
 // Steps of 0.7 dB, so that nothing is exactly 10 or 45 dB apart, where rounding would decide.
 const energyOf = (steps: number) => 10 ** (-0.07 * steps)
 const level = fc.integer({ min: 2, max: 70 }).map(energyOf)
-const inRow = fc.integer({ min: 20, max: 23 })
-const spikes = fc.array(fc.record({ row: inRow, step: fc.oneof(fc.integer({ min: 0, max: 32 }), fc.integer({ min: 15, max: 17 })), energy: fc.oneof(level, fc.integer({ min: 2, max: 25 }).map(energyOf)) }), { maxLength: 6 })
-const spread = fc.array(fc.record({ row: inRow, from: fc.integer({ min: 0, max: 32 }), length: fc.integer({ min: 2, max: 33 }), energy: level }), { maxLength: 4 })
+const from20 = fc.integer({ min: 20, max: 23 })
+const spikesIn = (inRow: fc.Arbitrary<number>) => fc.array(fc.record({ row: inRow, step: fc.oneof(fc.integer({ min: 0, max: 32 }), fc.integer({ min: 15, max: 17 })), energy: fc.oneof(level, fc.integer({ min: 2, max: 25 }).map(energyOf)) }), { maxLength: 6 })
+const spreadIn = (inRow: fc.Arbitrary<number>) => fc.array(fc.record({ row: inRow, from: fc.integer({ min: 0, max: 32 }), length: fc.integer({ min: 2, max: 33 }), energy: level }), { maxLength: 4 })
   .map((all) => all.flatMap(({ row, from, length, energy }) => Array.from({ length: Math.min(length, 33 - from) }, (_, i) => ({ row, step: from + i, energy }))))
-const inOneBar = fc.oneof({ weight: 1, arbitrary: fc.constant([]) }, { weight: 5, arbitrary: fc.tuple(spikes, spread).map((dots) => dots.flat()) })
+const inRows = (row: fc.Arbitrary<number>) => fc.oneof({ weight: 1, arbitrary: fc.constant([]) }, { weight: 5, arbitrary: fc.tuple(spikesIn(row), spreadIn(row)).map((dots) => dots.flat()) })
   // Two dots at one spot would be one in the message.
   .map((dots) => [...new Map(dots.map((dot) => [`${dot.row} ${dot.step}`, dot])).values()])
+const inOneBar = inRows(from20)
 const made = fc.record({ isReturn: fc.integer({ min: 0, max: 3 }).map((n) => n === 0), bars: fc.tuple(inOneBar, inOneBar, inOneBar) })
 const sections = fc.constantFrom({ from: 1, to: 1 }, { from: 2, to: 2 }, { from: 3, to: 3 }, { from: 1, to: 2 }, { from: 2, to: 3 }, { from: 1, to: 3 })
+
+const mistakes = (shown: Everywhere, want: ReturnType<typeof expected>, among: readonly number[], rounding = 1e-7) => (['all', 'wide', 'returns', 'crest', 'tracks'] as const).flatMap((list) => rows.flatMap((row) => places.flatMap((place) => {
+  const [is = NaN, should = NaN] = [shown[list][row * 101 + place], want[among.indexOf(row)]?.[place]?.[list] ?? (list === 'all' || list === 'crest' ? -Infinity : 0)]
+  // Rounding can leave a trace of a narrow part where there is none.
+  return is === should || Math.abs(is - should) < rounding || (list === 'crest' && Math.max(is, should) < -120) ? [] : [`${list}, row ${row}, place ${place}: ${is}, not ${should}`]
+})))
 
 describe('on random mixes', () => {
   test('every number is what the rules say', async () => {
@@ -470,14 +532,8 @@ describe('on random mixes', () => {
       const all = [{ isReturn: false, bars: [1, 2, 3].map(() => [dry(1, 40)]) }, ...random]
       const among = [20, 21, 22, 23, 40]
       const shown = everywhere(picture(all.map(({ isReturn, bars }, i) => take(`sound ${i}`, bars, { kind: isReturn ? 'return' : 'track' })), from, to))
-      const want = expected(all, among, from, to)
-      for (const list of ['all', 'wide', 'returns', 'crest', 'tracks'] as const) {
-        expect(rows.flatMap((row) => places.flatMap((place) => {
-          const [is = NaN, should = NaN] = [shown[list][row * 101 + place], want[among.indexOf(row)]?.[place]?.[list] ?? (list === 'all' || list === 'crest' ? -Infinity : 0)]
-          // Rounding can leave a trace of a narrow part where there is none.
-          return is === should || Math.abs(is - should) < 1e-7 || (list === 'crest' && Math.max(is, should) < -120) ? [] : [`${list}, row ${row}, place ${place}: ${is}, not ${should}`]
-        }))).toEqual([])
-      }
+      const want = expected(all, among, { from, to })
+      expect(mistakes(shown, want, among)).toEqual([])
       shown.wide.forEach((wide, spot) => {
         const returns = shown.returns[spot] ?? NaN
         if (!(0 <= returns && returns <= wide && wide <= 1)) throw new Error(`${returns} and ${wide} at spot ${spot}`)
@@ -487,6 +543,26 @@ describe('on random mixes', () => {
       })
     }))
     // Each of these has to come up often, or the test above says little.
+    for (const count of Object.values(found)) expect(count).toBeGreaterThan(20)
+  })
+
+  test('while playing, every number is what the rules say', async () => {
+    /** Some of it was heard in none of the bars, and some of what plays is in rows or at places that are new. */
+    const played = fc.record({ isReturn: fc.integer({ min: 0, max: 3 }).map((n) => n === 0), bars: fc.array(inOneBar, { maxLength: 2 }), now: inRows(fc.integer({ min: 20, max: 28 })) })
+    const among = [20, 21, 22, 23, 24, 25, 26, 27, 28, 40]
+    const found = { narrow: 0, wide: 0 }
+    await fc.assert(fc.property(fc.array(played, { minLength: 1, maxLength: 3 }), (random) => {
+      const all = [{ isReturn: false, bars: [[dry(1, 40)], [dry(1, 40)]], now: [dry(1, 40)] }, ...random]
+      const heard = hear(all.map(({ isReturn, bars }, i) => take(`sound ${i}`, bars, { kind: isReturn ? 'return' : 'track' })))
+      // Half a bar with half of the energy is as loud as a whole one.
+      const moment = all.map(({ now }, i) => ({ ...measuredMessage(`sound ${i}`, 3, { dots: now.map((dot) => ({ ...dot, energy: dot.energy / 2 })) }), to: 10, pass: 2 }))
+      const shown = look(send(heard, [playback(true), ...moment]))
+      expect(shown.shows.kind).toBe('right now')
+      // What plays now is smoothed in numbers of four bytes, so it is a little less exact.
+      expect(mistakes(everywhere(shown), expected(all, among, { now: all.map(({ now }) => now) }), among, 1e-5)).toEqual([])
+      // In rows 27 and 28 nothing was heard within three rows, so there only the moment can say anything.
+      for (const row of [27, 28]) for (const place of places) if (at(shown, 'all', place, row) !== -Infinity) found[at(shown, 'wide', place, row) === 1 ? 'wide' : 'narrow']++
+    }))
     for (const count of Object.values(found)) expect(count).toBeGreaterThan(20)
   })
 

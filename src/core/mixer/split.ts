@@ -14,7 +14,7 @@ const weights = [1, 3 / 4, 1 / 2, 1 / 4]
 const across = places.length
 const size = rows.length * across
 
-/** The spots where a sound sits at one place. Each is a number in the list of all spots, lowest first. */
+/** The spots where a sound sits at one place. Each is a number in the list of all spots. */
 export type Seats = readonly number[]
 
 /** What a row has at a place. The 17 places may go up to 8 past an end, where nothing holds them back, and no further. */
@@ -52,19 +52,33 @@ function sharesOf(amounts: ArrayLike<number>): Float64Array {
   return shares
 }
 
-/** Where a sound sits. Give it all that was heard of the sound, added up, so that it is the same in every bar. */
-export function seatsOf(whole: Mix): Seats {
-  const shares = sharesOf(whole.amounts())
-  const seats: number[] = []
-  for (const row of rows) {
-    const around = new Float64Array(across)
-    for (const other of rows.slice(Math.max(0, row - weights.length + 1), row + weights.length)) {
-      const weight = weights[Math.abs(other - row)] ?? 0
-      for (let place = 0; place < across; place++) around[place] = (around[place] ?? 0) + (shares[other * across + place] ?? 0) * weight
+/** Where one sound sits, judged by this much of it. Give it all that was heard, added up, so that it is the same in every bar. */
+export class Seating {
+  readonly seats: Seats
+  /** What each place has of its row, added up over the rows around it. */
+  readonly #around = new Float64Array(size)
+
+  constructor(whole: Mix) {
+    const shares = sharesOf(whole.amounts())
+    const seats: number[] = []
+    for (const row of rows) {
+      const start = row * across
+      for (const other of rows.slice(Math.max(0, row - weights.length + 1), row + weights.length)) {
+        const weight = weights[Math.abs(other - row)] ?? 0
+        for (let place = 0; place < across; place++) this.#around[start + place] = (this.#around[start + place] ?? 0) + (shares[other * across + place] ?? 0) * weight
+      }
+      for (let place = 0; place < across; place++) if ((this.#around[start + place] ?? 0) > evenAt(this.#around, start, place) * sticksOut) seats.push(start + place)
     }
-    for (let place = 0; place < across; place++) if ((around[place] ?? 0) > evenAt(around, 0, place) * sticksOut) seats.push(row * across + place)
+    this.seats = seats
   }
-  return seats
+
+  /** The same for what plays now. Where nothing was heard at a place, in none of the rows that count for it, the moment itself decides. */
+  seatsNow(moment: Mix): Seats {
+    const amounts = moment.amounts()
+    // Judging the moment takes long, and while a song is replayed there is nothing new in it.
+    if (!this.#around.some((around, spot) => around === 0 && (amounts[spot] ?? 0) > 0)) return this.seats
+    return [...this.seats, ...new Seating(moment).seats.filter((seat) => this.#around[seat] === 0)]
+  }
 }
 
 /** What one sound has within reach of each spot, and how much of that sits at one place. The lists are energy, spot by spot. */

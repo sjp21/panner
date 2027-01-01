@@ -126,9 +126,8 @@ The picked look (`DESIGN.md`, "The look") has neither of these. Ask the user bef
 2. **The mockup's drag handle for a track.** The tool only reads from Live. The new line has a handle, but it only moves the line.
 
 ## Where a sound sits, while it changes
-Measured in `core` on 2027-01-01, with made-up messages and not in Live. Where a sound sits is judged from all its bars that were heard (`DESIGN.md`, "The look"). That gives two pictures that may surprise. Both are for the user to judge.
-- **A dry track whose pan is swept by automation is purple, also in the moment it plays.** The sweep was even, over 40 places in 8 bars. At any moment the track sits at one place, and the moving picture shows it 9 places wide. But all its bars together are even, so all of it counts as wide: stopped, in one bar and while playing. Only before its first bar is full is it blue. Over 20 places it is the same. Over 12 places it is blue, because 17 places are needed to be even. If it then stays at one place for 2 bars or more, it is blue at that place.
-- **The first time through, a new note can be purple until its bar is full.** That happens when it is 4 rows or more, so over half an octave, from everything that was heard of the track before. After that bar it is blue. The same goes for a place where the track was not heard yet.
+Measured in `core` on 2027-01-01, with made-up messages and not in Live. Where a sound sits is judged from all its bars that were heard (`DESIGN.md`, "The look"). Where nothing was heard yet, the current moment decides. That gives one picture that may surprise. It is for the user to judge.
+- **A dry track whose pan is swept by automation is blue the first time it plays, and purple after that.** The sweep was even, over 40 places in 8 bars. At any moment the track sits at one place, and the moving picture shows it 9 places wide. But all its bars together are even, so all of it counts as wide: when stopped, also with one bar chosen, and when it plays again. The first time through, it is blue at the places it was not heard at yet. Over 20 places it is the same. Over 12 places it is blue, because 17 places are needed to be even. If it then stays at one place for 2 bars or more, it is blue at that place.
 
 ## Decided while building step 3 of `core`
 On 2026-12-26, while the user was away. All of it is easy to change.
