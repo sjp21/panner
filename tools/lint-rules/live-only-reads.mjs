@@ -57,7 +57,9 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
     function isSettingAnOwnInput({ object, parent }) {
       if (!writer.test(context.filename.replaceAll('\\', '/'))) return false
       if (object.type !== AST_NODE_TYPES.NewExpression || object.callee.type !== AST_NODE_TYPES.Identifier || object.callee.name !== 'LiveAPI') return false
-      const [, path] = object.arguments
+      const [told, path] = object.arguments
+      const isOfMax = context.sourceCode.getScope(object).references.some(({ identifier, resolved }) => identifier === object.callee && (resolved?.defs.length ?? 0) === 0)
+      if (!isOfMax || (told?.type !== AST_NODE_TYPES.ArrowFunctionExpression && told?.type !== AST_NODE_TYPES.Literal)) return false
       const [property] = parent.type === AST_NODE_TYPES.CallExpression && parent.callee.type === AST_NODE_TYPES.MemberExpression && parent.callee.object === object ? parent.arguments : []
       if (path?.type !== AST_NODE_TYPES.TemplateLiteral || !property || property.type === AST_NODE_TYPES.SpreadElement) return false
       const [place, ...more] = path.expressions

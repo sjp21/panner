@@ -32,6 +32,7 @@ export type Manners = {
   readonly tool?: 'on its track' | 'in racks'
   readonly trimsMoveTheHiddenLoop?: boolean
   readonly tellsWhereAMovedTrackGoes?: boolean
+  readonly tellsWhatInputsHear?: boolean
   readonly namesGroups?: 'plainly' | 'with a number'
   readonly questionTakes?: number
   readonly positionIsOldByUpTo?: number
@@ -71,7 +72,7 @@ function wordsFor(value: number): string {
 
 export type PretendLive = ReturnType<typeof pretendLive>
 
-export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tellsWhereAMovedTrackGoes = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0, positionIsOldByUpTo = 0 }: Manners = {}) {
+export function pretendLive({ first = 'at once', undone = 'same number', trimsTellTheTrack = false, trimsMoveTheHiddenLoop = true, tellsWhereAMovedTrackGoes = true, tellsWhatInputsHear = true, tool = 'on its track', namesGroups = 'plainly', questionTakes = 0, positionIsOldByUpTo = 0 }: Manners = {}) {
   const problems: string[] = []
   const complain = (problem: string) => { if (!problems.includes(problem)) problems.push(problem) }
 
@@ -307,7 +308,7 @@ export function pretendLive({ first = 'at once', undone = 'same number', trimsTe
   const listenTo = (input: Input, type: Input['type'], channel = typeof type === 'string' ? '' : 'Post Mixer') => {
     input.type = type
     input.channel = channel
-    tell(input, 'routing_type', 'available_routing_channels', 'routing_channel')
+    if (tellsWhatInputsHear) tell(input, 'routing_type', 'available_routing_channels', 'routing_channel')
   }
   let choices = 0
   const chooserOf = ({ inputs }: Device): ChooseForAnInput => (place, property, { display_name, identifier }) => {

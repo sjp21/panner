@@ -231,6 +231,8 @@ export const breaks = [
     ['more after the place', writer, "(place: number) => { new LiveAPI(null, `this_device audio_inputs ${place} canonical_parent`).set('routing_type', 0) }"],
     ['a path kept elsewhere', writer, "(path: string) => { new LiveAPI(null, path).set('routing_type', 0) }"],
     ['the input under another name', writer, "(place: number) => { const input = new LiveAPI(null, `this_device audio_inputs ${place}`); input.set('routing_type', 0) }"],
+    ['a class of its own with that name', writer, "(place: number) => { class LiveAPI { set(property: string, to: number): void { void [property, to] } constructor(told: null, readonly path: string) { void told } } new LiveAPI(null, `this_device audio_inputs ${place}`).set('routing_type', 0) }"],
+    ['a listener that can move it', writer, "(place: number) => { new LiveAPI(function (this: { path: string }) { this.path = 'live_set' }, `this_device audio_inputs ${place}`).set('routing_type', 0) }"],
   ].map(([what = '', file = '', code]) => lintOnly(`11q Set up writes too much: ${what}`, file, `void (${code})\n`, 'Only Set up may write')),
   lintOnly('11b .call(\'create_scene\')', live, `void (() => { new LiveAPI().call('create_scene', 0) })\n`, `Only .call('str_for_value', ...) is allowed`),
   lintOnly('11b .call(\'str_other\')', live, `void (() => { new LiveAPI().call('str_other', 0) })\n`, `Only .call('str_for_value', ...) is allowed`),

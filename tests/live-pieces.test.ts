@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { many, openSet, quarters, spans, takesOf, tone } from './listening-set'
+import { loudest, many, openSet, quarters, spans, takesOf, tone } from './listening-set'
 import type { Manners, PretendLive, Track } from './pretend-live'
 
 describe('what is told, and when', () => {
@@ -246,6 +246,40 @@ describe('Set up and several copies', () => {
       expect(live.listensTo().filter((what) => what === 'Hat, Post FX')).toHaveLength(3)
       expect(spans(takesOf(messages, hat))).toEqual(quarters(0, 8))
       expect(spans(takesOf(messages, bass))).toEqual(quarters(0, 8))
+    })
+    test('without a word from Live, a change is still found within 21 seconds', () => {
+      const { live, bass, hat, status } = openSet((live) => ({ bass: live.addTrack({ name: 'Bass' }), hat: live.addTrack({ name: 'Hat' }) }), { manners: { tellsWhatInputsHear: false } })
+      live.listenByHand(1, bass)
+      live.listenByHand(2, hat)
+      live.wait(21_000)
+      expect(status()).toMatch(/^Hears all 2/)
+    })
+    test('Set up empties an input that hears a track for the second time', () => {
+      const { live, hat, setUp } = twoTracks(2)
+      live.listenByHand(5, hat)
+      live.listenByHand(40, hat)
+      live.wait(3000)
+      setUp()
+      expect(heardIn(live)).toEqual(['Bass, Post FX', 'Hat, Post FX'])
+    })
+    test.each([true, false])('playing in the middle of Set up gives no track the sound of another, if Live tells of a change: %s', (tellsWhatInputsHear) => {
+      const { live, tools, tracks, play } = openSet(many(40), { copies: 2, manners: { tellsWhatInputsHear } })
+      tracks.slice(0, 31).forEach((track, i) => {
+        live.listenByHand(i + 1, track)
+        live.listenByHand(i + 33, track)
+      })
+      live.wait(25_000)
+      tools[0]?.setUp()
+      live.wait(300)
+      live.play()
+      live.wait(100)
+      const late = tracks.slice(31).filter(({ name }) => live.listensTo().includes(`${name}, Post FX`))
+      expect(late.length).toBeGreaterThan(0)
+      expect(late.length).toBeLessThan(9)
+      const first = tracks.slice(0, 1)
+      const messages = play([{ from: 0, to: 8 }], new Map([...first.map((track) => [track, tone(1000)] as const), ...late.map((track) => [track, tone(5000)] as const)]))
+      expect(tracks.filter((track) => onlySound(messages, track).length > 0)).toEqual(first)
+      for (const track of first) expect(takesOf(messages, track).map(({ from, sound }) => [from, Math.round(loudest(sound).level)])).toEqual(quarters(0, 8).map(([from]) => [from, -15]))
     })
     test('an input that is not after the effects does not count', () => {
       const { live, bass, status } = twoTracks()
