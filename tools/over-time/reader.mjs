@@ -606,8 +606,12 @@ export function readerFor(width, height, { fray }) {
    * @param {Picture} image @param {readonly Guess[]} guesses @param {Found} [before] @param {Places} [where] @returns {Found}
    */
   function find(image, guesses, before, where) {
-    // Where the page says that its spots are. That is only tried too: if the pixels disagree, the search goes on without it.
-    if (where) { const found = read(image, { where }); if (found.misfit < 0.06) return { read: found, ground: found.dB, wide: found.wide } }
+    // Where the page says that its spots are, the pixels have to agree. Right pictures of the two clips stay below 0.02.
+    if (where) {
+      const found = read(image, { where })
+      if (found.misfit >= 0.06) throw new Error('The picture is wrong: its spots are not drawn where the page says they are (whereIs).')
+      return { read: found, ground: found.dB, wide: found.wide }
+    }
     /** @param {Guess} guess @returns {Found} */
     const look = ({ ground, wide }) => ({ ground, wide, read: read(image, { ground, wide, isQuick: true }) })
     const again = before && look(before)
