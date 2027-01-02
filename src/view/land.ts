@@ -85,7 +85,7 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
       const crowd = 1 + 0.3 * between(here(fields.tracks) - 1, 0, 3)
       level[i] = loud + (rough * 2.2 + grain * 2) * eased(drawnDarkBelow - 6, -30, loud)
       wide[i] = eased(0.25, 0.75, here(fields.wide))
-      reverb[i] = 0
+      reverb[i] = eased(0.3, 0.7, here(fields.reverb))
       smooth[i] = rise
       tall[i] = Math.max(0, rise + rough * crowd * (0.02 + 0.13 * up) + grain * (0.012 + 0.035 * up))
     }

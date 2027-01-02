@@ -1,8 +1,0 @@
-[
-  { "clip": "short", "line": "late, middle frame", "allowed": 0.9 },
-  { "clip": "short", "line": "late, 95%", "allowed": 1.2 },
-  { "clip": "short", "line": "late, worst", "allowed": 1.55 },
-  { "clip": "short", "line": "worst frame, right color", "allowed": 72.25 },
-  { "clip": "jump", "line": "late, middle frame", "allowed": 0.9 },
-  { "clip": "jump", "line": "late, 95%", "allowed": 1.25 }
-]

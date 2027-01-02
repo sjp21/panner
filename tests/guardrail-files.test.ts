@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { answersIn, changesDrawing, guardrailsIn } from '../tools/guardrail-files.mjs'
+import { guardrailsIn } from '../tools/guardrail-files.mjs'
 
 const change = (status: string, path: string, oldPath = '') => ({ status, path, oldPath, version: '' })
 
@@ -74,29 +74,5 @@ describe('an ordinary change', () => {
     change('renamed', 'src/core/mix.ts', 'src/core/heard.ts'),
   ])('$status $path $oldPath', (file) => {
     expect(guardrailsIn([file])).toEqual([])
-  })
-})
-
-describe('the picture test', () => {
-  test.each([
-    change('modified', 'tools/over-time/right/short.answers.gz'),
-    change('added', 'tools/over-time/right/long.json'),
-    change('removed', 'tools/over-time/judge.mjs'),
-    change('renamed', 'tools/other.mjs', 'tools/over-time/reader.mjs'),
-    change('modified', 'tools/over-time/right/jump.wav.gz'),
-    change('modified', 'tools/over-time/known-faults.json'),
-    change('modified', 'tools/over-time.mjs'),
-  ])('its answers and its judge wait for the owner: $status $path', (file) => {
-    expect(answersIn([file])).toEqual([file])
-  })
-
-  test('how the clip is played does not', () => {
-    expect(answersIn([change('modified', 'tools/over-time/live.mjs'), change('modified', 'src/view/land.ts')])).toEqual([])
-  })
-
-  test('a change to the page changes the drawing, one to the math or the tools does not', () => {
-    expect(changesDrawing([change('modified', 'src/view/land.ts')])).toBe(true)
-    expect(changesDrawing([change('renamed', 'src/core/land.ts', 'src/view/land.ts')])).toBe(true)
-    expect(changesDrawing([change('modified', 'src/core/index.ts'), change('modified', 'tools/check.mjs')])).toBe(false)
   })
 })

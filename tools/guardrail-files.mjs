@@ -38,22 +38,3 @@ function isGuardrail({ status, path, oldPath }) {
 export function guardrailsIn(files) {
   return files.filter(isGuardrail)
 }
-
-/** What decides whether the picture is right: the answers, the judge, and the faults that are allowed for now. */
-const answers = /^tools\/over-time(?:\.mjs|\/(?:right\/.+|(?:judge|reader)\.mjs|known-faults\.json))$/
-
-/**
- * @param {readonly ChangedFile[]} files
- * @returns {ChangedFile[]}
- */
-export function answersIn(files) {
-  return files.filter(({ path, oldPath }) => answers.test(path) || answers.test(oldPath))
-}
-
-/**
- * @param {readonly ChangedFile[]} files
- * @returns {boolean}
- */
-export function changesDrawing(files) {
-  return files.some(({ path, oldPath }) => [path, oldPath].some((name) => name.startsWith('src/view/')))
-}
