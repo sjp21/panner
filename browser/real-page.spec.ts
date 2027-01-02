@@ -34,7 +34,7 @@ async function inMax(page: Page, answers = true, lastFromBefore?: number) {
       outlet: (...words: readonly unknown[]) => { console.info(words.join(' ')) },
     } })
   })
-  await page.goto('index.html')
+  await page.goto('real.html')
   await expect.poll(() => said).toContain('hello 1')
   const say = (name: string, ...words: readonly unknown[]) => page.evaluate(({ name, words }) => { window.dispatchEvent(new CustomEvent(`max ${name}`, { detail: words })) }, { name, words })
   let file = 0

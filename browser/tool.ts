@@ -113,7 +113,7 @@ export const test = base.extend<{ tool: Tool }>({
     const wrong: string[] = []
     page.on('pageerror', (error) => wrong.push(error.message))
     page.on('console', (message) => { if (message.type() === 'error') wrong.push(message.text()) })
-    page.on('request', (request) => { if (!/^(?:data|blob):|\/index\.html$/.test(request.url())) wrong.push(`The page is one file, but asks for something else: ${request.url()}`) })
+    page.on('request', (request) => { if (!/^(?:data|blob):|\/(?:index|real)\.html$/.test(request.url())) wrong.push(`The page is one file, but asks for something else: ${request.url()}`) })
     await page.addInitScript(() => {
       window.max = {
         outlet: () => undefined,
