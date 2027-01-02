@@ -1,6 +1,7 @@
 export { rowsPast } from './desk'
 export type { Stretch } from './desk'
 export { changeBetween, groupEffect, noEffect } from './effects'
+export type { Span } from './effects'
 export { loudness, weighed } from './loudness'
 export { mix, together } from './mixdown'
 export type { Mix } from './mixdown'

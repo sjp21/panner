@@ -28,12 +28,12 @@
  "bytes for a selected group after one of its tracks moved": 855360,
  "steps for the same picture of a solo again": 79630,
  "bytes for the same picture of a solo again": 0,
- "steps for taking in what plays": 545215,
- "bytes for taking in what plays": 533568,
- "steps for taking in the end of a bar": 770528,
- "bytes for taking in the end of a bar": 653568,
- "steps for the moving picture": 468751,
+ "steps for taking in what plays": 865331,
+ "bytes for taking in what plays": 697152,
+ "steps for taking in the end of a bar": 866254,
+ "bytes for taking in the end of a bar": 697152,
+ "steps for the moving picture": 468611,
  "bytes for the moving picture": 1282464,
- "steps for what is everywhere in the moving picture": 3180608,
+ "steps for what is everywhere in the moving picture": 3180468,
  "bytes for what is everywhere in the moving picture": 6977248
 }
