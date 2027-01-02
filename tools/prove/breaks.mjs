@@ -350,6 +350,8 @@ export const onTop = {
 // What the rules must still allow. The names are unlikely ones, so that nothing clashes with real code in
 // these files. Otherwise a rule that refuses everything would look like it works.
 export const allowed = {
+  // Another agent's copy of the repo, half finished.
+  '.claude/worktrees/probe/src/core/memory/bars.ts': `void ((n: unknown) => n as string)\n`,
   [live]: `void ((api: LiveAPI) => typeof api.call('str_for_value', 0.5))
 void ((api: LiveAPI) => typeof api.get('tempo'))
 void ((level: number, kind: 'measured' | 'edited', rows: number[]) => {
