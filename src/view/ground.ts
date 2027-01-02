@@ -12,7 +12,7 @@ const field = (at: (row: number, place: number) => number): Numbers => Float32Ar
 
 const inRow = (row: number) => between(row, 0, rows.length - 1)
 const inPlace = (place: number) => between(place, 0, places.length - 1)
-const nearest = (list: ArrayLike<number>, row: number, place: number) => readAny(list, inRow(row) * places.length + inPlace(place))
+const nearest = (list: ArrayLike<number>, row: number, place: number) => readAny(list, inRow(row - 1) * places.length + inPlace(place))
 const fallPastTheEnds = (row: number, place: number) => 5 * Math.max(0, row - inRow(row)) + 3 * Math.abs(place - inPlace(place))
 
 const raiseAround = (from: Numbers, dropPerStep: readonly number[], step: number, start: number, isHigh: (level: number) => boolean) => {
