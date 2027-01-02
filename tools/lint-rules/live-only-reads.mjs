@@ -5,6 +5,10 @@ import ts from 'typescript'
 // change the set: https://docs.cycling74.com/reference/live.object/
 const senders = new Map([['outlet', 1], ['messnamed', 1], ['message', 0]])
 const writes = new Set(['set', 'call'])
+// The one thing the tool may change, on pressing Set up: where its own inputs listen.
+const writer = /\/src\/live\/max-inputs\.ts$/
+const ownInput = 'this_device audio_inputs '
+const routings = new Set(['routing_type', 'routing_channel'])
 const builders = new Set(['newdefault', 'newobject'])
 // What must never be used under a name that this check cannot read.
 const risky = new Set([...writes, ...builders, ...senders.keys()])
@@ -17,7 +21,7 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
     type: 'problem',
     schema: [],
     messages: {
-      set: 'The tool never changes the user\'s set. Remove ".set" and read with ".get" or an observer instead.',
+      set: 'The tool never changes the user\'s set. Remove ".set" and read with ".get" or an observer instead. Only Set up may write, and only where the tool\'s own inputs listen, in src/live/max-inputs.ts.',
       call: 'The tool never changes the user\'s set, and ".call" can. Only .call(\'str_for_value\', ...) is allowed, written out like that.',
       remote: 'The tool never changes the user\'s set. Remove "live.remote~", which moves its controls.',
       builds: 'Code in live never makes Max objects, because one of them, live.remote~, moves Live\'s controls. Place the object in the Max patch by hand.',
@@ -45,6 +49,22 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
 
     /** Whether it could be a function. An error has a "message" too, but that is text. @param {ts.Type} type */
     const canBeCalled = (type) => partsOf(type).some((part) => part.getCallSignatures().length > 0 || (part.flags & hidesWhatItIs) !== 0)
+
+    /**
+     * Whether this is new LiveAPI(told, `this_device audio_inputs ${number}`).set('routing_type' or 'routing_channel', ...), written out like that.
+     * @param {import('@typescript-eslint/utils').TSESTree.MemberExpression} member
+     */
+    function isSettingAnOwnInput({ object, parent }) {
+      if (!writer.test(context.filename.replaceAll('\\', '/'))) return false
+      if (object.type !== AST_NODE_TYPES.NewExpression || object.callee.type !== AST_NODE_TYPES.Identifier || object.callee.name !== 'LiveAPI') return false
+      const [, path] = object.arguments
+      const [property] = parent.type === AST_NODE_TYPES.CallExpression && parent.callee.type === AST_NODE_TYPES.MemberExpression && parent.callee.object === object ? parent.arguments : []
+      if (path?.type !== AST_NODE_TYPES.TemplateLiteral || !property || property.type === AST_NODE_TYPES.SpreadElement) return false
+      const [place, ...more] = path.expressions
+      const isOwn = place !== undefined && more.length === 0 && path.quasis.map(({ value }) => value.cooked).join('|') === `${ownInput}|`
+        && partsOf(services.getTypeAtLocation(place)).every((part) => (part.flags & ts.TypeFlags.NumberLike) !== 0)
+      return isOwn && partsOf(services.getTypeAtLocation(property)).every((part) => part.isStringLiteral() && routings.has(part.value))
+    }
 
     /** Whether only the caller knows what it is, as with keyof T. @param {ts.Type} type */
     const isOpen = (type) => (type.isUnion() ? type.types : [type]).some((part) => (part.flags & ts.TypeFlags.Instantiable) !== 0)
@@ -119,7 +139,7 @@ export const liveOnlyReads = ESLintUtils.RuleCreator.withoutDocs({
         const isCalled = node.parent.type === AST_NODE_TYPES.CallExpression && node.parent.callee === node
         if (senders.has(name ?? '') && !isCalled && canBeCalled(services.getTypeAtLocation(node))) context.report({ node, messageId: 'indirect' })
         if (builders.has(name ?? '')) context.report({ node, messageId: 'builds' })
-        if (name === 'set') context.report({ node, messageId: 'set' })
+        if (name === 'set' && !isSettingAnOwnInput(node)) context.report({ node, messageId: 'set' })
         if (name === 'call') {
           const { parent } = node
           const first = parent.type === AST_NODE_TYPES.CallExpression && parent.callee === node ? parent.arguments[0] : undefined

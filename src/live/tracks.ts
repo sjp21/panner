@@ -1,6 +1,6 @@
 import type { Asking, Hold } from './asking'
-import type { Stretch } from './clips'
-import type { Automation } from './messages'
+import type { Found } from './clips'
+import type { Automation, SentMixer } from './messages'
 import type { Of } from './port'
 import { idsIn, isNamed, levelOf, numberIn, outputIn, textIn } from './values'
 
@@ -17,7 +17,7 @@ export type Track = {
   devices: string | undefined
   sends: readonly Send[]
   level: { readonly value: number; readonly db: number | '-inf' }
-  readonly clips: Record<Of, Stretch | undefined>
+  readonly clips: Record<Of, Found | undefined>
 }
 
 const automations = ['none', 'active', 'overridden'] as const
@@ -25,6 +25,7 @@ const automations = ['none', 'active', 'overridden'] as const
 type Listener = {
   readonly met: (track: Track) => void
   readonly left: (track: Track) => void
+  readonly renamed: () => void
   readonly changedGroup: (track: Track) => void
   readonly changedOrder: () => void
   readonly changedDevices: (track: Track) => void
@@ -36,6 +37,9 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
   let order: readonly string[] = []
   let returns: readonly string[] = []
   let trackOfTool: Of | undefined
+  let isToolOnMidi = false
+  /** The places for clips in the Session view, on the track of the tool, and whether each holds one. */
+  let slots: { readonly of: Of; readonly hold: Hold; all: Record<Of, { readonly hold: Hold; hasClip: boolean } | undefined> } | undefined
   let wentMissing: Record<string, boolean> = {}
 
   function keepSlider(hold: Hold, slider: Slider, moved?: () => void): void {
@@ -53,17 +57,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     const hold = asking.hold()
     const keepList = (property: string, ids: () => readonly string[]) => {
       later(() => {
-        hold.keep('live_set', property, {
-          read: (now) => {
-            const there = idsIn(now)
-            for (const id of ids()) if (there.indexOf(id) < 0) wentMissing[id] = true
-          },
-          changed: () => {
-            listener().changedOrder()
-            look()
-          },
-          repeated: look,
-        })
+        hold.listenToIds('live_set', property, look, ids, (id) => { wentMissing[id] = true })
       })
     }
     keepList('tracks', () => order)
@@ -75,6 +69,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
       order = idsIn(get('live_set', 'tracks'))
       returns = idsIn(get('live_set', 'return_tracks'))
       const all = order.concat(returns)
+      if (all.join() !== before.join()) listener().changedOrder()
       const areReturnsNew = returns.join() !== returnsBefore.join() || returns.some((id) => wentMissing[id])
       for (const id of before) if (wentMissing[id] || all.indexOf(id) < 0) forget(id)
       wentMissing = {}
@@ -90,19 +85,35 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     })
   }
   function findTrackOfTool(): void {
-    once('track of the tool', () => {
-      const master = idsIn(get('live_set', 'master_track'))[0]
-      const up = (id: Of) => {
-        const above = idsIn(get(id, 'canonical_parent'))[0]
-        if (above === undefined || above === master || order.concat(returns).indexOf(above) >= 0) trackOfTool = above
-        else later(() => { up(above) })
+    once('track of the tool', () => { asking.findTrackOfTool(() => order.concat(returns), (track) => {
+      trackOfTool = track
+      isToolOnMidi = track !== undefined && order.indexOf(track) >= 0 && numberIn(get(track, 'has_midi_input')) === 1
+      const canHoldClips = track !== undefined && order.indexOf(track) >= 0 && numberIn(get(track, 'is_foldable')) !== 1
+      watchSlots(canHoldClips ? track : undefined)
+      changed()
+    }) })
+  }
+  function watchSlots(track: Of | undefined): void {
+    if (slots?.of === track) return
+    if (slots) for (const id of Object.keys(slots.all)) slots.all[id]?.hold.release()
+    slots?.hold.release()
+    slots = track === undefined ? undefined : { of: track, hold: asking.hold(), all: {} }
+    const now = slots
+    now?.hold.keep(now.of, 'clip_slots', { read: (found) => {
+      const before = now.all
+      now.all = {}
+      for (const id of idsIn(found)) {
+        const known = before[id]
+        const slot = now.all[id] = known ?? { hold: asking.hold(), hasClip: false }
+        if (!known) later(() => { slot.hold.keepNumber(id, 'has_clip', (has) => { slot.hasClip = has === 1 }) })
       }
-      up('this_device')
-    })
+      for (const id of Object.keys(before)) if (!now.all[id]) before[id]?.hold.release()
+    } })
   }
   function forget(id: Of): void {
     const track = tracks[id]
     if (!track) return
+    if (slots?.of === id) watchSlots(undefined)
     track.hold.release()
     for (const { hold } of track.sends) hold.release()
     listener().left(track)
@@ -129,7 +140,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     const add = (job: () => void) => { later(() => { if (isHere(track)) job() }) }
     const readWhenAnnounced = (of: Of, property: string, read: (track: Track) => void) => {
       const readAgain = () => { soon(track, property, read) }
-      hold.keep(of, property, { changed: readAgain, repeated: readAgain })
+      hold.listen(of, property, readAgain)
       read(track)
     }
     add(() => {
@@ -194,6 +205,7 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     const name = textIn(get(track.id, 'name'))
     if (name === track.name) return
     track.name = name
+    listener().renamed()
     if (track.kind !== 'group') return
     for (const inside of ofSong()) if (inside.group === track.id) readOutputSoon(inside)
   }
@@ -216,11 +228,25 @@ export function tracksFor(asking: Asking, changed: () => void, listener: () => L
     return around ? [around, ...groupsAround(around)] : []
   }
 
+  /** What the tool is on, if that can make sound: then the tool can't hear it. */
+  const hasClips = ({ id, clips }: Track) => Object.keys(clips).length > 0 || (slots?.of === id && Object.keys(slots.all).some((slot) => slots?.all[slot]?.hasClip))
+  const sitsOn = (): Of | undefined => {
+    const track = tracks[trackOfTool ?? '']
+    return track && track.hasOutput && (track.kind !== 'track' || isToolOnMidi || hasClips(track)) ? track.id : undefined
+  }
+
+  const mixerOf = ({ on, pan, fader, level }: Track): SentMixer => ({
+    on: on.value === 1, faderDb: level.db, pan: pan.value * 50,
+    onAutomation: on.automation, faderAutomation: fader.automation, panAutomation: pan.automation,
+  })
+
   return {
-    watchLists, look, ofSong, groupsAround, isHere,
+    mixerOf, watchLists, look, ofSong, groupsAround, isHere,
     returns: () => returns,
+    all: () => known(order.concat(returns)),
     withId: (id: Of) => tracks[id],
-    listed: () => known(order.concat(returns)).filter(({ id, kind, hasOutput }) => (id !== trackOfTool || kind === 'group') && hasOutput),
+    sitsOn, trackOfTool: () => trackOfTool,
+    listed: () => known(order.concat(returns)).filter(({ id, hasOutput }) => (id !== trackOfTool || id === sitsOn()) && hasOutput),
     goesOn: ({ output, group }: Track) => (group === undefined ? output === 'Master' : isNamed(output, tracks[group]?.name ?? '')),
   }
 }

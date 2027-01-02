@@ -21,9 +21,17 @@ export type Heard<B> = Exclude<BarState<B>, { state: 'not heard' }> & {
   /** How long the bar lasted then. */
   readonly seconds: number
   readonly isMoved: boolean
+  /** In some of it, Live played something else than its Arrangement. */
+  readonly withSessionClips: boolean
+  /** Edited since, or in other groups now, so it no longer says how loud the bar is. Another tempo, or an input that was lost, does not change that. */
+  readonly isLoudnessOld: boolean
+  /** Of a track that takes in the sound of others: one of them has changed since. */
+  readonly holdsOld: boolean
+  /** Of a return or a group: the tracks that may be in it. */
+  readonly tracks: ReadonlySet<SourceId>
 }
-/** What was heard of the bar that is playing. isMoved: its fader or pan was moved by hand in it, so what it put into its groups is not known. */
-export type Take<M> = { readonly parts: readonly M[]; readonly changes: number; readonly isMoved: boolean }
+/** What was heard of the bar that is playing. isMoved: its fader or pan was moved by hand in it, so what it put into its groups is not known. withSessionClips: as in `Heard`. */
+export type Take<M> = { readonly parts: readonly M[]; readonly changes: number; readonly isMoved: boolean; readonly withSessionClips: boolean }
 export type Bars<B> = ReadonlyMap<Bar, Heard<B>>
 /** What is kept for each source, or for each group. A bar that is missing was not heard. */
 export type Kept<I, M, B> = { readonly takes: ReadonlyMap<I, Take<M>>; readonly bars: ReadonlyMap<I, Bars<B>> }
@@ -55,9 +63,14 @@ export type Recent = {
   /** Heard without a gap from here, and how far. */
   readonly pass: Pass
   readonly since: Beat
+  /** How often what feeds a return, or plays in a group, had changed when its last stretch began. */
+  readonly changes: number
   /** Where the bar starts that it was last heard in. */
   readonly bar: Beat
   readonly to: Beat
+  /** When its last stretch came in, and how long that was. */
+  readonly cameAt: Moment
+  readonly lasted: Beat
   /** What was heard since its groups' effects were last worked out. */
   readonly waiting?: Waiting
 }
@@ -104,6 +117,8 @@ export type Known = FromListening & {
   readonly song?: Song
   readonly brace?: BarSpan
   readonly playing: boolean
+  /** Whether anything sounded since the song started to play. */
+  readonly hasSounded: boolean
   readonly sources: readonly Source[]
   /** What plays into a soloed return without being heard itself. It is not in the picture, but the return is out of date when it changes. */
   readonly onlyFeeding: readonly Source[]
@@ -113,18 +128,30 @@ export type Known = FromListening & {
   readonly edits: ReadonlyMap<Id, Edit>
   /** How often something that feeds a return, or plays in a group, has changed. */
   readonly changes: ReadonlyMap<Id, number>
-  /** The same count, at the moment that the next measurement of that return or group began. */
+  /** The same count, when the last measurement of that return or group began that was not in a solo. */
   readonly settled: ReadonlyMap<Id, number>
   readonly selected: Id | 'none'
   /** What is soloed now. */
   readonly soloed: readonly Id[]
+  /** Only something that is not in the list is soloed now. */
+  readonly soloElsewhere: boolean
+  /** What has an input. Missing until live has said so. */
+  readonly listening?: ReadonlySet<Id>
+  /** What the tool is on, if that makes sound. */
+  readonly sitsOn: Id | 'none'
+  /** What the device says to do. */
+  readonly help: string
+  /** Whether live has read again what may have changed without a word. */
+  readonly isChecked: boolean
+  /** Live would play something else than its Arrangement now. */
+  readonly doSessionClipsPlay: boolean
   readonly drag: Drag | 'none'
   readonly reverbs: Reverbs
   /** For each track, return or group: the returns whose send the user holds by hand, against its automation. */
   readonly heldSends: ReadonlyMap<Id, ReadonlySet<SourceId>>
 }
 
-export const withEntry = <K, V>(map: ReadonlyMap<K, V>, key: K, value: V): ReadonlyMap<K, V> => new Map([...map, [key, value]])
+export const withEntry = <K, V>(map: ReadonlyMap<K, V>, key: K, value: V): ReadonlyMap<K, V> => new Map(map).set(key, value)
 
 /** Its own sliders and those of its groups, as they are now. Nothing while one of them is still unknown. */
 export function mixersOf(m: Known, id: Id, groups: readonly GroupId[]): Mixers | undefined {

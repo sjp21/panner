@@ -1,6 +1,6 @@
 // What is heard right now, for the moving picture: DESIGN.md, decision 9.
 import { blend, changeBetween, noEffect, rowsPast, weighed, type GroupEffect, type Span } from '../mixer'
-import { beat, gain, rows, type Beat, type GroupId, type Row } from '../units'
+import { beat, gain, rows, type Beat, type GroupId, type Moment, type Row } from '../units'
 import {
   groupsAround, insideOf, isShown, mixersOf, withEntry, type GroupMeasured, type Id, type Inside, type Known, type LoudFor, type Measured, type OnTheWayOut, type Recent,
 } from './known'
@@ -125,7 +125,7 @@ function settle(m: Known, outermost: GroupId): Known {
 }
 
 /** Adds one more stretch to what is heard right now. */
-export function hear(m: Known, message: Measured | GroupMeasured, song: Song, wasMoved: boolean): Known {
+export function hear(m: Known, message: Measured | GroupMeasured, { song, cameAt, wasMoved, changes }: { readonly song: Song; readonly cameAt: Moment; readonly wasMoved: boolean; readonly changes: number }): Known {
   if (message.soloed.length > 0) return m
   if (!m.playing) return { ...m, recent: new Map() }
   const id = message.kind === 'measured' ? message.source : message.group
@@ -142,7 +142,7 @@ export function hear(m: Known, message: Measured | GroupMeasured, song: Song, wa
   const before = last && (goesOn ? last : settled(m, id, last))
   const waiting = before?.waiting
   const now: Recent = {
-    sound: before?.sound ?? blend([]), filled: before?.filled ?? 0, stretches: before?.stretches ?? [], pass, to, since: last && goesOn ? last.since : from, bar: beat((message.bar - 1) * song.beatsPerBar),
+    sound: before?.sound ?? blend([]), filled: before?.filled ?? 0, stretches: before?.stretches ?? [], pass, to, cameAt, lasted: beat(to - from), since: last && goesOn ? last.since : from, changes, bar: beat((message.bar - 1) * song.beatsPerBar),
     waiting: waiting
       ? { ...waiting, seconds: waiting.seconds + seconds, sound: blend([{ sound: waiting.sound, level: 1 - fresh }, { sound, level: fresh / seconds }]), rows: added(waiting.rows, way), stretches: newest([stretch, ...waiting.stretches]) }
       : { from, seconds, sound: blend([{ sound, level: fresh / seconds }]), rows: way, stretches: [stretch] },

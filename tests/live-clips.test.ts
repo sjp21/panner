@@ -168,7 +168,7 @@ describe.each(manners)('first reports $first', (how) => {
   })
 
   test('a clip that is changed right after it was clicked, before its gain is watched', () => {
-    const { live, after, vocal, inBars3And4 } = openSmall(how)
+    const { live, after, vocal, inBars3And4 } = openSmall({ ...how, questionTakes: 3 })
     const isWatched = (what: string) => live.watching().some((watched) => watched.startsWith(what))
     expect(edits(after(() => {
       live.click(inBars3And4)

@@ -1,19 +1,21 @@
 import { beat, edit, type Bar, type GroupId, type Moment, type Pass, type SourceId } from '../units'
 import type { FromLive, Group, Mixer, Mixers, Source } from '../shapes'
-import { blend, groupEffect, noEffect, type Stretch } from '../mixer'
+import { blend, groupEffect, isSilent, noEffect, type Stretch } from '../mixer'
 import { finishBar, finishGroupBar, isOffByHand, isSwitchedByHand, withOwnSound, type BarSpan, type Piece } from './bars'
 import { dragged, dragOfListed, stillDragged } from './drag'
+import { tracksHeardOn } from './fed'
 import {
   andBeyond, feeders, groupsAround, insideOf, isIn, isOn, isShown, mixersOf, nothingHeard, placesNow, placesSince, sameGroups, secondsPerBar, through, wasMoved, withEntry, withPlace,
   type Bars, type GroupMeasured, type Heard, type Id, type Inside, type Kept, type Known, type Measured, type Message, type Take,
 } from './known'
+import { changedInList, listenersTo } from './listeners'
 import { allSettled, hear } from './now'
 import type { Song } from './sections'
 import { forgetEdited, forgetRewired, forgetSent, isFromBefore, learnReverb, onTheWay, switched } from './solo'
 import { isSameSolo } from './soloed'
 
 export const nothingYet: Known = {
-  section: { kind: 'whole song' }, playing: false, sources: [], onlyFeeding: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', soloed: [], drag: 'none',
+  section: { kind: 'whole song' }, playing: false, hasSounded: false, sources: [], onlyFeeding: [], groups: [], mixers: new Map(), edits: new Map(), selected: 'none', soloed: [], soloElsewhere: false, sitsOn: 'none', help: '', isChecked: true, doSessionClipsPlay: false, drag: 'none',
   ...nothingHeard(), changes: new Map(), settled: new Map(),
   reverbs: { learned: new Map(), unsure: [] }, heldSends: new Map(),
 }
@@ -30,23 +32,28 @@ function extend<M extends (Measured | GroupMeasured) & Pick<Measured, 'through'>
 function withPart<M extends Measured | GroupMeasured>(before: Take<M> | undefined, part: M, changes: number, isMoved: boolean): Take<M> {
   const first = before?.parts[0]
   const goesOn = first?.bar === part.bar && first.pass === part.pass
-  return before && goesOn ? { ...before, parts: extend(before.parts, part), isMoved: before.isMoved || isMoved } : { parts: [part], changes, isMoved }
+  const { withSessionClips = false } = part
+  return before && goesOn ? { ...before, parts: extend(before.parts, part), isMoved: before.isMoved || isMoved, withSessionClips: before.withSessionClips || withSessionClips }
+    : { parts: [part], changes, isMoved, withSessionClips }
 }
 
 /** Keeps a bar that was heard, instead of what was heard of it before. */
-function keep<I, B>(bars: ReadonlyMap<I, Bars<B>>, id: I, number: Bar, heard: Pick<Heard<B>, 'bar' | 'at' | 'changes' | 'pass' | 'seconds' | 'isMoved'>): ReadonlyMap<I, Bars<B>> {
+function keep<I, B>(bars: ReadonlyMap<I, Bars<B>>, id: I, number: Bar, heard: Pick<Heard<B>, 'bar' | 'at' | 'changes' | 'pass' | 'seconds' | 'isMoved' | 'withSessionClips' | 'tracks'>): ReadonlyMap<I, Bars<B>> {
   const before = bars.get(id) ?? new Map<Bar, Heard<B>>()
   const was = before.get(number)
   const newIn = was?.state === 'heard' ? was.newIn : heard.pass
-  return withEntry(bars, id, withEntry(before, number, { state: 'heard', ...heard, newIn }))
+  return withEntry(bars, id, withEntry(before, number, { state: 'heard', ...heard, newIn, isLoudnessOld: false, holdsOld: false }))
 }
 
+/** What an edit makes of a bar. Another tempo does not make it louder or quieter. */
+type Since = Pick<Heard<unknown>, 'isLoudnessOld' | 'holdsOld'>
+const [edited_, sameLoudness, inWhatItTakesIn]: readonly [Since, Since, Since] = [{ isLoudnessOld: true, holdsOld: false }, { isLoudnessOld: false, holdsOld: false }, { isLoudnessOld: true, holdsOld: true }]
 /** Marks what was heard as edited since, and throws away the bar that is playing. */
-function markEdited<I, M, B>({ takes, bars }: Kept<I, M, B>, whose: (id: I) => boolean, edited: readonly Bar[] | 'all'): Kept<I, M, B> {
+function markEdited<I, M, B>({ takes, bars }: Kept<I, M, B>, whose: (id: I) => boolean, edited: readonly Bar[] | 'all', since = edited_): Kept<I, M, B> {
   return {
     takes: new Map([...takes].filter(([id]) => !whose(id))),
     bars: new Map([...bars].map(([id, heard]) => [id, !whose(id) ? heard : new Map([...heard].map(([bar, was]) =>
-      [bar, edited === 'all' || edited.includes(bar) ? { ...was, state: 'edited since heard' } : was]))])),
+      [bar, edited === 'all' || edited.includes(bar) ? { ...was, state: 'edited since heard', isLoudnessOld: was.isLoudnessOld || since.isLoudnessOld, holdsOld: was.holdsOld || since.holdsOld } : was]))])),
   }
 }
 
@@ -56,6 +63,14 @@ const keepOnly = <I, M, B>({ takes, bars }: Kept<I, M, B>, ids: readonly I[]): K
 
 const countChange = (m: Known, heardIn: readonly Id[]): Known =>
   ({ ...m, changes: new Map([...m.changes, ...heardIn.map((id) => [id, (m.changes.get(id) ?? 0) + 1] as const)]) })
+
+/** Something changed that other tracks may take in and play again. Its own switch does not change what a track takes in while it is on. */
+function changeWhatIsTakenIn(m: Known, changed: readonly Id[], bars: readonly Bar[] | 'all' = 'all', except: Id | 'none' = 'none'): Known {
+  const isMarked = (id: SourceId) => bars === 'all' && !m.ofSources.takes.has(id) && [...m.ofSources.bars.get(id)?.values() ?? []].every(({ holdsOld }) => holdsOld)
+  const listeners = listenersTo(m, changed).filter(({ id }) => id !== except && !isMarked(id))
+  if (listeners.length === 0) return m
+  return countChange({ ...m, ofSources: markEdited(m.ofSources, (id) => listeners.some((one) => one.id === id), bars, inWhatItTakesIn) }, [...new Set(listeners.flatMap(({ groups }) => groups))])
+}
 
 /** The returns that hear any of these, also through another return. */
 const returnsAfter = (m: Known, sources: readonly Source[]): ReadonlySet<SourceId> => andBeyond(sources.flatMap(({ feeds }) => feeds), feeders(m))
@@ -75,10 +90,17 @@ function moveMixer(m: Known, { of, mixer }: Message<'mixer moved'>): Known {
   if (same) return next
   const returns = returnsAfter(m, feeders(m).filter((source) => isIn(source, of)))
   // A group does not need to be told of a switch, because what is measured says whether it was on.
-  return countChange(next, [...returns, ...(before.on === mixer.on ? groupsAround(m, of) ?? [] : [])])
+  const isOnlySwitched = before.on !== mixer.on && reaching({ ...before, on: mixer.on }) === reaching(mixer)
+  return changeWhatIsTakenIn(countChange(next, [...returns, ...(before.on === mixer.on ? groupsAround(m, of) ?? [] : [])]), [of], 'all', isOnlySwitched ? of : 'none')
 }
 
-function listSources(m: Known, { list, groups }: Message<'sources'>): Known {
+/** A track that takes in something else now, or nothing any more, was heard with other sound in it. */
+function listSources(known: Known, message: Message<'sources'>): Known {
+  const isOtherInput = (id: SourceId) => feeders(known).some((was) => was.id === id && message.list.some((is) => is.id === id && is.listensTo !== was.listensTo))
+  const m = changeWhatIsTakenIn(known, changedInList(known, message.list))
+  return listThese({ ...m, ofSources: markEdited(m.ofSources, isOtherInput, 'all', inWhatItTakesIn) }, message)
+}
+function listThese(m: Known, { list, groups }: Message<'sources'>): Known {
   const isRegrouped = (id: SourceId) => {
     const [before, after] = [feeders(m), list].map((sources) => sources.find((source) => source.id === id))
     return !sameGroups(through(before), through(after))
@@ -152,7 +174,7 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
   /** Something in the group, unless it was off all through the bar. */
   const played = <I extends Id, B>({ id: one, between }: Inside<I>, { takes, bars }: Kept<I, Measured | GroupMeasured, B>) => {
     const bar = heardIn(bars, one, number, pass)
-    return !bar && wasOffAllBar(m, { id: one, between }, takes.get(one), { number, pass, span }) ? [] : [{ between, bar, isMoved: bars.get(one)?.get(number)?.isMoved }]
+    return !bar && wasOffAllBar(m, { id: one, between }, takes.get(one), { number, pass, span }) ? [] : [{ id: one, between, bar, isMoved: bars.get(one)?.get(number)?.isMoved }]
   }
   const inIt = insideOf(m, id)
   const tracks = inIt.tracks.flatMap((track) => played(track, m.ofSources))
@@ -165,7 +187,8 @@ function finishGroup(m: Known, id: GroupId, song: Song, at: Moment): Known {
     sound, own: mixers.own, groups: mixers.groups.slice(0, between.length).map(({ id, mixer }) => ({ effect: m.ofGroups.bars.get(id)?.get(number)?.bar ?? noEffect, mixer })),
   })))
   const effect = withOwnSound(heard, groupEffect(heard.pieces.map(({ sound }) => sound), wentIn(tracks), wentIn(innerGroups)))
-  return { ...m, ofGroups: { ...m.ofGroups, bars: keep(m.ofGroups.bars, id, number, { bar: effect, at, changes: take.changes, pass, seconds: secondsPerBar(song), isMoved: take.isMoved }) } }
+  const kept = { bar: effect, at, changes: take.changes, pass, seconds: secondsPerBar(song), isMoved: take.isMoved, withSessionClips: take.withSessionClips, tracks: new Set(tracks.map((track) => track.id)) }
+  return { ...m, ofGroups: { ...m.ofGroups, bars: keep(m.ofGroups.bars, id, number, kept) } }
 }
 
 /** A send was changed. Automation does the same at every replay, unless the user held the send until now. */
@@ -174,7 +197,7 @@ function changeSend(m: Known, { from, to, automation }: Message<'send changed'>)
   if (automation === 'active' && !held.has(to)) return m
   const others = [...held].filter((id) => id !== to)
   const heldSends = withEntry(m.heldSends, from, new Set(automation === 'overridden' ? [...others, to] : others))
-  return forgetSent(countChange({ ...m, heldSends }, [...andBeyond([to], feeders(m))]), from, to)
+  return changeWhatIsTakenIn(forgetSent(countChange({ ...m, heldSends }, [...andBeyond([to], feeders(m))]), from, to), [to])
 }
 
 function measure(m: Known, message: Measured | GroupMeasured): Known {
@@ -183,10 +206,9 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const isCurrent = sameGroups(groupsAround(m, id), message.mixers.groups.map((group) => group.id))
   const { song, now } = m
   if (!isCurrent || !song || now === undefined || message.edit < (m.edits.get(id) ?? 0)) return m
-  const changes = m.settled.get(id) ?? 0
-  const settled = message.soloed.length > 0 ? m.settled : withEntry(m.settled, id, m.changes.get(id) ?? 0)
+  const changes = (message.beganBeforeChange ? m.settled : m.changes).get(id) ?? 0
   const isMoved = wasMoved(m, id, message)
-  const next = { ...hear(m, message, song, isMoved), settled, places: withEntry(m.places, id, placesSince(m.places.get(id), message.mixers.own)) }
+  const next = { ...hear(m, message, { song, cameAt: now, wasMoved: isMoved, changes }), settled: message.soloed.length > 0 ? m.settled : withEntry(m.settled, id, changes), places: withEntry(m.places, id, placesSince(m.places.get(id), message.mixers.own)), hasSounded: m.hasSounded || !isSilent(message.sound) }
   // From the inside out, because a group needs to know what the groups in it did.
   const depth = (group: GroupId) => groupsAround(m, group)?.length ?? 0
   const finishGroups = (heard: Known) => m.groups.map((group) => group.id).sort((a, b) => depth(b) - depth(a))
@@ -199,14 +221,14 @@ function measure(m: Known, message: Measured | GroupMeasured): Known {
   const { source, bar: number, pass } = message
   const { takes, bars } = m.ofSources
   const span = spanOf(number, song.beatsPerBar)
-  const reverbs = { ...m.reverbs, unsure: m.reverbs.unsure.filter(({ onReturn }) => onReturn !== source) }
-  if (isFromBefore(m, message)) return { ...next, reverbs }
+  const reverbs = message.beganBeforeChange ? m.reverbs : { ...m.reverbs, unsure: m.reverbs.unsure.filter(({ onReturn }) => onReturn !== source) }
+  if (isFromBefore({ reverbs }, message)) return { ...next, reverbs }
   const track = m.sources.find(({ id }) => id === message.soloed[0])
   const take = withPart(takes.get(source), { ...message, ...(track && { through: onTheWay(m, track, source) }) }, changes, isMoved)
   const bar = finishBar(take.parts, span)
   const withTake = learnReverb({ ...next, reverbs, ofSources: { bars, takes: withEntry(takes, source, take) } }, take.parts, span)
   const withBar = bar === 'incomplete' ? withTake
-    : { ...withTake, ofSources: { ...withTake.ofSources, bars: keep(bars, source, number, { bar, at: now, changes: take.changes, pass, seconds: secondsPerBar(song), isMoved: take.isMoved }) } }
+    : { ...withTake, ofSources: { ...withTake.ofSources, bars: keep(bars, source, number, { bar, at: now, changes: take.changes, pass, seconds: secondsPerBar(song), isMoved: take.isMoved, withSessionClips: take.withSessionClips, tracks: tracksHeardOn(m, source, take.changes) }) } }
   return finishGroups(withBar)
 }
 
@@ -219,11 +241,11 @@ export function update(m: Known, message: FromLive): Known {
       const isEdited = (id: Id) => id === message.source
       // What feeds a soloed return is not in the picture, so no other line can say that it was edited.
       const behind = returnsAfter(m, m.onlyFeeding.filter((source) => isIn(source, message.source)))
-      return forgetEdited({
+      return changeWhatIsTakenIn(forgetEdited({
         // The bar that is playing has some of it from before the edit, also in its groups.
         ...countChange(m, [...groupsAround(m, message.source) ?? [], ...behind]), edits: withEntry(m.edits, message.source, edit(Math.max(message.edit, m.edits.get(message.source) ?? 0))),
         ofSources: markEdited(m.ofSources, isEdited, message.bars), ofGroups: markEdited(m.ofGroups, isEdited, message.bars),
-      }, message.source, message.bars)
+      }, message.source, message.bars), [message.source], message.bars)
     }
     case 'mixer moved':
       return moveMixer(m, message)
@@ -235,7 +257,7 @@ export function update(m: Known, message: FromLive): Known {
       if (!message.playing || m.playing) return { ...m, playing: message.playing, recent: message.playing ? m.recent : new Map() }
       // A bar cannot go on after a stop. And whatever changed while the song stood still, the returns now hear from the start.
       return {
-        ...m, playing: true, settled: m.changes, switched: new Set(), places: placesNow(m.mixers), reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
+        ...m, playing: true, hasSounded: false, settled: m.changes, switched: new Set(), places: placesNow(m.mixers), reverbs: { ...m.reverbs, unsure: [] }, ofSources: { ...m.ofSources, takes: new Map() }, ofGroups: { ...m.ofGroups, takes: new Map() },
       }
     case 'clock':
       return { ...m, now: message.now, drag: stillDragged(m.drag, message.now) }
@@ -244,16 +266,33 @@ export function update(m: Known, message: FromLive): Known {
       const next = { ...m, song: message }
       return same ? next : {
         ...next, reverbs: { ...m.reverbs, learned: new Map() },
-        ofSources: markEdited(m.ofSources, () => true, 'all'), ofGroups: markEdited(m.ofGroups, () => true, 'all'),
+        ofSources: markEdited(m.ofSources, () => true, 'all', sameLoudness), ofGroups: markEdited(m.ofGroups, () => true, 'all', sameLoudness),
       }
     }
     case 'loop brace':
       return { ...m, brace: message }
-    case 'solo':
+    case 'solo': {
+      const { soloed, isElsewhere: soloElsewhere = false } = message
       // The moving picture starts again, because something else is heard from now on.
-      return isSameSolo(m.soloed, message.soloed) ? m : { ...m, soloed: message.soloed, recent: new Map(), switched: new Set(), places: placesNow(m.mixers) }
+      return isSameSolo(m.soloed, soloed) && m.soloElsewhere === soloElsewhere ? m : { ...m, soloed, soloElsewhere, recent: new Map(), switched: new Set(), places: placesNow(m.mixers) }
+    }
+    case 'help':
+      return { ...m, help: message.words }
+    case 'checking':
+      return { ...m, isChecked: message.isDone }
+    case 'session clips':
+      return { ...m, doSessionClipsPlay: message.arePlaying }
     case 'selected':
       return { ...m, selected: message.source }
+    case 'listening': {
+      // What was measured of it last may be only the silence of an empty input. Some of that can still come in after a loss, so it counts again when the input is back.
+      const { listening } = m
+      const hasChanged = (id: Id) => listening !== undefined && listening.has(id) !== message.to.includes(id)
+      return {
+        ...m, listening: new Set(message.to), sitsOn: message.sitsOn ?? 'none', recent: new Map([...m.recent].filter(([id]) => !hasChanged(id))),
+        ofSources: markEdited(m.ofSources, hasChanged, 'all', sameLoudness), ofGroups: markEdited(m.ofGroups, hasChanged, 'all', sameLoudness),
+      }
+    }
   }
 }
 

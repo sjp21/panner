@@ -295,11 +295,14 @@ describe('the reverb line', () => {
     expect(behind([moved, playback(true), play('reverb', 1, 10, { pass: 2 })])).toBe(true)
   })
   test('stays if the move came while the bar was playing', () => {
-    expect(behind([playback(true), moved, ...bothReturns()])).toBe(true)
-    expect(behind([playback(true), ...bothReturns({ to: 2 }), moved, ...bothReturns({ from: 2 })])).toBe(true)
-    expect(behind([playback(true), moved, playback(true), ...bothReturns()])).toBe(true)
+    const late = { beganBeforeChange: true }
+    expect(behind([playback(true), moved, ...bothReturns(late)])).toBe(true)
+    expect(behind([playback(true), ...bothReturns({ to: 2 }), moved, ...bothReturns({ ...late, from: 2 })])).toBe(true)
+    expect(behind([playback(true), moved, playback(true), ...bothReturns(late)])).toBe(true)
+    // Two pieces can have begun before it, and come in after it.
+    expect(behind([playback(true), moved, play('reverb', 2, 10, { ...late, pass: 2 }), play('delay', 2, 10, { ...late, pass: 2 }), ...bothReturns(late)])).toBe(true)
     // The next time around it is right.
-    expect(behind([playback(true), moved, ...bothReturns(), ...bothReturns({ pass: 3 })])).toBe(false)
+    expect(behind([playback(true), moved, ...bothReturns(late), ...bothReturns({ pass: 3 })])).toBe(false)
     expect(behind([playback(true), moved, playback(false), playback(true), ...bothReturns()])).toBe(false)
   })
   test('a track that is deleted also counts for the returns after its own', () => {
@@ -335,7 +338,8 @@ describe('the reverb line', () => {
   })
   test('a solo does not make it go away', () => {
     const soloed = [play('reverb', 2, 10, { pass: 2, soloed: ['guitar'] }), play('delay', 2, 10, { pass: 2, soloed: ['guitar'] })]
-    expect(behind([playback(true), moved, ...soloed, ...bothReturns({ pass: 3 })])).toBe(true)
+    expect(behind([playback(true), moved, ...soloed])).toBe(true)
+    expect(behind([playback(true), moved, ...soloed, ...bothReturns({ pass: 3 })])).toBe(false)
   })
   test('is only about returns that are in the picture', () => {
     expect(behind([moved, mixer('reverb', { on: false }), mixer('delay', { on: false })])).toBe(false)

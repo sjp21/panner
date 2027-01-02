@@ -2,7 +2,7 @@ import type { FromLive } from '../shapes'
 import { factsOf, type Facts } from './facts'
 import { nothingYet, update } from './follow'
 import { soloedNow, type Id, type Known } from './known'
-import { isSameSolo, isSendInSolo, startSolo, withMix } from './soloed'
+import { asHeardInSolo, isSameSolo, isSendInSolo, startSolo, withMix } from './soloed'
 import type { Section } from './types'
 
 /** The last solo. It is kept apart, so that nothing heard in it gets into the full mix. */
@@ -23,11 +23,11 @@ function follow(solo: Solo | 'none', mix: Known, message: FromLive): Solo | 'non
       case 'measured':
       case 'group measured':
         // For the solo itself this is normal playback of a smaller mix.
-        return isSameSolo(of, message.soloed) ? update(known, { ...message, soloed: [] }) : known
+        return isSameSolo(of, message.soloed) ? update(known, asHeardInSolo(of, message)) : known
       case 'send changed':
         return isSendInSolo(mix.sources, of, message) ? update(known, message) : known
       default:
-        return update(known, message)
+        return update(known, asHeardInSolo(of, message))
     }
   }
   return { of, known: withMix(heard(), mix, of) }

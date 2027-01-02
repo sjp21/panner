@@ -44,7 +44,7 @@ describe.each(manners)('first reports $first', (how) => {
     const { atStart, guitar, kick, snare, keys, drums, band, reverb, delay } = open(how, everything)
     expect(atStart[0]?.message.kind).toBe('clock')
     const order = atStart.map(({ message }) => message.kind).filter((kind) => kind !== 'clock').filter((kind, i, all) => kind !== all[i - 1])
-    expect(order).toEqual([ 'song', 'loop brace', 'sources', 'mixer moved', 'send changed', 'selected', 'playback'])
+    expect(order).toEqual([ 'song', 'loop brace', 'sources', 'mixer moved', 'send changed', 'selected', 'playback', 'listening'])
 
     expect(raws(only(atStart, 'song'))).toEqual([{ kind: 'song', end: 33.5, beatsPerBar: 4, tempo: 92.5 }])
     expect(raws(only(atStart, 'loop brace'))).toEqual([{ kind: 'loop brace', from: 16, to: 48 }])
@@ -85,7 +85,7 @@ describe.each(manners)('first reports $first', (how) => {
     const { atStart } = open(how, () => ({}))
     expect(raws(atStart.filter(({ message }) => message.kind !== 'clock'))).toEqual([
       { kind: 'song', end: 0, beatsPerBar: 4, tempo: 120 }, { kind: 'loop brace', from: 0, to: 16 }, { kind: 'sources', list: [], groups: [] },
-      { kind: 'selected', source: 'none' }, { kind: 'playback', playing: false, at: 0 },
+      { kind: 'selected', source: 'none' }, { kind: 'playback', playing: false, at: 0 }, { kind: 'listening', to: [] },
     ])
   })
   test('a song that already plays', () => {

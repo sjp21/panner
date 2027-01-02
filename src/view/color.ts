@@ -1,15 +1,16 @@
-import { openBelow } from '../core'
-import { between, eased, read, type Numbers } from './numbers'
+import { drawnDarkBelow } from '../core'
+import { between, eased, read, readAny, type Numbers } from './numbers'
 
 export const lowest = -62
 
-const steps = [lowest, openBelow, -36, -26, -16, -7, 0]
-const brightness = [0.13, 0.19, 0.32, 0.46, 0.63, 0.82, 0.97]
+const [openGround, sounds] = [drawnDarkBelow - 1, drawnDarkBelow + 1]
+const steps = [lowest, openGround, sounds, -36, -26, -16, -7, 0]
+const brightness = [0.115, 0.135, 0.27, 0.34, 0.46, 0.63, 0.82, 0.97]
 
 type Kind = { readonly strength: readonly number[]; readonly hue: readonly number[]; readonly inShade: number; readonly inLight: number }
-const track: Kind = { strength: [0.03, 0.055, 0.1, 0.12, 0.12, 0.095, 0.06], hue: [275, 270, 260, 244, 220, 192, 108], inShade: 44, inLight: -14 }
-const wide: Kind = { strength: [0.03, 0.07, 0.12, 0.16, 0.16, 0.1, 0.045], hue: [285, 296, 305, 311, 316, 322, 330], inShade: -26, inLight: 8 }
-const reverb: Kind = { strength: [0.02, 0.028, 0.034, 0.034, 0.032, 0.028, 0.018], hue: [282, 282, 282, 282, 282, 282, 282], inShade: -26, inLight: 8 }
+const track: Kind = { strength: [0.025, 0.025, 0.085, 0.105, 0.12, 0.12, 0.095, 0.06], hue: [275, 275, 265, 260, 244, 220, 192, 108], inShade: 44, inLight: -14 }
+const wide: Kind = { strength: [0.025, 0.025, 0.1, 0.125, 0.16, 0.16, 0.1, 0.045], hue: [285, 285, 300, 305, 311, 316, 322, 330], inShade: -26, inLight: 8 }
+const reverb: Kind = { strength: [0.02, 0.02, 0.03, 0.034, 0.034, 0.032, 0.028, 0.018], hue: [282, 282, 282, 282, 282, 282, 282, 282], inShade: -26, inLight: 8 }
 
 type Color = readonly [red: number, green: number, blue: number]
 
@@ -38,9 +39,9 @@ export const sky = onScreen(0.1, 0.025, 275)
 const atLevel = (values: readonly number[], level: number) => {
   const found = steps.findIndex((step) => level <= step)
   const next = found < 0 ? steps.length - 1 : Math.max(1, found)
-  const from = read(steps, next - 1)
-  const part = between((level - from) / (read(steps, next) - from), 0, 1)
-  return read(values, next - 1) + (read(values, next) - read(values, next - 1)) * part
+  const from = readAny(steps, next - 1)
+  const part = between((level - from) / (readAny(steps, next) - from), 0, 1)
+  return readAny(values, next - 1) + (readAny(values, next) - readAny(values, next - 1)) * part
 }
 
 const levels = 160
@@ -50,7 +51,7 @@ const tableOf = ({ strength, hue, inShade, inLight }: Kind) => {
   const table: Numbers = new Float32Array(levels * shades * 3)
   for (let i = 0; i < levels; i++) {
     const level = lowest - (i / (levels - 1)) * lowest
-    const room = eased(openBelow - 5, -36, level)
+    const room = eased(sounds, -30, level)
     for (let j = 0; j < shades; j++) {
       const light = (j / (shades - 1)) * 2 - 1
       const isLit = light > 0

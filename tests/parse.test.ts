@@ -10,8 +10,8 @@ const throughGroup = { own: mixerMessage(), groups: [{ id: '9', mixer: mixerMess
 const sources = {
   kind: 'sources',
   list: [
-    { id: '7', label: 'Vocal', color: 0xff8800, kind: 'track', groups: ['9'], feeds: ['8'], drawable: 'yes' },
-    { id: '8', label: 'A-Reverb', color: 0, kind: 'return', groups: [], feeds: [], drawable: 'split pan' },
+    { id: '7', label: 'Vocal', color: 0xff8800, kind: 'track', groups: ['9'], feeds: ['8'], listensTo: 'everything', drawable: 'yes' },
+    { id: '8', label: 'A-Reverb', color: 0, kind: 'return', groups: [], feeds: [], listensTo: 'none', drawable: 'split pan' },
   ],
   groups: [{ id: '9', label: 'Voices', color: 0xffffff }],
 }
@@ -31,6 +31,13 @@ describe('good messages are taken as they are', () => {
     { kind: 'loop brace', from: 0, to: 0.25 },
     { kind: 'solo', soloed: [] },
     { kind: 'solo', soloed: ['7', '9'] },
+    { kind: 'listening', to: [] },
+    { kind: 'listening', to: ['7', '9'] },
+    { kind: 'listening', to: ['7'], sitsOn: '9' },
+    { kind: 'help', words: '' },
+    { kind: 'checking', isDone: false },
+    { kind: 'session clips', arePlaying: true },
+    { kind: 'solo', soloed: [], isElsewhere: true },
   ])('$kind', (message) => {
     expect(parse(message)).toEqual(message)
   })
@@ -51,8 +58,8 @@ describe('good messages are taken as they are', () => {
   })
 
   test.each([[measured, { source: '7' }], [grouped, { group: '9' }]] as const)('measured, for a track and for a group', (message, name) => {
-    const answer = parse({ ...message, mixers: throughGroup, edit: 4, pass: 6, soloed: ['7', '9'] })
-    expect(answer).toMatchObject({ kind: message.kind, ...name, edit: 4, pass: 6, bar: 3, from: 8, to: 12, soloed: ['7', '9'], mixers: { own: { fader: 1, pan: 0 }, groups: [{ id: '9', mixer: { fader: 0.1 } }] } })
+    const answer = parse({ ...message, mixers: throughGroup, edit: 4, pass: 6, soloed: ['7', '9'], withSessionClips: true })
+    expect(answer).toMatchObject({ kind: message.kind, ...name, edit: 4, pass: 6, withSessionClips: true, bar: 3, from: 8, to: 12, soloed: ['7', '9'], mixers: { own: { fader: 1, pan: 0 }, groups: [{ id: '9', mixer: { fader: 0.1 } }] } })
     if (!('sound' in answer)) throw new Error('no sound')
     expect(answer.sound.stage).toBe('before mixer')
     const lit = rows.flatMap((row) => steps.map((step) => ({ row, step, energy: answer.sound.at(row, step) }))).filter(({ energy }) => energy !== 0)
@@ -80,8 +87,8 @@ describe('malformed messages are refused, with the reason', () => {
     [undefined, 'message should be an object'],
     [null, 'message should be an object'],
     ['clock', 'message should be an object'],
-    [{}, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace, solo'],
-    [{ kind: 'tempo' }, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace, solo'],
+    [{}, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace, solo, listening, help, checking, session clips'],
+    [{ kind: 'tempo' }, 'kind should be one of: measured, group measured, edited, mixer moved, sources, send changed, playback, selected, clock, song, loop brace, solo, listening, help, checking, session clips'],
 
     [{ ...measured, source: undefined }, 'source should be a name'],
     [{ ...measured, source: 7 }, 'source should be a name'],
@@ -170,6 +177,12 @@ describe('malformed messages are refused, with the reason', () => {
     [{ kind: 'loop brace', from: 4, to: 4 }, 'to should come after from'],
     [{ kind: 'solo' }, 'soloed should be a list'],
     [{ kind: 'solo', soloed: ['7', ''] }, 'soloed 2 should be a name'],
+    [{ kind: 'listening' }, 'to should be a list'],
+    [{ kind: 'solo', soloed: [], isElsewhere: 1 }, 'isElsewhere should be true or false'],
+    [{ ...measured, beganBeforeChange: undefined }, 'beganBeforeChange should be true or false'],
+    [{ ...measured, withSessionClips: 1 }, 'withSessionClips should be true or false'],
+    [{ kind: 'listening', to: ['7', 9] }, 'to 2 should be a name'],
+    [{ kind: 'listening', to: ['7'], sitsOn: 9 }, 'sitsOn should be a name'],
   ] satisfies [unknown, string][]).map(([message, refused]) => ({ message, refused })))('$refused', ({ message, refused }) => {
     expect(parse(message)).toEqual({ refused })
   })

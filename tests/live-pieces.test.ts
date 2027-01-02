@@ -1,0 +1,210 @@
+import { describe, expect, test } from 'vitest'
+import { textIn } from '../tools/playthrough.mjs'
+import { many, openSet, quarters, spans, takesOf, tone } from './listening-set'
+import type { Manners, PretendLive, Track } from './pretend-live'
+
+describe('what is told, and when', () => {
+  test('each piece is told within half a second after it ended', () => {
+    const { lead, tools, setUp, play } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    setUp()
+    const toldAt: number[] = []
+    play([{ from: 0, to: 8 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
+      const told = tools[0]?.playthrough().map(textIn).filter((line) => line.startsWith('{"kind":"measured"')).length ?? 0
+      while (toldAt.length < told) toldAt.push(beat)
+    } })
+    expect(toldAt.length).toBeGreaterThanOrEqual(7)
+    toldAt.forEach((beat, i) => { expect(beat - (i + 1)).toBeLessThanOrEqual(1) })
+  })
+  test.each([[0, 0], [0.1, 1]])('in a fast song with short bars, played from beat %s, every whole piece is still heard', (start, firstWhole) => {
+    const { lead, live, setUp, play } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    setUp()
+    const [tempo, length] = [200, 0.375]
+    live.setSignature(3, 8)
+    live.setTempo(tempo)
+    const messages = play([{ from: start, to: 16 * length, tempo }], new Map([[lead, tone(1000)]]))
+    expect(spans(takesOf(messages, lead))).toEqual(quarters(firstWhole, 16).map((piece) => piece.map((at) => at * length)))
+  })
+  test('a bar that begins after the time signature changed is counted, and the ones with a hole are not', () => {
+    const { lead, live, setUp, play, status } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    setUp()
+    let isDone = false
+    play([{ from: 0, to: 18 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 4.7) return
+      isDone = true
+      live.setSignature(3, 4)
+    } })
+    expect(status()).toMatch(/ Heard 5 full bars so far, repeats included\.$/)
+  })
+  test('an edit while a piece plays leaves that piece with its old number, and the next one gets the new number', () => {
+    const { lead, live, setUp, play } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 12 }], new Map([[lead, tone(1000)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 5) return
+      isDone = true
+      live.addDevice(lead)
+    } })
+    expect(takesOf(messages, lead).map(({ from, edit }) => [from, edit])).toEqual(quarters(0, 12).map(([from = 0]) => [from, from < 6 ? 0 : 1]))
+  })
+  test('the report says what the work on the sounds took, without the silent ones', () => {
+    const { lead, setUp, play, report } = openSet((live) => {
+      live.addTrack({ name: 'Silent' })
+      const moving = live.addTrack({ name: 'Moving' })
+      live.automate(moving.fader, (beat) => (beat < 6 ? 0.85 : 0.6))
+      return { moving, lead: live.addTrack({ name: 'Lead' }) }
+    }, { readingTakes: 5 })
+    setUp()
+    play([{ from: 0, to: 12 }], new Map([[lead, tone(1000)]]))
+    expect(report()).toContain('Work on what was heard: 60 ms for 12 sounds, one input at most 5 ms')
+    const [, average, longest] = /^Sent after its piece of the bar ended: (\d+) ms on average, (\d+) at most$/m.exec(report().join('\n'))?.map(Number) ?? []
+    const [theWaitAndHalfOfTheLongWindowAndItsFade, betweenTwoLooks] = [(1024 + 8192 + 4096) / 48, 100]
+    expect(average).toBeGreaterThan(theWaitAndHalfOfTheLongWindowAndItsFade - betweenTwoLooks)
+    expect(longest).toBeLessThan(500)
+    expect(average).toBeLessThanOrEqual(longest ?? 0)
+  })
+  test('a playthrough survives Live standing still for ten seconds', () => {
+    const { lead, live, tools, setUp, play } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }) }), { copies: 3 })
+    setUp()
+    play([{ from: 0, to: 8 }], new Map([[lead, tone(1000)]]))
+    const before = tools[0]?.playthrough().length ?? 0
+    live.freeze(10_000)
+    live.wait(15_000)
+    expect(tools[0]?.playthrough().length).toBeGreaterThanOrEqual(before)
+    expect(tools.map((tool) => /^\d+ tracks?,/.test(tool.screen()[0] ?? ''))).toEqual([true, false, false])
+  })
+  test('hours in a loop do not fill the memory', () => {
+    const { live, tools } = openSet((live) => ({ lead: live.addTrack({ name: 'Lead' }) }))
+    const [lead] = live.tracks().filter(({ name }) => name === 'Lead')
+    if (lead) live.automate(lead.fader, (beat) => 0.6 + 0.2 * Math.sin(beat))
+    live.play()
+    live.wait(20 * 60_000)
+    expect(tools[0]?.playthrough().length).toBeLessThanOrEqual(20_001)
+  })
+})
+
+describe('a group and everything in it', () => {
+  const band = () => openSet((live) => {
+    const [moving, plain, silent] = [live.addTrack({ name: 'Moving' }), live.addTrack({ name: 'Plain' }), live.addTrack({ name: 'Silent' })]
+    const [off, deep] = [live.addTrack({ name: 'Off' }), live.addTrack({ name: 'Deep' })]
+    live.automate(moving.fader, (beat) => (beat % 4 < 1.5 ? 0.85 : 0.6))
+    live.turn(off.switch, 0)
+    const inner = live.makeGroup('Inner', [deep])
+    live.automate(inner.pan, (beat) => (beat % 4 < 3 ? -0.5 : 0.5))
+    return { plain, moving, outer: live.makeGroup('Outer', [moving, plain, silent, off, inner]), all: [moving, plain, silent, off, deep, inner] }
+  })
+  const piecesOf = (messages: readonly unknown[], track: Track) => {
+    const pieces = new Map<string, { from: number; to: number; joined: boolean }>()
+    for (const { pass, from, to } of takesOf(messages, track)) {
+      const quarter = `${pass} ${Math.floor(from)}`
+      const before = pieces.get(quarter)
+      pieces.set(quarter, before ? { from: before.from, to, joined: before.joined && before.to === from } : { from, to, joined: true })
+    }
+    return Object.fromEntries(pieces)
+  }
+  const expected = (pass: number, from: number, to: number) => Object.fromEntries(quarters(from, to).map(([from = 0, to]) => [`${pass} ${from}`, { from, to, joined: true }]))
+  test('all are heard from the same beat to the same beat in every quarter of a bar and every round, silent and off ones too', () => {
+    const { all, outer, moving, plain, setUp, play } = band()
+    setUp()
+    const messages = play([{ from: 0, to: 12 }, { from: 4, to: 12 }], new Map([[moving, tone(1000)], [plain, tone(200)], [outer, tone(1000)]]))
+    expect(takesOf(messages, moving).length).toBeGreaterThan(takesOf(messages, outer).length)
+    for (const track of [outer, ...all]) expect(piecesOf(messages, track), track.name).toEqual({ ...expected(1, 0, 12), ...expected(2, 4, 12) })
+  })
+  test('a track that is switched by hand misses only the piece in which that was', () => {
+    const { all, outer, plain, live, setUp, play } = band()
+    setUp()
+    let isDone = false
+    const messages = play([{ from: 0, to: 12 }], new Map([[plain, tone(200)], [outer, tone(200)]]), { meanwhile: (beat) => {
+      if (isDone || beat < 6) return
+      isDone = true
+      live.turn(plain.switch, 0)
+    } })
+    for (const track of [outer, ...all].filter((track) => track !== plain)) expect(piecesOf(messages, track), track.name).toEqual(expected(1, 0, 12))
+    expect(piecesOf(messages, plain)).toEqual({ ...expected(1, 0, 6), ...expected(1, 7, 12) })
+  })
+})
+
+describe('Set up and several copies', () => {
+  const heardIn = (live: PretendLive) => live.listensTo().filter((what) => what.endsWith(', Post FX'))
+
+  test.each<Manners>([{}, { namesGroups: 'with a number', tool: 'in racks' }])('one press fills the inputs after the effects, and a second press changes nothing', (manners) => {
+    const { live, tracks, setUp, status } = openSet(many(40), { copies: 2, manners })
+    expect(status()).toBe('Hears 0 of 40 tracks, groups and returns. Press Set up.')
+    setUp()
+    expect(heardIn(live).sort()).toEqual(tracks.map(({ name }) => `${name}, Post FX`).sort())
+    expect(status()).toBe('Hears all 40 tracks, groups and returns.')
+    const before = live.choices()
+    setUp()
+    expect(live.choices()).toBe(before)
+    expect(live.problems).toEqual([])
+  })
+  test('after a track is added and one is deleted, only the inputs of those two change', () => {
+    const { live, tracks, setUp } = openSet(many(34), { copies: 2 })
+    setUp()
+    const before = live.listensTo()
+    if (tracks[4]) live.remove(tracks[4])
+    live.addTrack({ name: 'New' })
+    live.wait(5000)
+    setUp()
+    const after = live.listensTo()
+    expect(after.filter((what, i) => what !== before[i])).toEqual(['New, Post FX'])
+  })
+  test('three copies on a big set ask Live little while nothing happens', () => {
+    const { live, setUp } = openSet(many(81), { copies: 3 })
+    setUp()
+    const before = live.asked()
+    live.wait(60_000)
+    expect((live.asked() - before) / 60).toBeLessThan(60)
+  })
+  test('says how many it hears when not all fit, and asks for another copy', () => {
+    const { setUp, status } = openSet(many(35))
+    setUp()
+    expect(status()).toBe('Hears 31 of 35 tracks, groups and returns. Add 1 more copy of Panner next to this one, then press Set up.')
+  })
+  test('while the song plays, Set up changes nothing and says so', () => {
+    const { live, setUp, status } = openSet(many(3))
+    live.play()
+    live.wait(1000)
+    setUp()
+    expect(live.choices()).toBe(0)
+    expect(status()).toBe('Stop playback first. Then press Set up.')
+  })
+  test('when playback starts in the middle of it, Set up stops', () => {
+    const { live, tools } = openSet(many(20))
+    tools[0]?.setUp()
+    live.wait(300)
+    live.play()
+    live.wait(5000)
+    expect(live.problems).toEqual([])
+    expect(heardIn(live).length).toBeGreaterThan(0)
+    expect(heardIn(live).length).toBeLessThan(20)
+  })
+  test('tracks with the same name each get an input of their own', () => {
+    const { live, tools, setUp, status } = openSet((live) => ({ twins: [live.addTrack({ name: 'Vox' }), live.addTrack({ name: 'Vox' }), live.addTrack({ name: 'Vox' })] }))
+    setUp()
+    expect(heardIn(live)).toEqual(['Vox, Post FX', 'Vox, Post FX', 'Vox, Post FX'])
+    expect(status()).toMatch(/^Hears all 3/)
+    expect(tools).toHaveLength(1)
+  })
+  test('a track without sound is not offered by Live, and does not shift the others with that name', () => {
+    const { live, bass, setUp, status } = openSet((live) => {
+      live.addTrack({ name: '1-MIDI', midi: true })
+      live.addTrack({ name: 'Bass', midi: true })
+      const [second, third, bass] = [live.addTrack({ name: '2-MIDI' }), live.addTrack({ name: '3-MIDI' }), live.addTrack({ name: 'Bass' })]
+      return { second, third, bass }
+    })
+    setUp()
+    expect(heardIn(live)).toEqual(['2-MIDI, Post FX', '3-MIDI, Post FX', 'Bass, Post FX'])
+    expect(status()).toMatch(/^Hears all 3/)
+    expect(bass.name).toBe('Bass')
+  })
+  test('one copy is in charge, and another takes over when that one is gone', () => {
+    const { live, tools, remove } = openSet(many(3), { copies: 3 })
+    expect(tools.map((tool) => /^3 tracks/.test(tool.screen()[0] ?? ''))).toEqual([true, false, false])
+    remove(0)
+    live.wait(8000)
+    expect(tools.slice(1).map((tool) => /^3 tracks/.test(tool.screen()[0] ?? ''))).toEqual([true, false])
+  })
+  test('a set above 48 kHz is refused, and the user is told', () => {
+    expect(openSet(many(2), { rate: 96_000 }).status()).toBe("Panner cannot hear a set at 96000 Hz. Set it to 44100 or 48000 in Live's Audio settings.")
+  })
+})
