@@ -179,7 +179,8 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
       lightPins()
       return {
         pixels: paintFrontToBack(),
-        at: (row, place) => {
+        at: (given, place) => {
+          const row = given + 1
           const { x, y } = inFields(row, place)
           const rise = valueAt(fields.height, Math.floor(y) * fineAcross + Math.floor(x), x % 1, y % 1)
           return { x: xOf(place), y: yOf(row) - rise * lift }
