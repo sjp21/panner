@@ -66,7 +66,8 @@ export function fromMax({ begin, arrived, lost }: Hears): { readonly say: Say; r
     setTimeout(greet, asksEvery)
   }
 
-  window.arrived = (...all) => { setTimeout(() => { arrived(...all) }, 500) }
+  let n = 0, held: Parameters<typeof arrived>[] | undefined
+  window.arrived = (...all) => { if (++n === 70) { held = []; setTimeout(() => { held?.forEach((one) => { arrived(...one) }); held = undefined }, 1000) } if (held) held.push(all); else arrived(...all) }
   window.heardBefore = (messages) => { arrived(Number(document.currentScript?.dataset.file), Date.now(), true, messages) }
   return { say, greet }
 }
