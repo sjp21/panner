@@ -1,5 +1,5 @@
 // What core knows, and the questions that several of its files ask about it.
-import { rowsPast, type GroupEffect } from '../mixer'
+import { rowsPast, type GroupEffect, type Span } from '../mixer'
 import type { FromLive, Group, Mixer, Mixers, RawSound, Source } from '../shapes'
 import type { Bar, Beat, Edit, GroupId, Moment, Pass, SourceId } from '../units'
 import { isMovedByHand, isOffByHand, type BarSpan, type BarState, type GroupBar, type OnTheWay, type SoloReverb, type WholeBar } from './bars'
@@ -77,8 +77,8 @@ export type OnTheWayOut = {
   readonly heard: Float64Array
   /** What went into each group it sits in, innermost first. */
   readonly into: readonly Float64Array[]
-  /** Its fader or pan was moved by hand in it, so `into` is not what really went in. */
-  readonly isMoved: boolean
+  /** If its fader or pan was moved by hand in it: the least and the most that can really have gone into the innermost one. */
+  readonly moved?: Span
 }
 
 /** What comes from listening. A solo has its own (soloed.ts), so what is added here must be asked for there too. */
@@ -91,11 +91,11 @@ export type FromListening = {
   readonly lately: ReadonlyMap<GroupId, GroupEffect>
   /** What was turned on or off by hand since the song started to play, or since something else is soloed. What was off before that is in nothing heard since. */
   readonly switched: ReadonlySet<Id>
-  /** The sliders that the last stretch of each was saved with. At the start, those it starts with. */
-  readonly heardWith: ReadonlyMap<Id, Mixer>
+  /** The sliders that the last stretch of each was saved with, and each place they were moved to by hand since. At the start, those it starts with. */
+  readonly places: ReadonlyMap<Id, readonly Mixer[]>
 }
 export const nothingHeard = (): FromListening => ({
-  ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, recent: new Map(), lately: new Map(), switched: new Set(), heardWith: new Map(),
+  ofSources: { takes: new Map(), bars: new Map() }, ofGroups: { takes: new Map(), bars: new Map() }, recent: new Map(), lately: new Map(), switched: new Set(), places: new Map(),
 })
 
 export type Known = FromListening & {
@@ -140,7 +140,15 @@ export function mixersOf(m: Known, id: Id, groups: readonly GroupId[]): Mixers |
  * A move is told at once and its sound comes in later, so it can be in this stretch or in one that is still to come. In silence a slider does nothing.
  */
 export const wasMoved = (m: Known, id: Id, { sound, mixers: { own } }: Measured | GroupMeasured) =>
-  [m.heardWith.get(id), m.mixers.get(id)].some((other) => other !== undefined && isMovedByHand(other, own)) && rowsPast(sound, []).heard.some((energy) => energy > 0)
+  [m.places.get(id)?.[0], m.mixers.get(id)].some((other) => other !== undefined && isMovedByHand(other, own)) && rowsPast(sound, []).heard.some((energy) => energy > 0)
+/** Where the sliders can have been since this was saved: every place since the first one like it. */
+export function placesSince(places: readonly Mixer[] = [], saved: Mixer): readonly Mixer[] {
+  return [saved, ...places.slice(places.findIndex((place) => !isMovedByHand(place, saved)) + 1)]
+}
+/** With one more place, and the one just before it. What automation does is not kept, because it goes on for the whole song. */
+export const withPlace = (places: readonly Mixer[] = [], before: Mixer | undefined, now: Mixer): readonly Mixer[] =>
+  before && isMovedByHand(before, now) ? [...places, before, now] : places
+export const placesNow = (mixers: Known['mixers']): Known['places'] => new Map([...mixers].map(([id, mixer]) => [id, [mixer]]))
 /** The groups that something sits in, innermost first. Nothing if it is not listed. */
 export function groupsAround(m: Known, id: Id): readonly GroupId[] | undefined {
   const source = m.sources.find((source) => isIn(source, id))
