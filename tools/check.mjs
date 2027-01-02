@@ -40,6 +40,7 @@ async function sameRules() {
 }
 
 const tests = run('vitest run')
+const device = run('node tools/device.mjs')
 const parts = [
   { name: 'types', work: types(), fix: 'Make the code match the types. If a name is missing, the code is in the wrong folder: do not add types to a tsconfig.' },
   // With its name given, a settings file closer to the code cannot take over and switch the rules off.
@@ -50,7 +51,9 @@ const parts = [
   // After the other tests, because those have time limits and browsers keep a computer busy. It gets the two browsers first, if they are not here yet.
   { name: 'browser', work: tests.then(() => run('node tools/browser/old-browsers.mjs && playwright test --config playwright.config.mjs')), fix: 'Fix the page, not the test. The answers come from WALKTHROUGHS.md. The pictures are in reports/browser.' },
   { name: 'amount of work', work: run('node tools/work.mjs'), fix: 'Find what is worked out twice, or before anyone asks, and take it out. A new small function in a loop that runs for every spot counts too, because calling it is work. If the extra work is worth it, run `npm run work -- --save` and say so in the pull request.' },
-  { name: 'device', work: run('node tools/device.mjs'), fix: 'Fix src/live or tools/device, not what tools/device/try.mjs expects. It runs the packed script the way Max would.' },
+  // After the device's own check, because both build it, and after the tests, because it keeps a computer busy.
+  { name: 'picture over time', work: Promise.all([tests, device]).then(() => run('node tools/browser/old-browsers.mjs && node tools/over-time.mjs')), fix: 'Fix the code that draws or listens, not the right answers, the judge or the list of known faults in tools/over-time. Those wait for the approval of the user.' },
+  { name: 'device', work: device, fix: 'Fix src/live or tools/device, not what tools/device/try.mjs expects. It runs the packed script the way Max would.' },
   { name: 'same rules', work: sameRules(), fix: 'Copy the newer of CLAUDE.md and AGENTS.md over the other.' },
 ]
 

@@ -150,10 +150,12 @@ function spectraOfBoth(left: Float64Array, right: Float64Array): readonly [lr: F
 export type Sound = (beat: number) => readonly [left: number, right: number]
 export const silence: Sound = () => [0, 0]
 export type Heard = { readonly buffers: Buffers; readonly input: number; readonly sound: Sound; readonly late?: number }
+const taps = 96
+const low = (() => { const h = Float64Array.from({ length: taps }, (_, k) => { const x = k - (taps - 1) / 2; return (Math.sin(2 * Math.PI * 2200 / 48000 * x) / (Math.PI * x)) * (0.42 - 0.5 * Math.cos(2 * Math.PI * k / (taps - 1)) + 0.08 * Math.cos(4 * Math.PI * k / (taps - 1))) }); const sum = h.reduce((a, b) => a + b, 0); return h.map((v) => v / sum) })()
 export function playInto(all: readonly Heard[], played: readonly Played[], how: How, everyTenthOfASecond: (beat: number | undefined) => void) {
   const { rate = 48_000, soundIsLate = 0 } = how
   const latest = all.reduce((most, { late = 0 }) => Math.max(most, late), soundIsLate)
-  const lines = all.map(({ late = soundIsLate }): { readonly late: number; readonly left: number[]; readonly right: number[]; lastLoud: number } => ({ late, left: [], right: [], lastLoud: -Infinity }))
+  const lines = all.map(({ late = soundIsLate }): { readonly late: number; readonly left: number[]; readonly right: number[]; readonly lowL: number[]; readonly lowR: number[]; lastLoud: number } => ({ late, left: [], right: [], lowL: [], lowR: [], lastLoud: -Infinity }))
   const heard = all.flatMap(({ sound }, i) => { const line = lines[i]; return line && sound !== silence ? [{ sound, line }] : [] })
   const windows = all.flatMap(({ buffers, input }, i) => [kinds.short, kinds.long].map(({ samples, slower, overlap }, which) => ({
     line: lines[i],
@@ -168,6 +170,12 @@ export function playInto(all: readonly Heard[], played: readonly Played[], how: 
         const [left, right] = sound(beat)
         line.left[arrives] = left
         line.right[arrives] = right
+        if ((arrives + 1) % kinds.long.slower === 0) {
+          let a = 0, b = 0
+          for (let k = 0; k < taps; k++) { a += (low[k] ?? 0) * (line.left[arrives - k] ?? 0); b += (low[k] ?? 0) * (line.right[arrives - k] ?? 0) }
+          line.lowL[arrives] = a
+          line.lowR[arrives] = b
+        }
         if (left !== 0 || right !== 0) line.lastLoud = arrives
       }
     }
@@ -184,8 +192,8 @@ export function playInto(all: readonly Heard[], played: readonly Played[], how: 
         const [left, right] = [new Float64Array(samples), new Float64Array(samples)]
         for (let n = 0; n < samples; n++) {
           const at = sample - (samples - 1 - n) * slower
-          left[n] = (line.left[at] ?? 0) * (hann[n] ?? 0)
-          right[n] = (line.right[at] ?? 0) * (hann[n] ?? 0)
+          left[n] = ((slower > 1 ? line.lowL : line.left)[at] ?? 0) * (hann[n] ?? 0)
+          right[n] = ((slower > 1 ? line.lowR : line.right)[at] ?? 0) * (hann[n] ?? 0)
         }
         const [lr, li, rr, ri] = spectraOfBoth(left, right)
         for (let step = 0; step < samples / 2; step++) place(lr[step] ?? 0, li[step] ?? 0, rr[step] ?? 0, ri[step] ?? 0, step)
