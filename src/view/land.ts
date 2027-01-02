@@ -79,12 +79,12 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
       const here = (f: Numbers) => valueAt(f, at, a, b)
       const rise = here(fields.height)
       const up = eased(0.01, 0.3, rise)
-      const loud = here(fields.level) + 6
+      const loud = here(fields.level)
       const rough = read(crag, i)
       const grain = read(odd, i)
       const crowd = 1 + 0.3 * between(here(fields.tracks) - 1, 0, 3)
       level[i] = loud + (rough * 2.2 + grain * 2) * eased(drawnDarkBelow - 6, -30, loud)
-      wide[i] = eased(0.25, 0.75, here(fields.wide))
+      wide[i] = 0
       reverb[i] = eased(0.3, 0.7, here(fields.reverb))
       smooth[i] = rise
       tall[i] = Math.max(0, rise + rough * crowd * (0.02 + 0.13 * up) + grain * (0.012 + 0.035 * up))
