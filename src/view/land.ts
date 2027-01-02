@@ -79,7 +79,7 @@ export const landOf = ({ width, height, sharpness }: Size): Land => {
       const here = (f: Numbers) => valueAt(f, at, a, b)
       const rise = here(fields.height)
       const up = eased(0.01, 0.3, rise)
-      const loud = here(fields.level)
+      const loud = here(fields.level) + 6
       const rough = read(crag, i)
       const grain = read(odd, i)
       const crowd = 1 + 0.3 * between(here(fields.tracks) - 1, 0, 3)

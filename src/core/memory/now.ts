@@ -8,7 +8,7 @@ import type { Mixer } from '../shapes'
 import type { Song } from './sections'
 
 /** What was heard this many seconds ago counts 1/e as much as what is heard now. Tried in studies/moving_picture.py. To be judged on real songs. */
-const smoothedOver = 2
+const smoothedOver = 1
 /** The LUFS while the song plays are of this many seconds. */
 const loudnessOver = 3
 /** How much of the smoothing the last so many seconds fill. The rest is what was heard before. */
