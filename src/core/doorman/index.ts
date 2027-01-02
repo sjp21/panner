@@ -1,7 +1,7 @@
 import {
   fromDb, bar, beat, edit, energy, gain, groupId, liveColor, moment, OutOfRange, panSetting, pass, rows, sourceId, steps,
 } from '../units'
-import { rawSound } from '../mixer'
+import { rawSound, rawSoundFrom } from '../mixer'
 import type { Beat, Gain, GroupId, SourceId } from '../units'
 import type { FromLive, Group, Mixer, Mixers, RawSound, Source } from '../shapes'
 import type { Refused } from './types'
@@ -15,7 +15,7 @@ type Fields = <T>(key: string, read: Read<T>) => T
 
 const kinds = [
   'measured', 'group measured', 'edited', 'mixer moved', 'sources', 'send changed', 'playback', 'selected', 'clock',
-  'song', 'loop brace', 'solo',
+  'song', 'loop brace', 'solo', 'listening', 'help', 'checking', 'session clips',
 ] as const
 
 const refuse = (reason: string): never => {
@@ -73,14 +73,15 @@ const atMost = <T>(limit: number, make: (n: number) => T) => (n: number): T => {
   const made = make(n)
   return n > limit ? refuse(`should be at most ${limit}, not ${n}`) : made
 }
-const energies = list(number(atMost(1e30, energy)))
+const mostEnergy = 1e30
+const energies = list(number(atMost(mostEnergy, energy)))
 const time = number(atMost(1e9, beat))
 const sound: Read<RawSound> = (value, name) => {
   const wanted = rows.length * steps.length
   if (Array.isArray(value) && value.length !== wanted) return refuse(`${name} should have ${wanted} numbers, not ${value.length}`)
-  return rawSound(energies(value, name))
+  // Going through them one by one takes ten times as long, and is only needed to say which one is wrong.
+  return (Array.isArray(value) ? rawSoundFrom(value, mostEnergy) : undefined) ?? rawSound(energies(value, name))
 }
-
 
 /** Without limits, how long something lasts could turn into 0 or Infinity. */
 function tempo(n: number): number {
@@ -94,10 +95,13 @@ function stretch(get: Fields): { readonly from: Beat; readonly to: Beat } {
   return to > from ? { from, to } : refuse('to should come after from')
 }
 
-const heard = (get: Fields) => ({
-  edit: get('edit', number(edit)), pass: get('pass', number(pass)), bar: get('bar', number(atMost(1e9, bar))), ...stretch(get),
-  sound: get('sound', sound), mixers: get('mixers', mixers), soloed: get('soloed', list(anyId)),
-})
+function heard(get: Fields) {
+  const withSessionClips = get('withSessionClips', (value, name) => (value === undefined ? value : yesOrNo(value, name)))
+  return {
+    edit: get('edit', number(edit)), pass: get('pass', number(pass)), bar: get('bar', number(atMost(1e9, bar))), ...stretch(get),
+    sound: get('sound', sound), mixers: get('mixers', mixers), soloed: get('soloed', list(anyId)), beganBeforeChange: get('beganBeforeChange', yesOrNo), ...(withSessionClips !== undefined && { withSessionClips }),
+  }
+}
 
 const group = object((get): Group => ({ id: get('id', id(groupId)), label: get('label', text), color: get('color', number(liveColor)) }))
 const source = object((get): Source => ({
@@ -107,6 +111,7 @@ const source = object((get): Source => ({
   kind: get('kind', oneOf(['track', 'return'])),
   groups: get('groups', list(id(groupId))),
   feeds: get('feeds', list(id(sourceId))),
+  listensTo: get('listensTo', (value, name) => (value === undefined || value === 'none' ? 'none' : value === 'everything' ? value : anyId(value, name))),
   drawable: get('drawable', oneOf(['yes', 'split pan', 'goes to another track'])),
 }))
 
@@ -161,8 +166,20 @@ const message = object((get): FromLive => {
       return { kind, playing: get('playing', yesOrNo), at: get('at', time) }
     case 'selected':
       return { kind, source: get('source', (value, name) => (value === 'none' ? value : anyId(value, name))) }
-    case 'solo':
-      return { kind, soloed: get('soloed', list(anyId)) }
+    case 'solo': {
+      const isElsewhere = get('isElsewhere', (value, name) => (value === undefined ? value : yesOrNo(value, name)))
+      return { kind, soloed: get('soloed', list(anyId)), ...(isElsewhere !== undefined && { isElsewhere }) }
+    }
+    case 'listening': {
+      const sitsOn = get('sitsOn', (value, name) => (value === undefined ? value : anyId(value, name)))
+      return { kind, to: get('to', list(anyId)), ...(sitsOn !== undefined && { sitsOn }) }
+    }
+    case 'help':
+      return { kind, words: get('words', text) }
+    case 'checking':
+      return { kind, isDone: get('isDone', yesOrNo) }
+    case 'session clips':
+      return { kind, arePlaying: get('arePlaying', yesOrNo) }
     case 'clock':
       return { kind, now: get('now', number(moment)) }
     case 'song':

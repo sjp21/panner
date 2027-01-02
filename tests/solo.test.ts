@@ -242,9 +242,9 @@ describe('automated switches during the solo', () => {
   const isOff = { onAutomation: 'active', on: false } as const
   const held = { onAutomation: 'overridden' } as const
   type Who = 'guitar' | 'reverb' | 'drums'
-  /** One bar in which this has these sliders: played, and with only one track soloed. What is off sends nothing, and the delay only hears the reverb. */
+  /** One bar in which this has these sliders: played, and with only one track soloed. What is off sends nothing, and the delay only hears the reverb. The guitar is soloed itself, so it sounds all the same: LIVE_CHECKLIST.md, "What is off, and a solo". */
   const inBar = (who: Who, bar: number, knobs: Knobs, pass: number, track = who === 'drums' ? 'drum' : 'guitar') => {
-    const isSilent = knobs.on === false
+    const isSilent = knobs.on === false && who !== 'guitar'
     const [, ...returns] = solo(bar, track, { pass, ...(isSilent && { reverb: 0, delay: 0 }) })
     const switched = returns.map((message) => (message.source === who ? { ...message, mixers: play('reverb', bar, 0, { then: [knobs] }).mixers } : message))
     return { played: [mixer(who, knobs), ...everythingWith(bar, { [who]: knobs }, { pass })], soloed: [mixer(who, knobs), ...switched] }
@@ -333,7 +333,8 @@ describe('automated switches during the solo', () => {
 })
 
 describe('what is not learned', () => {
-  const [half, rest] = [{ to: 2 }, { from: 2 }]
+  const [half, rest, late] = [{ to: 2 }, { from: 2 }, { beganBeforeChange: true }]
+  const onTheWay = { ...rest, ...late }
   test.each([
     { name: 'something else is soloed too', messages: solo(1, ['guitar', 'drum']) },
     { name: 'a group is soloed', messages: solo(1, 'drums') },
@@ -346,18 +347,18 @@ describe('what is not learned', () => {
     { name: 'playback jumps', messages: [...solo(1, 'guitar', half), ...solo(1, 'guitar', { ...rest, pass: 3 })] },
     { name: 'playback stops', messages: [...solo(1, 'guitar', half), playback(false), playback(true), ...solo(1, 'guitar', rest)] },
     { name: 'the returns are off', messages: solo(1, 'guitar', { then: [{ on: false }] }) },
-    { name: 'the track is edited partway', messages: [...solo(1, 'guitar', half), edited('guitar', 1, [1]), ...solo(1, 'guitar', { ...rest })] },
-    { name: 'its send changes partway', messages: [...solo(1, 'guitar', half), sendChanged('guitar', 'reverb'), ...solo(1, 'guitar', rest)] },
-    { name: 'it goes into a group partway', messages: [...solo(1, 'guitar', half), sources([click_, { ...guitar, groups: ['drums'] }, drum, reverb, delay]), ...solo(1, 'guitar', rest)] },
-    { name: 'it is turned on partway', messages: [mixer('guitar', { on: false }), ...solo(1, 'guitar', half), mixer('guitar'), ...solo(1, 'guitar', rest)] },
-    { name: 'it is turned on partway, and the first half comes in late', messages: [mixer('guitar', { on: false }), mixer('guitar'), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)] },
-    { name: 'the track is edited partway, and the first half comes in late', messages: [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)] },
+    { name: 'the track is edited partway', messages: [...solo(1, 'guitar', half), edited('guitar', 1, [1]), ...solo(1, 'guitar', onTheWay)] },
+    { name: 'its send changes partway', messages: [...solo(1, 'guitar', half), sendChanged('guitar', 'reverb'), ...solo(1, 'guitar', onTheWay)] },
+    { name: 'it goes into a group partway', messages: [...solo(1, 'guitar', half), sources([click_, { ...guitar, groups: ['drums'] }, drum, reverb, delay]), ...solo(1, 'guitar', onTheWay)] },
+    { name: 'it is turned on partway', messages: [mixer('guitar', { on: false }), ...solo(1, 'guitar', half), mixer('guitar'), ...solo(1, 'guitar', onTheWay)] },
+    { name: 'it is turned on partway, and the first half comes in late', messages: [mixer('guitar', { on: false }), mixer('guitar'), ...solo(1, 'guitar', { ...half, ...late }), ...solo(1, 'guitar', rest)] },
+    { name: 'the track is edited partway, and the first half comes in late', messages: [edited('guitar', 1, [1]), ...solo(1, 'guitar', { ...half, ...late }), ...solo(1, 'guitar', rest)] },
   ])('$name', ({ messages }) => {
     expect(outline(loop(soloed(...messages), 1))).toEqual(bothMissing)
   })
   test('a send to one return that changes partway leaves the other', () => {
     const change = sendChanged('guitar', 'delay')
-    expect(outline(loop(soloed(...solo(1, 'guitar', half), change, ...solo(1, 'guitar', rest)), 1))).toEqual({ inside: [...inReverb, ...own], missing: ['delay'] })
+    expect(outline(loop(soloed(...solo(1, 'guitar', half), change, ...solo(1, 'guitar', onTheWay)), 1))).toEqual({ inside: [...inReverb, ...own], missing: ['delay'] })
   })
   test('a track that is off teaches nothing', () => {
     expect(outline(loop(send(heard, [mixer('guitar', { on: false }), playback(true), ...solo(1), playback(false), mixer('guitar')]), 1))).toEqual(bothMissing)
@@ -372,18 +373,18 @@ describe('what is not learned', () => {
     expect(onReverb && outline(loop(send(heard, [mixer('delay', { on: false }), playback(true), onReverb, playback(false), mixer('delay')]), 1))).toEqual({ inside: [...inReverb, ...own], missing: ['delay'] })
     // On again partway through the bar.
     const [, , delayHalf] = solo(1, 'guitar', { ...half, delay: 0 })
-    const [, , delayRest] = solo(1, 'guitar', rest)
+    const [, , delayRest] = solo(1, 'guitar', onTheWay)
     expect(delayHalf && delayRest && outline(loop(soloed(off, delayHalf, mixer('reverb'), delayRest), 1))).toEqual(bothMissing)
   })
   test('but a fader that moves partway changes nothing', () => {
-    expect(outline(loop(soloed(...solo(1, 'guitar', half), mixer('guitar', { faderDb: -1 }), ...solo(1, 'guitar', rest)), 1))).toEqual(bothLearned)
+    expect(outline(loop(soloed(...solo(1, 'guitar', half), mixer('guitar', { faderDb: -1 }), ...solo(1, 'guitar', onTheWay)), 1))).toEqual(bothLearned)
   })
   test('nor does a send that its automation moves partway', () => {
-    expect(outline(loop(soloed(...solo(1, 'guitar', half), sendChanged('guitar', 'reverb', 'active'), ...solo(1, 'guitar', rest)), 1))).toEqual(bothLearned)
+    expect(outline(loop(soloed(...solo(1, 'guitar', half), sendChanged('guitar', 'reverb', 'active'), ...solo(1, 'guitar', onTheWay)), 1))).toEqual(bothLearned)
   })
   test('the bar after an edit is learned again', () => {
-    const late = [edited('guitar', 1, [1]), ...solo(1, 'guitar', half), ...solo(1, 'guitar', rest)]
-    expect(outline(loop(soloed(...late, ...solo(1, 'guitar', { pass: 3 })), 1))).toEqual(bothLearned)
+    const spoiled = [edited('guitar', 1, [1]), ...solo(1, 'guitar', { ...half, ...late }), ...solo(1, 'guitar', rest)]
+    expect(outline(loop(soloed(...spoiled, ...solo(1, 'guitar', { pass: 3 })), 1))).toEqual(bothLearned)
     // An edit while the song stands still spoils nothing.
     expect(outline(loop(send(heard, [edited('guitar', 1, [2]), playback(true), ...solo(1)]), 1))).toEqual(bothLearned)
     // Nor does one that was made before the solo, while the song played.

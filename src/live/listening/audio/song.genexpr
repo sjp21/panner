@@ -1,0 +1,84 @@
+Buffer tNow;
+Buffer tLog;
+Buffer tWanted;
+Buffer tKind;
+Buffer tSong;
+Buffer tPast;
+Param pBeatsToldLate(0);
+Param pPlaying(0);
+History lastNumber(0);
+History lastPiece(0);
+History lastPart(0);
+History lastPartsPerPiece(0);
+History lastAge(0);
+History lastAt(0);
+History wasPlaying(0);
+History lastHead(0);
+
+number = lastNumber;
+piece = lastPiece;
+part = lastPart;
+partsPerPiece = lastPartsPerPiece;
+at = lastAt;
+was = wasPlaying;
+
+beatsPerBar = peek(tSong, 0, 0);
+partsPerPieceFromNextBar = peek(tSong, 1, 0);
+samplesUntilAllIsHeard = peek(tSong, 2, 0);
+samplesKept = max(1, peek(tSong, 3, 0));
+rounding = 0.000001;
+exactPhase = in1;
+playing = pPlaying > 0 && beatsPerBar > 0 && partsPerPieceFromNextBar > 0;
+if (playing) {
+	nearestWholeBeat = floor(pBeatsToldLate - exactPhase + 0.5);
+	at = nearestWholeBeat + exactPhase;
+	part = floor(at / beatsPerBar * 8 + rounding);
+}
+wobbleOfPhase = 0.02;
+isJump = playing && (was < 1 || abs(at - lastAt) > wobbleOfPhase);
+if (playing && isJump < 1) {
+	at = max(at, lastAt);
+	part = max(part, lastPart);
+}
+isNew = isJump || (playing && part > lastPart);
+hasStopped = was > 0 && playing < 1;
+age = isNew || hasStopped ? 0 : lastAge + 1;
+if (hasStopped || (was > 0 && isNew)) {
+	poke(tLog, lastAt, number % 64, 2);
+}
+if (isNew) {
+	number = number + 1;
+	if (isJump || part % 8 == 0) {
+		partsPerPiece = partsPerPieceFromNextBar;
+	}
+	if (isJump || part % partsPerPiece == 0) {
+		piece = number;
+		for (i = 0; i < 32; i += 1) {
+			poke(tKind, peek(tWanted, i, 0), number % 32, i);
+		}
+	}
+	poke(tLog, at, number % 64, 1);
+	poke(tLog, isJump, number % 64, 3);
+	poke(tLog, piece, number % 64, 4);
+	poke(tLog, number, number % 64, 0);
+}
+
+head = (lastHead + 1) % samplesKept;
+poke(tPast, playing ? piece : -piece, head, 0);
+poke(tPast, playing ? number : -number, head, 1);
+poke(tPast, age, head, 2);
+allIsHeard = (head - samplesUntilAllIsHeard + samplesKept) % samplesKept;
+poke(tNow, number, 0, 0);
+poke(tNow, head, 1, 0);
+poke(tNow, peek(tPast, allIsHeard, 0), 2, 0);
+poke(tNow, peek(tPast, allIsHeard, 1), 3, 0);
+out1 = number;
+
+lastNumber = number;
+lastPiece = piece;
+lastPart = part;
+lastPartsPerPiece = partsPerPiece;
+lastAge = age;
+lastAt = at;
+wasPlaying = playing;
+lastHead = head;

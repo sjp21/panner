@@ -12,18 +12,22 @@ const otherLastDigits = 1e-6
 const isSameValue = (a: unknown, b: unknown) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < otherLastDigits)
 export const isSame = (a: Values, b: Values): boolean => a.length === b.length && a.every((value, i) => isSameValue(value, b[i]))
 
-export function outputIn(values: Values): string {
+export type Choice = { readonly display_name: string; readonly identifier: unknown }
+export function choicesIn(values: Values): readonly Choice[] {
+  const found: Choice[] = []
   try {
-    const all: unknown = JSON.parse(textIn(values))
-    if (typeof all !== 'object' || all === null || !('output_routing_type' in all)) return ''
-    const output = all.output_routing_type
-    return typeof output === 'object' && output !== null && 'display_name' in output ? String(output.display_name) : ''
+    JSON.parse(textIn(values), (_, one: unknown) => {
+      if (typeof one === 'object' && one !== null && 'display_name' in one && 'identifier' in one) found.push({ display_name: String(one.display_name), identifier: one.identifier })
+      return one
+    })
   } catch {
-    return ''
+    return []
   }
+  return found
 }
+export const outputIn = (values: Values): string => choicesIn(values)[0]?.display_name ?? ''
 
-const withoutNumber = (name: string) => name.replace(/^\d+[- ]/, '')
+export const withoutNumber = (name: string) => name.replace(/^\d+[- ]/, '')
 export const isNamed = (output: string, name: string): boolean => name !== '' && (output === name || withoutNumber(output) === name || output === withoutNumber(name))
 
 const formulaHoldsFrom = 0.4

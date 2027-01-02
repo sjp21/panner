@@ -58,11 +58,12 @@ export const finishGroupBar = (parts: readonly GroupMeasured[], bar: BarSpan): W
   isGoodTake(parts, bar) ? piecesOf(parts) as WholeGroupBar : 'incomplete'
 /** 100 dB down. From there on, a fader counts as all the way down, so that nothing is ever divided by almost nothing. */
 const allTheWayDown = 1e-10
-/** What a return played while only this track was soloed, with its fader up and nothing on the way off by hand. */
+/** What a return played while only this track was soloed, with its fader up and nothing on the way off by hand. Where its automation has the track off, the solo plays it all the same, and the full mix does not. */
 export function finishSoloBar(track: SourceId, onReturn: SourceId, parts: readonly (Measured & { readonly through?: OnTheWay })[], bar: BarSpan): SoloReverb | 'incomplete' {
   const isUp = (through: OnTheWay) => through.some(({ id, mixer }) => id === track && mixer.fader > allTheWayDown) && !through.some(({ mixer }) => isOffByHand(mixer))
+  const isOff = (through: OnTheWay) => through.some(({ id, mixer }) => id === track && !mixer.on)
   const pieces: SoloReverb['pieces'] = parts.flatMap(({ sound, mixers, soloed, through }) =>
-    soloed.length === 1 && soloed[0] === track && through && isUp(through) ? [{ sound, mixers, through }] : [])
+    soloed.length === 1 && soloed[0] === track && through && isUp(through) ? [{ sound: isOff(through) ? blend([]) : sound, mixers, through }] : [])
   return isWholeBar(parts, bar) && pieces.length === parts.length ? { track, onReturn, pieces } as SoloReverb : 'incomplete'
 }
 /** What is left of a group's sound once its tracks are taken out. */

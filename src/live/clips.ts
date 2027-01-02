@@ -1,3 +1,6 @@
+import type { Of, Values } from './port'
+import { numberIn } from './values'
+
 export type Stretch = { readonly from: number; readonly to: number }
 export type Clip = Stretch & {
   readonly startMarker: number
@@ -9,7 +12,22 @@ export type Clip = Stretch & {
   readonly muted: number
   readonly gain: number
   readonly pitch: number
+  readonly detune: number
+  readonly warpMode: number
   readonly isAudio: boolean
+}
+/** Of a clip that was not read yet, only its place is known, and since when. */
+export type Found = Clip | (Stretch & { readonly isAudio?: undefined; readonly foundAt: number })
+
+export function readClip(get: (of: Of, property: string) => Values, id: Of, isAudio: boolean): Clip | undefined {
+  const number = (property: string) => numberIn(get(id, property))
+  const ofSound = (property: string) => (isAudio ? number(property) : NaN)
+  const clip = {
+    from: number('start_time'), to: number('end_time'), startMarker: number('start_marker'), endMarker: number('end_marker'),
+    loopStart: number('loop_start'), loopEnd: number('loop_end'), looping: number('looping'), muted: number('muted'),
+    warping: ofSound('warping'), warpMode: ofSound('warp_mode'), gain: ofSound('gain'), pitch: ofSound('pitch_coarse'), detune: ofSound('pitch_fine'), isAudio,
+  }
+  return isNaN(clip.from) || isNaN(clip.to) ? undefined : clip
 }
 
 const tooSmallToHear = 1e-4
@@ -24,7 +42,7 @@ export function movedEdges(before: Stretch, now: Stretch): Stretch[] {
 }
 
 function restPlaysTheSame(before: Clip, now: Clip, tempo: number): boolean {
-  if ((['looping', 'warping', 'muted', 'gain', 'pitch'] as const).some((what) => !isSamePlace(before[what], now[what]))) return false
+  if ((['looping', 'warping', 'warpMode', 'muted', 'gain', 'pitch', 'detune'] as const).some((what) => !isSamePlace(before[what], now[what]))) return false
   const isInSeconds = now.warping === 0
   const movedWith = (moved: number, edge: number) => isSamePlace(moved, edge) || (isInSeconds && isSamePlace(moved, (edge * 60) / tempo))
   const stayedOrMovedWith = (moved: number, edge: number) => isSamePlace(moved, 0) || movedWith(moved, edge)

@@ -16,10 +16,26 @@ class Kept implements RawSound {
   }
 }
 export const rawSound = (values: readonly Energy[]): RawSound => new Kept(Float32Array.from(values))
+/** The same from any list, in one go, because a song that was played before its window opened comes in all at once. Nothing if it is not all energy up to `most`. */
+export function rawSoundFrom(values: readonly unknown[], most: number): RawSound | undefined {
+  const amounts = new Float32Array(values.length)
+  for (let spot = 0; spot < amounts.length; spot++) {
+    const value = values[spot]
+    if (typeof value !== 'number' || !(value >= 0 && value <= most)) return undefined
+    amounts[spot] = value
+  }
+  return new Kept(amounts)
+}
 
 /** All of a sound as one list. Asking for each spot on its own takes several times as long, and a big song has 20 million. */
 export const amountsIn = (sound: RawSound): ArrayLike<number> =>
   sound instanceof Kept ? sound.amounts : rows.flatMap((row) => steps.map((step) => sound.at(row, step)))
+
+export function isSilent(sound: RawSound): boolean {
+  const amounts = amountsIn(sound)
+  for (let spot = 0; spot < amounts.length; spot++) if (amounts[spot] !== 0) return false
+  return true
+}
 
 /** These sounds added up, each turned up or down, or row by row. */
 export function blend(parts: readonly { readonly sound: RawSound; readonly level: number | ((row: Row) => number) }[]): RawSound {
@@ -125,6 +141,12 @@ export class Total implements PlacedSound {
 
   addAll(other: Total): void {
     addList(this.#energy, other.#energy)
+  }
+
+  /** Takes out a part that was added before. */
+  takeAway(part: Total): void {
+    // Rounding can make this a trace less than nothing.
+    for (let spot = 0; spot < this.#energy.length; spot++) this.#energy[spot] = Math.max(0, (this.#energy[spot] ?? 0) - (part.#energy[spot] ?? 0))
   }
 
   /** At each spot, everything within reach in the same row added up. */

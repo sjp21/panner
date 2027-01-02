@@ -17,6 +17,13 @@ export class Mix {
     for (const one of mixes) total.addAll(one.#total)
     return new Mix(total)
   }
+  /** What is left without some of the sounds in it. */
+  without(some: readonly Mix[]): Mix {
+    const total = new Total()
+    total.addAll(this.#total)
+    for (const one of some) total.takeAway(one.#total)
+    return new Mix(total)
+  }
   /** What each spot has with everything nearby added up. */
   nearby(): Total { return this.#total.nearby() }
   /** The energy at every spot as one list, row by row. */

@@ -73,7 +73,7 @@ const middles = [10, 25, 40, 55, 70, 85]
 const average = (list: readonly number[]) => list.reduce((sum, v) => sum + v, 0) / list.length
 
 /** DESIGN.md, "The look": brightness at each level. */
-const steps = [[-45, 0.19], [-36, 0.32], [-26, 0.46], [-16, 0.63], [-7, 0.82], [0, 0.97]] as const
+const steps = [[-44, 0.27], [-36, 0.34], [-26, 0.46], [-16, 0.63], [-7, 0.82], [0, 0.97]] as const
 
 describe('brightness', () => {
   const kinds = [{ kind: 'track', middle: 20 }, { kind: 'wide', middle: 50 }, { kind: 'reverb', middle: 80 }] as const
@@ -120,11 +120,54 @@ describe('dark means that nothing is there', () => {
     expect(brightestOpen).toBeLessThan(0.19)
     expect(darkest).toBeGreaterThan(brightestOpen)
   })
+
+  test.each(['track', 'wide', 'reverb'] as const)('where open ends, a quiet %s stands out at once: far brighter than ground just under the line', (kind) => {
+    const brightAt = (level: number) => {
+      const { at } = look(groundOf(track(-3, 10), { kind, level, from: 30, to: 70 }))
+      return average([10, 20, 30, 40, 50].flatMap((r) => [38, 44, 50, 56, 62].map((p) => at(r, p).bright)))
+    }
+    expect(brightAt(-48)).toBeLessThan(0.15)
+    expect(brightAt(-42) - brightAt(-48)).toBeGreaterThan(0.08)
+  })
 })
 
 test('open ground beside the loudest track stays dark', () => {
   const { at } = look(groundOf(track(0, 50)))
   for (const p of [44, 56]) expect(average([10, 20, 30, 40, 50].map((r) => at(r, p).bright))).toBeLessThan(0.19)
+})
+
+/** DESIGN.md, "The look": a track is drawn 8 units wide, and its rough sides move by about one. It still sounds 4 units from its middle and no longer 5, so its sides belong at 4.5. Brightness: open ground 0.135, the quietest sound 0.27. */
+describe('the sides of a track', () => {
+  const between = (0.135 + 0.27) / 2
+  const sizes = [[1060, 648, 1], [820, 500, 2], [1700, 1000, 1]] as const
+  const linesOf = (size: Size, where: Drawn['at'], p: number) => {
+    const [low, high] = [where(row(2), place(p)).y, where(row(57), place(p)).y].map((y) => Math.round(y * size.sharpness))
+    return Array.from({ length: (low ?? 0) - (high ?? 0) }, (_, i) => (high ?? 0) + i)
+  }
+
+  test.each(sizes)('stay within 1.1 units of where they belong, at %i by %i, sharpness %i', (width, height, sharpness) => {
+    const size = { width, height, sharpness }
+    const tracks = [10, 30, 50, 70, 90]
+    const { pixels, where } = look(groundOf(...tracks.map((middle) => track(0, middle))), size)
+    const xOf = (p: number) => where(0, p).x * sharpness
+    const unit = xOf(51) - xOf(50)
+    const sides = tracks.flatMap((middle) => linesOf(size, (r, p) => where(r, p), middle).flatMap((y) => [-1, 1].map((side) => {
+      let steps = 0
+      while (seen(pixels, xOf(middle) + side * steps, y, 0).bright > between) steps++
+      return steps / unit
+    })))
+    expect(sides.length).toBeGreaterThan(3000)
+    expect(Math.min(...sides)).toBeGreaterThan(4.5 - 1.1)
+    expect(Math.max(...sides)).toBeLessThan(4.5 + 1.1)
+  })
+  test.each(sizes)('leave the middle of a gap of 3 open places dark in every pixel, at %i by %i, sharpness %i', (width, height, sharpness) => {
+    const size = { width, height, sharpness }
+    const lefts = [8, 38, 68]
+    const { pixels, where } = look(groundOf(...lefts.flatMap((left) => [track(0, left), track(0, left + 12)])), size)
+    const gaps = lefts.flatMap((left) => linesOf(size, where, left + 6).map((y) => seen(pixels, where(0, left + 6).x * sharpness, y, 0).bright))
+    expect(gaps.length).toBeGreaterThan(1000)
+    expect(Math.max(...gaps)).toBeLessThan(between)
+  })
 })
 
 describe('color', () => {

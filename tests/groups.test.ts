@@ -8,7 +8,7 @@ import { saturated } from './saturated-audio'
 import { differences, listed, lit, loop, measuredMessage, nearby, send, type Dot, type Knobs } from './song'
 
 const at = (row: number, energy: number, step = 16): Dot => ({ row, step, energy })
-type Part = { readonly bar?: number; readonly pass?: number; readonly from?: number; readonly to?: number; readonly edit?: number }
+type Part = { readonly bar?: number; readonly pass?: number; readonly from?: number; readonly to?: number; readonly edit?: number; readonly beganBeforeChange?: boolean }
 const message = (id: string, dots: readonly Dot[], then: readonly Knobs[], { bar = 1, from = 0, to = 4, ...part }: Part) =>
   ({ ...measuredMessage(id, bar, { dots, then }), from: (bar - 1) * 4 + from, to: (bar - 1) * 4 + to, ...part })
 const inBus = [{}, { group: 'bus' }]
@@ -287,7 +287,7 @@ describe("when a group's bar counts", () => {
     const [first] = tracks({ bar: 2 })
     const second = track('hat', [at(40, 10)], { bar: 2 }, then)
     const before = [...tracks(), bus(halved)]
-    const during = send(set, [...before, first, ...change, second, bus(halved, { bar: 2 })])
+    const during = send(set, [...before, first, ...change, second, bus(halved, { bar: 2, beganBeforeChange: true })])
     expect(loop(during, 2).changed).toContain('bus')
     // Also if the change came between two stretches of the group.
     const between = send(set, [...before, bus([], { bar: 2, to: 2 }), ...change, first, second, bus(halved, { bar: 2, from: 2 })])

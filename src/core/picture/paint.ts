@@ -4,7 +4,7 @@ import { inDb, openBelow, places, rows, silence, songDb, type Bar, type SongDb }
 import { AddedUp } from './added-up'
 import { everywhereFrom } from './everywhere'
 import { Remembered } from './remembered'
-import type { Everywhere, Picture, Sound, Spot, TrackDetails } from './types'
+import type { Dark, Everywhere, Picture, Sound, Spot, TrackDetails, Use } from './types'
 
 type Heard = Facts['heard'][number]
 /** About the root of how many sounds a big song has, so that there are as many crowds as sounds in one. */
@@ -63,7 +63,7 @@ function onePainter() {
     return [...found]
   }
   /** Everything in each of these bars, for the bars in which any of it was heard. */
-  function eachBar(heard: readonly Part[], isCounted: (bar: Bar) => boolean) {
+  function eachBar(heard: readonly Part[], isCounted: (bar: Bar) => boolean, rememberedAs = '') {
     const parts = heard.map((part) => ({ ...part, madeFrom: once(part.madeFrom) }))
     const numbers = new Set(parts.flatMap(({ bars }) => [...bars.keys()]).filter(isCounted))
     return [...numbers].map((bar) => {
@@ -71,7 +71,7 @@ function onePainter() {
       return {
         bar, inBar, madeFrom: inBar.flatMap((part) => part.madeFrom().inBar(bar)),
         sound: () => together(inCrowds(inBar).map(([crowd, some]) => {
-          const name = `${crowd} in bar ${bar}`
+          const name = `${rememberedAs}${crowd} in bar ${bar}`
           const addedUp = inBars.get(name) ?? new AddedUp()
           inBars.set(name, addedUp)
           return addedUp.mixOf(some.map((part) => ({ name: part.name, madeFrom: part.madeFrom().inBar(bar), play: () => part.play(bar) })))
@@ -80,9 +80,11 @@ function onePainter() {
     })
   }
   /** The loudest spot in any single bar of the whole song, so that sections can be compared. */
-  function zeroOf({ choices, heard }: ZeroFrom): number {
-    return Math.max(0, ...eachBar(heard, isCounted(choices))
-      .map(({ bar, madeFrom, sound }) => loudest.get(`bar ${bar}`, madeFrom, () => sound().loudest())))
+  function zeroOf({ choices, heard, whatHolds }: ZeroFrom, of: 'heard' | 'whatHolds'): number {
+    const parts = of === 'heard' ? heard : whatHolds()
+    const rememberedAs = parts === heard ? '' : 'what holds, '
+    return Math.max(0, ...eachBar(parts, isCounted(choices), rememberedAs)
+      .map(({ bar, madeFrom, sound }) => loudest.get(`${rememberedAs}bar ${bar}`, madeFrom, () => sound().loudest())))
   }
 
   function trackOf(facts: Facts, id: Heard['id'], levelOf: (energy: number) => SongDb): TrackDetails | 'not heard' {
@@ -107,9 +109,9 @@ function onePainter() {
   }
 
   /** The energy of zero dB. 0 if nothing was heard in full at all. */
-  function zeroIn(all: Iterable<ZeroFrom>): number {
+  function zeroIn(all: Iterable<ZeroFrom>, of: 'heard' | 'whatHolds'): number {
     for (const from of all) {
-      const found = zeroOf(from)
+      const found = zeroOf(from, of)
       if (found > 0) return found
     }
     return 0
@@ -160,7 +162,7 @@ function onePainter() {
     }
   }
 
-  const paint = (facts: Facts, zeroOfMix = () => 0): Picture => {
+  const paint = (facts: Facts, zeroOfMix: (of: 'heard' | 'whatHolds') => number = () => 0): Picture => {
     const { chosen } = facts.choices
     const { barsHeard, ...lines } = facts.outOfDate
     const isNow = facts.playing.length > 0
@@ -171,8 +173,14 @@ function onePainter() {
 
     const all = once(everything)
     // Before anything was heard in full at all, the loudest spot has to do.
-    const zero = once(() => Math.log10(Math.max(zeroIn(facts.zeroFrom()), zeroOfMix()) || loudestIn(bars())))
+    const zeroBy = (of: 'heard' | 'whatHolds') => Math.log10(Math.max(zeroIn(facts.zeroFrom(), of), zeroOfMix(of)) || loudestIn(bars()))
+    const zero = once(() => zeroBy('heard'))
     const levelOf = (energy: number) => songDb(10 * (Math.log10(energy) - zero()))
+    /** The same without the bars that are out of date. Whatever those are like once they are played again, zero dB will not be lower than this. */
+    const lowestZero = once(() => zeroBy('whatHolds'))
+    /** Dark in the picture, but maybe only because of a bar that is out of date. */
+    const isInSightAtLowest = (energy: number) => isInSight(energy, (energy) => songDb(10 * (Math.log10(energy) - lowestZero())))
+    const isHidden = (energy: number) => lowestZero() < zero() && !isInSight(energy, levelOf) && isInSightAtLowest(energy)
     const spotIn = (sound: Pick<Spots | Split, 'at'>): Sound['at'] => (place, row) => {
       const energy = sound.at(row, place)
       return energy === 0 ? { state: 'silent' } : { state: 'heard', level: levelOf(energy) }
@@ -188,9 +196,46 @@ function onePainter() {
         return everywhereFrom(rows.flatMap((row) => places.map((place) => shown(together.at(row, place)))), made, { shown, isInSight: (energy) => isInSight(energy, levelOf) })
       })
     })
+    const barsTotal = chosen.to - chosen.from + 1
+    /** Something sounds, but nothing of it is to be seen. A moment fades for long after the last sound, so while the song plays it has to be a sound of the last seconds. A solo may be that quiet: it is on the scale of the mix. */
+    const isAllOutOfSight = () => {
+      if (facts.soloed.length > 0 || (isNow && !facts.playing.some(({ isOn, weight }) => isOn && weight() > 0))) return false
+      const loudest = all().loudest()
+      return loudest > 0 && !isInSightAtLowest(loudest)
+    }
+    const isAnythingHidden = once(() => lowestZero() < zero() && rows.some((row) => places.some((place) => isHidden(all().at(row, place)))))
+    /** What dark is where nothing is hidden, or where it may be. */
+    const darkIf = (isHidden: () => boolean): Dark => {
+      const why = facts.doubt()
+      if (why !== 'none') return { state: 'not known', why }
+      if (isHidden()) return { state: 'not known', why: 'the loudest changed' }
+      if (isAllOutOfSight()) return { state: 'not known', why: 'too quiet to show' }
+      return {
+        state: 'open', isSolo: facts.soloed.length > 0, isReverbBehind: isNow ? facts.isReverbBehindNow() : lines.reverbBehind,
+        in: isNow ? { kind: 'right now' } : barsHeard < barsTotal ? { kind: 'bars heard', heard: barsHeard, of: barsTotal } : { kind: 'every bar' },
+      }
+    }
+    const dark = once(() => darkIf(isAnythingHidden))
+    /** Without what may be gone: reverb, or the sound of a group's effects, with something in it of a group that is off now. */
+    const allThatHolds = once(() => {
+      const old = isNow ? [] : inChosen.filter(isShown).flatMap((part) => ([...part.mixedWithOld].some(isIn(chosen)) ? [{ part, inBars: part.mixedWithOld }] : []))
+      if (old.length === 0) return all()
+      const heard = inChosen.filter(isShown)
+      const madeFrom = [chosen.from, chosen.to, ...old.map(({ part, inBars }) => [part.name, ...inBars].join()), ...heard.flatMap((part) => part.madeFrom().inAll)]
+      return spots.get('everything that holds', madeFrom, () => new Spots(eachBar(heard, isIn(chosen)).map(({ bar, sound }) =>
+        sound().without(old.filter(({ inBars }) => inBars.has(bar)).map(({ part }) => mix([part.play(bar)]))))))
+    })
+    const use = (...[place, row]: Parameters<Picture['at']>): Use => {
+      const energy = isHeard ? all().at(row, place) : 0
+      if (!isInSight(energy, levelOf)) return darkIf(() => isHidden(energy))
+      if (!isInSight(allThatHolds().at(row, place), levelOf)) { const why = facts.doubt(); return { state: 'not known', why: why === 'none' ? 'changed since heard' : why } }
+      const loudest = each.map(({ id, isReturn, split }) => ({ source: id, isReturn, energy: split().at(row, place) })).filter(({ energy }) => isInSight(energy, levelOf)).sort((one, other) => other.energy - one.energy)
+      return { state: 'used', level: levelOf(energy), loudest: loudest.map(({ source, isReturn, energy }) => ({ source, isReturn, level: levelOf(energy) })) }
+    }
     return {
-      choices: facts.choices, ...lines, at,
-      shows: isNow ? { kind: 'right now' } : { kind: 'loudest bar', of: chosen, barsHeard, barsTotal: chosen.to - chosen.from + 1 },
+      choices: facts.choices, ...lines, at, use, listening: facts.listening, sitsOn: facts.sitsOn, isPlaying: facts.isPlaying, help: facts.help, sessionClips: facts.sessionClips,
+      get dark() { return dark() },
+      shows: isNow ? { kind: 'right now' } : { kind: 'loudest bar', of: chosen, barsHeard, barsTotal },
       get sounds() { return sounds() },
       get everywhere() { return everywhere() },
       details: (place, row) => ({
@@ -199,7 +244,7 @@ function onePainter() {
           .sort((one, other) => other.energy - one.energy).slice(0, 3)
           .map(({ id, energy }) => ({ source: id, level: levelOf(energy) })),
       }),
-      selected: facts.selected, soloed: facts.soloed, moving: facts.moving, cannotShow: facts.cannotShow,
+      selected: facts.selected, soloed: facts.soloed, soloElsewhere: facts.soloElsewhere, moving: facts.moving, cannotShow: facts.cannotShow,
       track: (id) => trackOf(facts, id, levelOf),
       label: (id) => facts.about(id).label,
       color: (id) => facts.about(id).color,
@@ -218,6 +263,6 @@ export function painter(): (facts: Facts) => Picture {
     if (facts.soloed.length === 0) return mix.paint(facts)
     const of = JSON.stringify([...facts.soloed].sort())
     if (of !== solo.of) solo = { of, ...onePainter() }
-    return solo.paint(facts, () => mix.zeroIn(facts.zeroOfMix()))
+    return solo.paint(facts, (of) => mix.zeroIn(facts.zeroOfMix(), of))
   }
 }

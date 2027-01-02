@@ -1,6 +1,6 @@
 import type { Asking, Hold } from './asking'
-import { changedIn, movedEdges, type Clip, type Stretch } from './clips'
-import type { Of, Values } from './port'
+import { readClip, changedIn, type Clip, type Found, type Stretch } from './clips'
+import type { Of } from './port'
 import type { Track, Tracks } from './tracks'
 import { idsIn, numberIn } from './values'
 
@@ -8,7 +8,7 @@ const noChangeAroundAFadeFor = 500
 
 type Clicked = { readonly id: Of; readonly track: Of; readonly hold: Hold; clip: Clip; changedAt: number; wasLeft: boolean; mayBeFading: boolean; hasUnreadChange: boolean }
 
-export function clickedFor({ get, later, once, after, now, hold }: Asking, tracks: Tracks, song: { readonly tempo: number }, edited: (track: Of, stretches: readonly Stretch[]) => void) {
+export function clickedFor({ get, later, once, after, now, hold }: Asking, tracks: Tracks, song: { readonly tempo: number }, changedSince: (was: Found, clip: Clip) => readonly Stretch[], edited: (track: Of, stretches: readonly Stretch[], clip: Of) => void, selected: () => void) {
   let detail: Of | undefined
   let clicked: Clicked | undefined
 
@@ -35,8 +35,7 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
         clicked = { id, track, hold: hold(), clip, changedAt: -Infinity, wasLeft: false, mayBeFading: false, hasUnreadChange: false }
         watchAll(clicked)
         clips[id] = clip
-        const movedBeforeItWasWatched = movedEdges(was, clip)
-        edited(track, movedBeforeItWasWatched)
+        edited(track, changedSince(was, clip), id)
       })
     })
   }
@@ -47,30 +46,22 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
       one.hasUnreadChange = true
       readAgain()
     }
-    for (const property of ['end_time', 'start_marker', 'end_marker', 'looping', 'muted'].concat(isAudio ? ['warping', 'gain', 'pitch_coarse'] : [])) {
-      add(() => { hold.keep(id, property, { changed }) })
+    for (const property of ['end_time', 'start_marker', 'end_marker', 'looping', 'muted'].concat(isAudio ? ['warping', 'warp_mode', 'gain', 'pitch_coarse', 'pitch_fine'] : [])) {
+      add(() => { hold.keepNumber(id, property, () => undefined, changed) })
     }
-    for (const property of ['loop_start', 'loop_end']) add(() => { hold.keep(id, property, { changed, repeated: () => { maybeFade(one) } }) })
+    for (const property of ['loop_start', 'loop_end']) add(() => { hold.keepNumber(id, property, () => undefined, changed, () => { maybeFade(one) }) })
     const seeWhatChangedBeforeAllWasWatched = readAgain
     add(seeWhatChangedBeforeAllWasWatched)
     if (isAudio) return
     add(() => {
       hold.listen(id, 'notes', () => {
         one.changedAt = now()
-        edited(one.track, [one.clip])
+        edited(one.track, [one.clip], id)
       })
     })
   }
   function read(id: Of, isAudio: boolean, found: (clip: Clip | undefined) => void): void {
-    const number = (property: string) => numberIn(get(id, property))
-    later(() => {
-      const at = { from: number('start_time'), to: number('end_time'), startMarker: number('start_marker'), endMarker: number('end_marker') }
-      const loop = { loopStart: number('loop_start'), loopEnd: number('loop_end'), looping: number('looping'), muted: number('muted') }
-      later(() => {
-        const sound = isAudio ? { warping: number('warping'), gain: number('gain'), pitch: number('pitch_coarse') } : { warping: NaN, gain: NaN, pitch: NaN }
-        found(isNaN(at.from) || isNaN(at.to) ? undefined : { ...at, ...loop, ...sound, isAudio })
-      })
-    })
+    later(() => { found(readClip(get, id, isAudio)) })
   }
   function readAgain(): void {
     once('clicked clip', () => {
@@ -84,7 +75,7 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
         one.clip = clip
         track.clips[one.id] = clip
         if (stretches.length > 0) one.changedAt = now()
-        edited(one.track, stretches)
+        edited(one.track, stretches, one.id)
       })
     })
   }
@@ -94,17 +85,29 @@ export function clickedFor({ get, later, once, after, now, hold }: Asking, track
     const from = now() - noChangeAroundAFadeFor
     after(noChangeAroundAFadeFor, () => {
       one.mayBeFading = false
-      if (one.changedAt < from && tracks.withId(one.track)?.clips[one.id]) edited(one.track, [one.clip])
+      if (one.changedAt < from && tracks.withId(one.track)?.clips[one.id]) edited(one.track, [one.clip], one.id)
     })
   }
 
-  function readWhich(now: Values): void {
-    detail = idsIn(now)[0]
-    if (clicked && clicked.id !== detail) clicked.wasLeft = true
+  function watchWhich(): void {
+    const which = () => idsIn(get('live_set view', 'detail_clip'))[0]
+    const leave = () => { if (clicked) clicked.wasLeft = true }
+    const look = () => {
+      once('which clip', () => {
+        const before = detail
+        detail = which()
+        if (clicked && clicked.id !== detail) leave()
+        if (detail !== before || clicked?.wasLeft) click()
+        selected()
+      })
+    }
+    hold().listenToIds('live_set view', 'detail_clip', look, () => (clicked ? [clicked.id] : []), leave)
+    detail = which()
   }
 
   return {
-    watchWhich: () => { hold().keep('live_set view', 'detail_clip', { read: readWhich, changed: click }) },
+    watchWhich,
+    isNone: () => detail === undefined,
     is: (clip: Of) => clicked?.id === clip,
     readAgain,
     found: (clip: Of) => { if (clip === detail) click() },

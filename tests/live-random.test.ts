@@ -7,7 +7,7 @@ import type { PretendLive, Slider, Track } from './pretend-live'
 const number = fc.nat({ max: 1000 })
 const does = [
   'pan', 'fader', 'switch', 'send', 'switch send', 'automate', 'back', 'click around', 'play', 'stop', 'rename', 'color', 'solo', 'split pan', 'output', 'add track', 'add midi', 'add return', 'remove', 'undo', 'remove by mistake',
-  'group', 'into group', 'out of group', 'ungroup', 'add device', 'remove device', 'add clip', 'move clip', 'trim', 'remove clip', 'click clip', 'gain', 'fade', 'tempo', 'signature', 'loop', 'select', 'repeat', 'record',
+  'group', 'into group', 'out of group', 'ungroup', 'add device', 'remove device', 'add clip', 'move clip', 'trim', 'remove clip', 'click clip', 'gain', 'fade', 'tempo', 'signature', 'loop', 'select', 'repeat', 'record', 'take in', 'arm', 'monitor',
 ] as const
 const step = fc.record({ do: fc.constantFrom(...does), a: number, b: number, c: number, pause: fc.constantFrom(0, 0, 5, 30, 120, 400, 1500) })
 type Step = typeof step extends fc.Arbitrary<infer S> ? S : never
@@ -75,6 +75,11 @@ function act(live: PretendLive, { do: what, a, b, c }: Step) {
     case 'loop': return live.setLoop(b % 100, (b % 100) + 1 + (c % 32))
     case 'select': return one && live.select(c % 5 === 0 ? live.master : one)
     case 'repeat': return live.repeatEverything()
+    case 'take in':
+      if (track && c % 2 === 0) live.monitor(track, 'In')
+      return track && !track.midi && live.takeIn(track, pick<Parameters<typeof live.takeIn>[1]>([live.master, 'Ext. In', 'Resampling', 'No Input', ...everyone.filter((other) => other !== track && makesSound(other))], b) ?? live.master)
+    case 'arm': return track && live.arm(track, c % 2 === 0)
+    case 'monitor': return track && live.monitor(track, pick(['In', 'Auto', 'Off'] as const, c) ?? 'In')
     case 'record': return track && !track.midi && !live.song().playing && live.record(track)
   }
 }
@@ -84,13 +89,20 @@ const around = ({ group }: Track): readonly Track[] => (group ? [group, ...aroun
 const makesSound = (track: Track) => !track.midi || track.devices.some(({ instrument }) => instrument)
 const isUp = (send: Slider | undefined) => send !== undefined && send.state === 0 && (send.value > 0 || send.automation === 1)
 
+/** Only what Live mixes in again: GAPS.md, "Tracks that take in others". */
+function listensNow({ tracks, returns, toolTrack, master }: PretendLive, track: Track): string | undefined {
+  const { takesIn, armed, monitor } = track
+  if (typeof takesIn === 'string' || monitor === 2 || (monitor === 1 && !armed)) return undefined
+  const named = [...tracks(), ...returns()].filter((one) => one !== track && one !== toolTrack && (one.kind === 'group' || makesSound(one)) && one.name === takesIn.name)
+  return takesIn !== master && named.length === 1 && named[0] ? named[0].id : 'everything'
+}
 function listNow(live: PretendLive) {
   const listed = [...live.tracks().filter((track) => track !== live.toolTrack && track.kind === 'track' && makesSound(track)), ...live.returns()]
   return listOf(listed.map((track) => {
     const chain = [track, ...around(track)]
     const goesOn = chain.every(({ output, group }) => output === (group ? 'Group' : 'Master'))
     const drawable = chain.some(({ split }) => split) ? 'split pan' as const : goesOn ? undefined : 'goes to another track' as const
-    return entry(track, { groups: around(track), feeds: live.returns().filter((_, i) => chain.some(({ sends }) => isUp(sends[i]))), drawable })
+    return entry(track, { groups: around(track), feeds: live.returns().filter((_, i) => chain.some(({ sends }) => isUp(sends[i]))), listensTo: listensNow(live, track), drawable })
   }), live.tracks().filter(({ kind }) => kind === 'group'))
 }
 function mixerNow({ door }: PretendLive, { pan, fader, switch: on }: Track) {
@@ -122,6 +134,8 @@ test('whatever the user does, the last thing sent about everything is how it is 
     }
     live.stop()
     live.wait(3000 * (1 + how.questionTakes))
+    const everyInputIsReadAgain = 600 * live.tracks().length
+    live.wait(everyInputIsReadAgain)
 
     expect(listIn(sent)).toEqual(listNow(live))
     const listed = [...live.tracks(), ...live.returns()].filter((track) => track !== live.toolTrack && (track.kind === 'group' || makesSound(track)))

@@ -103,7 +103,7 @@ async function savesNothing(page: Page) {
   if (saved.length > 0) throw new Error(`The page may only draw, but it saved something: ${saved.join(', ')}`)
 }
 
-export { expect }
+export { expect, type Page }
 export const test = base.extend<{ tool: Tool }>({
   // Also for a test that does not ask for it, because this is what keeps a page from failing unseen.
   tool: [async ({ page, browser }, use, info) => {
@@ -113,9 +113,10 @@ export const test = base.extend<{ tool: Tool }>({
     const wrong: string[] = []
     page.on('pageerror', (error) => wrong.push(error.message))
     page.on('console', (message) => { if (message.type() === 'error') wrong.push(message.text()) })
-    page.on('request', (request) => { if (!/^(?:data|blob):|\/index\.html$/.test(request.url())) wrong.push(`The page is one file, but asks for something else: ${request.url()}`) })
+    page.on('request', (request) => { if (!/^(?:data|blob):|\/(?:index|real)\.html$/.test(request.url())) wrong.push(`The page is one file, but asks for something else: ${request.url()}`) })
     await page.addInitScript(() => {
       window.max = {
+        outlet: () => undefined,
         bindInlet: (name, listen) => {
           window.addEventListener(`max ${name}`, (event) => { if (event instanceof CustomEvent) listen(String(event.detail)) })
         },

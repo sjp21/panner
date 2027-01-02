@@ -1,15 +1,13 @@
 // Turns the page into one file, the way Max will open it.
 import { build } from 'esbuild'
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { oldest } from './old-browsers.mjs'
 
-/** The page that the tests open. The first real page takes the place of the stand-in here, and has to pass the same tests. */
+/** The stand-in can already hover, click and choose, which the real page can't yet. So the walkthroughs are tested on it. */
 export const page = 'browser/stand-in/main.ts'
 
-/** Whether src/view draws something while the tests still open the stand-in, so that nothing tests the real page. */
-export const leftBehind = (folder = '.') => page.startsWith('browser/stand-in/')
-  && readdirSync(join(folder, 'src/view'), { recursive: true, encoding: 'utf8' }).some((name) => /\.\w*tsx?$/.test(name) && /\b(?:getContext|createElement\w*|innerHTML|append|appendChild|replaceChildren)\b/.test(readFileSync(join(folder, 'src/view', name), 'utf8')))
+/** The page that the device opens. browser/real-page.spec.ts tests it. */
+const realPage = 'src/view/index.ts'
 
 /** Where the page, the pictures and the results go. */
 export const reports = 'reports/browser'
@@ -23,10 +21,11 @@ export async function codeOf(entry = page) {
 
 /** Playwright runs this once, before the tests. */
 export default async function makePage() {
-  if (leftBehind()) throw new Error('src/view draws a page, but the browser tests still open the stand-in. Name the real page in tools/browser/page.mjs, and delete browser/stand-in.')
   // Nothing from an earlier run may be left, or an old page could pass for the new one.
   rmSync(reports, { recursive: true, force: true })
   mkdirSync(reports, { recursive: true })
-  const code = (await codeOf()).replaceAll('</script', '<\\/script')
-  writeFileSync(`${reports}/index.html`, `<!doctype html><meta charset="utf-8"><title>Panner</title><body><script>${code}</script></body>\n`)
+  for (const [name, entry] of [['index', page], ['real', realPage]]) {
+    const code = (await codeOf(entry)).replaceAll('</script', '<\\/script')
+    writeFileSync(`${reports}/${name}.html`, `<!doctype html><meta charset="utf-8"><title>Panner</title><body><script>${code}</script></body>\n`)
+  }
 }

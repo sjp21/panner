@@ -1,0 +1,6 @@
+History quiet(0);
+
+isLoud = abs(in1) + abs(in2) > 0.00001;
+since = isLoud ? 0 : quiet + 1;
+out1 = since < samplerate;
+quiet = since;

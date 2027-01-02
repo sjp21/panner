@@ -108,9 +108,10 @@ const reachesOutAsMember = [...reachesOut, 'cookie', 'sendBeacon', 'serviceWorke
 // Common words, so only as something of the window.
 const ofTheWindow = ['caches', 'history', 'location', 'open', 'name', 'parent', 'top', 'opener']
 const roundabout = ['globalThis', 'self', 'eval', 'Function', 'Reflect']
-const inText = [
+/** @param {readonly string[]} allowed */
+const inText = (allowed = []) => [
   { selector: ':matches(Literal[value=/@import|url\\((?!["\']?#)/], TemplateElement[value.raw=/@import|url\\((?!["\']?#)/], Property[key.name=/^(src|srcset|href)$/])', message: onlyDraws },
-  { selector: ':matches(AssignmentExpression:not([right.value=""]) > MemberExpression.left[property.name=/^(src|srcset|href|action|innerHTML|outerHTML)$/], CallExpression[callee.property.name="insertAdjacentHTML"], CallExpression[callee.property.name="setAttribute"][arguments.0.value=/^(src|srcset|href|action)$/])', message: `This can load an address, and an address can carry data. ${onlyDraws}` },
+  { selector: `:matches(AssignmentExpression:not([right.value=""]) > MemberExpression.left[property.name=/^(${['src', 'srcset', 'href', 'action', 'innerHTML', 'outerHTML'].filter((name) => !allowed.includes(name)).join('|')})$/], CallExpression[callee.property.name="insertAdjacentHTML"], CallExpression[callee.property.name="setAttribute"][arguments.0.value=/^(src|srcset|href|action)$/])`, message: `This can load an address, and an address can carry data. ${onlyDraws}` },
 ]
 const fromThePicture = [
   { selector: ':not(CallExpression[callee.name="parse"]) > CallExpression[callee.object.name="JSON"][callee.property.name="parse"]', message: 'Give what came from Max straight to parse() from core, so that nothing here can read it first.' },
@@ -119,6 +120,16 @@ const fromThePicture = [
 const readBack = ['getImageData', 'readPixels', 'toDataURL', 'toBlob'].map((property) => ({
   property, message: 'This reads the answer back from what was drawn. Ask the picture for it, so that what is drawn, hovered and read cannot disagree.',
 }))
+
+/** What a file in view may not use, except for what is named. @param {readonly string[]} [allowed] @returns {import('@typescript-eslint/utils').TSESLint.FlatConfig.Rules} */
+const onlyDrawsIn = (allowed = []) => {
+  const isRefused = (/** @type {string} */ name) => !allowed.includes(name)
+  return {
+    'no-restricted-syntax': ['error', ...casts, ...promises, ...inText(allowed), ...fromThePicture, importedLate, inherits],
+    'no-restricted-globals': ['error', ...max, ...[...reachesOut, ...ofTheWindow, ...roundabout].filter(isRefused).map((name) => ({ name, message: onlyDraws }))],
+    'no-restricted-properties': ['error', ...readBack, ...reachesOutAsMember.filter(isRefused).map((property) => ({ property, message: onlyDraws })), ...['window', 'document'].flatMap((object) => ofTheWindow.map((property) => ({ object, property, message: onlyDraws })))],
+  }
+}
 
 // Only these files may turn a plain number or text into one of these. Anywhere else it is a mix-up, such as the slider's
 // setting taken for the place where it is heard. A new file may make none of them.
@@ -227,16 +238,10 @@ export default tseslint.config(
   { files: ['src/core/**'], rules: makersClosedTo() },
   ...[...new Set(Object.values(makers).flat())].map((file) => ({ files: [`src/core/${file}.ts`], rules: makersClosedTo(file) })),
   { files: ['src/core/units/index.ts', 'src/core/memory/bars.ts'], rules: { 'no-restricted-syntax': ['error', ...promises, ...hidden, inherits] } },
-  {
-    files: ['src/view/**'],
-    rules: {
-      'panner/not-heard-apart': 'error',
-      'panner/only-the-picture': 'error',
-      'no-restricted-syntax': ['error', ...casts, ...promises, ...inText, ...fromThePicture, importedLate, inherits],
-      'no-restricted-globals': ['error', ...max, ...[...reachesOut, ...ofTheWindow, ...roundabout].map((name) => ({ name, message: onlyDraws }))],
-      'no-restricted-properties': ['error', ...readBack, ...reachesOutAsMember.map((property) => ({ property, message: onlyDraws })), ...['window', 'document'].flatMap((object) => ofTheWindow.map((property) => ({ object, property, message: onlyDraws })))],
-    },
-  },
+  { files: ['src/view/**'], rules: { 'panner/not-heard-apart': 'error', 'panner/only-the-picture': 'error', ...onlyDrawsIn() } },
+  // Allowed by the user on 2027-01-01, for these two files and nothing else: GUARDRAILS.md, "What `view` may do".
+  { files: ['src/view/from-max.ts'], rules: onlyDrawsIn(['src', 'outlet']) },
+  { files: ['src/view/worker.ts'], rules: onlyDrawsIn(['Worker', 'postMessage']) },
   {
     files: ['src/live/**'],
     rules: {

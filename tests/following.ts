@@ -121,7 +121,7 @@ export function open<Set extends object>(how: Manners, build: (live: PretendLive
       live.wait(aQuarterOfASecondAndABit)
       const got = news()
       live.wait(1700)
-      expect(raws(news()), 'nothing more comes later').toEqual([])
+      expect(raws(news().filter((one) => kindOf(one) !== 'checking')), 'nothing more comes later, but that an undo is found by looking').toEqual([])
       return got
     },
     toCore: (messages: readonly unknown[]) => {
@@ -171,10 +171,10 @@ export function mixerIn(got: readonly Sent[], { id }: Track): unknown {
   return typeof raw === 'object' && raw !== null ? Reflect.get(raw, 'mixer') : 'not sent'
 }
 
-type Listed = { readonly groups?: readonly Track[]; readonly feeds?: readonly Track[]; readonly drawable?: 'split pan' | 'goes to another track' }
+type Listed = { readonly groups?: readonly Track[]; readonly feeds?: readonly Track[]; readonly listensTo?: string; readonly drawable?: 'split pan' | 'goes to another track' }
 const byId = (one: { readonly id: string }, other: { readonly id: string }) => Number(one.id) - Number(other.id)
-export const entry = (track: Track, { groups = [], feeds = [], drawable }: Listed = {}) => ({
-  id: track.id, label: track.name, color: track.color, kind: track.kind, groups: groups.map(({ id }) => id), feeds: [...feeds].sort(byId).map(({ id }) => id), drawable: drawable ?? 'yes',
+export const entry = (track: Track, { groups = [], feeds = [], listensTo = 'none', drawable }: Listed = {}) => ({
+  id: track.id, label: track.name, color: track.color, kind: track.kind, groups: groups.map(({ id }) => id), feeds: [...feeds].sort(byId).map(({ id }) => id), listensTo, drawable: drawable ?? 'yes',
 })
 export const listOf = (list: readonly ReturnType<typeof entry>[], groups: readonly Track[] = []) =>
   ({ list, groups: [...groups].sort(byId).map(({ id, name, color }) => ({ id, label: name, color })) })

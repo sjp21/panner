@@ -3,11 +3,13 @@ import { painter, type Picture } from './picture'
 import type { FromLive } from './shapes'
 
 export { parse } from './doorman'
-export type { Choice } from './memory'
+export type { Choice, Doubt, Listening } from './memory'
 export { answerFor } from './picture'
-export type { Details, Everywhere, Picture, Sound, Spot, TrackDetails } from './picture'
+export type { Dark, Details, Everywhere, Picture, Sound, Spot, TrackDetails, Use } from './picture'
 export type { FromLive } from './shapes'
-export { inDb, inLufs, openBelow, place, places, row, rows } from './units'
+/** Only for drawing the scale of colors. Whether a spot is open is for Picture.use and Picture.dark to say. */
+export { openBelow as drawnDarkBelow } from './units'
+export { inDb, inLufs, place, places, row, rows } from './units'
 export type { GroupId, Lufs, PanSetting, Place, Row, ShownLevel, SongDb, SourceId } from './units'
 
 const inside: unique symbol = Symbol('inside')

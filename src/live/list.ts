@@ -1,5 +1,9 @@
+import { cut, inALineOfTheList, inALineOnTheDevice } from './fits'
 import { follow } from './follow'
+import type { Copy } from './hearing'
+import type { InNumbers } from './in-numbers'
 import type { Sent, SentMixer, SentSource } from './messages'
+import { playthroughRecorder } from './playthrough'
 import type { LiveSet } from './port'
 
 type Who = { readonly name: string; readonly withoutName: string }
@@ -8,6 +12,9 @@ type Line = { readonly at: number; readonly who: Who | undefined; readonly what:
 const linesOnScreen = 16
 const linesKept = 1000
 const sameMoveWithin = 1000
+const tellsWhereItIsAfter = 500
+/** In beats. What Live tells while it plays is a little old. */
+const startIsKnownWithin = 0.5
 const unknown: Who = { name: 'something unknown', withoutName: 'something unknown' }
 
 const tenth = (n: number) => n.toFixed(1)
@@ -15,6 +22,7 @@ function panText(pan: number): string {
   const rounded = Math.round(Math.abs(pan))
   return rounded === 0 ? 'C' : `${rounded}${pan < 0 ? 'L' : 'R'}`
 }
+const counted = (number: number, one: string) => `${number} ${one}${number === 1 ? '' : 's'}`
 const faderText = (db: number | '-inf') => (db === '-inf' ? '-inf dB' : `${tenth(db)} dB`)
 const handText = (automation: string) => (automation === 'none' ? '' : automation === 'active' ? ' (automated)' : ' (automation held by hand)')
 
@@ -32,16 +40,20 @@ function barsText(bars: readonly number[] | 'all'): string {
 }
 
 export type List = ReturnType<typeof listFor>
-export function listFor(live: LiveSet) {
+export function listFor(live: LiveSet, copies?: () => readonly Copy[], toWindow: (message: Sent, line: InNumbers) => void = () => undefined, help?: () => string) {
   const startedAt = live.now()
-  const following = follow(live, receive)
+  const playthrough = playthroughRecorder((id) => withoutNameOf(id))
+  const following = follow(live, (message) => {
+    receive(message)
+    toWindow(message, playthrough.note(message))
+  }, copies, help)
   let now = startedAt
   let isReady = false
   let firstLook = 0
   let sources: readonly SentSource[] = []
   let who: Record<string, Who | undefined> = {}
   let counts = 'Nothing yet'
-  let beatsPerBar = 4
+  let [beatsPerBar, tempo, isStopped] = [4, 120, false]
   let [song, playing, selected] = ['', 'Stopped', 'none']
   let loop = { from: 0, to: 0 }
   let soloed: readonly string[] = []
@@ -49,6 +61,7 @@ export function listFor(live: LiveSet) {
   const lines: Line[] = []
 
   let automated = 0
+  let timesPlayed = 0
 
   function add(id: string | undefined, what: string, sameMove?: string): void {
     const replaces = sameMove === undefined ? undefined : `${id} ${sameMove}`
@@ -60,7 +73,17 @@ export function listFor(live: LiveSet) {
     lines.push({ at: now, who: id === undefined ? undefined : who[id] ?? unknown, what, replaces })
     if (lines.length > linesKept) lines.shift()
   }
-  const barAt = (beat: number) => String(Math.round((beat / beatsPerBar) * 100) / 100 + 1)
+  const barAt = (beat: number) => String(Math.round((beat / beatsPerBar + 1) * 100) / 100)
+  const wholeBarAt = (beat: number) => Math.floor((beat + startIsKnownWithin) / beatsPerBar) + 1
+  /** Right after play, Live still tells where the song stopped last. */
+  function addWhereItStarted(): void {
+    const [since, mine] = [live.now(), timesPlayed]
+    live.after(tellsWhereItIsAfter, () => {
+      if (isStopped || mine !== timesPlayed || playing !== 'Playing') return
+      const beat = Number(live.get('live_set', 'current_song_time')[0]) - ((live.now() - since) / 60_000) * tempo
+      add(undefined, `Playing from bar ${wholeBarAt(Math.max(0, beat))}`, 'playing')
+    })
+  }
   const loopText = () => `Loop from bar ${barAt(loop.from)} to bar ${barAt(loop.to)}`
 
   function sourcesAre(list: readonly SentSource[], groups: readonly { readonly id: string; readonly label: string }[]): void {
@@ -69,7 +92,7 @@ export function listFor(live: LiveSet) {
     const number = { track: 0, return: 0 }
     for (const { id, label, kind } of list) who[id] = { name: label, withoutName: `${kind} ${++number[kind]}` }
     groups.forEach(({ id, label }, i) => { who[id] = { name: label, withoutName: `group ${i + 1}` } })
-    counts = `${number.track} tracks, ${groups.length} groups, ${number.return} returns`
+    counts = [counted(number.track, 'track'), counted(groups.length, 'group'), counted(number.return, 'return')].join(', ')
     if (!isReady) firstLook = live.now() - startedAt
     else {
       for (const id of Object.keys(who)) if (!before[id]) add(id, 'is new', 'here')
@@ -128,6 +151,7 @@ export function listFor(live: LiveSet) {
         return
       case 'song':
         beatsPerBar = message.beatsPerBar
+        tempo = message.tempo
         song = `Song ends at bar ${barAt(message.end)}, ${tenth(message.tempo)} BPM, ${message.beatsPerBar} beats in a bar`
         if (isReady) add(undefined, song, 'song')
         return
@@ -148,12 +172,21 @@ export function listFor(live: LiveSet) {
       case 'edited':
         add(message.source, `edited, ${barsText(message.bars)}`, 'edited')
         return
+      case 'measured':
+      case 'group measured':
+      case 'listening':
+      case 'help':
+      case 'checking':
+      case 'session clips':
+        return
       case 'selected':
         selected = message.source
         return
       case 'playback':
         playing = message.playing ? 'Playing' : 'Stopped'
-        if (isReady) add(undefined, `${playing} at bar ${barAt(message.at)}`, 'playing')
+        if (message.playing) timesPlayed++
+        if (message.playing) addWhereItStarted()
+        else if (isReady) add(undefined, `Stopped in bar ${wholeBarAt(message.at)}`, 'playing')
         isReady = true
     }
   }
@@ -166,13 +199,24 @@ export function listFor(live: LiveSet) {
   }
 
   return {
-    stop: following.stop,
+    stop: () => {
+      isStopped = true
+      following.stop()
+    },
     firstLook: () => firstLook,
+    isPlaying: () => playing === 'Playing',
+    timesPlayed: () => timesPlayed,
+    sources: () => (isReady ? following.sources() : undefined),
+    hears: following.hears,
+    heard: following.heard,
+    isOn: following.isOn,
+    isSoloElsewhere: following.isSoloElsewhere,
+    playthrough: playthrough.lines,
     screen: () => {
       lookAtSolo()
       if (!isReady) return ['Looking at your set. This can take several seconds.']
-      const last = lines.slice(-linesOnScreen).reverse().map((line) => text(line, 'name'))
-      return [`${counts}. ${playing}. Moves by automation: ${automated}`, song, loopText(), '', ...selectedLines(), '', 'What changed, newest first:', ...last]
+      const last = lines.slice(-linesOnScreen).reverse().map((line) => cut(text(line, 'name'), inALineOnTheDevice))
+      return [`${counts}. ${playing}. Moves by automation: ${automated}`, song, loopText(), '', ...selectedLines().map((line) => cut(line, inALineOfTheList)), '', 'What changed, newest first:', ...last]
     },
     report: () => [counts, song, loopText(), `Moves by automation: ${automated}`, notShown(), '', ...lines.map((line) => text(line, 'withoutName'))],
   }

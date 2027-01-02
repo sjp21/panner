@@ -30,14 +30,22 @@ function nearestPlace(position: number): Place {
 /** Where each of the 33 positions ends up, and how much louder its sound gets. */
 export type Landing = Placing & { readonly gains: readonly Gain[] }
 
-function land(pans: readonly ReturnType<PanCurve>[]): Landing {
+/** How much of each of the 33 positions is on either side. */
+const atRest = steps.map((step) => ({ onLeft: rightShare((32 - step) / 32), onRight: rightShare(step / 32) }))
+/** The same with these pans. */
+function sidesOf(pans: readonly ReturnType<PanCurve>[]) {
   const left = pans.reduce((product, pan) => product * pan.left, 1)
   const right = pans.reduce((product, pan) => product * pan.right, 1)
-  const sides = steps.map((step) => ({ onLeft: rightShare((32 - step) / 32) * left, onRight: rightShare(step / 32) * right }))
+  return atRest.map(({ onLeft, onRight }) => ({ onLeft: onLeft * left, onRight: onRight * right }))
+}
+const gainsOf = (sides: ReturnType<typeof sidesOf>) => sides.map(({ onLeft, onRight }) => gain(onLeft + onRight))
+
+function land(pans: readonly ReturnType<PanCurve>[]): Landing {
+  const sides = sidesOf(pans)
   const places = sides.map(({ onLeft, onRight }) => nearestPlace(Math.atan2(Math.sqrt(onRight), Math.sqrt(onLeft)) / quarterTurn))
   return {
     places, gaps: gapsBetween(places),
-    gains: sides.map(({ onLeft, onRight }) => gain(onLeft + onRight)),
+    gains: gainsOf(sides),
   }
 }
 
@@ -67,9 +75,8 @@ const levelOf = ({ own, groups }: Stretch) => {
 /** The energy in each row, wherever it is from left to right: as it was heard, and then once it is past each of these sliders in turn. */
 export function rowsPast(sound: RawSound, sliders: readonly Sliders[]): { readonly heard: Float64Array; readonly past: readonly Float64Array[] } {
   const from = amountsIn(sound)
-  const land = lander()
   const after = (passed: readonly Sliders[]) => {
-    const { gains } = land(passed.map(({ pan }) => pan))
+    const gains = gainsOf(sidesOf(passed.map(({ pan }) => livePan(pan))))
     const level = passed.reduce((product, { on, fader }) => product * (on ? fader : 0), 1)
     // Plain loops, as in AtOnePan: a big song has hundreds of these to work out in every stretch.
     const total = new Float64Array(rows.length)

@@ -1,6 +1,6 @@
-import { openBelow, places, rows, type Everywhere } from '../core'
+import { drawnDarkBelow, places, rows } from '../core'
 import { lowest } from './color'
-import { between, read, type Numbers } from './numbers'
+import { between, read, readAny, type Numbers } from './numbers'
 
 const beside = 10
 const beyond = 6
@@ -12,7 +12,7 @@ const field = (at: (row: number, place: number) => number): Numbers => Float32Ar
 
 const inRow = (row: number) => between(row, 0, rows.length - 1)
 const inPlace = (place: number) => between(place, 0, places.length - 1)
-const nearest = (list: ArrayLike<number>, row: number, place: number) => read(list, inRow(row) * places.length + inPlace(place))
+const nearest = (list: ArrayLike<number>, row: number, place: number) => readAny(list, inRow(row) * places.length + inPlace(place))
 const fallPastTheEnds = (row: number, place: number) => 5 * Math.max(0, row - inRow(row)) + 3 * Math.abs(place - inPlace(place))
 
 const raiseAround = (from: Numbers, dropPerStep: readonly number[], step: number, start: number, isHigh: (level: number) => boolean) => {
@@ -23,7 +23,7 @@ const raiseAround = (from: Numbers, dropPerStep: readonly number[], step: number
     const at = step === 1 ? i % across : Math.floor(i / across)
     for (let d = Math.max(-at, 1 - dropPerStep.length); d < Math.min(line - at, dropPerStep.length); d++) {
       const to = i + d * step
-      raised[to] = Math.max(read(raised, to), level - read(dropPerStep, Math.abs(d)))
+      raised[to] = Math.max(read(raised, to), level - readAny(dropPerStep, Math.abs(d)))
     }
   })
   return raised
@@ -34,14 +34,17 @@ const dropInPitch = [0, 2, 5, 9.5, 15, 21, 28]
 const dropInPan = Array.from({ length: 31 }, (_, d) => (d < 6 ? 3.2 * d + 0.1 * d * d : 22.8 + 5 * (d - 6)))
 const steepestInSight = 0.058
 
-const heightsOf = (level: Numbers, { crest, wide }: Everywhere): Numbers => {
+/** The five lists of Everywhere, or anything between two of them. */
+export type Ground = Readonly<Record<'all' | 'wide' | 'returns' | 'crest' | 'tracks', ArrayLike<number>>>
+
+const heightsOf = (level: Numbers, { crest, wide }: Ground): Numbers => {
   const tracks = field((row, place) => (inPlace(place) === place ? nearest(crest, row, place) - fallPastTheEnds(row, place) : -99))
-  const ridges = raiseAround(tracks, dropInPitch, across, -99, (at) => at >= openBelow)
+  const ridges = raiseAround(tracks, dropInPitch, across, -99, (at) => at >= drawnDarkBelow)
   const slopes = soften(soften(raiseAround(ridges, dropInPan, 1, -78, (at) => at >= -70), across), 1)
   const heights = field((row, place) => {
     const i = (row + beyond) * across + place + beside
     const wideLevel = read(level, i) + 10 * Math.log10(nearest(wide, row, place))
-    return between((Math.max(read(slopes, i), wideLevel) - openBelow) / -openBelow, 0, 1) ** 1.25
+    return between((Math.max(read(slopes, i), wideLevel) - drawnDarkBelow) / -drawnDarkBelow, 0, 1) ** 1.25
   })
   for (let i = across; i < size; i++) heights[i] = Math.max(read(heights, i), read(heights, i - across) - steepestInSight)
   return heights
@@ -50,21 +53,21 @@ const heightsOf = (level: Numbers, { crest, wide }: Everywhere): Numbers => {
 export type Fields = { readonly level: Numbers; readonly wide: Numbers; readonly reverb: Numbers; readonly height: Numbers; readonly tracks: Numbers }
 
 /** `all` is the brightness, and nothing else is. `crest` only gives the ground its shape. */
-export const fieldsOf = (ground: Everywhere): Fields => {
+export const fieldsOf = (ground: Ground): Fields => {
   const { all, wide, returns, crest, tracks } = ground
   for (const list of [all, wide, returns, crest, tracks]) {
     if (list.length !== rows.length * places.length) throw new Error(`A list has ${list.length} spots, not ${rows.length * places.length}`)
   }
   const level = field((row, place) => Math.max(lowest, nearest(all, row, place) - fallPastTheEnds(row, place)))
   return {
-    level: finer(level, straight),
-    wide: finer(field((row, place) => nearest(wide, row, place)), smooth),
+    level: finer(level, straightOn),
+    wide: finer(field((row, place) => nearest(wide, row, place)), smoothly),
     reverb: finer(field((row, place) => {
       const part = nearest(wide, row, place)
       return part > 0 ? Math.min(1, nearest(returns, row, place) / part) : 0
-    }), smooth),
-    height: finer(heightsOf(level, ground), smooth),
-    tracks: finer(soften(soften(field((row, place) => nearest(tracks, row, place)), 1), across), smooth),
+    }), smoothly),
+    height: finer(heightsOf(level, ground), smoothly),
+    tracks: finer(soften(soften(field((row, place) => nearest(tracks, row, place)), 1), across), smoothly),
   }
 }
 
@@ -86,11 +89,29 @@ const weightsAt = (weigh: (t: number) => readonly number[]): Weights => Array.fr
 const smooth = weightsAt((t) => [(1 - t) ** 3 / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6, (t * t * t) / 6])
 const straight = weightsAt((t) => [0, 1 - t, t, 0])
 
-const weighed = (list: Numbers, weights: Weights, start: number, step: number, last: number, at: number) => {
-  const near = Math.floor(at / times)
-  return (weights[at % times] ?? []).reduce((sum, weight, k) => sum + weight * read(list, start + between(near + k - 1, 0, last) * step), 0)
+/** For each fine step along a line of `length`, the four steps around it and how much each counts. */
+const aroundEach = (length: number, weights: Weights) => {
+  const steps = Array.from({ length: (length - 1) * times + 1 }, (_, at) => [0, 1, 2, 3].map((k) => ({ from: between(Math.floor(at / times) + k - 1, 0, length - 1), weight: readAny(weights[at % times] ?? [], k) })))
+  return { from: Int32Array.from(steps.flat(), ({ from }) => from), weight: Float64Array.from(steps.flat(), ({ weight }) => weight) }
 }
-const finer = (f: Numbers, weights: Weights): Numbers => {
-  const fineRows = Float32Array.from({ length: fineAcross * deep }, (_, i) => weighed(f, weights, Math.floor(i / fineAcross) * across, 1, across - 1, i % fineAcross))
-  return Float32Array.from({ length: fineAcross * fineDeep }, (_, i) => weighed(fineRows, weights, i % fineAcross, fineAcross, deep - 1, Math.floor(i / fineAcross)))
+const grids = (weights: Weights) => ({ sideways: aroundEach(across, weights), upwards: aroundEach(deep, weights) })
+const [smoothly, straightOn] = [grids(smooth), grids(straight)]
+
+const finer = (f: Numbers, { sideways, upwards }: ReturnType<typeof grids>): Numbers => {
+  const fineRows = new Float32Array(fineAcross * deep)
+  for (let line = 0; line < deep; line++) {
+    for (let at = 0; at < fineAcross; at++) {
+      let sum = 0
+      for (let k = at * 4; k < at * 4 + 4; k++) sum += readAny(sideways.weight, k) * read(f, line * across + readAny(sideways.from, k))
+      fineRows[line * fineAcross + at] = sum
+    }
+  }
+  const fine = new Float32Array(fineAcross * fineDeep)
+  for (let line = 0; line < fineDeep; line++) {
+    const k = line * 4
+    const [a, b, c, d] = [readAny(upwards.weight, k), readAny(upwards.weight, k + 1), readAny(upwards.weight, k + 2), readAny(upwards.weight, k + 3)]
+    const [first, second, third, fourth] = [readAny(upwards.from, k) * fineAcross, readAny(upwards.from, k + 1) * fineAcross, readAny(upwards.from, k + 2) * fineAcross, readAny(upwards.from, k + 3) * fineAcross]
+    for (let at = 0; at < fineAcross; at++) fine[line * fineAcross + at] = a * read(fineRows, first + at) + b * read(fineRows, second + at) + c * read(fineRows, third + at) + d * read(fineRows, fourth + at)
+  }
+  return fine
 }

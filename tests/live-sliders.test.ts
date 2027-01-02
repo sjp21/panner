@@ -79,7 +79,7 @@ describe.each(manners)('first reports $first', (how) => {
           live.rename(track, 'Another name')
           live.setSolo(track, true)
         }
-      }))).toEqual([])
+      }))).toEqual([{ kind: 'solo', soloed: [], isElsewhere: true }])
     })
   })
 

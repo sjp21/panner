@@ -14,7 +14,8 @@
     "work": "node tools/work.mjs",
     "prove": "node tools/prove.mjs",
     "mutate": "node tools/mutate.mjs",
-    "loads": "node tools/loads.mjs"
+    "loads": "node tools/loads.mjs",
+    "over-time": "node tools/over-time.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

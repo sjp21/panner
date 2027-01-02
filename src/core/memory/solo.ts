@@ -13,7 +13,7 @@ export const heardOn = (m: Known, source: Source): ReadonlySet<SourceId> => andB
 type Lost = readonly { readonly track: SourceId; readonly onReturn: SourceId; readonly bars: readonly Bar[] | 'all' }[]
 const lostOn = (m: Known, onReturns: (source: Source) => ReadonlySet<SourceId>, bars: readonly Bar[] | 'all'): Lost =>
   m.sources.flatMap((source) => [...onReturns(source)].map((onReturn) => ({ track: source.id, onReturn, bars })))
-/** While the song plays, the next measurement of these may still be from before. */
+/** While the song plays, what is measured of these may still be from before. */
 const doubt = (m: Known, lost: Lost): Known => ({ ...m, reverbs: { ...m.reverbs, unsure: m.playing ? [...m.reverbs.unsure, ...lost] : [] } })
 
 /** Forgets what was learned of some tracks on some returns. */
@@ -54,8 +54,8 @@ export function forgetRewired(before: Known, m: Known, isRegrouped: (id: SourceI
   }, 'all')
 }
 
-/** Whether this may have been measured before the last change, although it came after it. Without it, its bar has a hole, so it is not learned. */
-export const isFromBefore = ({ reverbs: { unsure } }: Known, { source, soloed, bar }: Measured): boolean =>
+/** Whether this may have begun before the last change, although it came after it. Without it, its bar has a hole, so it is not learned. */
+export const isFromBefore = ({ reverbs: { unsure } }: Pick<Known, 'reverbs'>, { source, soloed, bar }: Measured): boolean =>
   unsure.some(({ track, onReturn, bars }) => onReturn === source && track === soloed[0] && covers(bars, bar))
 
 /** Everything that decides how a track reaches a return: itself, its groups, and the returns up to that one. */

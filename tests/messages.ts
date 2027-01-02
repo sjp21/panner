@@ -6,7 +6,7 @@ import { dryAt, listed, lit, measuredMessage, mixerMessage, send, soundMessage, 
 // Each one has a row to itself, so what is lit tells whose sound it is. The click is so loud that it is always 0 dB.
 export const rowOf = { click: 50, guitar: 30, drum: 20, synth: 25, reverb: 10, delay: 5 }
 type Name = keyof typeof rowOf
-export type Part = { readonly edit?: number; readonly pass?: number; readonly from?: number; readonly to?: number; readonly soloed?: readonly string[]; readonly then?: readonly Knobs[] }
+export type Part = { readonly edit?: number; readonly pass?: number; readonly from?: number; readonly to?: number; readonly soloed?: readonly string[]; readonly beganBeforeChange?: boolean; readonly then?: readonly Knobs[] }
 
 /** What core calls it. The drums are the only group. */
 export const named = (id: string) => (id === 'drums' ? groupId(id) : sourceId(id))

@@ -90,7 +90,8 @@ function script(steps: readonly Step[]) {
     const isFromBeforeEdit = more.edit !== undefined
     if (slidersIn.has(what) && slidersIn.get(what) !== slidersOf(what)) movedIn.add(what)
     if (!isFromBeforeEdit) slidersIn.set(what, slidersOf(what))
-    const all = { edit: edits[what], pass, then, ...more }
+    const beganBeforeChange = (what === 'reverb' && reverbUnsure) || (what === 'drums' && groupUnsure)
+    const all = { edit: edits[what], pass, then, beganBeforeChange, ...more }
     if (what !== 'drums') sent.push(play(what, bar, energy, all))
     else {
       const { times, added } = effects
@@ -113,10 +114,10 @@ function script(steps: readonly Step[]) {
   const wholeBar = (what: Thing, bar: number, amount: number, stretches: number, between: () => void) => {
     const unsure = reverbUnsure
     if (what === 'drums') groupSure = !groupUnsure
-    if (what === 'drums') groupUnsure = false
     const beat = (i: number) => (4 * i) / stretches
     movedIn.delete(what)
     part(what, bar, amount / stretches, { from: beat(0), to: beat(1) })
+    if (what === 'drums') groupUnsure = false
     if (what === 'reverb') reverbUnsure = false
     if (what === 'reverb' && isOn(what) && !unsure) reverbBehind.delete(bar)
     if (what === 'reverb' && isOn(what) && unsure) reverbBehind.add(bar)

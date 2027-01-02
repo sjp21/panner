@@ -45,11 +45,11 @@ const mixersMessage = ([own, ...groups]: readonly Knobs[]) => ({
 
 export const measuredMessage = (id: string, bar: number, { dots, then = [{}] }: Stretch) => ({
   kind: 'measured', source: id, edit: 0, pass: 1, bar, from: (bar - 1) * 4, to: bar * 4,
-  sound: soundMessage(dots), mixers: mixersMessage(then), soloed: [],
+  sound: soundMessage(dots), mixers: mixersMessage(then), soloed: [], beganBeforeChange: false,
 })
 
 /** A track or a return as Live lists it. */
-export const listed = (id: string, more: Partial<Pick<Source, 'kind' | 'label' | 'drawable'>> & { readonly groups?: readonly string[]; readonly feeds?: readonly string[] } = {}) =>
+export const listed = (id: string, more: Partial<Pick<Source, 'kind' | 'label' | 'drawable'>> & { readonly listensTo?: string; readonly groups?: readonly string[]; readonly feeds?: readonly string[] } = {}) =>
   ({ id, label: id, color: 0, kind: 'track', groups: [], feeds: [], drawable: 'yes', ...more })
 
 /** Hands core messages one after another, checked first, the way they will arrive from Live. */

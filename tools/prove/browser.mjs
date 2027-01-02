@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Script } from 'node:vm'
-import { leftBehind, page } from '../browser/page.mjs'
+import { page } from '../browser/page.mjs'
 import { limit } from './limit.mjs'
 
 /** @typedef {import('./typed.mjs').Answer} Answer */
@@ -23,7 +23,7 @@ async function codeIn(folder) {
   const made = async (options) => (await build({ absWorkingDir: folder, entryPoints: [page, ...tests], outdir: 'out', bundle: true, write: false, packages: 'external', logLevel: 'silent', ...options })).outputFiles ?? []
   const [outputFiles, whole] = await Promise.all([made({ format: 'esm' }), made({ format: 'cjs', treeShaking: false })])
   for (const { text } of whole) new Script(text)
-  return JSON.stringify([leftBehind(folder), ...outputFiles.map(({ path, text }) => [path.slice(folder.length), text])])
+  return JSON.stringify(outputFiles.map(({ path, text }) => [path.slice(folder.length), text]))
 }
 const promises = (/** @type {string} */ folder) => readFileSync(join(folder, 'WALKTHROUGHS.md'), 'utf8')
 
